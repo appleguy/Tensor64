@@ -634,6 +634,66 @@ def _native_views(lines, direct, *, b10=False, b42=False):
     return clean, result
 
 
+OP6_FIXTURE = "tinybrain-router-prep-op6"
+OP6_ROM = "47875da2850ebaa50c5a05d998fd31757918ee391b91fe558bba2110ea3e99c5"
+OP6_FIELDS = ("i l e w src release begin end eligible tail seen head ready enter issue status "
+              "poll busy idle ack restore ret consume s seq page slot wait admit")
+
+
+def _op6_records(lines):
+    ids = next((k for k, line in enumerate(lines) if line.startswith("TBDS,IDS,")), -1)
+    indices = [k for k, line in enumerate(lines) if line.startswith("TBDS,OP6,")]
+    if not indices or indices != list(range(indices[0], ids)) or len(indices) > 28:
+        raise ValueError("expected OP6 block immediately before IDS")
+    rows = [_parse(lines[k], "OP6", OP6_FIELDS) for k in indices]
+    return lines[:indices[0]] + lines[ids:], rows
+
+
+def _check_op6(result, rows):
+    """Match each visit to live fanout. The first HEAD is sampled on demand."""
+    phases = result["phases"]
+    expected = {(w["phase"], e): source for w in result["waves"]
+                if w["phase"] in (1, 2) and w["layer"] == 0
+                for source, mask in enumerate(("bypass", "fill", "hit"))
+                for e in range(24) if w[mask] & (1 << e)}
+    batches, activation, last = [0]*3, [0]*3, [0]*3
+    descriptors = set()
+    phase = 1
+    for r in rows:
+        i, e = r["i"], r["e"]
+        if (i not in (1, 2) or i < phase or r["l"] or r["w"] != batches[i] or
+                expected.pop((i, e), None) != r["src"] or max(r.values()) >= 2**32):
+            raise ValueError("OP6 batch does not match live layer zero")
+        phase = i
+        batches[i] += 1
+        def ordered(names):
+            stamps = [r[k] for k in names.split()]
+            return min(stamps) > 0 and stamps == sorted(stamps)
+        if (not ordered("release begin end eligible enter issue poll idle ack restore ret consume")
+                or r["end"] <= r["begin"] or r["eligible"] != r["end"]
+                or last[i] > r["release"] or r["consume"] > phases[i]["ticks"]
+                or r["slot"] > 1 or r["status"] & 5 != 1 or r["busy"] > 1):
+            raise ValueError("OP6 invalid activation or first PI")
+        last[i] = r["consume"]
+        activation[i] += r["end"] - r["begin"]
+        if r["src"] == 2:
+            if any(r[k] for k in "admit tail wait seen ready head s seq page".split()):
+                raise ValueError("OP6 resident hit carried SD fields")
+        else:
+            key = i, r["s"], r["seq"]
+            if (key in descriptors or not r["s"] or r["page"] >= 4 or
+                    not ordered("admit tail wait seen ready issue") or r["head"] > r["seq"]+4):
+                raise ValueError("OP6 invalid SD descriptor")
+            descriptors.add(key)
+    if expected:
+        raise ValueError("incomplete OP6 coverage")
+    for i in range(1, min(len(phases), 3)):
+        op = phases[i]["operators"]["activation"]
+        if not 0 < activation[i] <= op["wall"] - op["reader"]:
+            raise ValueError("OP6 exceeds activation span")
+    result["op6"] = rows
+
+
 def _check_first_down(result, rows):
     """Match each sampled ticket to one actual warm bypass, never a resident hit."""
     pending = {(w["phase"], w["layer"], expert)
@@ -854,7 +914,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     prep = None
     choice = ROUTER_CHOICE.get(fixture)
     view = ROUTER_VIEW.get(fixture)
-    if view or any(pin == rom_zhash for pin, _ in ROUTER_VIEW.values()):
+    if fixture == OP6_FIXTURE or rom_zhash == OP6_ROM:
+        if fixture != OP6_FIXTURE or rom_zhash != OP6_ROM:
+            raise ValueError("OP6 link mismatch")
+        selected = 1
+        choice = (rom_zhash, (23,), 0x7ff, 618, 26)
+    elif view or any(pin == rom_zhash for pin, _ in ROUTER_VIEW.values()):
         if not view or view[0] != rom_zhash:
             raise ValueError("native view link mismatch")
         selected = 1
@@ -869,6 +934,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
+        if fixture == OP6_FIXTURE:
+            lines, op6 = _op6_records(lines)
         if fixture in FIRST_DOWN:
             import down_request16_receipt
             lines, first = down_request16_receipt.decode(lines)
@@ -878,7 +945,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
             lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
-        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP:
+        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture == OP6_FIXTURE:
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
@@ -991,6 +1058,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if row["tq"] + row["tv"] + row["to"] > op["wall"] - op["reader"]:
                 raise ValueError("preparation exceeds non-reader attention time")
         result["attention_prep"] = prep["rows"]
+    if fixture == OP6_FIXTURE:
+        _check_op6(result, op6)
     if fixture in DOWN_PREP:
         for row, phase in zip(down_rows, result["phases"][1:], strict=True):
             op = phase["operators"]["down"]

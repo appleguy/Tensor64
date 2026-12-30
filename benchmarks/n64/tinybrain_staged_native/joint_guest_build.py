@@ -146,6 +146,9 @@ def options(parser):
     parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--op6-observe", action="store_true",
+                        default=os.environ.get("T64_OP6_OBSERVE") == "1",
+                        help="observe b18 layer-zero activation and first down transfer")
     parser.add_argument("--observe-ranks", action="store_true",
                         help="record ordered CPU routes during first collection")
     parser.add_argument("--sdk-selection", type=json.loads, help=argparse.SUPPRESS)
@@ -798,6 +801,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                            nm=None if args.mixed_link_scout else args.router_linked.read_text())
             source_passes += (warm.apply,)
             link_checks += (warm.verify,)
+        if args.op6_observe:
+            if not (args.router_prefill == "selected" and not args.workload and
+                    args.observe and choices and choices.get("ap") and prep and
+                    (args.mixed_link_scout or adapter.compact(action_plan)["mode"] == 1) and not warm):
+                parser.error("OP6 observation requires ordinary b18 selected router and preparation")
+            import op6_observe
+            source_passes += (op6_observe.apply,)
         if args.observe_ranks:
             if workload.position > 32 or target != "tinybrain_joint_whole_v6_q6d":
                 parser.error("ordinary rank observation requires one Q6D prompt tile")
