@@ -54,6 +54,7 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
     Packet times price the device rails and ordered use. A prefix may keep
     only its first operation group resident. Prime the rolling suffix before
     the resident group, then continue its emitted actions after the fence.
+    READY waits charge the serial host even when they check a future packet.
     """
     count = len(packets)
     if (any(type(n) is not int or n <= 0 for n in (pages, landings))
@@ -68,7 +69,8 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
                          for i, p in enumerate(packets))
         priced = timeline(resident, pages=pages, landings=landings)
         return dict(elapsed=priced["elapsed"] + boundary_ticks, posts=0, sd_service=0,
-                    sd_wait_on_pi=0, pi_wait=priced["pi_wait_on_use"],
+                    sd_wait_on_pi=0, sd_wait_wanted=0, sd_wait_future=0,
+                    pi_wait=priced["pi_wait_on_use"],
                     resident_pi_wait=priced["pi_wait_on_use"], sd_tail_wait=0,
                     last_post=0, last_sd_ready=0)
 
@@ -82,7 +84,9 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
     else:
         prime = 0
 
-    host = media = pi = posts = sd_wait = pi_wait = tail_wait = last_post = 0
+    host = media = pi = posts = pi_wait = tail_wait = last_post = 0
+    wanted_wait = future_wait = 0
+    wanted = retained
     resident_pi_wait = sd_service = 0
     ready = {}
     for index, (ordinal, op, _, _) in enumerate(stream):
@@ -101,7 +105,10 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
             last_post = host
         elif op == "SD_READY":
             wait = max(0, ready[ordinal] - host)
-            sd_wait += wait
+            if ordinal == wanted:
+                wanted_wait += wait
+            else:
+                future_wait += wait
             if posts == count - retained:
                 tail_wait += wait
             host += wait
@@ -113,13 +120,16 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
         elif op == "USE":
             host += packet.use
         elif op == "RELEASE":
+            wanted = ordinal + 1
             if not retained and boundary == ordinal + 1:
                 host += boundary_ticks
         else:
             raise ValueError("unknown rolling action")
     if posts != count - retained:
         raise ValueError("incomplete rolling issue stream")
-    return dict(elapsed=host, posts=posts, sd_service=sd_service, sd_wait_on_pi=sd_wait,
+    return dict(elapsed=host, posts=posts, sd_service=sd_service,
+                sd_wait_on_pi=wanted_wait + future_wait,
+                sd_wait_wanted=wanted_wait, sd_wait_future=future_wait,
                 pi_wait=pi_wait + resident_pi_wait, resident_pi_wait=resident_pi_wait,
                 sd_tail_wait=tail_wait, last_post=last_post, last_sd_ready=media)
 

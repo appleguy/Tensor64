@@ -56,6 +56,20 @@ class Retention(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "prime"):
             action_timeline(packets, stream(1), pages=2, landings=2, retained=1, boundary=1)
 
+    def test_future_ready_blocks_host_before_current_pi_join(self):
+        from .prefix_timeline import PacketTime, action_timeline
+
+        packets = [PacketTime(4, 3, 2), PacketTime(10, 3, 2)]
+        actions = [(0, "SD_ISSUE", 0, 0), (1, "SD_ISSUE", 1, 0),
+                   (0, "SD_READY", 0, 0), (0, "PI_ISSUE", 0, 0),
+                   (1, "SD_READY", 1, 0), (0, "PI_JOIN_RESTORE", 0, 0),
+                   (0, "USE", 0, 0), (0, "RELEASE", 0, 0),
+                   (1, "PI_ISSUE", 1, 0), (1, "PI_JOIN_RESTORE", 1, 0),
+                   (1, "USE", 1, 0), (1, "RELEASE", 1, 0)]
+        price = action_timeline(packets, actions, pages=2, landings=1)
+        self.assertEqual((price["sd_wait_wanted"], price["sd_wait_future"]), (4, 10))
+        self.assertEqual((price["sd_wait_on_pi"], price["elapsed"]), (14, 21))
+
     def test_compatible_only_and_stable_ties(self):
         shapes = ["A", "A", "B"]
         old = [1, 1, 1]
