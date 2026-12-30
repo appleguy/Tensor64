@@ -241,16 +241,28 @@ def load(path, cold_path, token):
 
 def bind_active(path, workload_rows=None):
     cut = planned_cut(json.loads(path.read_text()), workload_rows)
+    from v6_tile_geometry import ACTIVE_TILE_CAPACITY, tile_capacity
     if cut is None:
-        return active_apply
-    rows, first = cut
+        if workload_rows is None or workload_rows <= tile_capacity():
+            return active_apply
+        rows, first = workload_rows, None
+        tiles = (rows + tile_capacity()-1) // tile_capacity()
+    else:
+        rows, first = cut
+        tiles = 2
+    if tiles > ACTIVE_TILE_CAPACITY:
+        raise ValueError("prompt exceeds the active reader's tile capacity")
+    extra_waves = (tiles-1) * (12-1)
 
     def apply_cut(unit, source):
         from resident_frequency_build import edit
         source = active_apply(unit, source)
         if unit.name == "native.c":
+            # The non-predicting tile skips the final expert wave after K/V.
+            source = edit(source, "current.calls!=12*(steps+1)",
+                          f"current.calls!={extra_waves}+12*(steps+1)")
             return source + f'\n_Static_assert(sizeof prompt/sizeof *prompt == {rows}, "planned prompt length");\n'
-        if unit.name != "tinybrain.c":
+        if unit.name != "tinybrain.c" or first is None:
             return source
         # Only the initial prompt uses this partition. Keep forward's position,
         # count, pruning and route updates on the existing execution path.

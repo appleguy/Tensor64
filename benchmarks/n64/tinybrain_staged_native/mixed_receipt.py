@@ -2,7 +2,8 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, series=None, grouped=False, sd_hits=0):
+def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, series=None, grouped=False,
+             sd_hits=0, tiles=()):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -38,6 +39,10 @@ def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, 
             (15668224,467552,239386336,1,m["c1"]) or m["flags"] & 7 != 7 or
             b != dict(lba=16136448,n=480042,size=245781504,paired=1)):
         raise ValueError("TBMG allocations, SD, config or AUX")
+    # Four experts per position, batched separately within each tile.
+    # The predicting last layer contributes one four-expert wave.
+    prefill = tiles or (prompt,)
+    max_batches = 4 + 11*sum(min(24, 4*n) for n in prefill)
     phases = []
     for i in range(count):
         p = record("PHASE","i ticks calls sectors copies bytes")
@@ -61,8 +66,9 @@ def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, 
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
         j = min(i,2)
-        if (mix["exec"] != (0,12,12)[j] or mix["projects"] != (0,(11*prompt+1)*64,12*64)[j]
-                or not (0,48,48)[j] <= batches <= (0,268,48)[j]
+        executions = (0,11*len(prefill)+1,12)[j]
+        if (mix["exec"] != executions or mix["projects"] != (0,(11*prompt+1)*64,12*64)[j]
+                or not 4*executions <= batches <= (0,max_batches,48)[j]
                 or mix["drains"] != batches or mix["packets"] != batches*16
                 or bool(mix["wb"]) != (bool(i) and not direct) or mix["packets"] >= p["calls"]
                 or (not direct and mix["packets"]*28672 >= p["bytes"])):

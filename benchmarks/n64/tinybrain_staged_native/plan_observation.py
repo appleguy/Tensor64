@@ -77,6 +77,12 @@ TOKEN_VO_HANDOFFS = (
     (11, 0, 1), (11, 1, 2), (11, 2, 3),
 )
 Q6D_FIXTURE = "tinybrain-joint-whole-v6-q6d"
+Q6D_TILES = {
+    "tinybrain-joint-whole-v6-prompt33-first1": (
+        "473747915e2b8442d3bec147f5cc993a4f0871403150a3890bab5830b954a06b", (1, 32)),
+    "tinybrain-joint-whole-v6-prompt33-first32": (
+        "32c5b86e000de325e1b8118cc2a1d283e752123c53b12af8fd32f99650cd3736", (32, 1)),
+}
 Q6D_CONTROL = Q6D_FIXTURE + "-control"
 Q6D_SHIFT = {
     Q6D_FIXTURE + "shift0": "a20accb81f554b652fe7d842eadd794d716882445b4140f28523001c16b04c48",
@@ -241,7 +247,8 @@ def _join(lines, events, decode, dense, experts, *, expert_prefix=None):
                 expected = tuple(
                     sum((m & ~prefix).bit_count() * experts.get(layer, (0,0))[n]
                         + (m & prefix).bit_count() * (expert_prefix or {}).get(layer, (0,0))[n]
-                        for layer, (m, prefix) in enumerate(zip(mask, prefixes, strict=True)))
+                        for layer, m, prefix in zip(exp.get("layers", range(len(mask))),
+                                                    mask, prefixes, strict=True))
                     for n in range(2)
                 )
                 available = exp.get("fills", 0), exp.get("fill_bytes", 0)
@@ -305,16 +312,21 @@ PARTIAL_ROM = "f49ba3adbb698f4332d63315ef2c4305001a4173bf94d9d1b881b89cb834d723"
 PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6523e8"
 
 
-def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
-                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300, q6_down=False,
-                         prompt=23):
-    """Decode the shared strict split schedule used by the dense backing pair."""
+def _split_decoder():
     try:
         from tinybrain_joint_whole_v6_log import _split
     except ModuleNotFoundError:
         from pathlib import Path
         from runpy import run_path
         _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
+    return _split
+
+
+def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
+                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300, q6_down=False,
+                         prompt=23):
+    """Decode the shared strict split schedule used by the dense backing pair."""
+    _split = _split_decoder()
     return _join(
         lines, 17,
         lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
@@ -458,6 +470,15 @@ def _queue_witness(lines, active, t5=None, t4=None, value=None):
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture in Q6D_TILES or any(pin == rom_zhash for pin, _ in Q6D_TILES.values()):
+        if fixture not in Q6D_TILES or Q6D_TILES[fixture][0] != rom_zhash:
+            raise ValueError("33-token tile order and linked ROM disagree")
+        tiles = Q6D_TILES[fixture][1]
+        _split = _split_decoder()
+        return _join(lines, 17, lambda raw: _split(
+            raw, physical, rom_zhash, early_pi=True, offset=0x700,
+            prompt=33, tiles=tiles, q6_down=True),
+            (692, 637), dict.fromkeys(range(12), (28, 24)))
     if fixture in B10_RETENTION or rom_zhash in B10_RETENTION.values():
         if fixture not in B10_RETENTION or B10_RETENTION[fixture] != rom_zhash:
             raise ValueError("b10 retention fixture and linked ROM disagree")
@@ -543,12 +564,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         early_pi, offset = ROLLING_EARLY[rom_zhash], 0x700
     else:
         raise ValueError("TBDS observation requires the observed ROM")
-    try:
-        from tinybrain_joint_whole_v6_log import _split
-    except ModuleNotFoundError:
-        from pathlib import Path
-        from runpy import run_path
-        _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
+    _split = _split_decoder()
     # These counts apply to this link only. Tests derive them from the selected
     # schedule and verify the streaming decoder against generic reconcile().
     prompt = 25 if fixture in TOKEN_VO_B10_FIXTURES else 23

@@ -50,9 +50,9 @@ def validate_rebound(lines, *, physical=True, rom_zhash):
 
 
 def _split(lines, physical, rom_zhash, *, early_pi=False, offset=0x700,
-           attention_handoffs=(), prompt=23, placement_pin=None, suffix_early=None, q6_down=False):
+           attention_handoffs=(), prompt=23, tiles=(), placement_pin=None, suffix_early=None, q6_down=False):
     result = _validate_session(lines, physical, "TBDS", 2, early_pi=early_pi,
-                               attention_handoffs=attention_handoffs, prompt=prompt,
+                               attention_handoffs=attention_handoffs, prompt=prompt, tiles=tiles,
                                placement_pin=placement_pin, suffix_early=suffix_early,
                                q6_down=q6_down)
     result.update(landings=2, offset=offset, rom_zhash=rom_zhash,

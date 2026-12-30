@@ -34,12 +34,41 @@ def _read(rows, name):
     return data
 
 
+def _tile_cache(exp):
+    """Replay sparse cache histories for the two-tile, planned split build."""
+    # Every cold planned packet resets primary and skips SCALE. Native
+    # scratch also resets primary before each attention and expert wave.
+    # Secondary is continuous across waves, ending on layer 11 HALF down.
+    runs = [0, 0]
+    batches = [0, 0]
+    for layer, used, fill in zip(exp["layers"], exp["used"], exp["fill"], strict=True):
+        half = int(layer in HALF)
+        fresh = True
+        while used:
+            bit = used & -used
+            used ^= bit
+            if fill & bit:
+                fresh = True
+            else:
+                runs[half] += fresh
+                batches[half] += 1
+                fresh = False
+    # Hot QKVO contributes 156 Q4 and 24 V per slot. Slot zero loses
+    # eleven final O packets and one V before the cold O of layer 11.
+    gu = 8 * sum(batches)
+    d4, d6 = (6 * count for count in batches)
+    return [(12 + sum(runs), 145 + gu, d4 - runs[0], d6 - runs[1], 23, 0, 0),
+            (1, 156 + gu, d4, d6 - 1, 24, 0, 0)]
+
+
 def _cache(p, landings=2):
     """Count previous occupants. Scratch invalidates only the primary history."""
     i = p["i"]
     if not i:
         return [(0,)*7, (0,)*7]
     exp = p["resident_expert"]
+    if i == 1 and "layers" in exp:
+        return _tile_cache(exp)
     if landings == 1:
         # Native scratch clears the previous shape after each layer's O and
         # last down, and before the first projection. No secondary carry.
@@ -76,6 +105,9 @@ def _traffic(p, landings=2):
         e = p["resident_expert"]
         secondary = (e["hits"]+e["bypass"])//2
         size = (e["hit_bytes"]+e["bypass_bytes"])//2
+        if p["i"] == 1 and "layers" in e:
+            secondary += p["resident_attention"]["hits"]//2
+            size += p["resident_attention"]["hit_bytes"]//2
         if p["i"] > 1:
             secondary += 192+154
             size += 12140544//2+153*65536+45568
@@ -83,7 +115,7 @@ def _traffic(p, landings=2):
             (secondary, size), (p["copies"], p["pi_bytes"]-p["direct_bytes"])]
 
 
-def _program(waves, prefill, *, prompt=23, q6_down=False):
+def _program(waves, prefill, *, prompt=23, q6_down=False, tiles=()):
     """Replay mask 63. The upper scan program never replaces the low tag."""
     digest = drains = low = 0
     counts = {page: [0, 0] for page in (2, 3, 4, 5, 8)}
@@ -112,6 +144,8 @@ def _program(waves, prefill, *, prompt=23, q6_down=False):
 
     positions = prompt if prefill else 1
     for w in waves:
+        if prefill and tiles:
+            positions = tiles[w["tile"]]
         layer = w["layer"]
         outputs = 1 if layer == 11 else positions
         for page, role, count in ((8, 0, 12*outputs), (8, 1, 4*positions),
@@ -130,6 +164,12 @@ def _program(waves, prefill, *, prompt=23, q6_down=False):
             else:
                 project(8, 5, 12*fan)
             drain()
+        if prefill and tiles and w["tile"] == 0 and layer == 10:
+            # Last layer of the first tile prepares Q for K but issues
+            # only K and V. O and the router first run on the last tile.
+            for page, role in ((8, 1), (4, 6)):
+                project(page, role, 4 * positions)
+                drain()
     event(5, 1)
     for i in range(1, 309):
         project(3, 8, 1)
@@ -139,7 +179,7 @@ def _program(waves, prefill, *, prompt=23, q6_down=False):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False):
+def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=()):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
@@ -156,15 +196,19 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False):
         for slot, counts in enumerate(_cache(p, landings)):
             s = _read(rows, "SCALE")
             b = p["dcache"][slot]
+            planned = 0
+            if tiles and p["i"] == 1 and slot == 0:
+                planned = sum(p[group]["fills"] for group in
+                              ("resident", "resident_attention", "resident_expert"))
             if (tuple(s.values()) != (p["i"], slot, *counts) or
-                    counts[0] != b["indexed"] or sum(counts) != b["calls"]):
+                    counts[0] != b["indexed"] or sum(counts) + planned != b["calls"]):
                 raise ValueError("SCALE previous shape or indexed count")
             s["visits"] = sum(x*y for x,y in zip(counts, (512,48,32,16,192,39,27)))
             p["scale"].append(s)
     for p in phases[1:]:
         i = p["i"]
         waves = [w for w in result["waves"] if w["phase"] == i]
-        counts, drains, digest = _program(waves, i == 1, prompt=prompt, q6_down=q6_down)
+        counts, drains, digest = _program(waves, i == 1, prompt=prompt, q6_down=q6_down, tiles=tiles)
         p["imem"] = []
         for page, (load, reuse) in counts.items():
             row = _read(rows, "IMEM")
@@ -183,7 +227,8 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False):
         prefix = exp.get("prefix", [0]*len(hits))
         gate = sum(m.bit_count() for m in hits)
         down = [(m & ~prefix[j]).bit_count() for j, m in enumerate(hits)]
-        half = sum(down[j] for j in HALF)
+        half = sum(n for layer, n in zip(exp.get("layers", range(len(hits))), down, strict=True)
+                   if layer in HALF)
         q4 = sum(down)-half
         total = 16*gate + 12*(q4+half)
         alternate = total//2 if landings == 2 else 0

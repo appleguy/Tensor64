@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import unittest
 
-from joint_placement_receipt import PLACE_PIN, placement_pin, plan_rows, validate
+from joint_placement_receipt import PLACE_PIN, placement_pin, plan_rows, validate, validate_placed
 from joint_ring_receipt import _check_pi, session_lengths
 from live_slots_receipt import _reconcile, decode_wave
 from test_joint_receipt import sample as joint
@@ -45,7 +45,90 @@ def sample(tokens=(31928, 21661, 25, 7)):
     return "\n".join(rows)
 
 
+def tiled_sample(tiles=(1, 32), tokens=(12, 7)):
+    """Keep the diagnostic's wide demand and add eleven one-row waves."""
+    rows = sample(tokens).splitlines()
+    start = next(j for j, row in enumerate(rows) if ",WAVE," in row)
+    prefill = []
+    for tile, positions in enumerate(tiles):
+        for layer, line in enumerate(rows[start:start+11]):
+            stem, original = line.split(",fan=")
+            stem = stem.replace("i=1,", f"i=1,tile={tile},")
+            if tile:
+                stem = stem.replace("prior=oooo", "prior="+stem.split("next=")[1])
+            n = 4 if positions == 1 else len(original.rstrip("0"))
+            digits = "0123456789abcdefghijklmnopqrstuvw"
+            fan = "".join(digits[4*positions//n + (k < 4*positions % n)] for k in range(n))
+            # The second demand drops expert zero. Its slot must stay pinned.
+            prefill.append(stem + ",fan=" + ("0"*tile + fan).ljust(24, "0"))
+    prefill.append(rows[start+11].replace("i=1,", "i=1,tile=1,"))
+    rows[start:start+12] = prefill
+    # 44 additional batches (20 HALF, 24 Q4). Hits on 10 HALF and 8 Q4
+    # slots plus 360 attention bands, with 24 Q4 Q/O bands only read once.
+    fields = {
+        "PHASE": "ticks=100,calls=6486,sectors=363668,copies=2,bytes=1023",
+        "QKV": "fills=384,hits=360,fill_bytes=12140544,hit_bytes=11452416,ready=384",
+        "EXP": "fills=896,hits=504,bypass=4032,fill_bytes=23724032,hit_bytes=13332480,bypass_bytes=105381888",
+        "PROJ": "heads=308,scans=39,done=1,d4=1188,d6=1140,djobs=17472,attn=744,ajobs=11904,drains=288",
+        "MIX": "exec=23,batches=194,packets=3104,projects=23296,drains=194,wb=0",
+        "LAND": "packets=6484",
+        "JOINT": "sd=4032,early=3744,ready=4032,pi=4032,overlap=0,join=4032,use=4032,release=4032,slot0=4032,slot1=0",
+    }
+    ops = {3: (744, 46080), 5: (3104, 173824), 7: (2328, 104376)}
+    for j, row in enumerate(rows):
+        kind = row.split(",")[1]
+        if ",i=1," in row and kind in fields:
+            rows[j] = f"TBJP,{kind},i=1," + fields[kind]
+        elif row.startswith("TBJP,OP,i=1,"):
+            op = int(row.split("op=")[1].split(",")[0])
+            if op in ops:
+                reads, sectors = ops[op]
+                rows[j] = row.split(",reads=")[0] + f",reads={reads},chunks={reads},sectors={sectors}"
+        elif kind == "STATE":
+            rows[j] = re.sub(r"(calls|stages|arms|restores)=(\d+)",
+                             lambda m: f"{m[1]}={int(m[2]) + (728 if m[1]=='stages' else 1592)}", row)
+    return "\n".join(rows).replace("prompt=23", "prompt=33")
+
+
 class TestPlacement(unittest.TestCase):
+    def test_tiled_prefill(self):
+        for tiles in ((1, 32), (32, 1)):
+            for tokens in ((7,), (12, 7), (11, 12, 13, 14)):
+                raw = tiled_sample(tiles, tokens)
+                result = validate_placed(raw, physical=True, tag="TBJP", build="tbjp29",
+                                         prompt=33, tiles=tiles)
+                phases, waves = result["phases"], result["waves"]
+                self.assertEqual(phases[1]["resident_expert"]["layers"], [*range(11), *range(12)])
+                self.assertEqual([w["tile"] for w in waves[:23]], [0]*11+[1]*12)
+                self.assertTrue(all("tile" not in w for w in waves[23:]))
+                self.assertEqual(waves[11]["next"], waves[0]["next"])
+                self.assertEqual(waves[22]["prior"], [24]*4)
+                self.assertEqual(sum(p["sd_calls"] for p in phases), result["state"]["stages"])
+                self.assertEqual(phases[1]["pi_bytes"]-phases[1]["sd_bytes"], 11452416+13332480)
+
+    def test_tiled_malformed(self):
+        raw = tiled_sample()
+        for tiles in ((), (32, 1), (2, 31), (1, 32, 0)):
+            with self.assertRaises(ValueError):
+                validate_placed(raw, physical=True, tag="TBJP", build="tbjp29", prompt=33, tiles=tiles)
+        for old, new in (("tile=0,l=0", "l=0"), ("tile=1,l=0", "tile=0,l=0"),
+                         ("WAVE,i=2,l=0", "WAVE,i=2,tile=0,l=0"),
+                         ("prior=012o", "prior=oooo"), ("next=012o,fan=0", "next=312o,fan=0"),
+                         ("hits=360", "hits=359"), ("hit_bytes=11452416", "hit_bytes=11452415"),
+                         ("drains=288", "drains=289"), ("attn=744", "attn=768"),
+                         ("ajobs=11904", "ajobs=11905"), ("exec=23", "exec=24"),
+                         ("djobs=17472", "djobs=17471"), ("projects=23296", "projects=23295")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                validate_placed(raw.replace(old, new, 1), physical=True, tag="TBJP", build="tbjp29",
+                                prompt=33, tiles=(1, 32))
+
+    def test_full_tile_fanout(self):
+        line = "TBLS,WAVE,i=1,tile=0,l=0,q=3,prior=oooo,next=012o,fan=wwww" + "0"*20
+        wave = decode_wave(line, 1, 0, [24]*4, fixed=True, prompt=32, tile=0)
+        self.assertEqual(wave["fanout"][:4], [32]*4)
+        with self.assertRaisesRegex(ValueError, "fanout"):
+            decode_wave(line, 1, 0, [24]*4, fixed=True, prompt=1, tile=0)
+
     def test_prefix_counters_and_ring_suffix(self):
         plan = diagnostic()
         slot = plan["slots"][0]

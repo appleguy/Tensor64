@@ -10,7 +10,8 @@ FIELDS = "i heads scans done d4 d6 djobs attn ajobs drains".split()
 END = "TBMH,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, grouped=False, sd_hits=0):
+def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, grouped=False, sd_hits=0,
+             tiles=()):
     tag = "TBMA" if all_roles else "TBMH"
     build = tag.lower()+"28"
     if isinstance(lines, str):
@@ -36,8 +37,11 @@ def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, g
             raise ValueError("projection phase")
         if (x["heads"],x["scans"],x["done"]) != ((308,39,1) if i else (0,0,0)):
             raise ValueError("Q6 strip tail, scans or drain")
+        # Revisit every matrix except the last Q/O, with the same total jobs.
+        repeated = i == 1 and bool(tiles)
         attention = 384 if i and all_roles else 0
-        # Last prefill layer uses all K/V, but only final Q/O.
+        if repeated and all_roles:
+            attention += 360
         jobs = (0, 11*32*prompt+8*prompt+24, 384)[min(i,2)] if all_roles else 0
         downs = (0,(11*prompt+1)*4*12,12*4*12)[min(i,2)] if all_roles else 0
         if x["attn"]!=attention or x["ajobs"]!=jobs or x["djobs"]!=downs:
@@ -48,17 +52,19 @@ def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, g
             raise ValueError("wrong down formats")
         x["head_bytes"] = 307*65536+45568 if i else 0
         x["down_bytes"] = x["d4"]*18944+x["d6"]*27136
-        x["attention_bytes"] = 336*28672+48*52224 if attention else 0
+        v_bands = 96 if repeated else 48
+        x["attention_bytes"] = (attention-v_bands)*28672+v_bands*52224 if attention else 0
         extra.append((x["heads"]+x["d4"]+x["d6"]+attention,
                       x["head_bytes"]+x["down_bytes"]+x["attention_bytes"]))
         stats.append(x)
     if len(stats)!=count:
         raise ValueError("missing projections")
-    result = trace(base, prompt=prompt, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits)
+    result = trace(base, prompt=prompt, tiles=tiles, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits)
     for i,(p,x) in enumerate(zip(result["phases"],stats)):
         if all_roles and i:
+            attention_drains = 48 + (46 if i == 1 and tiles else 0)
             if (x["d4"]+x["d6"]!=12*p["mix"]["batches"] or
-                    x["drains"]!=p["mix"]["batches"]+48 or x["d4"]%12 or x["d6"]%12):
+                    x["drains"]!=p["mix"]["batches"]+attention_drains or x["d4"]%12 or x["d6"]%12):
                 raise ValueError("missing projection boundary")
         for op,n in (("head",x["heads"]), ("attention",x["attn"]), ("down",x["d4"]+x["d6"])):
             if n:

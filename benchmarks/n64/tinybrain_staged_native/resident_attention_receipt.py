@@ -7,7 +7,7 @@ except ModuleNotFoundError:
     resident=run_path(str(Path(__file__).with_name("resident_receipt.py")))["validate"]
 
 
-def validate(lines, *, physical=True, prompt=23, extra_hits=0):
+def validate(lines, *, physical=True, prompt=23, extra_hits=0, tiles=()):
     if isinstance(lines,str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBRQ,")]
@@ -22,13 +22,17 @@ def validate(lines, *, physical=True, prompt=23, extra_hits=0):
         i=len(records)
         if not j or not rows[j-1].startswith(f"TBRQ,RES,i={i},"):
             raise ValueError("TBRQ misplaced QKV record")
-        x=dict(fills=384 if i==1 else 0,hits=384 if i>=2 else 0,
-               fill_bytes=12140544 if i==1 else 0,hit_bytes=12140544 if i>=2 else 0,
-               ready=384 if i else 0)
+        # The first tile omits the last Q and O. All its other bands hit
+        # on the predicting tile, which fills those remaining 24 Q4 bands.
+        hits, hit_bytes = (384, 12140544) if i>=2 else (0, 0)
+        if i==1 and tiles:
+            hits, hit_bytes = 360, 12140544-24*28672
+        x=dict(fills=384 if i==1 else 0,hits=hits,fill_bytes=12140544 if i==1 else 0,
+               hit_bytes=hit_bytes,ready=384 if i else 0)
         if row!=f"TBRQ,QKV,i={i},"+",".join(f"{k}={v}" for k,v in x.items()):
             raise ValueError("TBRQ incomplete Q/K/V/O residence")
         records.append(x)
-    result=resident(base, prompt=prompt, extra_hits=extra_hits+sum(x["hits"] for x in records))
+    result=resident(base, prompt=prompt, tiles=tiles, extra_hits=extra_hits+sum(x["hits"] for x in records))
     for p,x in zip(result["phases"],records,strict=True):
         w=p["operators"]["attention"]
         if (x["fills"]+x["hits"]!=w["chunks"] or

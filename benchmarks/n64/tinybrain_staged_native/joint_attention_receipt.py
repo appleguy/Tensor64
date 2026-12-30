@@ -42,7 +42,7 @@ def _handoff_count(edges, active, landings):
 
 
 def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2,
-                       attention_handoffs=(), prompt=23, placement_pin=None):
+                       attention_handoffs=(), prompt=23, tiles=(), placement_pin=None):
     """Validate the registered guarded placement and attention schedule."""
     handoffs = _handoff_count(attention_handoffs, active, landings)
     if isinstance(lines, str):
@@ -55,7 +55,7 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
         raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
                              pin=PLACE_PIN if placement_pin is None else placement_pin,
-                             exchange=(), prompt=prompt, listed=listed,
+                             exchange=(), prompt=prompt, tiles=tiles, listed=listed,
                              head_grants=landings)
     phases = result["phases"][1:]
     if end-first != len(phases):
@@ -71,18 +71,24 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
         # Each layer restarts at slot zero for Q/K/V/O (12/4/4/12).
         # The cold fill path remains in OP3 and contributes no ATPI actions.
         hits = resident["hits"]
-        matrices = 48 if i > 1 else 0
+        # The non-predicting tile fills K and V only in the final layer.
+        # The next tile hits 11 complete layers plus those two matrices.
+        tiled = i == 1 and bool(tiles)
+        matrices = 48 if i > 1 else 46 if tiled else 0
         alternate = hits//2 if landings == 2 else 0
         overlap = hits-matrices if active and landings == 2 else 0
         if i > 1:
             overlap += handoffs
         expected = (i, matrices, hits, overlap, hits, hits, hits,
                     hits-alternate, alternate, resident["hit_bytes"])
-        if values[:-2] != expected or op["reads"] != 384 or op["copy"]:
+        if values[:-2] != expected or op["reads"] != (744 if tiled else 384) or op["copy"]:
             raise ValueError(f"{tag} phase {i} attention schedule or demand mismatch")
         wait, span = values[-2:]
         # Wait is already in the PI rail. Span includes intervening compute.
-        if (not hits and (wait or span)) or (hits and not 0 < wait <= op["pi"] <= span <= op["wall"]):
+        # During tiled prefill OP3 also pays cold PI outside hot spans.
+        if ((not hits and (wait or span)) or
+                (hits and not (0 < wait <= op["pi"] and wait <= span <= op["wall"])) or
+                (hits and not tiled and op["pi"] > span)):
             raise ValueError(f"{tag} phase {i} inconsistent attention timing")
         phase["atpi"] = dict(zip(FIELDS, values))
     return result

@@ -36,12 +36,21 @@ class ActiveAttentionTest(unittest.TestCase):
         unit = SimpleNamespace(name='tinybrain.c')
         def bind(doc, n):
             return split.bind_active(SimpleNamespace(read_text=lambda: json.dumps(doc)), n)
-        self.assertIs(bind(dict(active_demand=True), 33), split.active_apply)
+        self.assertIs(bind(dict(active_demand=True), 32), split.active_apply)
+        implicit = bind(dict(active_demand=True), 33)
+        self.assertIn("current.calls!=11+12*(steps+1)", implicit(
+            SimpleNamespace(name="native.c"), "current.calls!=12*(steps+1)"))
+        self.assertEqual(implicit(unit, source), split.active_apply(unit, source))
+        with self.assertRaises(ValueError):
+            bind(dict(active_demand=True), 65)
         for rows, first in ((33, 1), (33, 32), (23, 11), (64, 32)):
             with self.subTest(rows=rows, first=first):
                 doc = dict(active_demand=True, prompt_rows=rows, first_tile_rows=first)
                 self.assertEqual(first_tile_rows(doc, rows), first)
                 self.assertEqual(planned_cut(doc, rows), (rows, first))
+                check = bind(doc, rows)(SimpleNamespace(name="native.c"),
+                                        "if (current.calls!=12*(steps+1)) bad=10;")
+                self.assertIn("current.calls!=11+12*(steps+1)", check)
                 generated = bind(doc, rows)(unit, source)
                 self.assertIn(f'if (!position && predict && count == {rows}) n = {first};', generated)
                 self.assertIn('else n = count < TILE ? count : TILE;', generated)

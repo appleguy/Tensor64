@@ -15,16 +15,18 @@ QUOTAS = (3, 3, 3, 3, 2, 2, 3, 2, 2, 3, 3, 3)
 FIELDS = ("fills", "hits", "bypass", "fill_bytes", "hit_bytes", "bypass_bytes")
 EXP = re.compile(r"TBLS,EXP,i=([0-9]|1[0-2])" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 WAVE = re.compile(
-    r"TBLS,WAVE,i=([1-9]|1[0-2]),l=([0-9]+),q=([0-9]|1[0-9]|2[0-4]),prior=([0-9a-o]{4,24}),"
-    r"next=([0-9a-o]{4,24}),fan=([0-9a-p]{24})")
+    r"TBLS,WAVE,i=([1-9]|1[0-2]),(?:tile=([01]),)?l=([0-9]+),q=([0-9]|1[0-9]|2[0-4]),"
+    r"prior=([0-9a-o]{4,24}),next=([0-9a-o]{4,24}),fan=([0-9a-w]{24})")
 
 
-def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchange=(), prompt=23):
+def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchange=(), prompt=23,
+                tile=None):
     m = WAVE.fullmatch(line)
-    if not m or (int(m[1]), int(m[2])) != (phase, layer):
+    if (not m or (int(m[1]), int(m[3])) != (phase, layer)
+            or m[2] != (None if tile is None else str(tile))):
         raise ValueError("expert slots: malformed or out-of-order WAVE")
-    q = int(m[3])
-    old, new, fan = ([int(c, 36) for c in field] for field in m.groups()[3:])
+    q = int(m[4])
+    old, new, fan = ([int(c, 36) for c in field] for field in m.groups()[4:])
     width = max(4, max(quotas))
     if (old != prior or len(old) != width or q != quotas[layer]
             or len(new) != width or new[q:] != [EMPTY]*(width-q)):
@@ -37,11 +39,13 @@ def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchan
     carried = demand.intersection(old)
     expected = old[:]
     missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
-    if phase == 1 or not fixed:
+    # The second tile uses the first tile's assignments, even on a miss.
+    # Only the predicting tile visits the final layer's experts.
+    if not fixed or (phase == 1 and (tile != 1 or layer == LAYERS-1)):
         vacant = (j for j in range(q) if old[j] not in carried)
         for j, e in zip(vacant, missing):
             expected[j] = e
-    elif exchange and missing:
+    elif phase > 1 and exchange and missing:
         # The linked rank order permits one idle victim at most. Keep every
         # demanded prior in place even when a higher-fanout miss exists.
         for rank in exchange[layer]:
@@ -100,11 +104,14 @@ def validate(lines, *, physical=True):
 
 
 def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt=23,
-                   prefix_ranks=()):
+                   prefix_ranks=(), tiles=()):
     # The placement decoder supplies independently checked rank counts.
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
         raise ValueError("expert slots: invalid quota vector")
+    if tiles != () and (not fixed or exchange or prompt != 33 or tiles not in ((1, 32), (32, 1))
+                        or any(type(n) is not int for n in tiles)):
+        raise ValueError("expert slots: unsupported fixed prefill tiles")
     width = max(4, max(quotas))
     tag, build = ("TBLF", "tblf28") if fixed else ("TBLS", "tbls28")
     if isinstance(lines, str):
@@ -134,20 +141,28 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt
             base.append("TBRQ," + row[5:])
     base.extend("TBRQ," + row[5:] for row in rows[end:])
     base[0] = base[0].replace(f"build={build},", "build=tbrq28,", 1)
-    result = attention(base, prompt=prompt, extra_hits=sum(x["hits"] for x in phases))
-    if len(phases) != len(result["phases"]) or end-first != LAYERS*(len(phases)-1):
+    result = attention(base, prompt=prompt, tiles=tiles, extra_hits=sum(x["hits"] for x in phases))
+    expected = LAYERS*(len(phases)-1) + (LAYERS-1 if tiles else 0)
+    if len(phases) != len(result["phases"]) or end-first != expected:
         raise ValueError("expert slots: incomplete EXP or WAVE rows")
+    prefill = list(enumerate(tiles)) if tiles else [(None, prompt)]
     waves = []
+    prior = [[EMPTY]*width for _ in range(LAYERS)]
     for i, (p, x) in enumerate(zip(result["phases"], phases)):
         current = []
-        if i:
-            for layer in range(LAYERS):
-                prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*width
-                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed,
-                                quotas=quotas, exchange=exchange, prompt=prompt)
+        visits = ((), prefill, [(None, 1)])[min(i, 2)]
+        for tile, positions in visits:
+            for layer in range(LAYERS-1 if tile == 0 else LAYERS):
+                w = decode_wave(rows[first + len(waves)], i, layer, prior[layer], fixed=fixed,
+                                quotas=quotas, exchange=exchange, prompt=positions, tile=tile)
+                if tile is not None:
+                    w["tile"] = tile
+                prior[layer] = w["next"]
                 current.append(w)
                 waves.append(w)
         _reconcile(p, x, current, prefix_ranks)
+        if tiles:
+            p["resident_expert"]["layers"] = [w["layer"] for w in current]
     result["waves"] = waves
     result["media"]["build"] = build
     result["terminal"] = terminal
