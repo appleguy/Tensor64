@@ -50,6 +50,8 @@ class Observation(unittest.TestCase):
             elif row.startswith("TBDS,MIX,i=1,"):
                 rows[j] = row.replace("projects=16256", "projects=17664")
         counts, drains, digest = _program(waves, True, prompt=25)
+        early = sum(26 * (sum(n > 0 for n in waves[layer]["fanout"]) - 3)
+                    for layer in (0, 3, 6, 9, 10, 11))
         for j, row in enumerate(rows):
             if row.startswith("TBDS,IMEM,i=1,"):
                 page = int(row.split(",")[3].split("=")[1])
@@ -59,7 +61,6 @@ class Observation(unittest.TestCase):
                 rows[j] = f"TBDS,IMEM_END,i=1,drain={drains},hash={digest}"
             elif row.startswith("TBDS,RPI,i=1,"):
                 groups = int(row.split(",slot0=")[1].split(",")[0]) // 14
-                early = groups * 26
                 rows[j] = (row.replace("early=0", f"early={early}")
                            .replace("busy_use=0", f"busy_use={early}")
                            .replace(f"busy_join={groups * 28}", f"busy_join={groups * 28 - early}")

@@ -43,6 +43,7 @@ TOKEN_ROMS = {
 # Count the early PI ordinals in each sealed bypass template. These
 # templates are reused in prefill and decode, with different live fanout.
 TOKEN_REBIND_EARLY = (25, 26, 26, 25, 26, 26, 25, 26, 26, 25, 25, 25)
+TOKEN_VO_B10_EARLY = (26, 0, 0, 26, 0, 0, 26, 0, 0, 26, 26, 26)
 # Ordered layer and matrix IDs from the final sealed whole schedule.
 TOKEN_MATRIX_HANDOFFS = (
     (0, 0, 1), (0, 1, 2), (1, 0, 1), (1, 1, 2),
@@ -255,6 +256,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         early_pi = (TOKEN_REBIND_EARLY if fixture in
                     (TOKEN_REBIND_FIXTURE, TOKEN_MATRIX_CONTROL_FIXTURE, TOKEN_MATRIX_FIXTURE)
                     else True)
+        if fixture == TOKEN_VO_B10_FIXTURE:
+            early_pi = TOKEN_VO_B10_EARLY
         if fixture in (TOKEN_MATRIX_FIXTURE, TOKEN_VO_CONTROL_FIXTURE):
             attention_handoffs = TOKEN_MATRIX_HANDOFFS
         elif fixture in (TOKEN_VO_FIXTURE, TOKEN_VO_B10_FIXTURE,
