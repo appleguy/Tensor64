@@ -12,6 +12,64 @@ RESERVATION = 32
 ARENA = (0x8009e000, 0x8009e400)
 
 
+def diagnose(nm):
+    """Report whole-symbol I-cache index sharing from final sized nm text.
+
+    Independent of the make2 linker offer. No assumed loop offsets, dynamic
+    reachability, miss counts or prices. An unknown union stays distinct from
+    a verified empty one, even when one callee can be reported independently.
+    """
+    # Match codesign.event_sim.icache_placement without requiring the simulator
+    # on the SDK link host. The geometry is checked in test_swiglu_slot.py.
+    line_bytes, cache_lines = 32, 512
+    caller, callees = "exec_down", ("expf", "__ieee754_expf")
+    rows = {name: [] for name in (caller, *callees)}
+    for line in nm.splitlines() if isinstance(nm, str) else ():
+        fields = line.split()
+        if fields and fields[-1] in rows:
+            rows[fields[-1]].append(fields)
+
+    ranges, indices, unknown = {}, {}, {}
+    for name, matches in rows.items():
+        ranges[name] = None
+        if len(matches) != 1:
+            unknown[name] = "ambiguous" if matches else "missing"
+            continue
+        fields = matches[0]
+        if len(fields) != 4 or fields[2] not in ("t", "T"):
+            unknown[name] = "expected sized text symbol"
+            continue
+        try:
+            start, size = (int(v, 16) for v in fields[:2])
+        except ValueError:
+            unknown[name] = "invalid address or size"
+            continue
+        if start >> 32 == 0xffffffff:  # sign-extended VR4300 address
+            start &= 0xffffffff
+        end = start + size
+        if not (0x80000000 <= start < end <= 0xa0000000) or start % 4 or end % 4:
+            unknown[name] = "invalid cached instruction span"
+            continue
+        ranges[name] = [hex(start), hex(end)]
+        first = start // line_bytes
+        stop = min(first + cache_lines, (end - 1) // line_bytes + 1)
+        indices[name] = {line % cache_lines for line in range(first, stop)}
+
+    per_callee, union = {}, set()
+    for name in callees:
+        if caller in indices and name in indices:
+            shared = indices[caller] & indices[name]
+            per_callee[name] = dict(indices=sorted(shared), count=len(shared))
+            union.update(shared)
+        else:
+            per_callee[name] = dict(indices=None, count=None)
+    return dict(schema="swiglu-icache-v1", status="unknown" if unknown else "ok",
+                line_bytes=line_bytes, cache_lines=cache_lines, ranges=ranges,
+                per_callee=per_callee, unknown=unknown,
+                union=None if unknown else sorted(union),
+                count=None if unknown else len(union))
+
+
 def _check(offset):
     if type(offset) is not int or offset not in (0, RESERVATION):
         raise ValueError("expected exec-down-v1 offset 0 or 32")
