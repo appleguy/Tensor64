@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 
 def _identity(value):
@@ -37,7 +38,7 @@ def _selected_dense(waves):
     return audit["rows"][index]
 
 
-def exported_plan(files, *, portable=False, rebind=False):
+def exported_plan(files, *, portable=False, rebind=False, final_nm=None):
     """Include every input. Only the path to a separately bound symbol map is local."""
     data = {}
     for name, path in files.items():
@@ -59,7 +60,40 @@ def exported_plan(files, *, portable=False, rebind=False):
                 data[name] = _reference_contents(data[name], KERNEL_REFERENCE_FIELDS, Path(path).parent)
                 # The router source label is reported but is not used for pricing or lowering.
                 data[name].get("basis", {}).get("router", {}).get("prices", {}).pop("source", None)
+    if final_nm is not None:
+        _normalize_final_actions(data, final_nm)
     return _identity(data)
+
+
+def _normalize_final_actions(data, final_nm):
+    """Retain emitted actions and independently check final linked placement."""
+    data["imem-plan"].pop("scope", None)
+    data["imem-plan"].pop("rebound_from", None)
+    data["token-waves"].pop("cart_selection", None)
+    choices = data.get("kernel-choices")
+    if choices is None:
+        return
+    queue = choices.get("queue_envelope")
+    if queue:
+        from joint_queue_v8 import envelope
+        choices["queue_envelope"] = envelope(data["whole-schedule"], queue["contents"])
+    plan = choices.get("ap")
+    if plan and plan["applicable"]:
+        packed = Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels"
+        if str(packed) not in sys.path:
+            sys.path.insert(0, str(packed))
+        from activation_plan import rebind as rebind_ap
+        inputs = ("split-schedule", "cold-schedule", "token-waves", "imem-plan", "model-description")
+        prices = choices.get("ap_prices")
+        checked = rebind_ap(plan, *(data[k] for k in inputs), final_nm,
+                            prices["contents"] if prices else None,
+                            prompt=plan["prompt"], steps=plan["steps"])
+        plan["footprint"] = checked["footprint"]
+    # Pricing and proposal evidence has already been lowered into the bound
+    # kernels, visits, actions and reservations included in this identity.
+    for key in ("ap_prices", "v_prices", "v_evidence"):
+        choices.pop(key, None)
+    choices.get("basis", {}).pop("value", None)
 
 
 def select(table, *, context, forced):
@@ -168,7 +202,7 @@ def linked_bundle_identity(bundle, *, reference=None, portable=False, binding_ro
 
 
 def _linked_bundle_details(bundle, *, reference=None, portable=False, binding_roots=None,
-                           rebind=False):
+                           rebind=False, final_nm=None):
     document = json.loads(bundle.read_text())
     if reference is not None and document.get("reference_rom", reference) != reference:
         raise ValueError("measured reference ROM differs from the linked bundle")
@@ -205,7 +239,7 @@ def _linked_bundle_details(bundle, *, reference=None, portable=False, binding_ro
     shared.update(schedule=exported_plan({key: path for key, path in files.items() if key != "imem-plan"},
                                          portable=portable, rebind=rebind),
                   bundle_metadata=_identity(metadata))
-    return shared, exported_plan(files, portable=portable, rebind=rebind), symbols, binding
+    return shared, exported_plan(files, portable=portable, rebind=rebind, final_nm=final_nm), symbols, binding
 
 
 def select_linked_bundle(table_path, *, objective):
@@ -375,7 +409,7 @@ def _historical_geometry(bundle, document, final_map):
                            source="token-waves and mixed-issue-plan; verified final SDK symbol")
 
 
-def compact_score(score, manifest, *, root, binding_roots=None):
+def compact_score(score, manifest, *, root, binding_roots=None, final_actions=False):
     """Derive a path-independent physical calibration from a matched score and manifest."""
     hz = score["hz"]
     if manifest["schema"] != "whole-run-v1" or type(hz) is not int or hz <= 0:
@@ -442,20 +476,25 @@ def compact_score(score, manifest, *, root, binding_roots=None):
         recipes[name] = dict(_recipe_binding(dict(row, plan=plan)), warm_router=warm_router,
                              matrix_handoffs_present="matrix_handoffs" in whole_schedule,
                              dense_action=dense_action, read_only_arena=arena)
-        action_bindings[name] = _action_binding(bundle, row["rom"], binding_roots)
+        final_nm = (root / row["final_map"]).read_text() if final_actions else None
+        action_bindings[name] = _action_binding(bundle, row["rom"], binding_roots, final_nm=final_nm)
     return dict(schema=PORTABLE_SCORE, identity=PORTABLE_IDENTITY, hz=hz, context=context, workload=workload,
                 incumbent=manifest["incumbent"], arms=arms, recipes=recipes, action_bindings=action_bindings,
                 matched_parity=parity, historical_parity={k:historical[k] for k in arms if k in historical})
 
 
-def _action_binding(bundle, reference, binding_roots):
+def _action_binding(bundle, reference, binding_roots, *, final_nm=None):
     common, plan, symbols, _ = _linked_bundle_details(
-        bundle, reference=reference, portable=True, binding_roots=binding_roots, rebind=True)
+        bundle, reference=reference, portable=True, binding_roots=binding_roots, rebind=True, final_nm=final_nm)
+    if final_nm is not None:
+        # The final action hash already includes the complete normalized schedule.
+        common["schedule"] = plan
+        return dict(context=common, plan=plan, symbols=symbols, final=True)
     return dict(context=common, plan=plan, symbols=symbols)
 
 
 def rebind_linked_recipe(score, arm, *, bundle, sdk_outcome, guest_mode, text_placement,
-                         dense_index=None, binding_roots=None):
+                         dense_index=None, binding_roots=None, final_nm=None):
     """Use physical Count only after the producer has verified the final SDK ROM."""
     if (score["schema"] != PORTABLE_SCORE or score["identity"] != PORTABLE_IDENTITY
             or type(score["hz"]) is not int or score["hz"] <= 0):
@@ -469,8 +508,14 @@ def rebind_linked_recipe(score, arm, *, bundle, sdk_outcome, guest_mode, text_pl
             expected["rom"], expected["final_symbols"], expected["guest_mode"],
             expected["text_placement"]):
         raise ValueError("SDK recipe differs from physical measurement")
-    action = _action_binding(bundle, built["rom"], binding_roots)
-    if action != score["action_bindings"][arm]:
+    expected_action = score["action_bindings"][arm]
+    if expected_action.get("final"):
+        if final_nm is None or _identity(final_nm) != expected["final_symbols"]:
+            raise ValueError("final action binding requires the verified SDK symbol map")
+    else:
+        final_nm = None
+    action = _action_binding(bundle, built["rom"], binding_roots, final_nm=final_nm)
+    if action != expected_action:
         raise ValueError("normalized actions or physical bindings differ from physical measurement")
     _check_parity(score["matched_parity"])
     if expected["historical"]:
@@ -532,7 +577,8 @@ def _whole_run_rebound(table, root):
             verified.append(rebind_linked_recipe(
                 score, row["arm"], bundle=Path(builds[variant]["bundle"]), sdk_outcome=outcome,
                 guest_mode=row["guest_mode"], text_placement=row["text_placement"],
-                dense_index=row.get("dense_index"), binding_roots=roots))
+                dense_index=row.get("dense_index"), binding_roots=roots,
+                final_nm=(root / row["final_map"]).read_text()))
         selection = select_rebound_recipe(score, verified)
         winner, clocks, reason = (selection[k] for k in ("variant", "clocks", "reason"))
     except (KeyError, OSError, TypeError, ValueError) as exc:
@@ -687,8 +733,9 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--timed", type=Path)
     parser.add_argument("--lane", type=Path)
+    parser.add_argument("--final-actions", action="store_true")
     args = parser.parse_args()
     roots = {k:v for k,v in (("timed", args.timed), ("lane", args.lane)) if v is not None}
     print(json.dumps(compact_score(json.loads(args.score.read_text()),
                                    json.loads(args.manifest.read_text()), root=args.manifest.parent,
-                                   binding_roots=roots), indent=2))
+                                   binding_roots=roots, final_actions=args.final_actions), indent=2))

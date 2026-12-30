@@ -459,6 +459,7 @@
           2150850368
         ]
       },
+      "matrix_handoffs_present": false,
       "dense_action": {
         "windows": [
           [
@@ -531,8 +532,7 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      },
-      "matrix_handoffs_present": false
+      }
     },
     "clear": {
       "variant": "clear",
@@ -619,6 +619,7 @@
           2150850368
         ]
       },
+      "matrix_handoffs_present": false,
       "dense_action": {
         "windows": [
           [
@@ -691,8 +692,7 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      },
-      "matrix_handoffs_present": false
+      }
     },
     "early0": {
       "variant": "early0",
@@ -779,6 +779,7 @@
           2150850368
         ]
       },
+      "matrix_handoffs_present": false,
       "dense_action": {
         "windows": [
           [
@@ -851,8 +852,7 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      },
-      "matrix_handoffs_present": false
+      }
     },
     "serial700": {
       "variant": "serial700",
@@ -939,6 +939,7 @@
           2150850368
         ]
       },
+      "matrix_handoffs_present": false,
       "dense_action": {
         "windows": [
           [
@@ -1011,8 +1012,7 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      },
-      "matrix_handoffs_present": false
+      }
     },
     "serial0": {
       "variant": "serial0",
@@ -1099,6 +1099,7 @@
           2150850368
         ]
       },
+      "matrix_handoffs_present": false,
       "dense_action": {
         "windows": [
           [
@@ -1171,8 +1172,7 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      },
-      "matrix_handoffs_present": false
+      }
     }
   },
   "action_bindings": {
@@ -1182,11 +1182,12 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "85219e63e8f2b0bb59b52fba9e0191733b45ae9e4c4e7ab44974f9ed89629397",
+        "schedule": "b81a95c829707d58652aa6013f1537fc45fb5f9b24c4a6d5c052dd1d86610756",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "5b0745ff9291fb27449ba0c44ce237744fd90cbbdbc030c4878096fcb7ad10a7",
-      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+      "plan": "b81a95c829707d58652aa6013f1537fc45fb5f9b24c4a6d5c052dd1d86610756",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final": true
     },
     "clear": {
       "context": {
@@ -1194,11 +1195,12 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "85219e63e8f2b0bb59b52fba9e0191733b45ae9e4c4e7ab44974f9ed89629397",
+        "schedule": "b81a95c829707d58652aa6013f1537fc45fb5f9b24c4a6d5c052dd1d86610756",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "5b0745ff9291fb27449ba0c44ce237744fd90cbbdbc030c4878096fcb7ad10a7",
-      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+      "plan": "b81a95c829707d58652aa6013f1537fc45fb5f9b24c4a6d5c052dd1d86610756",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final": true
     },
     "early0": {
       "context": {
@@ -1206,11 +1208,12 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "4f5abf691582e6394f438a8035ca75da4463a73c9fa5780822b23a95e4105190",
+        "schedule": "2eee3c5bcb5c0071a623d5a544097d3fabf0959e3c231a4f46473bb8db6f3df4",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "6ddab97c3c04eb826fe9b644ca54c60c00047e6d114e928bdce207845982f01f",
-      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+      "plan": "2eee3c5bcb5c0071a623d5a544097d3fabf0959e3c231a4f46473bb8db6f3df4",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final": true
     },
     "serial700": {
       "context": {
@@ -1218,11 +1221,12 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "c1b890ee58dc7db3e4dd94864f0317fe4d390afe9be72768af5868b825ed6541",
+        "schedule": "cd981df1ff921fec71f7acef24ea1e04155cf39834d4a0d8f2f325aab2304bd7",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "fe2c6a3790389f36a8177585d502d54bcb8121df613dd748bd68b680d237dac2",
-      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+      "plan": "cd981df1ff921fec71f7acef24ea1e04155cf39834d4a0d8f2f325aab2304bd7",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final": true
     },
     "serial0": {
       "context": {
@@ -1230,11 +1234,12 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "26608d6a1412140f289e1045bd5752e9bd4e7280153e5a5a5dc26d525089c8b5",
+        "schedule": "8763c2f88b9fc847ffe1e4b01eaaacac1f6cba02c848246fdfd64481fecc66c7",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "64cf836fcf7eadbd885a96bcc2eb7ca6e868acf29aa04f1fe3fc43e23ae55fe5",
-      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+      "plan": "8763c2f88b9fc847ffe1e4b01eaaacac1f6cba02c848246fdfd64481fecc66c7",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final": true
     }
   },
   "matched_parity": {

@@ -112,9 +112,10 @@ class WholeRun(unittest.TestCase):
         sdk = dict(fallback=False, linked_rom=row["rom"], final_symbols=row["final_symbols"],
                    built=dict(bundle=str(bundle), rom=row["rom"], symbols=row["final_symbols"]))
 
-        def replay():
+        def replay(final_nm=None):
             return m.rebind_linked_recipe(self.score, "alt", bundle=bundle, sdk_outcome=sdk,
-                                          guest_mode=row["guest_mode"], text_placement=None)
+                                          guest_mode=row["guest_mode"], text_placement=None,
+                                          final_nm=final_nm)
 
         with patch.object(m, "_action_binding", return_value=actions) as action:
             self.assertEqual(replay()["clocks"]["handback_count"], 90)
@@ -127,6 +128,36 @@ class WholeRun(unittest.TestCase):
         with patch.dict(sdk["built"], rom="f"*64), patch.dict(sdk, linked_rom="f"*64):
             with self.assertRaisesRegex(ValueError, "SDK recipe"):
                 replay()
+        final_actions = dict(actions, final=True)
+        self.score["action_bindings"]["alt"] = final_actions
+        with (patch.object(m, "_identity", side_effect=lambda value: value),
+              patch.object(m, "_action_binding", return_value=final_actions) as action):
+            self.assertEqual(replay("alt")["clocks"]["handback_count"], 90)
+            self.assertEqual(action.call_args.kwargs["final_nm"], "alt")
+            for bad in (None, "moved"):
+                with self.assertRaisesRegex(ValueError, "verified SDK symbol map"):
+                    replay(bad)
+
+    def test_final_action_identity_keeps_queue_reservation_and_imem_visits(self):
+        def identity(candidate):
+            whole = dict(rolling_pages=list(range(4)), image="image", rolling_domain={})
+            full = dict(whole, rolling_pages=list(range(8)))
+            docs = {
+                "imem-plan": dict(scope=candidate, visits=[1]),
+                "token-waves": dict(cart_selection=candidate),
+                "whole-schedule": whole,
+                "kernel-choices": dict(queue_envelope=dict(contents=dict(full, scope=candidate))),
+            }
+            if candidate == "moved":
+                docs["kernel-choices"]["queue_envelope"]["contents"]["rolling_pages"][-1] = 8
+            elif candidate == "changed":
+                docs["imem-plan"]["visits"] = [2]
+            m._normalize_final_actions(docs, "final nm")
+            return docs
+
+        self.assertEqual(identity("historical"), identity("rebound"))
+        self.assertNotEqual(identity("historical"), identity("moved"))
+        self.assertNotEqual(identity("historical"), identity("changed"))
 
     def test_portable_router_locator_does_not_change_timing_identity(self):
         choices = Path("kernel-choices.json")
