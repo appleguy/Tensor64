@@ -84,6 +84,7 @@ class TokenInputs:
     prompt_phase: int = 1
     incumbent: dict | None = None
     native_layout: dict | None = None
+    read_only_arena: tuple | None = None
 
     def startup_reads(self, phase):
         """Expand the loader's ordered spans independently of the calibration trace."""
@@ -161,11 +162,24 @@ class TokenInputs:
                    None if offsets is None else tuple(offsets), landing_count,
                    incumbent=spec.get('incumbent'), native_layout=spec.get('native_layout'))
 
+    def with_read_only_arena(self, *, arena, occupied):
+        """Opt in before comparing implementations that share a linker slot."""
+        from dataclasses import replace
+        from joint_decision_v8 import plan_read_only_arena
+        if self.read_only_arena is not None:
+            raise ValueError('duplicate read-only arena reservation')
+        doc = plan_read_only_arena({}, arena=arena, occupied=occupied)
+        return replace(self, read_only_arena=tuple(doc['read_only_arena']))
+
     def memory(self, layout):
         if len(layout) != self.landing_count:
             raise ValueError('landing count differs from grant')
-        return dict(landing_count=len(layout), attention_cart=list(self.attention_cart),
-                    head_cart=list(self.head_cart), native_cart=list(self.native_cart))
+        memory = dict(landing_count=len(layout), attention_cart=list(self.attention_cart),
+                      head_cart=list(self.head_cart), native_cart=list(self.native_cart))
+        if self.read_only_arena is not None:
+            from joint_decision_v8 import plan_read_only_arena
+            return plan_read_only_arena(memory, arena=self.read_only_arena, occupied=layout)
+        return memory
 
     def ranked(self):
         """One ranked observation per layer. Masks cannot establish rank."""
@@ -212,6 +226,10 @@ class TokenInputs:
         if (size <= 0 or start % 64 or base % 64 or base < arena[0] or primary[1] > limit
                 or end > arena[1] or (start < arena[1] and arena[0] < primary[1])):
             raise ValueError('invalid linked PI landings')
+        if self.read_only_arena is not None:
+            from joint_decision_v8 import plan_read_only_arena
+            plan_read_only_arena({}, arena=self.read_only_arena,
+                                 occupied=(nm['buffer'], arena, nm['scratch']))
         if self.landing_count == 1:
             if self.offsets not in (None, (0,)):
                 raise ValueError('no offset is available for a single primary landing')

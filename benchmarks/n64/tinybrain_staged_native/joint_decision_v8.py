@@ -26,14 +26,55 @@ def disjoint(spans, guard=0):
     return all(end + guard <= lo - guard for (_, end), (lo, _) in zip(ordered, ordered[1:]))
 
 
+def _reservation(arena, occupied):
+    """Charge one whole read-only allocation for the lifetime of the image."""
+    if not isinstance(arena, (tuple, list)):
+        raise ValueError("missing read-only arena interval")
+    start, end = span(list(arena), "read-only arena", 0x80000000, 0x80800000, 16)
+    if occupied is None:
+        raise ValueError("missing RDRAM exclusions")
+    checked = False
+    for region in occupied:
+        if not isinstance(region, (tuple, list)):
+            raise ValueError("invalid RDRAM exclusion")
+        lo, hi = span(list(region), "RDRAM exclusion", 0x80000000, 0x80800000, 1)
+        if start < hi and lo < end:
+            raise ValueError("read-only arena overlaps a live allocation")
+        checked = True
+    if not checked:
+        raise ValueError("missing RDRAM exclusions")
+    return start, end
+
+
+def plan_read_only_arena(memory, *, arena, occupied):
+    """Reserve a caller-owned linker interval before evaluating either arm.
+
+    Supply the independent layout's KSEG0 exclusions, including live RAM
+    homes. The reserved interval is identical for a table and its padding.
+    """
+    if "read_only_arena" in memory:
+        raise ValueError("duplicate read-only arena reservation")
+    return dict(memory, read_only_arena=list(_reservation(arena, occupied)))
+
+
+def verify_read_only_arena(memory, *, linked, occupied):
+    """Verify an actual dedicated backing against a prior plan, never infer it."""
+    planned = span(memory.get("read_only_arena"), "planned read-only arena",
+                   0x80000000, 0x80800000, 16)
+    if _reservation(linked, occupied) != planned:
+        raise ValueError("linked read-only arena moved outside its reservation")
+    return planned
+
+
 @dataclass(frozen=True)
 class Memory:
     layout: tuple
     cart: dict
+    read_only_arena: tuple | None = None
 
     @classmethod
     def bind(cls, doc, layout, position):
-        if not isinstance(doc, dict) or set(doc) != {*CART, "landing_count"}:
+        if not isinstance(doc, dict) or set(doc) - {"read_only_arena"} != {*CART, "landing_count"}:
             raise ValueError("decision memory must declare landing count and the three V8 cart spans")
         count = doc["landing_count"]
         if type(count) is not int or count not in (1, 2) or not isinstance(layout, list) or len(layout) != count:
@@ -45,7 +86,10 @@ class Memory:
         cart = {name: span(doc[name], name, 0x10000200, 0x13fffe00, 512) for name in CART}
         if not disjoint(cart.values(), guard=4):
             raise ValueError("decision cart spans or outer guards overlap")
-        return cls(rams, cart)
+        arena = None
+        if "read_only_arena" in doc:
+            arena = _reservation(doc["read_only_arena"], (*rams, position.arena))
+        return cls(rams, cart, arena)
 
     @property
     def count(self):
