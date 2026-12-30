@@ -146,6 +146,7 @@ class Observation(unittest.TestCase):
                 (observe.Q6EQUAL_FIXTURE, observe.Q6EQUAL_ROM, 0x700),
                 (observe.IMEM_DMA_FIXTURE, observe.IMEM_DMA_ROM, 0x700),
                 (observe.IMEM_PAIR_FIXTURE, observe.IMEM_PAIR_ROM, 0x700),
+                (observe.QI_PAIR_FIXTURE, observe.QI_PAIR_ROM, 0x700),
                 (observe.FULL_PAIR_FIXTURE, observe.FULL_PAIR_ROM, 0x300),
                 (observe.PHASE800_FIXTURE, observe.PHASE800_ROM, 0x800)):
             with self.subTest(fixture=fixture):
