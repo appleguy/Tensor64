@@ -22,8 +22,10 @@ TAPER_PIN = ("54215f92bd387daba198502e7d86028caa246485",
              "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5")
 PRIMARY_PIN = ("2eda2285b88fc873617e5ea18f75089292bb3fd0",
                "8c3866dc1a6164133986e6b8c161adf45fa443e2ef2672355c27c54d9af08671")
+# These two checkpoints match T2 XL at 16,384 and 32,768 updates by target count.
+PRIMARY_STEPS = (2048, 4096)
 ARMS = {
-    4096: ("primary",),
+    **dict.fromkeys(PRIMARY_STEPS, ("primary",)),
     12288: ("control", "wiki8"),
     12800: tuple(TRAIN_SPANS),
     13824: (*TRAIN_SPANS, TAPER_BRANCH),
@@ -73,7 +75,7 @@ def child_path(args):
         if any(value is not None for value in (arm, plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Reply binding requires --child")
         return None
-    if args.step == 4096:
+    if args.step in PRIMARY_STEPS:
         raise ValueError("The primary comparison uses the unadapted checkpoint")
     if getattr(args, "branch", None) == "wiki8":
         raise ValueError("Wiki8 is a base checkpoint without a bound reply child")
@@ -130,7 +132,8 @@ def load(args, engine=None):
                     **arm)
     if state["step"] != args.step or any(k not in recipe or recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
-    if args.step == 4096 and ("branch" in recipe or (state["revision"], state["source_sha256"]) != PRIMARY_PIN):
+    if args.step in PRIMARY_STEPS and (
+            "branch" in recipe or (state["revision"], state["source_sha256"]) != PRIMARY_PIN):
         raise ValueError("Unexpected primary checkpoint lineage")
     if arm.get("branch") == TAPER_BRANCH and (state["revision"], state["source_sha256"]) != TAPER_PIN:
         raise ValueError("Unexpected taper2048 checkpoint lineage")
@@ -144,7 +147,7 @@ def load(args, engine=None):
         raise ValueError("Expected tied T1 output")
     identity = dict(expected, step=args.step, revision=state["revision"], source=state["source_sha256"],
                     checkpoint=str(args.checkpoint), native=NATIVE, batch_size=args.batch_size)
-    if args.step == 4096:
+    if args.step in PRIMARY_STEPS:
         identity["branch"] = "primary"
     if child is not None:
         report = {}

@@ -86,24 +86,31 @@ class TestChildLikelihood(unittest.TestCase):
         factory.assert_called_once_with(self.model, self.tok, context=2048, device="cpu", batch_size=4)
         return identity
 
-    def test_primary_4096_is_unadapted_and_checks_lineage(self):
-        self.args.step = 4096
-        with self.assertRaisesRegex(ValueError, "unadapted"):
-            likelihood.child_path(self.args)
+    def test_primary_rejects_adaptation_and_mix_selection(self):
+        for step in (2048, 4096):
+            self.args.step = step
+            with self.subTest(step=step), self.assertRaisesRegex(ValueError, "unadapted"):
+                likelihood.child_path(self.args)
+            with self.assertRaises(ValueError):
+                likelihood.endpoint(step, "control")
+
+    def test_primary_checks_step_and_lineage(self):
         self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
         recipe = self.parent_state["recipe"]
         del recipe["branch"], recipe["parent_branch"]
         recipe.update(study="t1.pretraining.compass",
                       rows=dict(fineweb=58, dclm=48, cosmopedia=14, finephrase=8))
         revision, source = likelihood.PRIMARY_PIN
-        self.parent_state.update(step=4096, revision=revision, source_sha256=source)
-        self.assertEqual(self.invoke(self.parent_state)["branch"], "primary")
-        with self.assertRaises(ValueError):
-            likelihood.endpoint(4096, "control")
-        for changed in (dict(step=6144), dict(source_sha256="wrong"),
-                        dict(recipe=dict(recipe, branch="control")), dict(recipe=dict(recipe, rows={}))):
-            with self.subTest(changed=changed), self.assertRaises(ValueError):
-                self.invoke(dict(self.parent_state, **changed))
+        self.parent_state.update(revision=revision, source_sha256=source)
+        self.args.branch = "primary"
+        for step, wrong_step in ((2048, 4096), (4096, 2048)):
+            self.args.step = self.parent_state["step"] = step
+            identity = self.invoke(self.parent_state)
+            self.assertEqual((identity["branch"], identity["step"]), ("primary", step))
+            for changed in (dict(step=wrong_step), dict(source_sha256="wrong"),
+                            dict(recipe=dict(recipe, branch="control")), dict(recipe=dict(recipe, rows={}))):
+                with self.subTest(step=step, changed=changed), self.assertRaises(ValueError):
+                    self.invoke(dict(self.parent_state, **changed))
 
     def child_state(self, **changes):
         if self.args.reply_arm == reply.QUARTER_ARM:
