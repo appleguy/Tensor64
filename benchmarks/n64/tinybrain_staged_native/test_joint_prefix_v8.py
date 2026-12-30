@@ -1,16 +1,18 @@
 """Opt-in prefixes retain full demand and reuse the selected rolling schedule."""
 import unittest
+import json
+from pathlib import Path
 
 from joint_placement_reader import Placement, Slot, compile_placement, layout_c
 from joint_prefix_v8 import suffix_tables
 from joint_precision_v8 import actions_from
-from test_shape_placement import compile_prefixes, shape, grant
+from test_shape_placement import compile_prefixes, compile_slots, shape, grant
 
 
 class PrefixReader(unittest.TestCase):
     def test_common_descriptor_has_no_padded_ranks(self):
-        full = Slot(2048, 784384, 4, 4)
-        partial = Slot(790528, 458752, 4, 4, 16)
+        full = Slot(2048, 784384, 4, 4, full_packets=28)
+        partial = Slot(790528, 458752, 4, 4, 16, 28)
         a = Placement((full,), (0, 1), (True,))
         b = Placement((partial, full), (0, 2), (True,))
         left, right = layout_c(a, peer=b), layout_c(b, peer=a)
@@ -24,8 +26,41 @@ class PrefixReader(unittest.TestCase):
         self.assertNotIn("mr_plan", layout_c(a))
         with self.assertRaisesRegex(ValueError, "coverage"):
             layout_c(a, peer=Placement((full,), (0, 1, 1), (True, False)))
-        with self.assertRaisesRegex(ValueError, "rank limits"):
-            layout_c(a, peer=Placement((partial,)*5, (0, 5), (True,)))
+
+    def test_model_supplies_full_length(self):
+        model, memory = shape(False), grant(0, 40)
+        model["layers"] = 1
+        layer = model["expert_layers"][0]
+        layer["layer"] = 0
+        for packets in (2, 1):
+            doc, _ = compile_slots(model, memory, {0: [24]})
+            placement = compile_placement(doc, model, memory)
+            self.assertEqual(placement.slots[0].full_packets, packets)
+            self.assertIn("{%d},{0,1}" % packets, layout_c(placement, peer=placement))
+            if packets == 2:
+                layer["request_extents"].pop()
+                layer["request_extents"][0].update(valid_bytes=24, padded_bytes=24, pi_bytes=24)
+
+    def test_paired_whole_only_needs_v6_roles(self):
+        from joint_placement_v8 import load
+        from unittest.mock import Mock
+        root = Path(__file__).parent/"development"/"v6"
+        description = json.loads((root/"description_v8.json").read_text())
+        path = root/"policy.json"
+        self.assertTrue(all(s.full_packets == 28 and s.resident_packets is None
+                            for s in load(path, description=description, paired=True).slots))
+        description["expert_layers"][0]["packets"].pop()
+        # Make the full slots agree with the changed model so only the V6
+        # paired-reader shape constraint can reject it.
+        plan = json.loads(path.read_text())["placement"]
+        for slot in plan["slots"]:
+            if slot["id"] in plan["layers"][0]["slots"]:
+                slot["request_extents"].pop()
+        changed = Mock()
+        changed.read_text.return_value = json.dumps(plan)
+        self.assertEqual(load(changed, description=description).slots[0].full_packets, 27)
+        with self.assertRaisesRegex(ValueError, "V6 prefix-capable"):
+            load(changed, description=description, paired=True)
 
     def test_guard_and_metadata(self):
         model, memory = shape(False), grant(0,88)

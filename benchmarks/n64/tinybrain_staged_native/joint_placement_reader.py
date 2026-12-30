@@ -31,6 +31,7 @@ class Slot:
     before: int
     after: int
     resident_packets: int | None = None
+    full_packets: int = 0
 
     @property
     def allocation(self):
@@ -126,7 +127,7 @@ def compile_placement(doc, model, grant, *, prefix_cuts=()):
                 resident_size = max(r["offset"]+r["padded_bytes"] for r in requests[:cut])
                 if any(r["offset"] < resident_size for r in requests[cut:]):
                     raise ValueError("resident prefix overlaps transient suffix")
-            slot = Slot(lo, resident_size, before, after, cut if partial else None)
+            slot = Slot(lo, resident_size, before, after, cut if partial else None, len(requests))
             if (row["group"], hi-lo, integer(row["guard_before"]), integer(row["guard_after"])) != (
                     shape["group"], resident_size, lo-before, hi):
                 raise ValueError(f"slot {ident} differs from model payload or guards")
@@ -170,16 +171,17 @@ def layout_c(placement, *, quota_floor=1, peer=None):
             raise ValueError("paired layouts need matching complete layer coverage")
         capacity = max(len(slots), len(peer.slots))
         width = max(width, *(b-a for a, b in zip(peer.starts, peer.starts[1:])))
-        if capacity > 255 or width > 4:
-            raise ValueError("paired prefix layout exceeds V6 slot or rank limits")
-        lengths = ",".join(str(s.resident_packets or 28) for s in slots)
+        counts = [s.full_packets if s.resident_packets is None else s.resident_packets
+                  for s in slots + peer.slots]
+        index = "uint8_t" if max(capacity, max(counts)) <= 255 else "uint32_t"
+        lengths = ",".join(map(str, counts[:len(slots)]))
         # Keep the compiler from specializing either image for its initializers.
         return f"""enum {{ MR_MAX_QUOTA={width}, MRP_LAYERS={len(starts)-1}, MRP_CAPACITY={capacity} }};
 #define MRP_LAYERS_BOUND 1
 #define MRP_STORAGE MRP_CAPACITY
 static const volatile struct {{
     unsigned base[MRP_STORAGE], size[MRP_STORAGE], guards[MRP_STORAGE][2];
-    uint8_t lengths[MRP_STORAGE], start[MRP_LAYERS+1];
+    {index} lengths[MRP_STORAGE], start[MRP_LAYERS+1];
 }} mr_plan={{{{{bases}}},{{{sizes}}},{{{guards}}},{{{lengths}}},{{{indices}}}}};
 #define mr_start (mr_plan.start)
 #define MR_COUNT ((unsigned)mr_start[MRP_LAYERS])

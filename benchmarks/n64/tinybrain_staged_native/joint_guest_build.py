@@ -118,11 +118,12 @@ def configuration(args, *, dense_lbas=None):
         selector = args.placement_policy.read_text()
         if "static inline void mr_choose(" not in selector:
             raise ValueError("placement-policy lacks the producer selector")
-        cfg.update(placement=load(args.placement, description=description, grant_path=getattr(args, "placement_grant", None)),
-                   selector=selector, description=description)
-        if getattr(args, "placement_peer", None):
-            cfg["placement_peer"] = load(args.placement_peer, description=description,
-                                         grant_path=args.placement_grant)
+        peer = getattr(args, "placement_peer", None)
+        bounds = dict(description=description, grant_path=getattr(args, "placement_grant", None),
+                      paired=peer is not None)
+        cfg.update(placement=load(args.placement, **bounds), selector=selector, description=description)
+        if peer is not None:
+            cfg["placement_peer"] = load(peer, **bounds)
     return cfg
 
 
