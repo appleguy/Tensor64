@@ -78,6 +78,10 @@ TOKEN_VO_HANDOFFS = (
 )
 Q6D_FIXTURE = "tinybrain-joint-whole-v6-q6d"
 Q6D_TILES = {
+    "tinybrain-joint-whole-v6-prompt33-word16": (
+        "0a62511089e7e4dd272560b13d9af766f529cdaef3b9be19c938f691a1e36a2d", (16, 17)),
+    "tinybrain-joint-whole-v6-prompt33-word32": (
+        "3188c9b838eaff5a3fe626e8599d7b014db428c401f7a2821134a540b3b3cc16", (32, 1)),
     "tinybrain-joint-whole-v6-prompt33-first1": (
         "473747915e2b8442d3bec147f5cc993a4f0871403150a3890bab5830b954a06b", (1, 32)),
     "tinybrain-joint-whole-v6-prompt33-first32": (

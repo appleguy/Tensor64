@@ -239,9 +239,11 @@ def load(path, cold_path, token):
     return f"#define JS_CARTS {max_carts}\n"+"\n".join(code)
 
 
-def bind_active(path, workload_rows=None):
+def bind_active(path, workload_rows=None, *, cut_word=False):
     cut = planned_cut(json.loads(path.read_text()), workload_rows)
     from v6_tile_geometry import ACTIVE_TILE_CAPACITY, tile_capacity
+    if cut_word and cut is None:
+        raise ValueError("tile cut word requires an explicit two-tile schedule")
     if cut is None:
         if workload_rows is None or workload_rows <= tile_capacity():
             return active_apply
@@ -267,6 +269,16 @@ def bind_active(path, workload_rows=None):
         # Only the initial prompt uses this partition. Keep forward's position,
         # count, pruning and route updates on the existing execution path.
         default = "n = count < TILE ? count : TILE;"
+        if cut_word:
+            # Same instruction stream for both choices. Load once and reject
+            # either empty or over-capacity tile before touching the reader.
+            word = f"static const volatile unsigned jp_first_tile_rows = {first}u;\n"
+            return word + edit(source, default, f"""if (!position && predict && count == {rows}) {{
+            unsigned cut = jp_first_tile_rows;
+            if (!cut || cut > TILE || cut >= (unsigned)count || (unsigned)count-cut > TILE)
+                return fail("Invalid prompt tile");
+            n = (int)cut;
+        }} else {default}""")
         return edit(source, default,
                     f"if (!position && predict && count == {rows}) n = {first};\n        else {default}")
 

@@ -109,7 +109,7 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
         raise ValueError("expert slots: invalid quota vector")
-    if tiles != () and (not fixed or exchange or prompt != 33 or tiles not in ((1, 32), (32, 1))
+    if tiles != () and (not fixed or exchange or prompt != 33 or tiles not in ((1, 32), (16, 17), (32, 1))
                         or any(type(n) is not int for n in tiles)):
         raise ValueError("expert slots: unsupported fixed prefill tiles")
     width = max(4, max(quotas))

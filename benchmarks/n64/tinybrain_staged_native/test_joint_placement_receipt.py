@@ -46,7 +46,7 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 def tiled_sample(tiles=(1, 32), tokens=(12, 7)):
-    """Keep the diagnostic's wide demand and add eleven one-row waves."""
+    """Keep the diagnostic's wide demand and add eleven four-expert waves."""
     rows = sample(tokens).splitlines()
     start = next(j for j, row in enumerate(rows) if ",WAVE," in row)
     prefill = []
@@ -56,7 +56,7 @@ def tiled_sample(tiles=(1, 32), tokens=(12, 7)):
             stem = stem.replace("i=1,", f"i=1,tile={tile},")
             if tile:
                 stem = stem.replace("prior=oooo", "prior="+stem.split("next=")[1])
-            n = 4 if positions == 1 else len(original.rstrip("0"))
+            n = 4 if positions in (1, 16) else len(original.rstrip("0"))
             digits = "0123456789abcdefghijklmnopqrstuvw"
             fan = "".join(digits[4*positions//n + (k < 4*positions % n)] for k in range(n))
             # The second demand drops expert zero. Its slot must stay pinned.
@@ -92,7 +92,7 @@ def tiled_sample(tiles=(1, 32), tokens=(12, 7)):
 
 class TestPlacement(unittest.TestCase):
     def test_tiled_prefill(self):
-        for tiles in ((1, 32), (32, 1)):
+        for tiles in ((1, 32), (16, 17), (32, 1)):
             for tokens in ((7,), (12, 7), (11, 12, 13, 14)):
                 raw = tiled_sample(tiles, tokens)
                 result = validate_placed(raw, physical=True, tag="TBJP", build="tbjp29",

@@ -14,7 +14,7 @@ def validate(lines, *, physical=True, prompt=23, sd_hits=0, tiles=()):
     rows=[s.strip() for s in lines if s.startswith("TBM3,")]
     if not physical and rows==["TBM3,NO_CART,issued=0"]:
         return dict(physical=False, terminal=rows[0], issued=0)
-    if (prompt, tiles) not in ((23, ()), (25, ()), (33, (1, 32)), (33, (32, 1))):
+    if (prompt, tiles) not in ((23, ()), (25, ()), (33, (1, 32)), (33, (16, 17)), (33, (32, 1))):
         raise ValueError("unexpected prompt length")
     end=re.fullmatch(rf"TBM3,END,prompt={prompt},steps=([0-9]|10|11),stop=([01]),bad=0,drain=1,release=1",
                      rows[-1] if rows else "")

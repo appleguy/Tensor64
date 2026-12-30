@@ -31,6 +31,23 @@ def fixture():
 
 
 class ActiveAttentionTest(unittest.TestCase):
+    def test_data_word_only_changes_the_cut(self):
+        source = (split.HERE.parent/'tinybrain/tinybrain.c').read_text()
+        def emit(first):
+            doc = dict(active_demand=True)
+            if first is not None:
+                doc.update(prompt_rows=33, first_tile_rows=first)
+            bind = split.bind_active(SimpleNamespace(read_text=lambda: json.dumps(doc)),
+                                     33, cut_word=True)
+            return bind(SimpleNamespace(name='tinybrain.c'), source)
+        a, b = emit(16), emit(32)
+        self.assertEqual(a.replace("jp_first_tile_rows = 16u", "jp_first_tile_rows = 32u"), b)
+        self.assertIn("unsigned cut = jp_first_tile_rows;", b)
+        self.assertIn("cut >= (unsigned)count || (unsigned)count-cut > TILE", b)
+        for invalid in (None, 0, 33):
+            with self.assertRaises(ValueError):
+                emit(invalid)
+
     def test_cut_binds_two_legal_tiles_and_preserves_default(self):
         source = (split.HERE.parent/'tinybrain/tinybrain.c').read_text()
         unit = SimpleNamespace(name='tinybrain.c')

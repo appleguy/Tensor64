@@ -216,6 +216,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
     parser = argparse.ArgumentParser(description=__doc__)
     options(parser)
     parser.add_argument("--workload", type=Path, help="apply a rolling guest prompt after all controller passes")
+    parser.add_argument("--tile-cut-word", action="store_true",
+                        help="read the planned initial tile length from a checked data word")
     parser.add_argument("--planned-split-cache", action="store_true",
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
@@ -662,8 +664,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
         if args.split_schedule and json.loads(args.split_schedule.read_text()).get("active_demand") is True:
             if not (args.planned_split_cache and args.strict_tickets and args.lifecycle):
                 parser.error("active demand requires planned split cache and strict lifecycle")
-            source_passes += (split.bind_active(args.split_schedule, workload.position if args.workload else None),)
+            source_passes += (split.bind_active(args.split_schedule,
+                                                workload.position if args.workload else None,
+                                                cut_word=args.tile_cut_word),)
             target += "_active"
+        elif args.tile_cut_word:
+            parser.error("tile cut word requires active demand")
         q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
         if q6d_pair:
             if not (args.observe and args.whole_schedule and args.imem_plan):

@@ -74,7 +74,7 @@ def wire(tiles, tokens=(12, 7)):
                        .replace("load=12,reuse=1092", "load=24,reuse=1560")
                        .replace("load=261,reuse=29819", "load=363,reuse=42757"))
             elif kind == "IMEM_END":
-                digest = "5467ede6" if tiles[0] == 1 else "e550373e"
+                digest = {1: "5467ede6", 16: "f22215f6", 32: "e550373e"}[tiles[0]]
                 row = f"TBDS,IMEM_END,i=1,drain=483,hash={digest}"
             else:
                 row = changes.get(kind, row)
@@ -110,7 +110,8 @@ class TiledObservation(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=before):
                     observe.validate(valid.replace(before, after, 1), fixture=fixture, rom_zhash=pin)
             with self.assertRaises(ValueError):
-                observe.validate(wire(tiles[::-1]), fixture=fixture, rom_zhash=pin)
+                observe.validate(wire((1, 32) if tiles[0] != 1 else (32, 1)),
+                                 fixture=fixture, rom_zhash=pin)
             with self.assertRaises(ValueError):
                 observe.validate(valid, rom_zhash=pin)
             with self.assertRaises(ValueError):
