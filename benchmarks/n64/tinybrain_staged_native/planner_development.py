@@ -208,11 +208,12 @@ def placement_flags(placement, out):
     return ["--section-slot", str(out / "slot.json")]
 
 
-def run_driver(*args, **env):
+def run_driver(*args, structural=False, **env):
     # A measured replay must never inherit make's workload overrides.
     inherited = {k:v for k,v in os.environ.items() if k not in (
         "MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "T64_WORKLOAD", "T64_BINDING",
-        "T64_PLAN_OUT", "T64_OUTPUT", "T64_FINAL_MAP")}
+        "T64_PLAN_OUT", "T64_OUTPUT", "T64_FINAL_MAP") and
+        not (structural and k.startswith("T64_"))}
     command = [sys.executable, "-B", str(HERE / "planner_build.py"), *map(str,args)]
     outcome = None
     with subprocess.Popen(command, env=dict(inherited, T64_Q6D_PAIR="1", **env),
@@ -419,8 +420,24 @@ def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reu
     save(target / "sdk.json", outcome)
 
 
+def unpriced(workload, root, *, output=None, final_map=None):
+    from planner_unpriced import produce
+    workload = workload.resolve()
+    seed = produce(workload, root / "seed")
+    scout = root / "link.nm"
+    run_driver("--bundle", seed, "--scout", scout, structural=True)
+    bundle = produce(workload, root / "solve", link=scout)
+    final = final_map.resolve() if final_map else root / "final.nm"
+    args = ["--bundle", bundle, "--final-map", final]
+    if output:
+        args += ["--output", output]
+    outcome = run_driver(*args, structural=True)
+    save(root / "sdk.json", outcome)
+    return outcome
+
+
 def main(argv=None):
-    from planner_workload_binding import resolve
+    from planner_workload_binding import MissingCalibration, resolve
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workload", type=Path)
     parser.add_argument("--plan-out", type=Path)
@@ -438,7 +455,10 @@ def main(argv=None):
                       reuse=args.reuse_offers.resolve() if args.reuse_offers else None)
     root = (args.plan_out or driver.CORE/"build"/datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")).resolve()
     root.mkdir(parents=True)
-    prompt, binding = resolve(args.workload, root)
+    try:
+        prompt, binding = resolve(args.workload, root)
+    except MissingCalibration:
+        return unpriced(args.workload, root, output=args.output, final_map=args.final_map)
     flags = ["--workload", prompt, "--binding", binding] if prompt else []
     outcome = run_driver(*flags, T64_PLAN_OUT=str(root / "ordinary"))
     save(root / "ordinary/sdk.json", outcome)

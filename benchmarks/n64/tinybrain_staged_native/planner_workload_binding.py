@@ -165,15 +165,7 @@ def native_jobs(doc, service, cart):
     return jobs
 
 
-def resolve(workload: Path | None, out: Path) -> tuple[Path | None, Path | None]:
-    if workload is None:
-        return None, None
-    workload = workload.resolve()
-    key = identity(workload)
-    if key == default_workload():
-        return None, None
-    if key != B10:
-        raise ValueError("no aggregate calibration for this workload")
+def _b10(workload, out):
     from planner_build import workload_info
     info = workload_info(workload)
     doc, service = read(DEV / "description_v8.json"), read(SERVICES)
@@ -202,6 +194,29 @@ def resolve(workload: Path | None, out: Path) -> tuple[Path | None, Path | None]
                 attention=emit("attention", dict(serial=run(service["attention"]))),
                 scope="Historical aggregate service only. Catalog ordinals are not observations.")
     return workload, Path(emit("binding", base))
+
+
+class MissingCalibration(LookupError, ValueError):
+    """A valid workload has no registered calibration."""
+
+
+def _default(workload, out):
+    return None, None
+
+
+# Only explicitly registered exact identities can consume their services.
+CALIBRATIONS = {B10: _b10}
+
+
+def resolve(workload: Path | None, out: Path) -> tuple[Path | None, Path | None]:
+    if workload is None:
+        return None, None
+    workload = workload.resolve()
+    registry = {default_workload(): _default, **CALIBRATIONS}
+    key = identity(workload)
+    if key not in registry:
+        raise MissingCalibration("no aggregate calibration for this workload")
+    return registry[key](workload, out)
 
 
 if __name__ == "__main__":
