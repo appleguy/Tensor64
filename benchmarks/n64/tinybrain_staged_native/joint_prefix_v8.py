@@ -98,13 +98,134 @@ def suffix_tables(data, credits=4):
         "enum { SUFFIX_ACTIONS=6*MRD_DOWN_PACKETS };\n")
 
 
+def _front(data, placement, helpers):
+    """Use the checked 28-band ring order for each bound expert, including hits."""
+    tables, transport, cursor = re.split(r"/\* MF_(?:TRANSPORT|CURSOR) \*/", helpers)
+    tables = tables.replace("MF_LENGTHS", ",".join(str(s.resident_packets) for s in placement.slots))
+    tables = tables.replace("MF_DOWN", ",".join(f"[{i}]={{0x{s.base:x}u,{s.size}}}"
+                                                for i,s in placement.sidecars) or "{0,0}")
+    data = edit(data, "} mr_wave;", "} mr_wave;\n"+tables)
+    data = edit(data, "    uint32_t joined[MR_MAX_QUOTA];",
+                "    uint32_t joined[MR_MAX_QUOTA], released[MR_MAX_QUOTA];")
+    data = edit(data, "    mr_guards[slot][1]=hi;",
+                "    mr_guards[slot][1]=hi;\n    mf_guard(c,slot,check);")
+    data = data.replace("mr_ready[i]=MR_EMPTY;", "mr_reserved[i]=mr_ready[i]=MR_EMPTY;")
+    data = edit(data, "i<count ? mr_ready[slot+i] : MR_EMPTY;",
+                "i<count ? mr_reserved[slot+i] : MR_EMPTY;")
+    # Keep the producer's selector for supported experts. Complete unfilled
+    # ranks in the same tie order without inventing a demand or a transfer.
+    data = edit(data, """        if (e>MR_EMPTY || (old<MR_EMPTY && (used&(1u<<old)) && e!=old) ||
+            (e!=old && (e==MR_EMPTY || !(used&(1u<<e))))) return false;
+        if (e==MR_EMPTY) continue;""", """        if (old==MR_EMPTY) {
+            if (rh.phase!=1) return false;
+            if (e==MR_EMPTY) {
+                for (e=0;e<MR_EMPTY && ((selected|used)&(1u<<e));e++) {}
+                mr_wave.next_id[i]=e;
+            }
+        } else if (old!=e) return false;
+        if (e>=MR_EMPTY) return false;""")
+    data = edit(data, "if (mr_wave.joined[i]!=(needed ? MR_COMPLETE : 0))",
+                """if (mr_wave.joined[i]!=(needed ? mf_mask(mr_wave.slot+i) : 0) ||
+            mr_wave.released[i]!=(needed ? MR_COMPLETE : 0))""")
+    data = edit(data, """    for (unsigned i=0;i<mr_wave.count;i++)
+        mr_ready[mr_wave.slot+i]=mr_wave.next_id[i];""", """    for (unsigned i=0;i<mr_wave.count;i++) {
+        unsigned slot=mr_wave.slot+i;
+        mr_reserved[slot]=mr_wave.next_id[i];
+        if (mr_wave.released[i]) mr_ready[slot]=mr_wave.next_id[i];
+    }""")
+    anchor = "static inline uint32_t v8c_roll_source(unsigned page) { return v8r_sources[page]; }"
+    data = edit(data, anchor, anchor+"\n"+transport)
+    data = edit(data, "v8c_roll_post(c,lba,sectors,v8c_roll_source(page),hint);",
+                "v8c_roll_post(c,lba,sectors,mf_source(page),hint);")
+    data = edit(data, "dma_read_raw_async(ram,v8c_roll_source(page),sectors*512u);",
+                "dma_read_raw_async(ram,mf_source(page),sectors*512u);")
+    anchor = "    if (!key || page>=V8R_CREDITS || v8c_roll.owner!=c) v8c_retain(c,254);"
+    data = edit(data, anchor, anchor+"""
+    if (mf_cart[page].resident.key) {
+        struct v8c_roll_page *r=&mf_cart[page].resident;
+        if (!mf_cart[page].source || r->key!=key || r->lba!=lba || r->sectors!=sectors ||
+            v8c_roll.pages[page].key) v8c_retain(c,254);
+        return r;
+    }""")
+    data = data.replace("v8c_roll_observe(c,p->seq+1,false);",
+                        "v8c_roll_observe(c,mf_cart[page].resident.key ? 0 : p->seq+1,false);")
+    data = edit(data, "    ++v8c_roll.joined;\n    p->key=0;",
+                """    if (!mf_cart[page].resident.key) ++v8c_roll.joined;
+    p->key=0;
+    mf_cart[page].source=0;""")
+    anchor = "static void jvs_boundary(void)\n{"
+    data = edit(data, anchor, anchor+"""
+    for (unsigned i=0;i<JVR_CREDIT;i++)
+        if (mf_cart[i].source || mf_cart[i].resident.key) v8c_retain(&controller,232);""")
+    data = edit(data, """    if (jvx_ready(batch->expert)) return mx_hit_gate[layer].slots[ordinal];
+    if (mr_wave.slot_by_expert[batch->expert]<mr_wave.count) return op->ram;
+""", "")
+    data = edit(data, "    if (mr_wave.slot_by_expert[batch->expert]>=mr_wave.count) {",
+                "    if (mr_wave.slot_by_expert[batch->expert]<mr_wave.count) {")
+    data = edit(data, "        mr_wave.slot_by_expert[batch->expert]<mr_wave.count ||",
+                "        mr_wave.slot_by_expert[batch->expert]>=mr_wave.count ||")
+    anchor = "static void jvr_begin(const struct v8x_batch *batch)"
+    data = edit(data, anchor, cursor+"\n"+anchor)
+    anchor = "    jv_begin(JV_RING,mx_bypass_roll[layer].rows,"
+    data = edit(data, anchor, """    jvs_boundary();
+    mf_first=mr_wave.next;
+    mr_guard(&controller,mr_wave.slot+mr_wave.slot_by_expert[batch->expert],true);
+    mr_wave.started=true;
+"""+anchor)
+    data = edit(data, "        mr_wave.slot_by_expert[jv.expert]<mr_wave.count ||",
+                "        jv.expert>=MR_EMPTY || a->request>=MR_BANDS ||")
+    anchor = "    unsigned key=rh.phase<<24 | jv.layer<<16 | jv.expert<<8 | a->request;"
+    data = edit(data, anchor, """    unsigned source;
+    bool hit;
+    if (!mf_lookup(a,&packet,&source,&hit)) return JG_BAD;
+"""+anchor)
+    data = edit(data, "            v8c_roll_release(&controller,key,ram);",
+                """            unsigned id=mr_wave.slot_by_expert[jv.expert];
+            if (mr_wave.next!=mf_first+a->request+1 ||
+                (mr_wave.released[id]&(1u<<a->request))) return JG_BAD;
+            v8c_roll_release(&controller,key,ram);
+            mr_wave.released[id]|=1u<<a->request;""")
+    anchor = "        v8c_roll_submit(&controller,key,lba,sectors,a->cart);"
+    data = edit(data, anchor, """        mf_cart[a->cart].source=source;
+        if (hit) {
+            mf_cart[a->cart].resident=(struct v8c_roll_page){key,lba,sectors,0,true};
+            break;
+        }
+"""+anchor)
+    anchor = "        v8c_roll_ready(&controller,key,lba,sectors,a->cart);"
+    data = edit(data, anchor, """        if (hit) {
+            if (!v8c_roll_match(&controller,key,lba,sectors,a->cart)->ready) return JG_BAD;
+            break;
+        }
+"""+anchor)
+    data = edit(data, """        unsigned source;
+        bool hit;
+        bool early=a->request!=jv.wanted;""", "        bool early=a->request!=jv.wanted;")
+    data = edit(data, """            /* mr_address checks the current bypass manifest using its native
+             * callback base. The controller checks the actual PI landing. */
+            mr_address(&controller,lba,sectors,tbmd_packet(),&source,&hit)!=3 || hit)""",
+                "            mr_wave.next!=mf_first+a->request)")
+    data = edit(data, "        mr_join(3,false,packet.padded);",
+                """        if (mr_wave.next!=mf_first+a->request) return JG_BAD;
+        mr_join(source ? 4 : 3,hit,packet.padded);""")
+    # Nominal dense cart addresses intersect the new slots. The composed
+    # build defines this only after it has redirected their packed writers.
+    return """#define MRP_FULL_FRONT 1
+#ifndef T64_PACKED_FRONT_BOUND
+#error "expert front requires matched packed dense storage"
+#endif
+"""+data
+
+
 def apply(unit, data, *, placement, credits=4):
     if unit.name!="native.c":
         return data
+    front,helpers = Path(__file__).with_suffix(".inc").read_text().split("#endif /* MF_GENERATED_ONLY */\n")
+    if getattr(placement, "front", False):
+        return _front(data, placement, front.removeprefix("#ifdef MF_GENERATED_ONLY\n"))
     import joint_prefix_cold
     data = joint_prefix_cold.apply(bind_masks(data, placement))
     anchor = "static void jvr_begin(const struct v8x_batch *batch)"
-    helpers = Path(__file__).with_suffix(".inc").read_text()
     data = edit(data, anchor, suffix_tables(data, credits)+helpers+"\n"+anchor)
     data = edit(data, "    if (jv.kind==JV_RING) return jvr_step(a);",
                 """    if (jv.kind==JV_RING && mr_partial(jv.expert)) return suffix_step(a);

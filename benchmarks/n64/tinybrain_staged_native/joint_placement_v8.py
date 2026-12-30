@@ -1,7 +1,8 @@
 """Validate a Tick placement and adapt the existing ordinary joint guest."""
 
 import json
-from joint_placement_reader import Placement, compile_placement, layout_c, span
+from dataclasses import dataclass
+from joint_placement_reader import Placement, compile_placement, layout_c, span, integer, Slot, validate
 from multi_resident_build import CART, EXCLUSIONS, HALF, PACKED_HASH, WINDOWS
 from resident_frequency_build import edit
 
@@ -11,7 +12,11 @@ TAG = "TBJP"
 TARGET = "tinybrain_joint_placement"
 
 
+@dataclass(frozen=True)
 class V6Placement(Placement):
+    front: bool = False
+    sidecars: tuple = ()
+
     def __iter__(self):
         # Historical analysis helpers unpack this pair.
         yield [(slot.base, slot.size) for slot in self.slots]
@@ -47,12 +52,126 @@ def _model(description):
                 expert_layers=layers)
 
 
+FRONT = "tinybrain-front-rank-slots-v1"
+
+
+def front_placement(cart, description):
+    """Lower the conditional geometry only. The guest binds all ranks at the router."""
+    p = cart["expert_front_policy"]
+    if (p["schema"] != FRONT or p["address_space"] != "pi_bus" or p["status"] != "conditional"
+            or p["geometry"] != description["expert_layers"]
+            or p["expert_layers"] != description["layers"] or p["experts_per_layer"] != description["experts"]
+            or p["packed_image"] != description["image"] or p["packed_first_lba"] != description["image_lba"]
+            or p["sector_bytes"] != description["sector_bytes"] or p["alignment_bytes"] != 512
+            or p["selection"] != "descending current layer prefill fanout, ties by increasing expert ID"
+            or p["binding_fence"] != "current layer prefill router completion"
+            or p["cart_windows"] != cart["proposed_expert_windows"]):
+        raise ValueError("different front image, packet catalog or ranked binding")
+    layers = [dict(layer=i, slots=[]) for i in range(description["layers"])]
+    slots = []
+    for row in p["slots"]:
+        layer = integer(row["layer"], 0, len(layers)-1)
+        ids = layers[layer]["slots"]
+        if integer(row["rank"]) != len(ids) or row["release"] != "quiesced_handback":
+            raise ValueError("front rank order or lifetime")
+        base = integer(row["cart_base"])
+        ids.append(len(slots))
+        slots.append(dict(id=ids[-1], rank=row["rank"], group=p["geometry"][layer]["group"],
+                          resident_packets=row["prefix_packets"], guard_before=row["guard_lo"],
+                          guard_after=row["guard_hi"], payload=[base, base+integer(row["padded_bytes"])]))
+    sidecars = []
+    for s in cart["down_sidecar"]:
+        if (s["acquire"] != "first_natural_down_use_after_layer_prefill_rank"
+                or s["ready"] != "ordinary_SD_PI_join_restore" or s["binding_fence"] != p["binding_fence"]
+                or s["release"] != "quiesced_handback" or s["resident_release"] != s["release"]
+                or s["on_ready_guarded_hit"] != dict(suppress_rolling_down_ordinals=[0],
+                    actions=["PI_ISSUE","JOIN_RESTORE","USE","RELEASE_LANDING"])
+                or s["on_miss"] != dict(suppress_rolling_down_ordinals=[], actions=["ORDINARY_ROLLING_DOWN"])):
+            raise ValueError("unsupported sidecar lifetime or action order")
+        sidecars.append({key:s[key] for key in ("layer","rank","cart_base","guard_lo","guard_hi",
+                                                "down_ordinal","shape")})
+    doc = dict(schema="tick-placement-v1", address_space="cart_pi_absolute", packed_image=p["packed_image"],
+               publication="prefill_once_through_stop", layers=layers, slots=slots, front=FRONT,
+               windows=[[w["start"], w["end"]] for w in p["cart_windows"]],
+               exclusions=cart["exclusions"] + p["cart_exclusions"],
+               released=cart["exclusive_rdram_cart_released"], down_sidecar=sidecars)
+    _front(doc, description)
+    return doc
+
+
+def _front(doc, description, grant_path=None):
+    if (not description or doc["front"] != FRONT or description["sector_bytes"] != 512
+            or (description["layers"],description["experts"]) != (LAYERS,EXPERTS)):
+        raise ValueError("unsupported V6 front")
+    model = _model(description)
+    for layer in model["expert_layers"]:
+        layer["alignment"] = 512
+        if [p["role"] for p in layer["request_extents"]] != ["gate","up"]*8+["down"]*12:
+            raise ValueError("unsupported front packet order")
+    # Standalone V6 apertures plus the explicitly relocated QKVO fragments.
+    # The trailing attention guard is still owned by the retained dense reader.
+    allowed = [(CART+a,CART+b) for a,b in WINDOWS] + [(EXCLUSIONS[2][1],0x12e00000)]
+    for a,b in map(span,doc["released"]):
+        if not 0x12200800 <= a < b <= EXCLUSIONS[2][1]-4:
+            raise ValueError("invalid released attention interval")
+        allowed.append((a,b))
+    windows = list(map(span,doc["windows"]))
+    if any(not any(a<=lo<hi<=b for a,b in allowed) for lo,hi in windows):
+        raise ValueError("front exceeds conditional expert windows")
+    grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
+                 windows=windows, exclusions=doc["exclusions"])
+    if grant_path is not None:
+        grant = json.loads(grant_path.read_text())
+        if (grant["address_space"],grant["publication"]) != ("cart_pi_absolute","prefill_once_through_stop"):
+            raise ValueError("different front grant")
+    rows = []
+    for i,s in enumerate(doc["slots"]):
+        layer, rank = divmod(i,EXPERTS)
+        if (layer>=LAYERS or s["id"]!=i or s["rank"]!=rank or
+                doc["layers"][layer]["slots"][rank]!=i):
+            raise ValueError("front must cover ordered physical ranks")
+        rows.append(dict(s,request_extents=model["expert_layers"][layer]["request_extents"]))
+    if len(rows)!=LAYERS*EXPERTS or any(s["resident_packets"] not in range(2,17,2) for s in rows):
+        raise ValueError("expected full coverage by nonempty gate/up pairs")
+    plan = compile_placement(dict(doc,slots=rows), model, grant, prefix_cuts=range(2,17,2))
+    sides = {}
+    for s in doc["down_sidecar"]:
+        layer = integer(s["layer"],0,LAYERS-1)
+        slot = plan.starts[layer]+integer(s["rank"],0,EXPERTS-1)
+        down = model["expert_layers"][layer]["request_extents"][16]
+        size = down["padded_bytes"]
+        base = integer(s["cart_base"])
+        if (slot in sides or integer(s["down_ordinal"]) or
+                s["shape"] != dict(role="down",ordinal=16,row=0,sectors=size//512,
+                                   padded_bytes=size,valid_bytes=down["valid_bytes"])
+                or (s["guard_lo"],s["guard_hi"]) != (base-4,base+size)):
+            raise ValueError("invalid guarded first-down sidecar")
+        side = Slot(base,size,4,4)
+        if grant_path is not None:
+            # Sidecars are not rows in compile_placement. Bind their full
+            # guard-to-guard extent to the caller's independent grant too.
+            lo,hi = side.allocation
+            if (not any(a<=lo and hi<=b for a,b in map(span,grant["windows"])) or
+                    any(a<hi and lo<b for a,b in map(span,grant["exclusions"]))):
+                raise ValueError("sidecar outside external cart grant")
+        sides[slot] = side
+    validate([dict(id=str(i),size=s.size,alignment=512,guard_before=4,guard_after=4) for i,s in sides.items()],
+             [dict(id=str(i),start=lo,end=hi) for i,(lo,hi) in enumerate(windows)],
+             [*doc["exclusions"],*(s.allocation for s in plan.slots)],
+             {str(i):s.base for i,s in sides.items()})
+    return V6Placement(plan.slots, plan.starts, plan.covered, True, tuple(sides.items()))
+
+
 def load(path, *, description=None, grant_path=None, paired=False):
     doc = json.loads(path.read_text())
     if ("selection" in doc and "groups" in doc) or ("placement" in doc and "audit" in doc):
         # A whole policy carries the chosen slot layout. Never substitute
         # yesterday's standalone placement for a newly selected program.
         doc = doc["placement"]
+    if "front" in doc:
+        if paired:
+            raise ValueError("full front requires a single checked placement")
+        return _front(doc, description, grant_path)
     allowed = [(CART + lo, CART + hi) for lo, hi in WINDOWS]
     grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
                  windows=allowed, exclusions=EXCLUSIONS)
@@ -79,6 +198,12 @@ def load(path, *, description=None, grant_path=None, paired=False):
 
 
 def apply(data, placement, selector, *, replay_phases=4, peer=None):
+    if getattr(placement, "front", False):
+        from codesign.tick_e2e import whole_selection
+        rule = dict(experts=EXPERTS, empty=EXPERTS, quotas=[EXPERTS]*LAYERS, metric="prefill_fanout",
+                    tie="lower_id", lifetime="prefill_once_through_stop")
+        if selector != whole_selection.emit(rule):
+            raise ValueError("front requires current fanout and ascending ID ties")
     start = data.index("enum { MR_COUNT=")
     end = data.index("/* The layout has a contiguous slice", start)
     data = data[:start] + layout_c(placement, quota_floor=4, peer=peer) + data[end:]

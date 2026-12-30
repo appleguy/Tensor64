@@ -1,3 +1,68 @@
+#ifdef MF_GENERATED_ONLY
+/* The physical rank is fixed on first prefill, including zero fanout.
+ * The entire rank's retained payload becomes valid only after the final fold. */
+static uint8_t mr_reserved[MRP_STORAGE];
+static const uint8_t mf_length[MRP_STORAGE]={MF_LENGTHS};
+static const struct { unsigned base,size; } mf_down[MRP_STORAGE]={MF_DOWN};
+static uint32_t mf_guards[MRP_STORAGE][2];
+
+static void mf_guard(struct v8_image_c *c,unsigned slot,bool check)
+{
+    unsigned base=mf_down[slot].base;
+    if (!base) return;
+    unsigned lo=v8c_peek(c,base-4),hi=v8c_peek(c,base+mf_down[slot].size);
+    if (check && (lo!=mf_guards[slot][0] || hi!=mf_guards[slot][1]))
+        v8c_retain(c,177);
+    mf_guards[slot][0]=lo;
+    mf_guards[slot][1]=hi;
+}
+
+static unsigned mf_mask(unsigned slot)
+{
+    return ((1u<<mf_length[slot])-1u) | (mf_down[slot].base ? 1u<<MRD_GATE_PACKETS : 0u);
+}
+
+/* MF_TRANSPORT */
+/* A hit occupies a logical cart grant until PI restore, but owns neither a
+ * physical SD descriptor nor a HEAD credit. Keep sequence numbers contiguous. */
+static struct {
+    uint32_t source;
+    struct v8c_roll_page resident;
+} mf_cart[V8R_CREDITS];
+
+static uint32_t mf_source(unsigned page)
+{
+    return mf_cart[page].source ? mf_cart[page].source : v8c_roll_source(page);
+}
+
+/* MF_CURSOR */
+static unsigned mf_first;
+static bool mf_lookup(const struct jg_action *a,const struct mrd_transfer *p,
+                      unsigned *source,bool *hit)
+{
+    unsigned rank=mr_wave.slot_by_expert[jv.expert],slot=mr_wave.slot+rank;
+    if (rank>=mr_wave.count || slot>=MR_COUNT || mr_wave.next_id[rank]!=jv.expert ||
+        mr_wave.batch[mf_first/MR_BANDS]!=jv.expert ||
+        (mr_reserved[slot]!=MR_EMPTY && mr_reserved[slot]!=jv.expert) ||
+        (mr_ready[slot]!=MR_EMPTY && (mr_reserved[slot]!=jv.expert || mr_ready[slot]!=jv.expert)))
+        return false;
+    *source=0;
+    if (a->request<mf_length[slot]) {
+        if (!mr_slot_source(slot,p,source)) return false;
+    } else if (a->request==MRD_GATE_PACKETS && mf_down[slot].base) {
+        if (p->role!=MRD_DOWN || p->row || p->padded!=mf_down[slot].size) return false;
+        *source=mf_down[slot].base;
+    }
+    *hit=*source && mr_ready[slot]==jv.expert;
+    if (a->opcode==JG_USE || a->opcode==JG_RELEASE) return true;
+    if (a->cart>=JVR_CREDIT) return false;
+    if (a->opcode==JG_SD_ISSUE)
+        return !mf_cart[a->cart].source && !v8c_roll.pages[a->cart].key;
+    return mf_cart[a->cart].source==*source &&
+           (mf_cart[a->cart].resident.key!=0)==*hit;
+}
+
+#endif /* MF_GENERATED_ONLY */
 /* Only SD issues may run ahead of the gate. Its JG cursor and both RAM
  * grants remain separate until the gate's last consumer releases. */
 static struct {
