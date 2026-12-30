@@ -8,11 +8,12 @@ from decision_remote import remote
 from head_pi_v8 import distribute
 from whole_v6 import TokenInputs, dense_waves, jr, v, calibrated, save
 from codesign.tick_e2e import whole_split as split
+from v6_tile_geometry import tile_capacity
 
 
 def check_prompt_length(length):
-    if type(length) is not int or not 1 <= length <= 32:
-        raise ValueError("prefill requires one prompt tile (1 to 32 positions)")
+    if type(length) is not int or not 1 <= length <= tile_capacity():
+        raise ValueError("prefill requires one prompt tile")
     return length
 
 
@@ -37,8 +38,10 @@ def captured_prompt_length(phase, groups, layers):
     return check_prompt_length((jobs - last_only) // full)
 
 
-def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None):
-    """Price one predicting prompt tile against the admitted packet geometry."""
+def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None,predict=True):
+    """Price one prompt tile against the admitted packet geometry."""
+    if type(predict) is not bool:
+        raise ValueError("predict must be a boolean")
     if prompt_length is not None:
         check_prompt_length(prompt_length)
     if not 1<=limit<=255:
@@ -75,6 +78,9 @@ def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None):
     for group,source in zip(groups,waves,strict=True):
         # TB_LAST_ONLY prunes final Q/O. K and V still project all positions
         # for the KV cache, and the head projects only the predicted position.
+        if not predict and (group["role"] == "head" or
+                            (group["layer"] == layers - 1 and group["role"] in ("q", "o"))):
+            continue
         calls = (1 if group["role"] == "head" or
                  (group["layer"] == layers - 1 and group["role"] in ("q", "o"))
                  else prompt_length)

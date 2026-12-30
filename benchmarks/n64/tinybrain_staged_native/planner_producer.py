@@ -221,10 +221,11 @@ def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
         tasks, incumbent, price = zip(*rows)
         groups = list(dict.fromkeys(name for name, _, _ in tasks))
         roles = tuple(dict.fromkeys(w.requests[0].band.role for _, _, w in tasks))
-        if roles != ("q", "k", "v", "o") or len(groups) != len(roles):
+        if roles not in (("q", "k", "v", "o"), ("k", "v")) or len(groups) != len(roles):
             raise ValueError("unexpected attention packet order")
         # No cross-layer launches. KV traffic can interrupt V → O.
-        links = tuple(pairwise(groups if local_kv else groups[:-1]))
+        links = tuple((left, right) for left, right in pairwise(groups)
+                      if local_kv or not (left.endswith('.v') and right.endswith('.o')))
         joint = whole_split.joint(tasks, cart_states=capacity, links=links, seconds=seconds)
         baseline = joint.pop("chunks")
         selected = joint.pop("runs")
@@ -237,7 +238,8 @@ def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
         if selected:
             if joint["abi"] != "split-run-1" or joint["savings"] <= 0:
                 raise ValueError("unsupported or non-improving joint attention selection")
-            runs.extend(dict(layer=index, **run) for run in selected)
+            runs.extend(dict(layer=index, **({'roles': list(roles)} if roles != ('q','k','v','o') else {}), **run)
+                        for run in selected)
         trials.append(dict(joint, layer=index, extra=joint["early_sd"]-prior))
     return runs, trials
 
@@ -327,9 +329,17 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     limit = opts.get("chunk_size",8)
     states = opts.get("cart_states",limit)
     extra = opts.get("extra_post",0)
-    header,work = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=position,inputs=inputs)
+    active_demand = opts.get('active_demand', False)
+    if type(active_demand) is not bool:
+        raise ValueError('active_demand must be a boolean')
+    tile_length = min(position, whole_split_v6.tile_capacity()) if active_demand else position
+    header,work = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=tile_length,inputs=inputs)
     chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
     schedule = dict(header,chunks=chunks)
+    if active_demand:
+        # Keep every canonical packet and its fallback chunks. Only combine
+        # final K/V, because Q/O may first be requested on a later tile.
+        schedule['active_demand'] = True
     trials = []
     joint_states = opts.get("prefill_attention_states", 0)
     joint_seconds = opts.get("prefill_seconds", seconds)
@@ -337,7 +347,17 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         if extra or states < limit or joint_states < limit:
             raise ValueError("joint prefill requires the same eligible zero-surcharge chunk controls")
         local_kv = opts.get("local_history_capacity", 0) >= position
-        runs,trials = remote(_prefill_attention,work,chunks,cost,joint_states,local_kv,joint_seconds)
+        if active_demand:
+            _, active = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=tile_length,
+                                              inputs=inputs,predict=False)
+            wanted = {(name,first) for name,first,_ in active}
+            selected = [(w,c,p) for w,c,p in zip(work,chunks,cost,strict=True)
+                        if (w[0],w[1]) in wanted]
+            work_active,chunks_active,cost_active = map(list,zip(*selected,strict=True))
+        else:
+            work_active,chunks_active,cost_active = work,chunks,cost
+        runs,trials = remote(_prefill_attention,work_active,chunks_active,cost_active,
+                             joint_states,local_kv,joint_seconds)
         if runs:
             schedule["attention_runs"] = runs
     enabled = opts.get("expert_split",True)
@@ -347,7 +367,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                   expert_split_unknown=0,modeled_expert_saving_at_capacity=0)
     if enabled:
         jobs = whole_expert_v6.tasks(out,doc,base["result"]["phases"][1],clocks,limit,
-                                     prompt_length=position)
+                                     prompt_length=tile_length)
         expert_states = opts.get("prefill_expert_states", 0)
         schedule,expert = whole_expert_v6.extend(schedule,jobs,states,extra,
                                                 joint_seconds if expert_states else seconds,

@@ -5,6 +5,7 @@ import re
 
 from joint_prompt_v8 import Workload, bind_series
 from resident_frequency_build import edit
+from v6_tile_geometry import ACTIVE_TILE_CAPACITY, tile_capacity
 
 
 class RollingWorkload(Workload):
@@ -34,7 +35,7 @@ class RollingWorkload(Workload):
         return data.replace(" b18", " "+self.name)
 
 
-def load(path):
+def load(path, *, active_demand=False):
     doc = json.loads(Path(path).read_text())
     if (not isinstance(doc, dict) or set(doc) != {"schema", "name", "prompt", "cap"}
             or doc["schema"] != "tinybrain-workload-v1"):
@@ -42,10 +43,14 @@ def load(path):
     name, prompt, cap = doc["name"], doc["prompt"], doc["cap"]
     if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
         raise ValueError("invalid workload suffix")
-    # This reader batches one tile and skips the first n-1 final-layer rows.
-    if (not isinstance(prompt, list) or not 1 <= len(prompt) <= 32
+    if type(active_demand) is not bool:
+        raise ValueError("active_demand must be a boolean")
+    # The default linked reader accepts one tile. Sparse attention residency
+    # is required when a prompt spans more than one tile.
+    limit = tile_capacity() * (ACTIVE_TILE_CAPACITY if active_demand else 1)
+    if (not isinstance(prompt, list) or not 1 <= len(prompt) <= limit
             or any(type(t) is not int or not 0 <= t < 32000 for t in prompt)):
-        raise ValueError("expected one prompt tile of v6 vocabulary IDs")
+        raise ValueError("expected an admitted prompt of v6 vocabulary IDs")
     if type(cap) is not int or cap < 1 or len(prompt) + cap + 1 > 128:
         raise ValueError("prompt, first prediction and decisions must fit 128 tokens")
     return RollingWorkload(name, tuple(prompt), cap)

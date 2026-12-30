@@ -2,7 +2,12 @@
  * current routed batch. FPGA rechecks the ordinal and guarded cart source. */
 static bool jvx_ready(unsigned expert)
 {
-    if (rh.phase<=1 || !mr_wave.active || expert>=MR_EMPTY) return false;
+#if JG_ACTIVE_DEMAND
+    if (!rh.phase || (rh.phase==1 && !mr_tile)) return false;
+#else
+    if (rh.phase<=1) return false;
+#endif
+    if (!mr_wave.active || expert>=MR_EMPTY) return false;
     unsigned id=mr_wave.slot_by_expert[expert];
     return id<mr_wave.count && id<MR_MAX_QUOTA &&
            mr_wave.slot+id<MR_COUNT && mr_wave.prior[id]==expert &&

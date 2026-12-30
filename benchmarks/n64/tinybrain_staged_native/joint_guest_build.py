@@ -632,7 +632,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 target += "_xh"
         if args.workload:
             import joint_workload_v6
-            workload = joint_workload_v6.load(args.workload)
+            active = (args.split_schedule is not None and
+                      json.loads(args.split_schedule.read_text()).get("active_demand") is True)
+            workload = joint_workload_v6.load(args.workload, active_demand=active)
             source_passes += (workload.apply,)
             target += workload.suffix
         if args.dense_backing and "physical_packed_lba" in json.loads(
@@ -654,6 +656,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 parser.error("queue comparison needs partial experts or signed Q6D and fast handback")
             source_passes += (partial(joint_queue_v8.apply, credits=rolling_credits, prefix=prefix),)
             target = "tinybrain_joint_whole_v6_queue_pair"
+        if args.split_schedule and json.loads(args.split_schedule.read_text()).get("active_demand") is True:
+            if not (args.planned_split_cache and args.strict_tickets and args.lifecycle):
+                parser.error("active demand requires planned split cache and strict lifecycle")
+            source_passes += (split.active_apply,)
+            target += "_active"
         q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
         if q6d_pair:
             if not (args.observe and args.whole_schedule and args.imem_plan):

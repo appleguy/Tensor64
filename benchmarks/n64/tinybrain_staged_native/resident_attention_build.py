@@ -54,6 +54,11 @@ def attention(unit,data):
     data=edit(data,"resident_mark[6];","resident_mark[6],attention_mark[6];")
     data=edit(data,"resident_mark[i]=rh;","""resident_mark[i]=rh;
     attention_mark[i]=rq;
+#if JG_ACTIVE_DEMAND
+    if (i==2) {
+        if (!rq_complete()) v8c_fail(&controller,173);
+    } else
+#endif
     if (i && rq.visited!=(i==1 ? 0u : RQ_BANDS)) v8c_fail(&controller,173);
     rq.visited=0;""")
     data=edit(data,"report_ops(i);",r'''l=&attention_mark[i]; r=l+1;

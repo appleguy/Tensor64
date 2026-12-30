@@ -129,10 +129,10 @@ def select_retention_bundle(manifest):
                                                             '--placement-peer', str(peer_placement)]
 
 
-def workload_info(path):
+def workload_info(path, *, active_demand=False):
     from joint_workload_v6 import load
     from plan_measurements import _identity
-    workload = load(path)
+    workload = load(path, active_demand=active_demand)
     return dict(name=workload.name, position=workload.position, cap=workload.cap,
                 prompt_id=_identity(workload.prompt))
 
@@ -262,7 +262,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
-    info = workload_info(workload) if workload is not None else None
+    info = workload_info(workload, active_demand=params.get('active_demand', False)) if workload is not None else None
     check_binding(info, binding)
     if info is not None:
         params['position'] = info['position']
@@ -636,7 +636,9 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         if path is None:
             continue
         if key == 'workload':
-            info = workload_info(path)
+            active = ('split-schedule' in paths and
+                      json.loads(paths['split-schedule'].read_text()).get('active_demand') is True)
+            info = workload_info(path, active_demand=active)
             if not sizing and info != config.get('workload_info'):
                 raise ValueError('workload changed since solve')
             summary[key] = info

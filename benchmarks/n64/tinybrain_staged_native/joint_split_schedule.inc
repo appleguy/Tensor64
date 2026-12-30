@@ -102,7 +102,7 @@ static bool js_cold(struct v8_image_c *c,int kind,bool hit,unsigned lba,
 #endif
     {
         if (kind!=1 && kind!=2) return false;
-        i=kind==1 ? rh.visited : rq.visited;
+        i=kind==1 ? rh.visited : rq_index();
         stream=kind==1 ? &jc_head : &jc_attention;
         if (i>=stream->count) v8c_retain(c,276);
         chunk=kind==1 ? js_head+js_head_index[i] : js_attention+js_attention_index[i];
@@ -146,6 +146,9 @@ static bool js_cold(struct v8_image_c *c,int kind,bool hit,unsigned lba,
     if (p->lba!=lba || p->source!=source) v8c_retain(c,276);
     if (!js.chunk) {
         if (i!=chunk->first || v8c_roll_split_owned()) v8c_retain(c,276);
+#if JG_ACTIVE_DEMAND
+        if (kind==2 && !rq_cold_range(i,chunk->count)) v8c_retain(c,276);
+#endif
         for (unsigned j=0;j<chunk->count;j++) js.carts[j]=(struct jg_cart){0};
         jg_init(&js.cursor,chunk->count,js.carts,chunk->count,&js.ram,1);
         js.chunk=chunk;
@@ -187,7 +190,13 @@ static bool js_release(void)
         stats->fills+=js.chunk->count;
         stats->fill_bytes+=bytes;
         }
+#if JG_ACTIVE_DEMAND
+        const struct js_chunk *done=js.chunk;
+#endif
         js.chunk=NULL;
+#if JG_ACTIVE_DEMAND
+        if (js.kind==2) rq_keep(done->first,done->count);
+#endif
     } else if (rc!=JG_PAUSE || js.chunk->actions[js.cursor.next].request!=js.wanted+1 ||
                (js.chunk->actions[js.cursor.next].opcode!=JG_SD_READY &&
                 js.chunk->actions[js.cursor.next].opcode!=JG_SD_ISSUE))

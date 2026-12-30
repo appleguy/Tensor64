@@ -49,7 +49,10 @@ static void jc_cold(int kind,bool hit,unsigned lba,unsigned source,unsigned byte
         i=rh.visited;
     } else if (kind==2) {
         stream=&jc_attention;
-        i=rq.visited;
+        i=rq_index();
+#if JG_ACTIVE_DEMAND
+        if (!rq_cold_range(i,1)) v8c_retain(&controller,232);
+#endif
     } else if (kind==4) {
         if (mr_wave.layer>=sizeof jc_expert/sizeof jc_expert[0])
             v8c_retain(&controller,232);
@@ -99,6 +102,12 @@ void jc_release(void)
     jc_run(JG_DONE,0);
     if (jc.owner==1) rh_publish(false,jc.bytes);
     else if (jc.owner==2) {
+#if JG_ACTIVE_DEMAND
+        unsigned i=rq_index();
+        if (!jc.cart.retained || !rq_cold_range(i,1) || jc.packet!=jc_attention.packets+i)
+            v8c_retain(&controller,232);
+        rq_keep(i,1);
+#endif
         ++rq.visited;
         ++rq.filled;
         ++rq.fills;

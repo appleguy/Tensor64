@@ -50,13 +50,26 @@ def selected_chunks(doc):
                 type(run["count"]) is not int or not 0 < run["count"] <= 32:
             raise ValueError("invalid cold attention run")
         validate_actions(run["count"], run["actions"])
-        key = f"cold.{layer}.q"
+        roles = tuple(run.get("roles", "qkvo"))
+        if roles not in (tuple("qkvo"), tuple("kv")):
+            raise ValueError("unsupported active attention roles")
+        if roles == tuple("kv") and doc.get("active_demand") is not True:
+            raise ValueError("partial attention requires active demand")
+        key = f"cold.{layer}.{roles[0]}"
         chunks = replacements.setdefault(key, [])
         if run["first"] != sum(c["count"] for c in chunks):
             raise ValueError("noncontiguous cold attention runs")
         chunks.append(dict(id=key, backend="split", first=run["first"],
                            count=run["count"], actions=run["actions"]))
-    owners = {key[:-1]+r:key for key in replacements for r in "qkvo"}
+    owners = {}
+    for run in runs:
+        roles = tuple(run.get("roles", "qkvo"))
+        key = f"cold.{run['layer']}.{roles[0]}"
+        for role in roles:
+            owner = f"cold.{run['layer']}.{role}"
+            if owner in owners and owners[owner] != key:
+                raise ValueError("overlapping active attention runs")
+            owners[owner] = key
     observed = {}
     result = []
     for c in doc["chunks"]:
@@ -85,17 +98,23 @@ def selected_tables(doc, cold, order):
     """
     if "attention_runs" not in doc:
         return doc, cold
+    if doc.get("active_demand") is True:
+        final = max(g["layer"] for g in cold["groups"] if g["role"] in "qkvo")
+        for run in doc["attention_runs"]:
+            partial = tuple(run.get("roles", "qkvo")) == tuple("kv")
+            if partial != (run["layer"] == final):
+                raise ValueError("active demand requires a separate final K/V run")
     chunks = selected_chunks(doc)
-    layers = {r["layer"] for r in doc["attention_runs"]}
+    selections = {(r["layer"],tuple(r.get("roles", "qkvo"))) for r in doc["attention_runs"]}
     groups = {(g["layer"], g["role"]): g for g in cold["groups"]}
     order = list(order)
-    for layer in layers:
-        keys = [(layer, role) for role in "qkvo"]
+    for layer,roles in selections:
+        keys = [(layer, role) for role in roles]
         if keys[0] not in order or any(k not in groups for k in keys):
             raise ValueError("unknown joint attention layer")
         start = order.index(keys[0])
-        if order[start:start+4] != keys:
-            raise ValueError("joint attention requires consecutive Q/K/V/O")
+        if order[start:start+len(keys)] != keys:
+            raise ValueError("joint attention requires consecutive active roles")
         flat = []
         for k in keys:
             g = groups[k]
@@ -117,6 +136,8 @@ def selected_tables(doc, cold, order):
 def load(path, cold_path, token):
     doc = json.loads(path.read_text())
     cold = json.loads(cold_path.read_text())
+    if type(doc.get("active_demand", False)) is not bool:
+        raise ValueError("active demand must be a boolean")
     if (doc["schema"] != "tick-split-v1" or doc["image"] != cold["image"]
             or doc["landing"] != cold["landing"] or tuple(doc["landing"]) != token.layout[0]):
         raise ValueError("split image or primary grant differs from checked cold binding")
@@ -214,6 +235,28 @@ def load(path, cold_path, token):
         code.append("static const struct { const struct js_chunk *chunks; const uint8_t *index; } "
                     "js_experts[]={"+",".join(layer_tables)+"};")
     return f"#define JS_CARTS {max_carts}\n"+"\n".join(code)
+
+
+def active_apply(unit, source):
+    """Enable per-band readiness and defer speculative phase-one handoffs."""
+    from resident_frequency_build import edit
+    if unit.name == "tinybrain.c" and "exec_positions[" in source:
+        # The predicting final layer compacts the residual to row zero.
+        # Its logical position is still the last input row of this tile.
+        source = edit(source, "static int mix(int layer, int count) {",
+                      "static int mix(int layer, int count, int row_base) {")
+        source = edit(source, "mix(i, n-first)", "mix(i, n-first, first)")
+        source = edit(source, "TB_ROUTE(position + t,", "TB_ROUTE(position + row_base + t,")
+        return edit(source, "exec_positions[t] = position + t;",
+                    "exec_positions[t] = position + row_base + t;")
+    if unit.name != "native.c":
+        return source
+    from v6_tile_geometry import ACTIVE_TILE_CAPACITY
+    marker = "static void jvh_launch(unsigned request)\n{"
+    if marker in source:
+        source = edit(source, marker, marker + "\n    if (rh.phase==1) return;")
+    return (f"#define JG_ACTIVE_DEMAND 1\n#define JG_ACTIVE_TILE_CAPACITY {ACTIVE_TILE_CAPACITY}\n"
+            + source)
 
 
 def apply(unit, source, tables, landing_bytes):
