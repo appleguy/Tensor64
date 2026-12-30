@@ -133,6 +133,8 @@ class TestRouter(unittest.TestCase):
     def test_b18_slot_pair(self):
         wire = prep_wire("tinybrain-router-prep-selected")
         pairs = (("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear"),
+                 ("tinybrain-router-b18-loop440", "tinybrain-router-b18-hold460"),
+                 ("tinybrain-router-b18-loop440", "tinybrain-router-b18-loop340"),
                  ("tinybrain-router-b18-loop340", "tinybrain-router-b18-hold460"))
         for name, other in (*pairs, *(pair[::-1] for pair in pairs)):
             pin, mode = observe.ROUTER_VIEW[name]
