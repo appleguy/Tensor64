@@ -101,6 +101,40 @@ class SectionPlacement(unittest.TestCase):
                 capacity=96, reservation=128, alignment=32, offset=32)
     rows = [dict(label="A", issues=[True]), dict(label="B", issues=[False])]
 
+    def test_exploration_prefers_hot_contacts_then_body_and_stable_identity(self):
+        def cell(i,off,loop,ret,body):
+            return dict(row=i,offset=off,total_ticks=None,static_indices=dict(
+                loop=loop,call_return=ret,body=body))
+        examples = [cell(0,0,[1],[],[1]),cell(0,16,[],[1],[1]),
+                    cell(0,32,[],[],[1,2,3]),cell(1,48,[],[],[1]),
+                    cell(0,48,[],[],[1]),cell(1,64,[],[],[4])]
+        summary = text.section_exploration(dict(cells=list(reversed(examples))))
+        self.assertEqual([(s["row"],s["offset"]) for s in summary["suggestions"]],
+                         [(0,48),(1,48),(1,64),(0,32),(0,16),(0,0)])
+
+    def test_exploration_excludes_observations_holds_and_unknown_contacts(self):
+        cell = dict(row=0,offset=0,total_ticks=None,
+                    static_indices=dict(loop=[],call_return=[],body=[]))
+        audit = dict(selected=1, cells=[cell,dict(cell,row=1,total_ticks=0),
+                     dict(cell,offset=32),dict(cell,offset=64,static_indices=None),
+                     dict(cell,offset=96,static_indices=dict(body=[],loop=[-1],call_return=[]))])
+        before = json.dumps(audit)
+        report = text.section_exploration(audit,held_out=[[0,32]])
+        self.assertEqual(report["held_out"],[(0,32)])
+        self.assertEqual(report["missing_contacts"],[(0,64),(0,96)])
+        self.assertEqual(report["suggestions"],[dict(row=0,offset=0,
+                         contacts=dict(body=0,loop=0,call_return=0))])
+        self.assertEqual(json.dumps(audit),before)
+
+    def test_exploration_cli_distinguishes_one_cell_from_an_entire_offset(self):
+        cells = [dict(row=r,offset=o,total_ticks=None,static_indices=dict(
+            loop=[],call_return=[],body=[])) for r in (0,1) for o in (32,64)]
+        with patch.object(text,"_read",return_value=dict(cells=cells)):
+            result = text._explore_cli(["--explore","audit.json","--hold-offset","0x20",
+                                        "--hold-cell","1","64"])
+        self.assertEqual(result["held_out"],[(0,32),(1,32),(1,64)])
+        self.assertEqual([r["row"] for r in result["suggestions"]],[0])
+
     def test_geometry_and_no_implicit_price(self):
         slot, i, trace = text._rank_section(self.slot, self.rows, 1, first=1, holes=[(64,98)])
         self.assertEqual((slot["legal_offsets"],slot["offset"],i),([32,128],32,1))

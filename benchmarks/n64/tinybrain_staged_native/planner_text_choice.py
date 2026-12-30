@@ -365,8 +365,37 @@ def _rdram_contacts(geometry, candidates, rows, scout, cells):
         cell["rdram"] = dict(by_row[cell["row"]],text_bank_pages=pages)
 
 
+def section_exploration(audit, *, held_out=()):
+    """Suggest unmeasured controls from static shared indices, without pricing them.
+
+    held_out contains (dense row index, section offset) pairs. A shared index
+    says nothing about dynamic reachability, misses or elapsed time.
+    """
+    excluded = {(row,offset) for row,offset in held_out}
+    fields = ("loop", "call_return", "body")
+    suggestions, deferred, controls = [], [], []
+    for cell in audit["cells"]:
+        row, offset = cell["row"], cell["offset"]
+        if cell["total_ticks"] is not None:
+            continue
+        if (row,offset) in excluded:
+            controls.append((row,offset))
+            continue
+        indices = cell.get("static_indices") or {}
+        if any(not isinstance(indices.get(k), (tuple,list)) or
+               any(type(n)!=int or n<0 for n in indices[k]) for k in fields):
+            deferred.append((row,offset))
+            continue
+        counts = {k:len(set(indices[k])) for k in fields}
+        suggestions.append(dict(row=row,offset=offset,contacts=counts))
+    suggestions.sort(key=lambda s: (*(s["contacts"][k] for k in fields),s["offset"],s["row"]))
+    return dict(basis="static shared index counts only, no reachability or timing estimate",
+                order=[*fields,"offset","row"],suggestions=suggestions,
+                held_out=sorted(controls),missing_contacts=sorted(deferred))
+
+
 def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
-                      manifest=None, contacts=None, rdram=None):
+                      manifest=None, contacts=None, rdram=None, explore=False, held_out=()):
     """Lower a solved bundle. Return (manifest, None, audit) for priced choices.
 
     Unpriced controls return (bundle, section_slot, audit). force_row pairs
@@ -430,6 +459,8 @@ def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
                  address=int(geometry["slot"][0],16)+selected["offset"],
                  rows=[dict(label=r["label"], windows=r["windows"], issues=r["issues"])
                        for r in rows], section=selected)
+    if explore:
+        audit["exploration"] = section_exploration(audit,held_out=held_out)
     if manifest is not None and any(c["total_ticks"] is not None for c in audit["cells"]):
         audit["replay"] = _measured_replay(manifest, checked, selected, audit)
         audit["wave_clocks"] = "immutable reference only"
@@ -444,3 +475,21 @@ def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
     save(out/"section-slot.json",selected)
     save(out/"audit.json",audit)
     return target, out/"section-slot.json", audit
+
+
+def _explore_cli(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description="Order unmeasured section cells without changing the selected program.")
+    parser.add_argument("--explore", required=True, type=Path, metavar="AUDIT")
+    parser.add_argument("--hold-offset", action="append", type=lambda n:int(n,0), default=[])
+    parser.add_argument("--hold-cell", action="append", type=lambda n:int(n,0), default=[],
+                        nargs=2, metavar=("ROW","OFFSET"))
+    args = parser.parse_args(argv)
+    audit = _read(args.explore)
+    exclusions = [(c["row"],c["offset"]) for c in audit["cells"]
+                  if c["offset"] in args.hold_offset]
+    return section_exploration(audit, held_out=exclusions + args.hold_cell)
+
+
+if __name__ == "__main__":
+    print(json.dumps(_explore_cli(), indent=2))
