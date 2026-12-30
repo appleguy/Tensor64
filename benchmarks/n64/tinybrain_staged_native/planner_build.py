@@ -297,14 +297,18 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     incumbent = spec.get("kernel_incumbent")
     exclusions = []
     if incumbent:
+        alternate = None
+        if info and kernel and kernel.get("price_table"):
+            from joint_kernel_choices import router_offer
+            alternate = router_offer(json.loads(resolve(kernel["price_table"]).read_text()), info)
         for incompatible, reason in (
                 (not observe, "requires observation"),
                 (split_cache, "split cache control"),
                 (stock_router, "stock CPU router control"),
-                (workload or binding, "different workload or binding"),
+                ((workload or binding) and not alternate, "different workload or binding"),
                 (ring_issue not in (None, "lookahead"), "different issue policy"),
                 (q4s_backing not in (None, "qw"), "different Q4 backing"),
-                (sd_profile not in (None, "auto") or issue_model, "different service model"),
+                (sd_profile not in (None, "auto", "step5r2-phase4") or issue_model, "different service model"),
                 (head_strip not in (None, "auto", "scheduled"), "different head strip"),
                 (os.environ.get("T64_STEP5_BANK"), "stock bank splice")):
             if incompatible:
@@ -317,8 +321,21 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
             link = link or resolve(incumbent["link"])
             head_strip = None
             route_cpu, ring_issue = "paired", "lookahead"
-            params.update(q4s_backing="qw", ring_issue=ring_issue,
-                          dense_incumbent=incumbent["dense_incumbent"])
+            params.update(q4s_backing="qw", ring_issue=ring_issue)
+            if alternate:
+                # The router is priced for this prompt. Its layout, activation
+                # preparation and V schedules have no matched incumbent.
+                from joint_session_v8 import FAST_SD
+                # The four-credit queue requires fast receive through handback.
+                # The default prompt's measured transport seed does not transfer.
+                params["sd_profile"] = FAST_SD
+                incumbent = dict(incumbent, v_kernel="v-a12-stock")
+                kernel = {k:v for k,v in kernel.items() if k not in (
+                    "v_prices", "v_evidence", "v_arena", "ap_prices", "ap_policy")}
+                exclusions.extend(("unpriced dense incumbent", "unpriced activation preparation",
+                                   "unpriced V schedules"))
+            else:
+                params["dense_incumbent"] = incumbent["dense_incumbent"]
     if kernel is not None:
         if "t4_prices" in kernel or "t5_prices" in kernel:
             raise ValueError("T4 and T5 use the joint v_prices comparison")
@@ -485,6 +502,13 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         summary, _ = options(bundle, config=doc)
         audit["early_sd"] = summary["planned_early_sd"]
         audit["early_expert_sd_templates"] = summary.get("early_expert_sd_templates", 0)
+        bundle.write_text(json.dumps(doc, indent=2)+"\n")
+        (out/"search.json").write_text(json.dumps(audit, indent=2)+"\n")
+    if params.get("text_placement", {}).get("prices") and kernel is not None:
+        from planner_producer import bind_text_placement
+        bind_text_placement(files=files, options=params, out=out, audit=audit, bundle=bundle)
+        doc["inputs"]["text-placement"] = os.path.relpath(files["text-placement"], out)
+        options(bundle, config=doc)
         bundle.write_text(json.dumps(doc, indent=2)+"\n")
         (out/"search.json").write_text(json.dumps(audit, indent=2)+"\n")
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
@@ -801,35 +825,86 @@ def kernel_inputs_available(config, spec):
     return True
 
 
+def link_guest(bundle, summary, flags, output, env):
+    """A changed executable invalidates the replay, never the observed source."""
+    from joint_kernel_choices import STALE_TEXT_LINK
+
+    def link(where, args):
+        print(f'Linking on mac.local in {where}', flush=True)
+        return subprocess.call([sys.executable, '-B', str(HERE / 'joint_guest_build.py'),
+                                *args, '--output', str(where)], cwd=REPO, env=env)
+
+    selected = summary.get("text_placement", {})
+    if not selected.get("priced") or "--mixed-link-scout" in flags:
+        return link(output, flags)
+    from build_stream import remote
+    from uuid import uuid4
+    trial = output.with_name(output.name + "-candidate-" + uuid4().hex[:12])
+    code = link(trial, flags)
+    if code == 0:
+        # Publish only the verified candidate at the requested SDK path.
+        remote("python3", "-c", "import os,sys; os.rename(sys.argv[1],sys.argv[2])",
+               str(trial), str(output), directory=str(output.parent))
+        print(json.dumps(dict(final_bundle=str(bundle), output=str(output))), flush=True)
+        return 0
+    if code != STALE_TEXT_LINK:
+        return code
+    # Keep the original proposal intact. The new export has no timing claim.
+    final = output.with_name(output.name + "-incumbent")
+    export = bundle.with_name(final.name + ".json")
+    row = bundle.with_name(final.name + "-text.json")
+    doc = json.loads(bundle.read_text())
+    doc.pop("reference_rom", None)
+    doc["inputs"]["text-placement"] = row.name
+    fallback = dict(schema="exec-down-v1", offset=selected["incumbent_offset"],
+                    reservation=32, priced=False, reason="stale executable, retained incumbent")
+    with row.open("x") as f:
+        json.dump(fallback, f)
+    with export.open("x") as f:
+        json.dump(doc, f, indent=2)
+    args = list(flags)
+    args[args.index("--text-placement")+1] = str(row.resolve())
+    if "--reference-rom" in args:
+        index = args.index("--reference-rom")
+        del args[index:index+2]
+    code = link(output, args)
+    if code == 0:
+        print(json.dumps(dict(final_bundle=str(export), output=str(output),
+                              text_placement=fallback)), flush=True)
+    return code
+
+
 def development_command(args):
     """Size the selected controller and its tables, then solve on the actual symbols."""
     from datetime import datetime
     out = os.environ.get("T64_PLAN_OUT") or CORE / "build" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")
     command = ["make", "-C", str(CORE), "solve-link", f"PYTHON={sys.executable}",
                f"T64_PLAN_OUT={Path(out).resolve()}"]
+    if args.output:
+        command.append(f"T64_OUTPUT={args.output}")
+    for key in ("workload", "binding"):
+        path = getattr(args, key)
+        if path is not None:
+            command.append(f"T64_{key.upper()}={path.resolve()}")
     config = DEFAULT.with_name("tinybrain-search.json")
     if (not any(os.environ.get(k) for k in ("T64_SEARCH","T64_SEED","T64_STEP5_BANK","T64_STEP5_OFFSET"))
-            and args.route_cpu != "stock"
-            and not any((args.workload, args.binding, args.head_strip, args.sd_profile,
-                         args.operator_costs, args.controller_costs, args.sd_exposure, args.planned_split_cache))
+            and args.route_cpu != "stock" and args.head_strip in (None, "auto", "scheduled")
+            and args.sd_profile in (None, "auto", "step5r2-phase4")
+            and not any((args.operator_costs, args.controller_costs, args.sd_exposure, args.planned_split_cache))
             and args.observe is not False and kernel_inputs_available(config, json.loads(config.read_text()))):
-        if args.output:
-            command.append(f"T64_OUTPUT={args.output}")
         if args.route_cpu:
             command.append(f"T64_ROUTE_CPU={args.route_cpu}")
         if args.observe:
             command.append("T64_OBSERVE=1")
+        if args.sd_profile:
+            command.append(f"T64_SD_PROFILE={args.sd_profile}")
+        if args.head_strip:
+            command.append(f"T64_HEAD_STRIP={args.head_strip}")
         return command
     if not os.environ.get("T64_SEARCH") and not os.environ.get("T64_SEED"):
         # The old export has eight cart states. A larger cursor relocates
         # code, KV history and both landings. Restrict only the sizing solve.
         command.append("T64_SEED_OFFSET=" + os.environ.get("T64_STEP5_OFFSET", "0"))
-    if args.output:
-        command.append(f"T64_OUTPUT={args.output}")
-    for key in ('workload', 'binding'):
-        path = getattr(args, key)
-        if path is not None:
-            command.append(f"T64_{key.upper()}={path.resolve()}")
     for name, value in (("OBSERVE", args.observe), ("CONTROLLER_COSTS", args.controller_costs),
                         ("OPERATOR_COSTS", args.operator_costs), ("SD_EXPOSURE", args.sd_exposure),
                         ("SPLIT_CACHE", args.planned_split_cache)):
@@ -1059,9 +1134,7 @@ def main():
                 env['T64_Q6D_PAIR'] = '1'
         env['PYTHONPATH'] = os.pathsep.join([str(REPO), str(CORE), str(HERE),
                                              env.get('PYTHONPATH', '')]).rstrip(os.pathsep)
-        print(f'Linking on mac.local in {output}', flush=True)
-        return subprocess.call([sys.executable, '-B', str(HERE / 'joint_guest_build.py'),
-                                *flags, '--output', str(output)], cwd=REPO, env=env)
+        return link_guest(bundle, summary, flags, output, env)
     return 0
 
 

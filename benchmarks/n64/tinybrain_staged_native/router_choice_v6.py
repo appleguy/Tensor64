@@ -26,8 +26,23 @@ def _tiles(split, n):
     raise ValueError("prompt does not match the admitted tile schedule")
 
 
+def _planned_symbols(linked, landing):
+    """Model only the .set hp_second alias emitted inside the same sized arena."""
+    from joint_precision_v8 import ALIGNMENT, ARENA, CAPACITY, EXTENT, LANDING
+    if landing is None or ARENA not in linked or LANDING not in linked:
+        return linked
+    base, end = linked[ARENA]
+    if (end-base != EXTENT or base % ALIGNMENT or (base ^ (end-1)) >> 20
+            or not 0x80000400 <= base < end <= 0x80800000):
+        raise ValueError("invalid sized router landing arena")
+    for start, stop in (linked[LANDING], landing):
+        if not (base <= start < stop <= end and start % 64 == 0 and stop-start == CAPACITY):
+            raise ValueError("router landing outside sized arena")
+    return {**linked, LANDING:tuple(landing)}
+
+
 def select_router(whole, split, linked, *, grant, layout, memory, cold, workload, prices,
-                  certified, waves=None):
+                  certified, waves=None, planned_landing=None):
     """Emit prefill masks only. The guest must check tile start, count and drain.
 
     Warm O requires a positive prior fill, PI restore and joined O release in
@@ -36,6 +51,7 @@ def select_router(whole, split, linked, *, grant, layout, memory, cold, workload
     Caller certification covers the linked image and exact rescore/fallback.
     The next projection is charged only for any extra reload versus CPU.
     """
+    linked = _planned_symbols(linked, planned_landing)
     sizes = _tiles(split, len(workload.prompt))
     layers = len(cold["borrow"])
     if not layers or [r["layer"] for r in cold["borrow"]] != list(range(layers)):

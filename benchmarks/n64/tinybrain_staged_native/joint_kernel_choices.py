@@ -1,5 +1,6 @@
 """Bind mixed-v6 selections to the ordinary router, split and IMEM passes."""
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -16,12 +17,17 @@ def seed_program(source, description, incumbent, out):
     return target
 
 
+def router_offer(prices, info):
+    """Only the exact prompt and decision cap own these modeled rows."""
+    return next((row for row in prices.get("router_workloads", ())
+                 if row["workload_info"] == info), None)
+
+
 def expand_offers(kernel, out):
     """Expand compact measured columns and shared action patterns for the existing binders."""
     if "price_table" not in kernel and "schedule_table" not in kernel:
         return kernel
     prices = json.loads(Path(kernel["price_table"]).read_text())
-    schedules = json.loads(Path(kernel["schedule_table"]).read_text())
 
     def emit(name, doc):
         path = out / (name + ".json")
@@ -32,6 +38,16 @@ def expand_offers(kernel, out):
         table = prices[key]
         return [dict(zip(table["columns"], row, strict=True)) for row in table["values"]]
 
+    if kernel.get("workload"):
+        from planner_build import workload_info
+        offer = router_offer(prices, workload_info(Path(kernel["workload"])))
+        if offer is None:
+            raise ValueError("no router prices for the bound workload")
+        prices["router"]["values"] = offer["values"]
+        return dict(kernel, router_grant=offer.get("grant"), router_prices=emit("offer-router", dict(
+            kind=prices["router_kind"], source=prices["basis"]["router"], rows=rows("router"))))
+
+    schedules = json.loads(Path(kernel["schedule_table"]).read_text())
     ap = rows("ap")
     for row in ap:
         for arm in ("cpu", "rsp"):
@@ -66,6 +82,17 @@ def expand_offers(kernel, out):
                                                rows=rows("router"))))
 
 
+STALE_TEXT_LINK = 78
+
+
+def text_link_mismatch(selected, nm, rom):
+    """Check both the emitted bytes and the final sized map, never a scout."""
+    from plan_measurements import _identity
+    actual = dict(rom=rom, symbols=_identity(nm))
+    return {k: dict(expected=selected[k], actual=v) for k, v in actual.items()
+            if selected[k] != v}
+
+
 def text_placement(path):
     """Consume the producer's choice. The linker verifies actual code addresses."""
     selected = json.loads(path.read_text())
@@ -73,6 +100,13 @@ def text_placement(path):
             or type(selected.get("offset")) is not int or selected["offset"] not in (0, 32)
             or type(selected.get("priced")) is not bool or not selected.get("reason")):
         raise ValueError("invalid exec-down-v1 selection")
+    if selected["priced"]:
+        incumbent = selected.get("incumbent_offset")
+        if (type(incumbent) is not int or incumbent not in (0,32)
+                or any(not isinstance(selected.get(key), str)
+                       or not re.fullmatch("[a-f0-9]{64}", selected[key])
+                       for key in ("rom", "symbols"))):
+            raise ValueError("priced text placement requires measured ROM, symbols and incumbent")
     return selected
 
 

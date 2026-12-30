@@ -171,7 +171,9 @@ def choice(args, memory, workload, nm=None):
         grant=tuple(args.router_grant) if args.router_grant else None,
         layout=LAYOUT, memory=memory, cold=json.loads(args.cold_schedule.read_text()),
         workload=workload, prices=json.loads(args.router_prices.read_text()), certified=True,
-        waves=json.loads(args.token_waves.read_text()))
+        waves=json.loads(args.token_waves.read_text()),
+        planned_landing=(memory.layout[1] if nm is None and args.router_linked
+                         and getattr(args, "kernel_choices", None) and memory.count == 2 else None))
     mask = 0
     tiles = []
     for t,row in enumerate(result["tiles"]):

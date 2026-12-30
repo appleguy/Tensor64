@@ -381,6 +381,58 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual(len(ap["rows"]), 144)
             self.assertTrue(any(r["rsp"]["sd_ticks"] for r in ap["rows"]))
 
+    def test_planned_router_alias_does_not_relax_final_map(self):
+        from router_choice_v6 import _planned_symbols
+        base = 0x800a3000
+        original = base+0x3c0, base+0x103c0
+        new = base+0x700, base+0x10700
+        sized = dict(jp_landing_arena=(base,base+0x10840), hp_second=original,
+                     projection_input=(0x800cafc0,0x800d81c0))
+        self.assertEqual(_planned_symbols(sized, new), dict(sized,hp_second=new))
+        self.assertEqual(_planned_symbols(sized, None)["hp_second"], original)
+        for bad in ((base+0x880,base+0x10880), (base+1,base+0x10001), (base,base+0xffc0)):
+            with self.assertRaisesRegex(ValueError, "outside sized arena"):
+                _planned_symbols(sized,bad)
+
+    def test_router_alias_only_for_two_landing_sizing(self):
+        import joint_router_v6
+        with TemporaryDirectory(dir=Path.cwd()) as directory:
+            stub = Path(directory) / "inputs.json"
+            stub.write_text("{}")
+            args = SimpleNamespace(router_linked=stub, kernel_choices=stub, whole_schedule=stub,
+                                   split_schedule=stub, cold_schedule=stub, token_waves=stub,
+                                   router_prices=stub, router_grant=None)
+            layout = ((0,65536), (65536,131072))
+            answer = {"tiles":[dict(rows=23, tile=0, start=0, mask=0)]}
+            with patch("router_choice_v6.select_router", return_value=answer) as select:
+                for count, nm, expected in ((1,None,None), (2,None,layout[1]), (2,"actual",None)):
+                    with self.subTest(count=count, nm=nm):
+                        memory = SimpleNamespace(layout=layout[:count], count=count)
+                        self.assertEqual(joint_router_v6.choice(args, memory, None, nm), ((23,),0))
+                        self.assertEqual(select.call_args.kwargs["planned_landing"], expected)
+
+    def test_b10_router_offer_is_prompt_bound(self):
+        from joint_kernel_choices import expand_offers
+        from codesign.tick_e2e.router_choice import price_table
+        config = entry.DEFAULT.with_name("tinybrain-search.json")
+        kernel = json.loads(config.read_text())["kernel_options"]
+        kernel["price_table"] = config.parent / kernel["price_table"]
+        work = config.with_name("b10-workload.json")
+        prompt = json.loads(work.read_text())
+        with TemporaryDirectory(dir=Path.cwd()) as directory:
+            root = Path(directory)
+            result = expand_offers(dict(kernel, workload=work), root)
+            prices = json.loads(Path(result["router_prices"]).read_text())
+            self.assertEqual(result["router_grant"],[0x800cafc0,0x800d81c0])
+            self.assertEqual(len(price_table(prices, tuple(prompt["prompt"]))), 11)
+            self.assertEqual({row["rows"] for row in prices["rows"]}, {25})
+            self.assertTrue(set(result).isdisjoint({"v_prices", "v_evidence", "ap_prices"}))
+            changed = root/"changed.json"
+            prompt["prompt"][0] += 1
+            changed.write_text(json.dumps(prompt))
+            with self.assertRaisesRegex(ValueError, "no router prices"):
+                expand_offers(dict(kernel, workload=changed), root)
+
     def test_eligible_default_prices_both_passes(self):
         with (patch.dict(entry.os.environ, {}, clear=True),
               patch.object(entry, "kernel_inputs_available", return_value=True),
@@ -416,6 +468,59 @@ class DevelopmentTest(unittest.TestCase):
             target.write_text(json.dumps(dict(selection, offset=64)))
             with self.assertRaisesRegex(ValueError, "exec-down-v1"):
                 entry.options(entry.DEFAULT, config=config)
+
+    def test_measured_text_requires_exact_rom_and_map(self):
+        from joint_kernel_choices import text_link_mismatch, text_placement
+        from plan_measurements import _identity
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            path = Path(root)/"choice.json"
+            row = dict(schema="exec-down-v1", offset=32, reservation=32, reason="priced",
+                       incumbent_offset=0, priced=True, rom="a"*64)
+            path.write_text(json.dumps(row))
+            with self.assertRaisesRegex(ValueError, "requires measured"):
+                text_placement(path)
+            path.write_text(json.dumps(dict(row, symbols=_identity("sized"))))
+            selected = text_placement(path)
+            self.assertFalse(text_link_mismatch(selected, "sized", "a"*64))
+            self.assertEqual(set(text_link_mismatch(selected, "sized", "b"*64)), {"rom"})
+            self.assertEqual(set(text_link_mismatch(selected, "other", "a"*64)), {"symbols"})
+
+    def test_matching_text_link_publishes_at_requested_path(self):
+        with (patch("build_stream.remote") as remote, patch("builtins.print"),
+              patch.object(entry.subprocess, "call", return_value=0) as link):
+            output = Path("/sdk/image")
+            summary = dict(text_placement=dict(priced=True, incumbent_offset=0))
+            self.assertEqual(entry.link_guest(Path("bundle.json"),summary,[],output,{}),0)
+            trial = link.call_args.args[0][-1]
+            self.assertNotEqual(trial,str(output))
+            self.assertEqual(remote.call_args.args[-2:], (trial,str(output)))
+
+    def test_text_link_retries_only_stale_price_and_drops_reference(self):
+        from joint_kernel_choices import STALE_TEXT_LINK
+        with TemporaryDirectory(dir=Path.cwd()) as tmp, patch("builtins.print"):
+            root = Path(tmp)
+            bundle, output = root/"source.json", root/"image"
+            proposal = dict(reference_rom="a"*64, inputs={"text-placement":"choice.json"},
+                            workload_info={"name":"b18"})
+            bundle.write_text(json.dumps(proposal))
+            summary = dict(text_placement=dict(priced=True, incumbent_offset=0))
+            flags = ["--text-placement","choice.json","--reference-rom","a"*64,"--observe"]
+            with patch.object(entry.subprocess, "call", return_value=1) as run:
+                self.assertEqual(entry.link_guest(bundle, summary, flags, output, {}), 1)
+                run.assert_called_once()
+            with patch.object(entry.subprocess, "call", side_effect=[STALE_TEXT_LINK, 0]) as run:
+                self.assertEqual(entry.link_guest(bundle, summary, flags, output, {}), 0)
+                cmd = run.call_args.args[0]
+            self.assertNotIn("--reference-rom",cmd)
+            self.assertIn("--observe",cmd)
+            self.assertNotEqual(run.call_args_list[0].args[0][-1],str(output))
+            self.assertEqual(cmd[-1],str(output))
+            final = json.loads((root/"image-incumbent.json").read_text())
+            self.assertNotIn("reference_rom",final)
+            self.assertEqual(final["workload_info"],proposal["workload_info"])
+            row = json.loads((root/final["inputs"]["text-placement"]).read_text())
+            self.assertEqual((row["priced"],row["offset"]),(False,0))
+            self.assertEqual(json.loads(bundle.read_text()),proposal)
 
     def test_default_sizes_guest_before_final_solve(self):
         with patch.object(entry, "kernel_inputs_available", return_value=False), \

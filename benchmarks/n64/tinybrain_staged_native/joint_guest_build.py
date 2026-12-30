@@ -795,7 +795,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             import swiglu_slot
             if not imem_plan.arena:
                 parser.error("exec-down-v1 needs the V-fold arena")
-            offset = text_placement(args.text_placement)["offset"]
+            selection = text_placement(args.text_placement)
+            offset = selection["offset"]
             link_inputs = partial(swiglu_slot.link, arena=imem_plan.arena, offset=offset)
 
             def check_text(nm):
@@ -820,6 +821,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
+            if args.text_placement and selection["priced"] and not args.mixed_link_scout:
+                from joint_kernel_choices import STALE_TEXT_LINK, text_link_mismatch
+                rom = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
+                drift = text_link_mismatch(selection, nm, rom)
+                if drift:
+                    parser.exit(STALE_TEXT_LINK, "Stale text placement " + json.dumps(drift) + "\n")
+                print("Matched text ROM and symbols", rom, selection["symbols"], flush=True)
             strip = imem_plan.strip_backing if args.imem_plan else "stock"
             q4s = imem_plan.q4s_backing if args.imem_plan else "q"
             backings = {page: list(row) for page, row in verify_symbols(nm, strip, q4s).items()}
