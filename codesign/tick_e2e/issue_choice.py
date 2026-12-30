@@ -4,6 +4,34 @@ from dataclasses import replace
 from .joint_programs import choose_program
 
 
+def choose_kernel_schedule(candidates, incumbent):
+    """Rank admissible kernel/schedule pairs by disjoint exposed Count ticks.
+
+    The caller supplies only pairs checked for arithmetic, linked code, and
+    transport ownership. Core cycles are diagnostic and never billed again.
+    Missing prices keep a pair out of the comparison.
+    """
+    fields = ("kernel_ticks", "sd_ticks", "pi_ticks", "other_ticks")
+    if incumbent not in candidates:
+        raise ValueError("incumbent must be an admissible pair")
+    audit = {}
+    for key, row in candidates.items():
+        if (not isinstance(key, tuple) or len(key) != 2
+                or any(not isinstance(value, str) or not value for value in key)):
+            raise ValueError("expected kernel and schedule IDs")
+        prices = {field: row.get(field) for field in fields}
+        core = row.get("rsp_cycles")
+        if any(n is not None and (type(n) is not int or n < 0)
+               for n in (*prices.values(), core)):
+            raise ValueError("invalid kernel/schedule price")
+        total = None if None in prices.values() else sum(prices.values())
+        audit[key] = dict(prices, rsp_cycles=core, total_ticks=total)
+    priced = [key for key in audit if audit[key]["total_ticks"] is not None]
+    if incumbent not in priced:
+        return incumbent, audit
+    return min(priced, key=lambda key: (audit[key]["total_ticks"], key != incumbent, key)), audit
+
+
 def choose_image(windows, slot, catalog, incumbent, model):
     """Price one build-wide decision over a common horizon.
 

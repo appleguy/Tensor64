@@ -3,6 +3,19 @@ from dataclasses import replace
 from codesign.tick_e2e import joint_horizon, whole_policy
 
 
+def exposed_cold_sd(service, predecessor_use, *, early):
+    """Exposed ticks for one SD post around an ordered consumer.
+
+    Early means after the preceding PI joins/restores and before USE.
+    The next READY follows RELEASE. Service and USE start on the same model
+    boundary; callers account for publication and observation separately.
+    """
+    if (type(early) is not bool or any(type(n) is not int or n < 0
+                                      for n in (service, predecessor_use))):
+        raise ValueError("invalid split overlap price")
+    return max(0, service - predecessor_use) if early else service
+
+
 def check(actions, n):
     """Independent check of one split cursor with a single reusable landing."""
     names = ("SD_ISSUE","SD_READY","PI_ISSUE","PI_JOIN_RESTORE","USE","RELEASE","KEEP")
