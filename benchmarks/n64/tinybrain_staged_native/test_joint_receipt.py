@@ -1,7 +1,7 @@
 """Joint schedule and fixed-slot demand, including cold fill and early STOP."""
 import unittest
 
-from joint_receipt import validate
+from joint_receipt import _check, validate
 from test_fixed_slots_receipt import sample as fixed
 
 
@@ -20,6 +20,16 @@ def sample(tokens=(31928, 21661, 25, 7), *, head_grants=2):
 
 
 class TestJoint(unittest.TestCase):
+    def test_listed_suffix_is_accounted_by_ring(self):
+        p = dict(i=2, resident_expert={"bypass": 12}, operators={
+            "head": dict(reads=308, chunks=308, sectors=307*128+89, sd=0, copy=0),
+        })
+        counts = dict(i=2, sd=0, early=0, ready=0, pi=308, overlap=307,
+                      join=308, use=308, release=308, slot0=154, slot1=154)
+        _check(p, counts, 2, listed=True)
+        with self.assertRaisesRegex(ValueError, "inconsistent expert"):
+            _check(p, counts, 2)
+
     def test_stop_and_cap(self):
         for tokens in ((1,), (6, 7), (9, 2, 1), (31928, 21661, 25, 7), (3, 6, 8, 12)):
             raw = sample(tokens)

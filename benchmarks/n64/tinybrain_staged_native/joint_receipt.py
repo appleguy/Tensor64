@@ -21,7 +21,7 @@ def _check(phase, counts, head_grants, listed=False):
     batches, remainder = divmod(bypass, 28)
     if listed:
         # RING owns all bypass actions. JOINT now covers the warm head alone.
-        batches = bypass = 0
+        batches = bypass = remainder = 0
     warm = phase["i"] > 1
     head = phase["operators"]["head"]
     if (remainder or head["reads"] != 308 or head["chunks"] != 308
