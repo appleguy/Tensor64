@@ -93,6 +93,11 @@ Q6D_TILES = {
         "e0795060764b72561ba5908813e090a829b06b474be0ed49b898a56273409a64", (16, 17)),
     "tinybrain-prompt33-ready32": (
         "e3decfce78e625764542801e43d50332e87f405b18e0129af17bb13d61bfb8ea", (32, 1)),
+    # The totals adapter checks the fanout bins and passes the base rows here.
+    "tinybrain-prompt33-totals16": (
+        "7c9a49fc74e47402dbd1252a8888524dc2f1ae875b227534f4e2f135c41e4b74", (16, 17)),
+    "tinybrain-prompt33-totals32": (
+        "c0cc9ea0a6da5f8526943c6bac11fe367153e73a76148ae62217d978b593c275", (32, 1)),
 }
 Q6D_CONTROL = Q6D_FIXTURE + "-control"
 Q6D_AP_ROMS = {

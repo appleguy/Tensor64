@@ -208,7 +208,8 @@ def options(parser):
                         help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
-def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=None):
+def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=None,
+         tile_observer_name="ready"):
     """Apply caller-supplied passes after joint lowering, in caller order.
 
     A source pass receives the translation unit Path and source text and
@@ -722,7 +723,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):
                 parser.error("tile observer requires an observed Q6D word pair")
             source_passes += (tile_observer,)
-            target = "tinybrain_prompt33_ready"
+            if tile_observer_name not in ("ready", "totals"):
+                parser.error("unknown prompt33 observer")
+            target = "tinybrain_prompt33_" + tile_observer_name
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
