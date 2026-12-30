@@ -1,6 +1,6 @@
 """Lower the V6 deployment's structural first collection, without a timing objective.
 
-One checked transfer per cursor, serialized through final release. The fixed
+By default each transfer is serialized through final release. The fixed
 retention apertures admit actual prefill fanout only. No route trace, comparison
 capture, selected schedule or reference ROM supplies an action or a price.
 """
@@ -182,7 +182,7 @@ def _groups(doc, layout, memory, pages):
     return groups, waves, cold, split, transfer
 
 
-def produce(workload, out, *, link=None):
+def produce(workload, out, *, link=None, probe=None):
     """Create a new scout or a fresh production bundle at the supplied link."""
     from cart_pages_v6 import page_spans
     from joint_session_v8 import FAST_SD
@@ -229,12 +229,17 @@ def produce(workload, out, *, link=None):
         control=dict(session, lifetime="batch", ordinary="direct"),
         selected=dict(session, lifetime="handback", ordinary="singleton", sd_receive=FAST_SD)))
     groups, waves, cold, split, transfer = _groups(doc,layout,memory,pages)
+    label = UNPRICED
+    if probe is not None:
+        import planner_calibration_probe as calibration
+        calibration.lower(probe, info, doc, layout, pages, groups, waves)
+        label = calibration.LABEL
     capacity = cart["native"][1]-cart["native"][0]
     scratch = symbols["scratch"][0]+64
     reader.verify_link(text,scratch,capacity)
     startup, native_groups = _native(inputs["native_layout"], _read(files["lifecycle"])["files"]["native"],
                                      doc["sector_bytes"],cart["native"][0],scratch,capacity,transfer)
-    selected = dict(status="UNPRICED", index=0, rows=[dict(label=UNPRICED,
+    selected = dict(status="UNPRICED", index=0, rows=[dict(label=label,
                     slots=len(slots["slots"]),windows=layout)])
     policy = dict(placement=slots, selection=selected, bootstrap=startup, groups=native_groups+groups)
     rule = whole_selection.bind(policy,doc["experts"])
@@ -285,7 +290,7 @@ def produce(workload, out, *, link=None):
     mixed_issue_v8.load(mixed,doc,token,"selected",mask,credits=len(pages))
     joint_cold_schedule.load(files["cold-schedule"],doc,token)
     joint_split_schedule.load(files["split-schedule"],files["cold-schedule"],token)
-    binding = save("binding",dict(
+    metadata = dict(
         schema="unpriced-v6", workload_info=info, stage="scout" if link is None else "bound",
         fixed=dict(dense="primary serial", experts="primary serial", cold="compound",
                    credits=len(pages), landing_offset=position.offset, quotas=multi.QUOTAS,
@@ -293,7 +298,13 @@ def produce(workload, out, *, link=None):
                    q4s="qw", q6_down="scheduled", head="scheduled", receive=FAST_SD),
         generated=dict(placement="window_pack", admission="live prefill fanout",
                        transfers="Tick fixed serial cursor", imem="deployed epoch replay"),
-        timing="unpriced. IMEM page stall estimates are structural replay annotations only"))
+        timing="unpriced. IMEM page stall estimates are structural replay annotations only")
+    if probe is not None:
+        metadata["probe"] = probe.evidence
+        metadata["fixed"].update(dense="head PI pair, serial remainder",
+                                 experts="bypass SD pair, serial remainder")
+        metadata["generated"]["transfers"] = "Tick two-request transitions and serial cursors"
+    binding = save("binding",metadata)
     bundle = save("bundle",dict(schema="tinybrain-development-v1",strict_tickets=True,
                   observe=True,route_cpu="paired",workload=relative(workload),workload_info=info,
                   binding=relative(binding),unpriced_collection=True,

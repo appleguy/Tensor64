@@ -207,6 +207,25 @@ def _default(workload, out):
 # Only explicitly registered exact identities can consume their services.
 CALIBRATIONS = {B10: _b10}
 
+# Partial services qualify an experiment, never a priced solve.
+PARTIAL = ((DEV / "b42-workload.json", DEV / "calibration/b42-ordinary-services.json",
+            "b42-ordinary-observed-services-v1"),)
+
+
+def calibration_probe(workload):
+    from planner_build import workload_info
+    from planner_calibration_probe import select
+    key = identity(workload)
+    for source, path, schema in PARTIAL:
+        if key != identity(source):
+            continue
+        service = read(path)
+        life = read(DEV / "lifecycle-v6.json")
+        if service["schema"] != schema or service["workload"] != read(source):
+            raise ValueError("partial services differ from registered workload")
+        return select(service, workload_info(workload), dict(identity=life["model"], files=life["files"]))
+    return None
+
 
 def resolve(workload: Path | None, out: Path) -> tuple[Path | None, Path | None]:
     if workload is None:

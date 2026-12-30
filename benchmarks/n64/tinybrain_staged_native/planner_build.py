@@ -808,6 +808,13 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
             raise ValueError("first collection requires an observed paired workload without a reference")
         flags.append("--observe-ranks")
         summary.update(status_scope="unpriced first collection", q6_down_price_basis=None)
+        from planner_calibration_probe import LABEL
+        probe = "probe" in json.loads(resolved_binding.read_text())
+        if probe != (summary["candidate"] == LABEL):
+            raise ValueError("probe evidence and overlap calibration program differ")
+        if probe:
+            flags.append("--observe-transition")
+            summary["status_scope"] = LABEL
     for name, path in {**sources, **paths}.items():
         flags.extend(['--'+name, str(path)])
     return summary, flags
@@ -860,7 +867,7 @@ def sdk_selection(bundle, summary, flags, output):
                  else None)
     reason = summary.get("fallback_reason") or measured.get("reason") or text.get("reason")
     if "--observe-ranks" in flags and not reason:
-        reason = "unpriced first collection"
+        reason = summary.get("status_scope", "unpriced first collection")
     unpriced = bool(summary.get("fallback_reason") or (whole and not measured.get("clocks"))
                     or (not whole and text and not text["priced"]))
     selected = dict(variant=measured.get("variant"), bundle=str(bundle),
@@ -1228,6 +1235,8 @@ def main():
                 and args.b10_exec_offset is None and not args.section_slot and document.get("reference_rom")):
             flags.extend(["--reference-rom", document["reference_rom"]])
         observe = document.get("observe", False) if args.observe is None else args.observe
+        if "--observe-transition" in flags and (not observe or os.environ.get("T64_OBSERVE_TRANSITION") != "1"):
+            raise ValueError("overlap calibration requires the explicit transition observation mode")
         if observe:
             if not {'--split-schedule', '--lifecycle'} <= set(flags):
                 raise ValueError('observations require split transfers and a bound lifecycle')
