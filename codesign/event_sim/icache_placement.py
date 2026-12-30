@@ -10,6 +10,22 @@ LINE_BYTES = 32
 CACHE_LINES = 16 * 1024 // LINE_BYTES
 
 
+def replace_activation_count(costs, *, workload, reference_link, candidate_link, measured):
+    """Replace the reference CPU activation leaf with a matched measured Count.
+
+    The producer supplies only verified measurements with the same workload
+    and exclusive activation boundary, keyed by (workload, executable link).
+    Instruction-cache sensitivity estimates do not belong in that mapping.
+    """
+    reference = measured[(workload, reference_link)]
+    candidate = measured[(workload, candidate_link)]
+    if any(type(count) is not int or count < 0 for count in (reference, candidate)):
+        raise ValueError("activation prices must be nonnegative integer Count")
+    if costs["activation"] != reference:
+        raise ValueError("activation leaf differs from the matched reference")
+    return {**costs, "activation": candidate}
+
+
 def price_placement(spans, calls, *, issue_cycles_per_call=0, refill_count=(8, 16, 24, 32)):
     """Price an ordered, repeating tile trace of named half-open instruction spans.
 
