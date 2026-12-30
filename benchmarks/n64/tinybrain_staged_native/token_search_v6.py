@@ -164,8 +164,8 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
                    strip_backing=program.get("strip_backing"),
                    position=json.loads((bundle.parent/"search.json").read_text())["position"],
                    **{k:session["selected"][k] for k in ("sd_receive","credits")})
-    if "workload_info" in doc:
-        context["workload"] = doc["workload_info"]
+    # A prompt-specific trial cannot seed the default context, even at equal length.
+    context["workload"] = doc.get("workload_info")
     trial = json.loads(config.read_text()).get("issue_trial")
     if not trial or any(trial.get(k) != v for k,v in context.items()):
         trial = None

@@ -13,7 +13,7 @@ PLAN_FLAGS += $(if $(T64_ROUTE_CPU),--route-cpu "$(T64_ROUTE_CPU)")
 .PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
 REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S) $(T64_HEAD_STRIP) $(T64_ISSUE_MODEL) $(filter 1,$(T64_OPERATOR_COSTS)) $(T64_STEP5_BANK) $(T64_STEP5_OFFSET))
-REPLAN_FLAGS += $(filter 1,$(T64_SD_EXPOSURE) $(T64_CONTROLLER_COSTS)) $(T64_ROUTE_CPU)
+REPLAN_FLAGS += $(filter 1,$(T64_SD_EXPOSURE) $(T64_CONTROLLER_COSTS)) $(T64_ROUTE_CPU) $(T64_WORKLOAD) $(T64_BINDING)
 ifneq ($(if $(T64_PLAN),,$(strip $(REPLAN_FLAGS))),)
 # A change to the generated code can move the program and landing addresses.
 planned:

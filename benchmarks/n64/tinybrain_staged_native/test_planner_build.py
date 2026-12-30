@@ -110,7 +110,10 @@ class DevelopmentTest(unittest.TestCase):
 
     def test_workload_follows_sizing_and_final_link(self):
         workload = entry.DEFAULT.with_name("b10-workload.json")
-        binding = entry.HERE / "v6_decision_inputs.json"
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        binding = Path(scratch.name) / "binding.json"
+        binding.write_text(json.dumps({"workload_info": entry.workload_info(workload)}))
         base = ["planner_build.py", "--workload", str(workload), "--binding", str(binding)]
         with patch.dict(entry.os.environ, {}, clear=True), \
              patch.object(entry.sys, "argv", base), \
@@ -127,7 +130,8 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual(command[command.index("--workload")+1], str(workload))
             self.assertNotIn("--reference-rom", command)
         config = json.loads(entry.DEFAULT.read_text())
-        config.update(workload=workload.name, workload_info=entry.workload_info(workload))
+        config.update(workload=workload.name, workload_info=entry.workload_info(workload),
+                      binding=str(binding))
         summary, flags = entry.options(entry.DEFAULT, config=config)
         self.assertEqual(summary["workload"]["position"], 25)
         self.assertEqual(summary["workload"]["cap"], 11)
@@ -137,6 +141,24 @@ class DevelopmentTest(unittest.TestCase):
             entry.options(entry.DEFAULT, config=config)
         with self.assertRaisesRegex(ValueError, "replan"):
             entry.options(entry.DEFAULT, workload=workload)
+
+    def test_sizing_rejects_cross_prompt_observations(self):
+        workload = entry.DEFAULT.with_name("b10-workload.json")
+        with self.assertRaisesRegex(ValueError, "matching route binding"):
+            entry.options(entry.DEFAULT, workload=workload, sizing=True)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            entry.options(entry.DEFAULT, workload=workload, sizing=True,
+                          binding=entry.HERE / "v6_decision_inputs.json")
+        with TemporaryDirectory() as directory:
+            binding = Path(directory) / "other.json"
+            for key, wrong in (("prompt_id", "same-length-other-tokens"), ("cap", 10)):
+                info = entry.workload_info(workload)
+                info[key] = wrong
+                binding.write_text(json.dumps({"workload_info": info}))
+                with self.assertRaisesRegex(ValueError, "identity"):
+                    entry.options(entry.DEFAULT, workload=workload, binding=binding, sizing=True)
+                with self.assertRaisesRegex(ValueError, "requires a workload"):
+                    entry.options(entry.DEFAULT, binding=binding, sizing=True)
 
     def test_explicit_plan_links_once(self):
         with patch.dict(entry.os.environ, {"T64_PLAN": str(entry.DEFAULT)}), \

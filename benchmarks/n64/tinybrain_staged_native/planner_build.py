@@ -20,6 +20,18 @@ def workload_info(path):
                 prompt_id=_identity(workload.prompt))
 
 
+def check_binding(info, binding):
+    """Nondefault observations and guest prompt must identify the same workload."""
+    if binding is None:
+        if info is not None:
+            raise ValueError("workload requires a matching route binding")
+        return
+    if info is None and binding.resolve() != HERE / "v6_decision_inputs.json":
+        raise ValueError("alternate route binding requires a workload")
+    if json.loads(binding.read_text()).get("workload_info") != info:
+        raise ValueError("route binding does not match workload identity")
+
+
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
             observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None,
             workload=None, binding=None):
@@ -33,8 +45,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
-    if workload is not None:
-        info = workload_info(workload)
+    info = workload_info(workload) if workload is not None else None
+    check_binding(info, binding)
+    if info is not None:
         params['position'] = info['position']
     if route_cpu is None:
         route_cpu = spec.get('route_cpu')
@@ -362,6 +375,7 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    resolved_binding = None
     for key, requested in (('workload', workload), ('binding', binding)):
         saved = (bundle.parent / config[key]).resolve() if key in config else None
         if requested is not None and not sizing and requested.resolve() != saved:
@@ -375,8 +389,9 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
                 raise ValueError('workload changed since solve')
             summary[key] = info
             flags += ['--workload', str(path)]
-        elif not path.is_file():
-            raise FileNotFoundError(path)
+        else:
+            resolved_binding = path
+    check_binding(summary.get('workload'), resolved_binding)
     if route_cpu == 'stock':
         if config.get('route_cpu') is not None:
             raise ValueError('router differs from the planned implementation')
