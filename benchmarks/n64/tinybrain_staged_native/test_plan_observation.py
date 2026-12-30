@@ -57,10 +57,17 @@ class Observation(unittest.TestCase):
                 rows[j] = f"TBDS,IMEM,i=1,id={page},load={load},reuse={reuse},ticks={load}"
             elif row.startswith("TBDS,IMEM_END,i=1,"):
                 rows[j] = f"TBDS,IMEM_END,i=1,drain={drains},hash={digest}"
+            elif row.startswith("TBDS,RPI,i=1,"):
+                groups = int(row.split(",slot0=")[1].split(",")[0]) // 14
+                early = groups * 26
+                rows[j] = (row.replace("early=0", f"early={early}")
+                           .replace("busy_use=0", f"busy_use={early}")
+                           .replace(f"busy_join={groups * 28}", f"busy_join={groups * 28 - early}")
+                           .replace("ready_before_use=0", "ready_before_use=1"))
 
         def decode(prompt):
-            return observe._join(rows, 17, lambda raw: whole._split(
-                raw, True, "test", prompt=prompt), (692, 581), dict.fromkeys(range(12), (28, 24)))
+            fixture = observe.TOKEN_VO_B10_FIXTURE if prompt == 25 else observe.TOKEN_VO_FIXTURE
+            return observe.validate(rows, fixture=fixture, rom_zhash=observe.TOKEN_ROMS[fixture])
 
         result = decode(25)
         self.assertEqual((result["ids"]["prefill"], result["ids"]["steps"]), (7, 0))
@@ -68,6 +75,9 @@ class Observation(unittest.TestCase):
         self.assertEqual(result["phases"][1]["projection"]["ajobs"], 9024)
         with self.assertRaises(ValueError):
             decode(23)
+        with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
+            observe.validate(rows, fixture=observe.TOKEN_VO_B10_FIXTURE,
+                             rom_zhash=observe.TOKEN_ROMS[observe.TOKEN_VO_FIXTURE])
 
     def test_streaming_matches_selected_program(self):
         summary, _ = planner_build.options(planner_build.DEFAULT)

@@ -447,6 +447,7 @@ JOINT_WHOLE_V6_BOTH_FIXTURE = "tinybrain-joint-whole-v6-both"
 JOINT_WHOLE_V6_COST_FIXTURE = "tinybrain-joint-whole-v6-cost"
 JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-cost"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE = "tinybrain-joint-whole-v6-controller-pair"
+JOINT_WHOLE_V6_VO_B10_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
@@ -467,6 +468,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-token-matrix",
                                        "tinybrain-joint-whole-v6-token-voctl",
                                        "tinybrain-joint-whole-v6-token-vo",
+                                       JOINT_WHOLE_V6_VO_B10_FIXTURE,
                                        "tinybrain-joint-whole-v6-token-bankctl",
                                        "tinybrain-joint-whole-v6-token-bank",
                                        "tinybrain-joint-whole-v6-token-fourctl",
@@ -577,7 +579,9 @@ STAGED_SERIES_TAGS = {
 def terminals(fixture):
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
-        prompt, cap = (25, 11) if fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS) else (23, 3)
+        long_prompt = (fixture == JOINT_WHOLE_V6_VO_B10_FIXTURE or
+                       fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS))
+        prompt, cap = (25, 11) if long_prompt else (23, 3)
         end = f"{tag},END,prompt={prompt}"
         suffix = "bad=0,drain=1,release=1"
         return (
