@@ -129,6 +129,116 @@ def price_credit_group(export, group, packets, *, retained=0, boundary=None,
                            boundary_ticks=boundary_ticks, publish_ticks=publish_ticks)
 
 
+def select_credit(exports, demand, prices, *, objective, placement, granted_pages,
+                  granted_landings, eligible_depths, seconds):
+    """Choose one complete checked export for explicitly admitted demand.
+
+    demand maps group IDs to nonnegative counts for full, partial and resident.
+    prices maps those IDs to packets, boundary_ticks, publish_ticks and source.
+    This is a modeled row selection, not a prediction of future admissions.
+    """
+    from cart_pages_v6 import bank, page_spans, score_pending
+    from codesign.tick_e2e import joint_horizon
+    from codesign.tick_e2e.joint_ring import advanced_ordinals
+    from math import isfinite
+    from ring_pi_v8 import check
+
+    if (objective != "admitted elapsed ticks" or not exports or not demand or
+            not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or
+            not isfinite(seconds) or seconds <= 0 or
+            not granted_pages or len(set(granted_pages)) != len(granted_pages) or
+            not eligible_depths or any(type(d) is not int or d not in (4,8) for d in eligible_depths)):
+        raise ValueError("missing explicit selection inputs")
+    if set(prices) != set(demand):
+        raise ValueError("prices must cover exactly the admitted demand")
+    if any(set(v) != {"full","partial","resident"} or
+           any(type(n) is not int or n < 0 for n in v.values()) for v in demand.values()):
+        raise ValueError("invalid admitted demand")
+    if not any(sum(v.values()) for v in demand.values()):
+        raise ValueError("empty admitted demand")
+    landings = tuple(map(tuple,granted_landings))
+    if (len(landings) != 2 or any(len(w) != 2 or any(type(x) is not int for x in w)
+                                  or w[0] >= w[1] for w in landings) or
+            landings[0][0] < landings[1][1] and landings[1][0] < landings[0][1]):
+        raise ValueError("landing grants must be distinct nonoverlapping windows")
+    reference = exports[0]
+    baseline = {g["id"]:g for g in reference["groups"]}
+    if len(baseline) != len(reference["groups"]) or not set(demand) <= set(baseline):
+        raise ValueError("unknown or duplicate group")
+    rows = []
+    for export in exports:
+        pages = export["rolling_pages"]
+        depth = len(pages)
+        groups = {g["id"]:g for g in export["groups"]}
+        if (depth not in eligible_depths or depth not in (4,8) or
+                len(set(pages)) != depth or not set(pages) <= set(granted_pages) or
+                len(groups) != len(export["groups"]) or set(groups) != set(baseline) or
+                any(export[k] != reference[k] for k in ("image","layout","rolling_domain")) or
+                len(export["layout"]) != 2 or
+                tuple(map(tuple,export["layout"])) != landings):
+            raise ValueError("export exceeds the grant or differs from the reference")
+        windows = page_spans(placement,pages,export["rolling_domain"])
+        metrics = Counter()
+        details = []
+        for name, group in groups.items():
+            original = baseline[name]
+            if (any(group[k] != original[k] for k in ("id","layer","kind","mode","role")) or
+                    len(group["requests"]) != len(original["requests"]) or
+                    any(dict(a,cart=b["cart"]) != b for a,b in
+                        zip(original["requests"],group["requests"])) or
+                    any(r["cart"] != pages[j % depth] for j,r in enumerate(group["requests"]))):
+                raise ValueError("group identity or packet binding changed")
+            cut = next(i for i,r in enumerate(group["requests"]) if r["role"] == "down")
+            check(group["actions"],len(group["requests"]),name,2,cut,depth)
+            for ordinal,op,page,slot in group["actions"]:
+                if op != "PI_ISSUE":
+                    continue
+                request = group["requests"][ordinal]
+                sectors, size, valid, skip = (request[k] for k in
+                                                ("sectors","pi_bytes","valid_bytes","skip"))
+                if (any(type(x) is not int for x in (sectors,size,valid,skip)) or
+                        min(sectors,size,valid) <= 0 or skip < 0 or skip+valid > size or
+                        size > sectors*512 or sectors*512 > windows[page][1]-windows[page][0] or
+                        request["cart"] != windows[page][0] or
+                        request["ram"] != landings[slot][0] or
+                        size > landings[slot][1]-landings[slot][0]):
+                    raise ValueError("PI transfer is outside its indexed grants")
+            suffix = [[i-cut,op,page,ram] for i,op,page,ram in group["actions"] if i >= cut]
+            check(suffix,len(group["requests"])-cut,name,2,0,depth)
+            score_pending([group],pages,bank)
+            score_pending([dict(requests=group["requests"][cut:],actions=suffix)],pages,bank)
+            if name not in demand:
+                continue
+            spec = prices[name]
+            if (set(spec) != {"packets","boundary_ticks","publish_ticks","source"} or
+                    not isinstance(spec["source"],str) or not spec["source"].strip() or
+                    len(spec["packets"]) != len(group["requests"]) or
+                    any(type(spec[k]) is not int or spec[k] < 0
+                        for k in ("boundary_ticks","publish_ticks"))):
+                raise ValueError("missing packet prices or provenance")
+            for mode, retained in (("full",0),("partial",cut),("resident",len(group["requests"]))):
+                count = demand[name][mode]
+                if not count:
+                    continue
+                priced = price_credit_group(export,group,spec["packets"],retained=retained,
+                                             boundary=cut,boundary_ticks=spec["boundary_ticks"],
+                                             publish_ticks=spec["publish_ticks"])
+                metrics.update({k:count*v for k,v in priced.items()})
+                details.append(dict(group=name,mode=mode,count=count,source=spec["source"],
+                                    elapsed=priced["elapsed"]))
+        issues = tuple(bool(advanced_ordinals(groups[k]["actions"])) for k in sorted(groups))
+        rows.append(dict(depth=depth,windows=export["layout"],early=any(issues),issues=issues,
+                         wall=metrics["elapsed"],metrics=dict(metrics),details=details))
+    audit = joint_horizon.select_rows(rows,{"wall":1},seconds)
+    chosen = audit["index"] if audit["status"] == "OPTIMAL" else 0
+    best = rows[chosen]["wall"]
+    reason = ("optimality unproved; first supplied incumbent" if audit["status"] != "OPTIMAL" else
+              "minimum modeled admitted elapsed; first supplied on a tie" if
+              sum(row["wall"] == best for row in rows) > 1 else "minimum modeled admitted elapsed")
+    return dict(selected=exports[chosen],index=chosen,reason=reason,objective=objective,
+                status=audit["status"],alternatives=rows,measurement="modeled")
+
+
 def credit_patches(config, base, split, candidates):
     """Solve matched rolling action patches against two fixed expert placements."""
     from cart_pages_v6 import bank, bounds, extend_pages, score_pending

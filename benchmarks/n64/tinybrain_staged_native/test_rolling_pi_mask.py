@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 from itertools import combinations
 import os
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase, skipUnless
@@ -11,10 +12,113 @@ from unittest.mock import patch
 from codesign.tick_e2e import joint_ring, whole_policy
 from ring_pi_v8 import check
 from test_ring_pi import fixture
-from whole_queue_v6 import compile_credit, credit_patches
+from whole_queue_v6 import compile_credit, credit_patches, select_credit
 
 
 class RollingMaskTest(TestCase):
+    @skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked Q4W and split bundles")
+    def test_credit_selector_bound_exports_and_guest_tables(self):
+        from codesign.tick_e2e.prefix_timeline import PacketTime
+        from joint_placement_v8 import load as load_placement
+        from joint_ring_v8 import lower_pages
+        from joint_whole_schedule import expert_document
+        from mixed_issue_v8 import load as mixed_load
+
+        root = Path(os.environ["T64_Q4_PAIR"]).resolve()
+        if any(not (root/f"queue8-20261230/{n}.json").is_file() for n in ("four","eight")):
+            self.skipTest("saved four/eight queue export fixtures are unavailable")
+        bundle = root/"q4w-bind-20261230/auto-bound/bundle.json"
+        inputs = json.loads(bundle.read_text())["inputs"]
+        def read(key):
+            return json.loads((bundle.parent/inputs[key]).read_text())
+        description = read("model-description")
+        placement = load_placement(bundle.parent/inputs["placement"],description=description)
+        whole, mixed = read("whole-schedule"), read("mixed-issue-plan")
+        four,eight = [json.loads((root/f"queue8-20261230/{n}.json").read_text())
+                      for n in ("four","eight")]
+        name = "experts.0.bypass"
+        demand = {name:dict(full=1,partial=1,resident=1)}
+        def prices(sd,pi,use):
+            return {name:dict(packets=[PacketTime(sd,pi,use)]*28,boundary_ticks=3,
+                              publish_ticks=1,source="synthetic test")}
+        def select(exports, *, price=None, **kwargs):
+            options = dict(objective="admitted elapsed ticks",placement=placement,
+                           granted_pages=eight["rolling_pages"],granted_landings=four["layout"],
+                           eligible_depths=[4,8],seconds=.5)
+            options.update(kwargs)
+            return select_credit(exports,demand,price if price is not None else prices(100,1000,100),
+                                 **options)
+        for depth,arm in ((4,four),(8,eight)):
+            self.assertIs(select([arm],eligible_depths=[depth])["selected"],arm)
+        choice = select([four,eight])
+        tied_choice = select([four,eight],price=prices(1,1,1))
+        self.assertIs(choice["selected"],eight)
+        self.assertIs(tied_choice["selected"],four)
+        resident = {name:dict(full=0,partial=0,resident=1)}
+        tied = select_credit([four,eight],resident,prices(100,1000,100),
+                             objective="admitted elapsed ticks",placement=placement,
+                             granted_pages=eight["rolling_pages"],granted_landings=four["layout"],
+                             eligible_depths=[4,8],seconds=.5)
+        self.assertIs(tied["selected"],four)
+        with patch("codesign.tick_e2e.joint_horizon.select_rows",
+                   return_value=dict(index=1,status="FEASIBLE")):
+            self.assertIs(select([four,eight])["selected"],four)
+
+        reassigned = deepcopy(eight)
+        reassigned["rolling_pages"].reverse()
+        for group in reassigned["groups"]:
+            for j,request in enumerate(group["requests"]):
+                request["cart"] = reassigned["rolling_pages"][j%8]
+        self.assertIs(select([eight,reassigned],eligible_depths=[8])["selected"],eight)
+        for label, mutate in (
+                ("stale ram",lambda x: x["groups"][0]["requests"][0].update(ram=0)),
+                ("oversize SD",lambda x: x["groups"][0]["requests"][0].update(sectors=57)),
+                ("oversize PI",lambda x: x["groups"][0]["requests"][0].update(pi_bytes=65537)),
+                ("wrong slot",lambda x: [row.__setitem__(3,1-row[3]) for row in
+                                         x["groups"][0]["actions"] if row[0] == 0])):
+            bad = deepcopy(four)
+            mutate(bad)
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                select([bad])
+            with self.subTest(label=label+" identical pair"), self.assertRaises(ValueError):
+                select([bad,deepcopy(bad)])
+        mismatched = deepcopy(eight)
+        mismatched["groups"][1]["requests"][0]["valid_bytes"] -= 1
+        with self.assertRaises(ValueError):
+            select([four,mismatched])
+        overlap = deepcopy(four)
+        overlap["layout"][1] = list(overlap["layout"][0])
+        for kwargs in (dict(granted_landings=overlap["layout"]),
+                       dict(granted_landings=[(0,1),(2,3)]),
+                       dict(granted_pages=four["rolling_pages"],eligible_depths=[8]),
+                       dict(objective="other"), dict(seconds=float("inf")), dict(price={})):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                select([overlap] if kwargs.get("granted_landings") == overlap["layout"] else [eight],
+                       **kwargs)
+
+        controller = (Path(__file__).parent.parent/"tinybrain/v8_image_c_roll.h").read_text()
+        for result in (tied_choice,choice):
+            export = result["selected"]
+            depth = len(export["rolling_pages"])
+            with self.subTest(lowered_depth=depth):
+                lowered, pages, _ = lower_pages(controller,placement,export["rolling_pages"],
+                                                **export["rolling_domain"])
+                self.assertEqual(lowered.startswith("#define V8R_CREDITS 8u\n"),depth == 8)
+                self.assertIn(f"v8r_sources[{depth}]",lowered)
+                selected = {g["id"]:g for g in export["groups"]}
+                combined = deepcopy(whole)
+                combined["groups"] = [selected.get(g["id"],g) for g in whole["groups"]]
+                combined.update(rolling_pages=export["rolling_pages"],
+                                rolling_domain=export["rolling_domain"])
+                document = expert_document(combined,mixed,description,pages)
+                token = SimpleNamespace(layout=tuple(map(tuple,whole["layout"])),memory=object())
+                binding = mixed_load(document,description,token,"selected",mixed["q4s_mask"],
+                                     credits=depth)
+                for i,layer in enumerate(document["layers"]):
+                    self.assertEqual(layer["bypass"]["selected"],
+                                     selected[f"experts.{i}.bypass"]["actions"])
+                self.assertIn("mx_bypass_roll",binding.bypass)
+
     @skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked Q4W and split bundles")
     def test_matched_credit_actions(self):
         root = Path(os.environ["T64_Q4_PAIR"]).resolve()
