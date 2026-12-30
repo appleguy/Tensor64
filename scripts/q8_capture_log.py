@@ -460,6 +460,8 @@ JOINT_WHOLE_V6_TOKEN_COST_FIXTURES = ("tinybrain-joint-whole-v6-token-costctl",
 JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-cost"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE = "tinybrain-joint-whole-v6-controller-pair"
 JOINT_WHOLE_V6_VO_B10_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10"
+JOINT_WHOLE_V6_RETENTION_B10_FIXTURES = ("tinybrain-joint-whole-v6-b10-retain32",
+                                        "tinybrain-joint-whole-v6-b10-retain48")
 JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10-off"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
@@ -488,6 +490,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-token-vo-off",
                                        JOINT_WHOLE_V6_VO_B10_FIXTURE,
                                        JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE,
+                                       *JOINT_WHOLE_V6_RETENTION_B10_FIXTURES,
                                        "tinybrain-joint-whole-v6-token-bankctl",
                                        "tinybrain-joint-whole-v6-token-bank",
                                        "tinybrain-joint-whole-v6-token-fourctl",
@@ -615,7 +618,8 @@ STAGED_SERIES_TAGS = {
 def terminals(fixture):
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
-        long_prompt = (fixture in (JOINT_WHOLE_V6_VO_B10_FIXTURE, JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE) or
+        long_prompt = (fixture in (JOINT_WHOLE_V6_VO_B10_FIXTURE, JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE,
+                                   *JOINT_WHOLE_V6_RETENTION_B10_FIXTURES) or
                        fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS))
         prompt, cap = (25, 11) if long_prompt else (23, 3)
         end = f"{tag},END,prompt={prompt}"
