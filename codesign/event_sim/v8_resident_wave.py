@@ -1,8 +1,11 @@
-"""Bind admitted V8 expert consumers to the architecture-neutral Tick planner."""
+"""Bind admitted V8 consumers to the architecture-neutral Tick planner."""
 from dataclasses import dataclass
 
 from ..tick_e2e.event_ir import Event, Graph
-from ..tick_e2e.joint_residency import Band, Budget, Policy, Request, plan_decision
+from ..tick_e2e import horizon_residency, memory_model
+from ..tick_e2e.joint_residency import (
+    Band, Budget, Policy, Request, SearchIncomplete, plan_decision,
+)
 from ..tick_e2e.workload import ModelWorkload
 
 
@@ -112,6 +115,128 @@ def solve_wave(demand, routes, *, decision, layer, grants, price, carry=(),
                      entry=entry, boundary=boundary, decision=decision, known=(fence,),
                      carry=carry, policy=policy, budget=budget, shared_bus=shared_bus)
     return result, {**result.bindings, **model.bindings}
+
+
+def bind_ordinary_band(group, packet, *, ordinal, image):
+    """Bind a packet from the admitted ordinary schedule to its backing identity."""
+    ordinal = packet.get("ordinal", ordinal)
+    if type(ordinal) is not int or ordinal < 0:
+        raise ValueError("invalid ordinary packet ordinal")
+    layer = group.get("layer")
+    if layer is None or (layer == -1 and group["role"] == "head"):
+        layer = 0
+    return Band(f"{group['id']}.{ordinal}", group.get("image", image),
+                layer, group.get("expert"), group["role"],
+                packet.get("row") or 0, packet["file_offset"], packet["lba"],
+                packet["sectors"], packet["pi_bytes"], packet["valid_bytes"])
+
+
+def solve_ordinary(groups, *, decision, image, grants, price, carry=(),
+                   policy=Policy(), budget=Budget(), rdram_row_bytes=None):
+    """Lower the supplied already-admitted packets in their consumer order.
+
+    Each group supplies its backing identity, and each packet the verified file
+    offset, LBA and extent. Dynamic requests must be resolved by the caller.
+    Carry supplies original Resident records from the current boundary.
+    Unrequested residents must be protected by caller-supplied grant exclusions.
+    """
+    entry, boundary = f"{decision}.entry", f"{decision}.done"
+    events = [Event(entry, "wave.entry", (), (), decision)]
+    prices, requests, bindings = {}, [], {}
+    previous = entry
+    for group in groups:
+        for i, packet in enumerate(group["requests"]):
+            role = group["role"]
+            band = bind_ordinary_band(group, packet, ordinal=i, image=image)
+            key = band.id
+            skip = packet.get("skip", 0)
+            if type(skip) is not int or not 0 <= skip <= band.pi_bytes-band.valid_bytes:
+                raise ValueError("ordinary consumer slice exceeds PI landing")
+            use = f"{decision}.{key}.use"
+            resources = ("cpu",) if group["kind"] == "native" else ("rsp",)
+            events.append(Event(use, role + ".use", (previous,), resources, decision, use))
+            prices[use] = price("use", band)
+            bindings[use] = dict(group=group["id"], ordinal=packet.get("ordinal", i), skip=skip,
+                                 valid_bytes=band.valid_bytes)
+            service = tuple(price(op, band) for op in ("sd", "pi", "join"))
+            requests.append(Request(f"{decision}.{key}", band, entry, (use,), *service,
+                                    after_previous_join=True))
+            previous = use
+    if not requests:
+        raise ValueError("ordinary wave has no admitted requests")
+    events.append(Event(boundary, "wave.done", (previous,), (), decision))
+    model = ModelWorkload(Graph(tuple(events), complete=True), prices, decision, bindings)
+    admitted = {request.band.id: request.band for request in requests}
+    active_carry = []
+    for resident in carry:
+        band = admitted.get(resident.band.id)
+        if band is not None:
+            if resident.band != band:
+                raise ValueError("ordinary carried backing changed")
+            active_carry.append(resident)
+            continue
+        grant = grants[resident.space]
+        size = resident.band.sd_bytes if resident.space == "cart" else resident.band.pi_bytes
+        lo, hi = grant.bounds(resident.address, size)
+        if resident.guarded_range is not None and resident.guarded_range != (lo, hi):
+            raise ValueError("ordinary carried guards changed")
+        if not any(a <= lo < hi <= b for a, b in grant.exclusions):
+            raise ValueError("unrequested carried range requires a grant exclusion")
+    carry = tuple(active_carry)
+    args = dict(entry=entry, boundary=boundary, decision=decision, known=(entry,),
+                carry=carry, policy=policy, budget=budget)
+    inputs = (model.graph, model.event_prices, requests, grants)
+    serial_fallback = False
+    try:
+        result = horizon_residency.plan_decision(*inputs, **args)
+    except SearchIncomplete:
+        result = horizon_residency.plan_serial_decision(*inputs, **args, refine=False)
+        serial_fallback = True
+    horizon_residency.verify_plan(result, grants, carry=carry)
+    exported = ordinary_bindings(result, grants, bindings, rdram_row_bytes=rdram_row_bytes)
+    return result, dict(exported, serial_fallback=serial_fallback)
+
+
+def ordinary_bindings(result, grants, consumers, *, rdram_row_bytes=None):
+    """Return actual bases and peak simultaneous transient RDRAM reservations."""
+    if rdram_row_bytes is not None and (type(rdram_row_bytes) is not int or rdram_row_bytes <= 0):
+        raise ValueError("RDRAM row size must be supplied by the hardware model")
+    placements = {}
+    for lease in result.reservations:
+        grant = grants[lease.space]
+        index, (start, _) = next((i, (a, b)) for i, (a, b) in enumerate(grant.windows)
+                                 if a <= lease.range[0] < lease.range[1] <= b)
+        addr, size = lease.address, lease.size
+        info = dict(grant=index, offset=addr-start, address=addr, bytes=size, guarded=lease.range,
+                    acquire=lease.acquire, ready=lease.ready, release=lease.release,
+                    retained=lease.retained)
+        if lease.space == "cart":
+            info["sdram_tags"] = ((addr >> 11) & 0x7fff, ((addr+size-1) >> 11) & 0x7fff)
+        else:
+            info["dcache_index"] = memory_model.dcache_index(addr)
+            if rdram_row_bytes is not None:
+                phys = addr & 0x1fffffff
+                info["rdram_rows"] = (phys//rdram_row_bytes, (phys+size-1)//rdram_row_bytes)
+        placements[lease.id] = info
+    live, bases = [], set()
+    for lease in result.reservations:
+        if lease.space == "rdram" and not lease.retained:
+            bases.add(lease.address)
+            start = result.witness[lease.acquire].start
+            end = result.witness[lease.release].end
+            if end > start:
+                live.extend(((start, 1), (end, -1)))
+    active = peak = 0
+    for _, delta in sorted(live):
+        active += delta
+        peak = max(peak, active)
+    return dict(landing_count=peak, landing_bases=sorted(bases),
+                placements=placements, consumers=consumers,
+                transfers=[dict(id=t.id, band=t.band.id, role=t.band.role, mode=t.mode,
+                                lba=t.band.lba, file_offset=t.band.file_offset,
+                                sd_sectors=t.band.sd_sectors, pi_bytes=t.band.pi_bytes,
+                                cart=t.cart, ram=t.ram, events=dict(t.events))
+                           for t in result.transfers])
 
 
 def physical_resident_ledger(receipt, bands):

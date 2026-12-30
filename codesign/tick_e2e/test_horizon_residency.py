@@ -37,6 +37,49 @@ def toy(wave, policy, planner, *, dense=False):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_ordinary_carry_identity_and_exclusion(self):
+        group = dict(id="head", role="head", kind="dense", requests=[
+            dict(file_offset=512, lba=4097, sectors=1, pi_bytes=512, valid_bytes=448),
+        ])
+        band = v8.bind_ordinary_band(group, group["requests"][0], ordinal=0, image=A.image)
+        grants = {space: jr.Grant(((base, base + 1024),), guard_before=0, guard_after=0)
+                  for space, base in (("cart", 0x12000200), ("rdram", 0x80401000))}
+        cargo = jr.Resident("cart", band, 0x12000200, "old.lease", "old.ready")
+        args = dict(decision="ordinary", image=A.image, grants=grants,
+                    price=lambda *_: ticks(5), policy=jr.Policy(mode="fixed"))
+        with self.assertRaisesRegex(ValueError, "backing changed"):
+            v8.solve_ordinary((group,), carry=(replace(cargo, band=replace(band, lba=4098)),),
+                              **args)
+        other = replace(cargo, band=replace(band, id="other"))
+        with self.assertRaisesRegex(ValueError, "requires a grant exclusion"):
+            v8.solve_ordinary((group,), carry=(other,), **args)
+        protected = {**grants, "cart": replace(grants["cart"], exclusions=((0x12000200, 0x12000400),))}
+        plan, output = v8.solve_ordinary((group,), carry=(other,), **{**args, "grants": protected})
+        self.assertEqual(plan.traffic.sd_bytes, 512)
+        self.assertEqual(output["landing_count"], 1)
+        self.assertEqual(output["placements"][plan.transfers[0].cart]["offset"], 512)
+        self.assertEqual(output["landing_bases"], [0x80401000])
+        unknown = jr.ScheduleResult("UNKNOWN", None, None, None, False)
+        with patch.object(horizon, "_solve", return_value=unknown):
+            plan, output = v8.solve_ordinary((group,), carry=(cargo,), **args)
+        self.assertEqual(plan.traffic.sd_bytes, 0)
+        self.assertTrue(output["serial_fallback"])
+        horizon.verify_plan(plan, grants, carry=(cargo,))
+
+    def test_ordinary_posts_only_after_previous_restore(self):
+        group = dict(id="head", role="head", kind="dense", layer=-1, requests=[
+            dict(file_offset=512*i, lba=4096+i, sectors=1, pi_bytes=512, valid_bytes=448)
+            for i in range(2)
+        ])
+        grants = {space: jr.Grant(((base, base + 1024),), guard_before=0, guard_after=0)
+                  for space, base in (("cart", 0x12000200), ("rdram", 0x80401000))}
+        plan, _ = v8.solve_ordinary((group,), decision="two", image=A.image, grants=grants,
+                                    price=lambda *_: ticks(5), policy=jr.Policy(mode="fixed"))
+        first, second = plan.transfers
+        restore = plan.witness[first.events["pi_join"]].end
+        self.assertLessEqual(restore, plan.witness[second.events["sd_issue"]].start)
+        self.assertLessEqual(restore, plan.witness[second.events["pi_issue"]].start)
+
     def test_changed_projection_geometry_uses_shared_plan(self):
         geometry = (v8.ProjectionGeometry(5, "gate", 48, 128, 32),)
         prefix = 5 << 20

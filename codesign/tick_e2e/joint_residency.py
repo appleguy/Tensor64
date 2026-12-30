@@ -84,6 +84,7 @@ class Request:
     sd: Quantity | None
     pi: Quantity
     join: Quantity | None = None
+    after_previous_join: bool = False
 
 
 @dataclass(frozen=True)
@@ -478,6 +479,7 @@ def _input(base, prices, requests, grants, entry, boundary, known, carry, policy
                 or r.known_after not in known or not r.consumers
                 or any(k not in events or k in (entry, boundary) for k in r.consumers)
                 or len(set(r.consumers)) != len(r.consumers)
+                or type(r.after_previous_join) is not bool
                 or (r.sd is not None or ("cart",r.band.id) not in incoming
                     if isinstance(r.band,CatalogSpan) else not valid_price(r.sd))
                 or not valid_price(r.pi)
@@ -541,10 +543,14 @@ def _build(base, prices, requests, entry, boundary, known, incoming, keep, decis
         allocate(r.space, r.band, f"in.{idx}", entry, ready)
 
     shared = ("cart_bus",) if shared_bus else ()
+    previous_join = None
     for ordinal, r in enumerate(requests):
         band = r.band
         ids = {"selection": selected}
         dependencies = (selected, r.known_after)
+        issue_dependencies = (*dependencies, previous_join) if (
+            r.after_previous_join and previous_join is not None
+        ) else dependencies
         cart = None
         ram = reusable.get(("rdram", band.id))
         mode = "ram_hit"
@@ -557,20 +563,21 @@ def _build(base, prices, requests, entry, boundary, known, incoming, keep, decis
                 mode = "fill"
                 issue, ready = r.id + ".sd_issue", r.id + ".sd_ready"
                 cart = allocate("cart", band, ordinal, issue, ready)
-                add(issue, "sd.fill", dependencies, ("sd", *shared), r.sd,
+                add(issue, "sd.fill", issue_dependencies, ("sd", *shared), r.sd,
                     band.sd_bytes, writes=(cart,))
                 add(ready, "cart.ready", (issue,))
                 ids.update(sd_issue=issue, sd_ready=ready)
             cart_allocation = specs[cart][0]
             issue, join, ready = r.id + ".pi_issue", r.id + ".pi_join", r.id + ".ram_ready"
             ram = allocate("rdram", band, ordinal, issue, ready)
-            add(issue, "pi.transfer", (*dependencies, cart_allocation.ready),
+            add(issue, "pi.transfer", (*issue_dependencies, cart_allocation.ready),
                 ("pi", *shared), r.pi, band.pi_bytes, reads=(cart,), writes=(ram,))
             add(join, "pi.join", (issue,), ("cpu",) if r.join else (), r.join,
                 reads=(cart, ram))
             add(ready, "rdram.ready", (join,))
             specs[cart][1].append(join)
             ids.update(pi_issue=issue, pi_join=join)
+            previous_join = join
         ram_allocation = specs[ram][0]
         ids.update(ram_ready=ram_allocation.ready, ram_release=ram_allocation.release)
         if cart is not None:
