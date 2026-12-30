@@ -10,6 +10,16 @@ class PacketTime:
     fence_pi: bool = False
 
 
+@dataclass(frozen=True)
+class RollingHostTime:
+    """Host ticks outside modeled SD/PI service and consumer time."""
+    publish_return: int = 0
+    ready_entry: int = 0
+    ready_return: int = 0
+    pi_issue_return: int = 0
+    pi_restore: int = 0
+
+
 def timeline(packets, *, pages, landings):
     """Run a known sequence. A zero SD duration denotes a resident packet.
 
@@ -48,13 +58,16 @@ def timeline(packets, *, pages, landings):
 
 
 def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=None,
-                    boundary_ticks=0, publish_ticks=0):
+                    boundary_ticks=0, publish_ticks=0, host_time=RollingHostTime(),
+                    retained_prefix_ticks=None):
     """Price a verified rolling action stream with a resident prefix.
 
     Packet times price the device rails and ordered use. A prefix may keep
     only its first operation group resident. Prime the rolling suffix before
     the resident group, then continue its emitted actions after the fence.
     READY waits charge the serial host even when they check a future packet.
+    Host prices apply to rolling actions. A measured prefix bracket may
+    replace packet-priced elapsed time, with boundary ticks charged separately.
     """
     count = len(packets)
     if (any(type(n) is not int or n <= 0 for n in (pages, landings))
@@ -62,6 +75,11 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
             or retained > count
             or (boundary is not None and (type(boundary) is not int or not 0 < boundary < count))
             or (retained not in (0, count) and retained != boundary)
+            or (retained_prefix_ticks is not None and (
+                type(retained_prefix_ticks) is not int or retained_prefix_ticks < 0
+                or not 0 < retained < count))
+            or any(type(t) is not int or t < 0 for t in vars(host_time).values())
+            or host_time.publish_return > publish_ticks
             or any(type(t) is not int or t < 0 for p in packets for t in (p.sd, p.pi, p.use))):
         raise ValueError("invalid retained action geometry")
     if retained == count:
@@ -93,17 +111,20 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
         if retained and index == prime:
             prefix = tuple(PacketTime(0, p.pi, p.use, p.fence_pi) for p in packets[:retained])
             priced = timeline(prefix, pages=pages, landings=landings)
-            host += priced["elapsed"] + boundary_ticks
+            prefix_ticks = priced["elapsed"] if retained_prefix_ticks is None else retained_prefix_ticks
+            host += prefix_ticks + boundary_ticks
             resident_pi_wait = priced["pi_wait_on_use"]
         packet = packets[ordinal]
         if op == "SD_ISSUE":
-            host += publish_ticks
+            host += publish_ticks - host_time.publish_return
             media = max(media, host) + packet.sd
             sd_service += packet.sd
             ready[ordinal] = media
             posts += 1
             last_post = host
+            host += host_time.publish_return
         elif op == "SD_READY":
+            host += host_time.ready_entry
             wait = max(0, ready[ordinal] - host)
             if ordinal == wanted:
                 wanted_wait += wait
@@ -111,12 +132,13 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
                 future_wait += wait
             if posts == count - retained:
                 tail_wait += wait
-            host += wait
+            host += wait + host_time.ready_return
         elif op == "PI_ISSUE":
             pi = host + packet.pi
+            host += host_time.pi_issue_return
         elif op == "PI_JOIN_RESTORE":
             pi_wait += max(0, pi - host)
-            host = max(pi, host)
+            host = max(pi, host) + host_time.pi_restore
         elif op == "USE":
             host += packet.use
         elif op == "RELEASE":

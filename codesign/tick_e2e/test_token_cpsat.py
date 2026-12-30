@@ -45,6 +45,11 @@ class Retention(unittest.TestCase):
         self.assertEqual((narrow["last_sd_ready"], wide["last_sd_ready"]), (27, 21))
         self.assertEqual((narrow["sd_tail_wait"], wide["sd_tail_wait"]), (8, 2))
         self.assertEqual(narrow["elapsed"] - wide["elapsed"], 6)
+        observed_prefix = action_timeline(packets, stream(2), pages=2, landings=2,
+                                          retained=1, boundary=1, publish_ticks=1,
+                                          retained_prefix_ticks=15)
+        self.assertEqual(observed_prefix["sd_tail_wait"], 0)
+        self.assertEqual(observed_prefix["elapsed"] - wide["elapsed"], 1)
         self.assertEqual((narrow["pi_wait"], narrow["resident_pi_wait"]), (8, 2))
         resident = action_timeline(packets, (), pages=1, landings=2, retained=3, boundary=1)
         self.assertEqual((resident["pi_wait"], resident["resident_pi_wait"]), (6, 6))
@@ -69,6 +74,19 @@ class Retention(unittest.TestCase):
         price = action_timeline(packets, actions, pages=2, landings=1)
         self.assertEqual((price["sd_wait_wanted"], price["sd_wait_future"]), (4, 10))
         self.assertEqual((price["sd_wait_on_pi"], price["elapsed"]), (14, 21))
+
+    def test_rolling_control_ticks_follow_device_and_host_edges(self):
+        from .prefix_timeline import PacketTime, RollingHostTime, action_timeline
+
+        actions = [(0, op, 0, 0) for op in ("SD_ISSUE", "SD_READY", "PI_ISSUE",
+                                           "PI_JOIN_RESTORE", "USE", "RELEASE")]
+        host = RollingHostTime(publish_return=2, ready_entry=3, ready_return=4,
+                               pi_issue_return=1, pi_restore=7)
+        price = action_timeline([PacketTime(10, 6, 2)], actions, pages=1,
+                                landings=1, publish_ticks=5, host_time=host)
+        self.assertEqual((price["last_post"], price["last_sd_ready"]), (3, 13))
+        self.assertEqual((price["sd_wait_wanted"], price["pi_wait"], price["elapsed"]),
+                         (5, 5, 32))
 
     def test_compatible_only_and_stable_ties(self):
         shapes = ["A", "A", "B"]
