@@ -4,6 +4,7 @@ import re
 import unittest
 
 from joint_placement_receipt import PLACE_PIN, placement_pin, plan_rows, validate
+from live_slots_receipt import decode_wave
 from test_joint_receipt import sample as joint
 
 
@@ -44,6 +45,23 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 class TestPlacement(unittest.TestCase):
+    def test_empty_and_full_layer_quota(self):
+        quotas = [0, 4] + [3] * 8 + [2] * 2
+        for layer, next_slots, hit, fill, bypass in (
+                (0, "oooo", 0, 0, 15), (1, "0123", 15, 15, 0)):
+            cold = decode_wave(
+                f"TBLS,WAVE,i=1,l={layer},q={quotas[layer]},prior=oooo,next={next_slots},"
+                "fan=nnnn00000000000000000000",
+                1, layer, [24] * 4, fixed=True, quotas=quotas,
+            )
+            warm = decode_wave(
+                f"TBLS,WAVE,i=2,l={layer},q={quotas[layer]},prior={next_slots},next={next_slots},"
+                "fan=111100000000000000000000",
+                2, layer, cold["next"], fixed=True, quotas=quotas,
+            )
+            self.assertEqual((cold["fill"], cold["bypass"], warm["hit"], warm["bypass"]),
+                             (fill, bypass, hit, bypass))
+
     def test_registered_layout(self):
         self.assertEqual(placement_pin(plan_rows(diagnostic())), PLACE_PIN)
         for tokens in ((1,), (6, 7), (9, 2, 1), (31928, 21661, 25, 7), (3, 6, 8, 12)):

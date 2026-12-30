@@ -3,6 +3,7 @@ import json
 import unittest
 
 import joint_whole_v6_receipt as whole
+from joint_placement_receipt import placement_pin
 from mixed_issue_receipt import _program
 import plan_observation as observe
 import planner_build
@@ -27,6 +28,31 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 class Observation(unittest.TestCase):
+    def test_split_requires_the_selected_guarded_placement(self):
+        rows = sample().splitlines()
+        positions = [i for i, row in enumerate(rows) if row.startswith("TBDS,PLACE,")]
+        first, second = positions[:2]
+        a, b = (rows[i].split(",base=", 1) for i in (first, second))
+        rows[first] = a[0] + ",base=" + b[1]
+        rows[second] = b[0] + ",base=" + a[1]
+        pin = placement_pin(["TBJP," + rows[i][5:] for i in positions])
+
+        def decode(selected=None):
+            return observe._join(
+                rows, 17, lambda body: whole._split(body, True, observe.OBSERVED_ROM,
+                                                    placement_pin=selected),
+                (692, 581), dict.fromkeys(range(12), (28, 24)),
+            )
+
+        with self.assertRaisesRegex(ValueError, "layout differs"):
+            decode()
+        result = decode(pin)
+        self.assertEqual(result["placement"]["pin"], pin)
+        first_wave = next(i for i, row in enumerate(rows) if row.startswith("TBDS,WAVE,"))
+        rows[first_wave] = rows[first_wave].replace(",q=3,", ",q=4,")
+        with self.assertRaisesRegex(ValueError, "slot count"):
+            decode(pin)
+
     def test_25_token_prefill_through_session_and_imem(self):
         digits = "0123456789abcdefghijklmnop"
         rows = sample((7,)).splitlines()

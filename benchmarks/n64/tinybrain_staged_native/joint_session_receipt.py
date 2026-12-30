@@ -73,7 +73,7 @@ def _session(result, rows, tag):
 
 
 def _validate_session(lines, physical, tag, landings, *, early_pi=False,
-                      attention_handoffs=(), prompt=23):
+                      attention_handoffs=(), prompt=23, placement_pin=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [r.strip() for r in lines if r.startswith("TB") and r[4:5] == ","]
@@ -86,7 +86,8 @@ def _validate_session(lines, physical, tag, landings, *, early_pi=False,
         raise ValueError(f"{tag} requires SESSION between RPI and DCACHE")
     result = ring(rows[:start]+rows[end:], physical, tag, tag.encode().hex(),
                   rolling=True, early_pi=early_pi, continuous=True, landings=landings,
-                  attention_handoffs=attention_handoffs, prompt=prompt)
+                  attention_handoffs=attention_handoffs, prompt=prompt,
+                  placement_pin=placement_pin)
     _bind(result, iter(rows[stop:end]), landings == 2, landings=landings, prompt=prompt)
     return _session(result, rows[start:stop], tag)
 

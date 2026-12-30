@@ -44,7 +44,7 @@ def validate_pi(lines, *, physical=True, active=True):
 
 
 def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False,
-              landings=2, attention_handoffs=(), prompt=23):
+              landings=2, attention_handoffs=(), prompt=23, placement_pin=None):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -56,7 +56,8 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
         raise ValueError(f"{tag} needs RING after ATPI")
     result = validate_attention(rows[2:start]+rows[end:], physical=physical, active=True,
                                 tag=tag, build=tag.lower()+"29", listed=True, landings=landings,
-                                attention_handoffs=attention_handoffs, prompt=prompt)
+                                attention_handoffs=attention_handoffs, prompt=prompt,
+                                placement_pin=placement_pin)
     phases = result["phases"][1:]
     stride = 1 if early_pi is None else 2
     if end-start != stride*len(phases):

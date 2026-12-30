@@ -42,8 +42,8 @@ def _handoff_count(edges, active, landings):
 
 
 def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2,
-                       attention_handoffs=(), prompt=23):
-    """Validate a primary-placement guest with the registered attention schedule."""
+                       attention_handoffs=(), prompt=23, placement_pin=None):
+    """Validate the registered guarded placement and attention schedule."""
     handoffs = _handoff_count(attention_handoffs, active, landings)
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -54,7 +54,8 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
             or not rows[end].startswith(f"{tag},IDS,")):
         raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
-                             pin=PLACE_PIN, exchange=(), prompt=prompt, listed=listed,
+                             pin=PLACE_PIN if placement_pin is None else placement_pin,
+                             exchange=(), prompt=prompt, listed=listed,
                              head_grants=landings)
     phases = result["phases"][1:]
     if end-first != len(phases):
