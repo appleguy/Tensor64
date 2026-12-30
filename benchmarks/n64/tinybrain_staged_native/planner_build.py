@@ -802,6 +802,12 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
             raise ValueError('strict tickets require a cold schedule')
         flags.append('--strict-tickets')
         summary['strict_tickets'] = True
+    if config.get("unpriced_collection") is True:
+        if (not config.get("observe") or "workload" not in summary or
+                route_cpu != "paired" or config.get("reference_rom")):
+            raise ValueError("first collection requires an observed paired workload without a reference")
+        flags.append("--observe-ranks")
+        summary.update(status_scope="unpriced first collection", q6_down_price_basis=None)
     for name, path in {**sources, **paths}.items():
         flags.extend(['--'+name, str(path)])
     return summary, flags
@@ -853,6 +859,8 @@ def sdk_selection(bundle, summary, flags, output):
     reference = (flags[flags.index("--reference-rom")+1] if "--reference-rom" in flags
                  else None)
     reason = summary.get("fallback_reason") or measured.get("reason") or text.get("reason")
+    if "--observe-ranks" in flags and not reason:
+        reason = "unpriced first collection"
     unpriced = bool(summary.get("fallback_reason") or (whole and not measured.get("clocks"))
                     or (not whole and text and not text["priced"]))
     selected = dict(variant=measured.get("variant"), bundle=str(bundle),
