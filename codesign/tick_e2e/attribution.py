@@ -17,6 +17,59 @@ def attribute_workload(result, **kwargs):
     return dict(out, identity=result["identity"])
 
 
+def service_boundary(result, service_event, owner_events):
+    """Split a modeled completion wait at an independently supplied owner frontier.
+
+    The adapter identifies the service and the owner events that precede its
+    join independently of that service. The wait ends at modeled completion.
+    Join, observation and restore work have their own events and clocks.
+    """
+    if result["schema"] != "t64.tick.workload-result.v1":
+        raise ValueError("expected Tick workload")
+    owner_events = frozenset(owner_events)
+    if not owner_events or service_event in owner_events:
+        raise ValueError("expected independent owner events")
+    graph = loads(json.dumps(result["graph"]))
+    ancestry = {event.id: event.prerequisites for event in graph.events}
+    if service_event not in ancestry or not owner_events <= ancestry.keys():
+        raise ValueError("unknown service boundary event")
+    pending = set(owner_events)
+    visited = set()
+    while pending:
+        event_id = pending.pop()
+        if event_id == service_event:
+            raise ValueError("owner frontier depends on service completion")
+        if event_id not in visited:
+            visited.add(event_id)
+            pending.update(ancestry[event_id])
+    fragments = []
+    owner_ends = {}
+    for row in result["timeline"]:
+        if row["event_id"] == service_event:
+            fragments.append((row["start"], row["end"]))
+        if row["event_id"] in owner_events:
+            owner_ends[row["event_id"]] = max(row["end"], owner_ends.get(row["event_id"], 0))
+    if not fragments or owner_events != owner_ends.keys():
+        raise ValueError("missing service boundary events in replay")
+    ready = max(owner_ends.values())
+    launch = min(start for start, _ in fragments)
+    completion = max(end for _, end in fragments)
+    service = sum(end - start for start, end in fragments)
+    exposed = sum(max(0, end - max(start, ready)) for start, end in fragments)
+    wait = max(0, completion - ready)
+    launch_wait = max(0, launch - ready)
+    return {
+        "owner_ready": ready,
+        "launch": launch,
+        "completion": completion,
+        "hidden_service": service - exposed,
+        "exposed_service": exposed,
+        "launch_wait": launch_wait,
+        "interruption_wait": wait - exposed - launch_wait,
+        "completion_wait": wait,
+    }
+
+
 def attribute(graph, spans=(), *, observations=None, window=None, clock=None):
     """One report per call. Observations replace replay evidence, never fill from it.
 
