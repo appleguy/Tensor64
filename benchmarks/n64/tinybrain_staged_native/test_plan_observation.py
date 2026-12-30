@@ -148,7 +148,11 @@ class Observation(unittest.TestCase):
         self.assertEqual((answer["offset"], answer["ids"]["steps"]), (0x480, 0))
         with self.assertRaisesRegex(ValueError, "layout differs"):
             frozen(prefix, pins[prefix])
-        for name in (prefix, None, observe.TOKEN_VO_B10_FIXTURE):
+        common = observe.B10_COMMON_CONTROL
+        self.assertEqual(frozen(common, pins[common]), dict(answer, rom_zhash=pins[common]))
+        with self.assertRaisesRegex(ValueError, "layout differs"):
+            frozen(observe.B10_COMMON_PREFIX, pins[observe.B10_COMMON_PREFIX])
+        for name in (prefix, common, None, observe.TOKEN_VO_B10_FIXTURE):
             with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
                 frozen(name, pins[control])
 

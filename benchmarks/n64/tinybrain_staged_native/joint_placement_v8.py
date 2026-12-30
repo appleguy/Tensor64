@@ -78,10 +78,10 @@ def load(path, *, description=None, grant_path=None):
     return V6Placement(plan.slots, plan.starts, plan.covered)
 
 
-def apply(data, placement, selector, *, replay_phases=4):
+def apply(data, placement, selector, *, replay_phases=4, peer=None):
     start = data.index("enum { MR_COUNT=")
     end = data.index("/* The layout has a contiguous slice", start)
-    data = data[:start] + layout_c(placement, quota_floor=4) + data[end:]
+    data = data[:start] + layout_c(placement, quota_floor=4, peer=peer) + data[end:]
     data = edit(data, "MR_EMPTY=24, MR_MAX_QUOTA=4,", "MR_EMPTY=24,")
     start = data.index("static inline void mr_choose(")
     end = data.index("#define MR_SP_JOINED", start)

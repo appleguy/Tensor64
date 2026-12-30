@@ -154,7 +154,7 @@ def compile_placement(doc, model, grant, *, prefix_cuts=()):
     return Placement(tuple(ordered), tuple(starts), tuple(i in shapes for i in range(n_layers)))
 
 
-def layout_c(placement, *, quota_floor=1):
+def layout_c(placement, *, quota_floor=1, peer=None):
     slots, starts = placement.slots, placement.starts
     width = max(quota_floor, *(b-a for a, b in zip(starts, starts[1:])))
     index = "uint8_t" if len(slots) <= 255 else "uint32_t"
@@ -162,6 +162,32 @@ def layout_c(placement, *, quota_floor=1):
     sizes = ",".join(f"{s.size}u" for s in slots) or "0"
     indices = ",".join(map(str, starts))
     guards = ",".join(f"{{{s.before}u,{s.after}u}}" for s in slots) or "{0,0}"
+    if peer is not None:
+        # Both inputs have already passed model and grant validation. Only
+        # the selected export supplies addresses, lengths and logical ranks.
+        if (not all(placement.covered) or placement.covered != peer.covered or
+                len(starts) != len(peer.starts) or not slots or not peer.slots):
+            raise ValueError("paired layouts need matching complete layer coverage")
+        capacity = max(len(slots), len(peer.slots))
+        width = max(width, *(b-a for a, b in zip(peer.starts, peer.starts[1:])))
+        if capacity > 255 or width > 4:
+            raise ValueError("paired prefix layout exceeds V6 slot or rank limits")
+        lengths = ",".join(str(s.resident_packets or 28) for s in slots)
+        # Keep the compiler from specializing either image for its initializers.
+        return f"""enum {{ MR_MAX_QUOTA={width}, MRP_LAYERS={len(starts)-1}, MRP_CAPACITY={capacity} }};
+#define MRP_LAYERS_BOUND 1
+#define MRP_STORAGE MRP_CAPACITY
+static const volatile struct {{
+    unsigned base[MRP_STORAGE], size[MRP_STORAGE], guards[MRP_STORAGE][2];
+    uint8_t lengths[MRP_STORAGE], start[MRP_LAYERS+1];
+}} mr_plan={{{{{bases}}},{{{sizes}}},{{{guards}}},{{{lengths}}},{{{indices}}}}};
+#define mr_start (mr_plan.start)
+#define MR_COUNT ((unsigned)mr_start[MRP_LAYERS])
+#define mr_base (mr_plan.base)
+#define mr_size (mr_plan.size)
+#define mrp_guards (mr_plan.guards)
+#define mr_lengths (mr_plan.lengths)
+""" + Path(__file__).with_suffix(".inc").read_text()
     coverage = ""
     present = ""
     if not all(placement.covered):

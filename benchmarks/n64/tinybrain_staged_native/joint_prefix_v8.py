@@ -14,7 +14,9 @@ def bind_masks(data, placement):
                 "    uint32_t joined[MR_MAX_QUOTA], consumed[MR_MAX_QUOTA];")
     helpers = """
 static struct v8_image_c controller;
+#ifndef mr_lengths
 static const uint8_t mr_lengths[MRP_STORAGE]={COUNTS};
+#endif
 static uint32_t mr_valid[MRP_STORAGE];
 static inline unsigned mr_prefix_count(unsigned slot)
 {

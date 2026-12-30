@@ -1,13 +1,32 @@
 """Opt-in prefixes retain full demand and reuse the selected rolling schedule."""
 import unittest
 
-from joint_placement_reader import compile_placement
+from joint_placement_reader import Placement, Slot, compile_placement, layout_c
 from joint_prefix_v8 import suffix_tables
 from joint_precision_v8 import actions_from
 from test_shape_placement import compile_prefixes, shape, grant
 
 
 class PrefixReader(unittest.TestCase):
+    def test_common_descriptor_has_no_padded_ranks(self):
+        full = Slot(2048, 784384, 4, 4)
+        partial = Slot(790528, 458752, 4, 4, 16)
+        a = Placement((full,), (0, 1), (True,))
+        b = Placement((partial, full), (0, 2), (True,))
+        left, right = layout_c(a, peer=b), layout_c(b, peer=a)
+        self.assertEqual([s for s in left.splitlines() if "mr_plan=" not in s],
+                         [s for s in right.splitlines() if "mr_plan=" not in s])
+        self.assertIn("MRP_CAPACITY=2", left)
+        self.assertIn("MR_COUNT ((unsigned)mr_start[MRP_LAYERS])", left)
+        self.assertIn("{28},{0,1}", left)
+        self.assertIn("{16,28},{0,2}", right)
+        self.assertNotIn("790528", left)
+        self.assertNotIn("mr_plan", layout_c(a))
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            layout_c(a, peer=Placement((full,), (0, 1, 1), (True, False)))
+        with self.assertRaisesRegex(ValueError, "rank limits"):
+            layout_c(a, peer=Placement((partial,)*5, (0, 5), (True,)))
+
     def test_guard_and_metadata(self):
         model, memory = shape(False), grant(0,88)
         doc, _ = compile_prefixes(model, memory, {5:[6,4]}, {5:[1]},

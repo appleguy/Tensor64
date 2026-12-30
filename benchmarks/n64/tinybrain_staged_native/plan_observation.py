@@ -267,7 +267,11 @@ BANK_ROMS = {
 # Same four-page schedules and kernels, b10 prompt and decision capacity.
 B10_CONTROL = "tinybrain-joint-whole-v6-b10-retain32"
 B10_PREFIX = "tinybrain-joint-whole-v6-b10-retain48"
+B10_COMMON_CONTROL = "tinybrain-joint-whole-v6-b10-common32"
+B10_COMMON_PREFIX = "tinybrain-joint-whole-v6-b10-common48"
 B10_RETENTION = {
+    B10_COMMON_CONTROL: "8f625ad3ba03710906ece0db46bff253f60e93a2aa2029714e9d3c926118d6aa",
+    B10_COMMON_PREFIX: "7830b11b2d138300b5ee8cf19fbb7e0564a5dc003d5de716951924cbd641d2db",
     B10_CONTROL: "f589fb4dc51b0861dacc2d5989c55a440d57e7e1ec1e3fabd660df6fe3acfeb4",
     B10_PREFIX: "da60fb831ffd5c2bc1dcdd7905a0ffc38ba3dde92daaf42369bd9aa645187671",
 }
@@ -322,7 +326,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     if fixture in B10_RETENTION or rom_zhash in B10_RETENTION.values():
         if fixture not in B10_RETENTION or B10_RETENTION[fixture] != rom_zhash:
             raise ValueError("b10 retention fixture and linked ROM disagree")
-        prefix = fixture == B10_PREFIX
+        prefix = fixture in (B10_PREFIX, B10_COMMON_PREFIX)
         return decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, prompt=25, offset=0x480,
             placement_pin=PARTIAL_PLACEMENT if prefix else None,

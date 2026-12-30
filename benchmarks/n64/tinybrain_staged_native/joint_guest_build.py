@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 TARGET = "tinybrain_joint_guest"
 
 
-def variant(unit, data, *, abi, actions, grants, placement=None, selector=None, replay_phases=4, description=None, **cfg):
+def variant(unit, data, *, abi, actions, grants, placement=None, placement_peer=None, selector=None, replay_phases=4, description=None, **cfg):
     if description is not None:
         cfg["head_policy"] = edit(cfg["head_policy"], "16137953u",
                                   f"{description['head'][0]['lba']}u")
@@ -77,7 +77,7 @@ static bool aa_release(void *,const struct v8x_op *);
 
     if placement is not None:
         from joint_placement_v8 import apply
-        data = apply(data, placement, selector, replay_phases=replay_phases)
+        data = apply(data, placement, selector, replay_phases=replay_phases, peer=placement_peer)
     if description is not None:
         from joint_description_v8 import bind
         data = bind(data, description)
@@ -120,6 +120,9 @@ def configuration(args, *, dense_lbas=None):
             raise ValueError("placement-policy lacks the producer selector")
         cfg.update(placement=load(args.placement, description=description, grant_path=getattr(args, "placement_grant", None)),
                    selector=selector, description=description)
+        if getattr(args, "placement_peer", None):
+            cfg["placement_peer"] = load(args.placement_peer, description=description,
+                                         grant_path=args.placement_grant)
     return cfg
 
 
@@ -161,6 +164,8 @@ def options(parser):
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
     parser.add_argument("--placement-grant", type=Path)
+    parser.add_argument("--placement-peer", type=Path,
+                        help="size a common ranked prefix descriptor against another checked placement")
     parser.add_argument("--placement-policy", type=Path)
     parser.add_argument("--homes", type=Path)
     parser.add_argument("--carry-policy", type=Path)
@@ -217,6 +222,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
     if args.queue_envelope and (args.scout_pages or not (args.mixed_issue_plan and args.whole_schedule
             and args.split_schedule and args.session_plan and args.strict_tickets and args.observe)):
         parser.error("queue comparison requires the observed strict split session")
+    if args.placement_peer and not (args.placement and args.model_description and args.observe):
+        parser.error("paired placement requires an observed model-described placement")
     if args.workload and args.b10_arm:
         parser.error("choose a rolling workload or the legacy b10 comparison")
     if args.scout_handoffs and not (args.mixed_link_scout and args.whole_schedule):
@@ -631,7 +638,7 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 args.dense_backing.read_text())["dense_backing"]:
             from dense_sd import physical_pass
             source_passes += (physical_pass(args.dense_backing),)
-        if cfg.get("placement") and any(s.resident_packets for s in cfg["placement"].slots):
+        if args.placement_peer or (cfg.get("placement") and any(s.resident_packets for s in cfg["placement"].slots)):
             if not (args.split_schedule and args.mixed_issue_plan and args.strict_tickets and
                     args.whole_schedule and not args.carry_policy):
                 parser.error("partial experts need the fixed V6 split and rolling session")
