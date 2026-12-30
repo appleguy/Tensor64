@@ -665,8 +665,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             if not (args.observe and args.whole_schedule and args.imem_plan and
                     imem_plan.q4s_backing == "qw" and not args.operator_costs):
                 parser.error("events require the observed Q4W whole-token guest")
-            import joint_events
-            source_passes += (joint_events.apply,)
+            if args.queue_envelope:
+                if not prefix:
+                    parser.error("queue events require a prefix and a suffix table")
+                import joint_queue_events as observer
+            else:
+                import joint_events as observer
+            source_passes += (observer.apply,)
             target = target + "_events" if q6d_pair else "tinybrain_joint_whole_v6_events"
         if source_passes:
             lowered = adapt

@@ -7,11 +7,13 @@ from runpy import run_path
 from struct import iter_unpack
 
 try:
-    from tinybrain_plan_observation_log import _join, _parse
+    from tinybrain_plan_observation_log import _join, _parse, _queue_witness, decode_dense_backing, PARTIAL_PLACEMENT
     from tinybrain_joint_whole_v6_log import _split
 except ModuleNotFoundError:
     _plan = run_path(str(Path(__file__).with_name("plan_observation.py")))
     _join, _parse = _plan["_join"], _plan["_parse"]
+    _queue_witness = _plan["_queue_witness"]
+    decode_dense_backing, PARTIAL_PLACEMENT = _plan["decode_dense_backing"], _plan["PARTIAL_PLACEMENT"]
     _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
 
 EVENT_FIXTURE = "tinybrain-joint-whole-v6-events-wide"
@@ -19,7 +21,12 @@ EVENT_ROM = "fe76a4f1fda62d92f74e544ba8ea1f36f5babed7a19fcc574b62609d24ce1c7f"
 CAP = 131072
 Q6D_EVENTS = "tinybrain-joint-whole-v6-q6d-events"
 Q6D_CONTROL_EVENTS = "tinybrain-joint-whole-v6-q6d-control-events"
+QUEUE_EVENTS = {
+    "tinybrain-joint-whole-v6-q6dqueue4-events": ("a4f06dce072e2944c9cb3dfdab860d8f64603e846f39df1d886bd27c4625898d", 4),
+    "tinybrain-joint-whole-v6-q6dqueue8-events": ("94165e19abb9730bbcbe702ab6da9638b51080e0262143fbc7ffdda9a83bb09a", 8),
+}
 IMAGE_PROFILES = {
+    **{name: (pin, CAP) for name, (pin, _) in QUEUE_EVENTS.items()},
     Q6D_EVENTS: ("c7ad9665e11490fc5bf008244fc4ce2060a9c4c4dff6476be83f8f47a8fd810c", CAP),
     Q6D_CONTROL_EVENTS: ("414037d5aaa88516c3240a222dce57abe023e62960e8dd405d0e6375afdb482f", CAP),
     EVENT_FIXTURE: (EVENT_ROM, CAP),
@@ -30,8 +37,8 @@ IMAGE_PROFILES = {
 KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
          "pi_poll", "pi_idle", "restore", "use", "last_use", "cart", "group",
          "commit", "sd_poll", "sp_launch", "dma_launch", "dma_poll", "sp_gate",
-         "halt_poll", "signal_poll", "fold")
-SPANS = {7, 15, 18, 19, 20, 21, 22}
+         "halt_poll", "signal_poll", "fold", "rolling_group", "ready_call")
+SPANS = {7, 15, 18, 19, 20, 21, 22, 24}
 
 
 def iter_events(lines, *, capacity=CAP):
@@ -53,7 +60,49 @@ def iter_events(lines, *, capacity=CAP):
             index += 1
 
 
-def check(rows, meta, phase, *, capacity=CAP):
+def _rolling(jobs, phase):
+    expert = phase["resident_expert"]
+    expected = set()
+    for layer, (used, hit, prefix) in enumerate(zip(
+            expert["used"], expert["hit"], expert["prefix"], strict=True)):
+        for e in range(24):
+            bit = 1 << e
+            if used & bit and (not hit & bit or prefix & bit):
+                expected.add((layer, e, 16 if hit & bit else 0))
+    packets = set()
+    total = future = 0
+    for base, group in jobs.items():
+        if 23 not in group:
+            continue
+        context = group[23]
+        key = context["value"]
+        layer, e, first = key >> 24, key >> 16 & 255, key & 65535
+        if (layer, e, first) not in expected or first != context["arg"] * 16 or 13 not in group:
+            raise ValueError("unexpected rolling group")
+        expected.remove((layer, e, first))
+        for ordinal in range(first, 28):
+            job = base + ordinal - first
+            r = jobs.get(job, {})
+            if (job in packets or not {2, 3, 15, 24} <= r.keys() or r[2]["arg"] != 7 or
+                    r[2]["value"] != layer << 24 | e << 16 | ordinal or
+                    context["tick"] > r[3]["tick"]):
+                raise ValueError("missing or misattributed rolling request")
+            packets.add(job)
+            call, poll = r[24], r[15]
+            if (not first <= call["arg"] <= ordinal or poll["arg"] not in (0, 1) or
+                    not r[3]["tick"] <= call["tick"] <= poll["tick"] or
+                    not poll["tick"] + poll["value"] <= call["tick"] + call["value"] <= r[6]["tick"]):
+                raise ValueError("inconsistent READY window")
+            total += call["value"]
+            if call["arg"] != ordinal:
+                future += call["value"]
+    if (expected or packets != {j for j,r in jobs.items() if r[2]["arg"] == 7 or 24 in r or 15 in r}
+            or len(packets) != phase["ring"]["posted"] or total != phase["ring"]["wait"]
+            or future != phase["rpi"]["ready_before_use"]):
+        raise ValueError("rolling groups or READY totals disagree with receipt")
+
+
+def check(rows, meta, phase, *, capacity=CAP, depth=None):
     ticks = phase["ticks"]
     if (meta["i"] != 2 or meta["hz"] != 46875000 or meta["drop"] or
             not 0 < meta["rows"] <= capacity or meta["ticks"] != ticks or
@@ -69,13 +118,15 @@ def check(rows, meta, phase, *, capacity=CAP):
         if tick + (value if kind in SPANS else 0) > ticks or job > phase["calls"]:
             raise ValueError("event outside measured decision")
         counts[kind] += 1
-        if kind in (1, 15) or kind >= 16:
+        if (depth is None and kind > 22) or (depth is not None and 16 <= kind <= 22):
+            raise ValueError("event does not belong to this observation profile")
+        if kind == 1 or (depth is None and kind >= 15):
             continue
         if not job:
             raise ValueError("transfer without job")
         rec = jobs[job]
         if kind == 4:
-            if not 1 <= value <= 4:
+            if not 1 <= value <= (depth or 4):
                 raise ValueError("invalid pending depth")
             rec[kind] = e
         elif kind == 14:
@@ -88,9 +139,10 @@ def check(rows, meta, phase, *, capacity=CAP):
             pi += arg
         if kind == 3:
             sd += arg
+    required = (1, 16, 17, 18, 20, 22) if depth is None else (1,)
     if (sum(counts.values()) != meta["rows"] or len(jobs) != phase["calls"] or
             counts[3] != phase["sd_calls"] or sd * 512 != phase["sd_bytes"] or
-            pi * 512 != phase["pi_bytes"] or not all(counts[k] for k in (1, 16, 17, 18, 20, 22))):
+            pi * 512 != phase["pi_bytes"] or not all(counts[k] for k in required)):
         raise ValueError("event coverage disagrees with live decision")
     for job, r in jobs.items():
         if not {2, 6, 7, 8, 9, 10, 11, 12} <= r.keys():
@@ -112,6 +164,8 @@ def check(rows, meta, phase, *, capacity=CAP):
             expected = [1, 2, 3, 4, 5, 6] if cold else [3, 4, 5, 6]
             if opcodes[job] != expected:
                 raise ValueError("unclosed planner action sequence")
+    if depth is not None:
+        _rolling(jobs, phase)
     return {**meta, "jobs":len(jobs), "counts":{KINDS[i]:n for i,n in sorted(counts.items())}}
 
 
@@ -129,14 +183,26 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
             and all(s.startswith("TBDS,EV,") for s in lines[start:end])):
         raise ValueError("missing or misplaced event dump")
     meta = _parse(lines[end], "EVMETA", "i hz rows drop wrap base ticks")
-    result = _join(lines[:start]+lines[end+1:], 17,
-                   lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x700,
-                                      q6_down=fixture == Q6D_EVENTS),
-                   (692,581), dict.fromkeys(range(12),(28,24)))
+    raw = lines[:start]+lines[end+1:]
+    depth = None
+    if fixture in QUEUE_EVENTS:
+        depth = QUEUE_EVENTS[fixture][1]
+        raw, queue = _queue_witness(raw, depth)
+        result = decode_dense_backing(
+            raw, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
+            offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
+            expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=True,
+        )
+        result["queue"] = queue
+    else:
+        result = _join(raw, 17,
+                       lambda body: _split(body, physical, rom_zhash, early_pi=True, offset=0x700,
+                                           q6_down=fixture == Q6D_EVENTS),
+                       (692,581), dict.fromkeys(range(12),(28,24)))
     if len(result["phases"]) < 3:
         raise ValueError("no warm decision")
     result["events"] = check(iter_events(lines[start:end], capacity=capacity), meta,
-                             result["phases"][2], capacity=capacity)
+                             result["phases"][2], capacity=capacity, depth=depth)
     return result
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

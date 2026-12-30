@@ -110,4 +110,47 @@ class Events(unittest.TestCase):
                 events.check(({**e,k:v} if e is edge else e for e in rows),
                              result["events"],result["phases"][2])
 
+class QueueEvents(unittest.TestCase):
+    def test_suffix_identity_and_ready_nesting(self):
+        packets = []
+        def edge(job,kind,tick,arg=0,value=0):
+            packets.append(dict(job=job,kind=kind,tick=tick,arg=arg,value=value))
+        edge(0,1,0)
+        edge(1,23,0,1,1<<16 | 16)
+        edge(1,13,1,7,0x80010000)
+        for i in range(12):
+            t=10+i*20
+            edge(i+1,3,t,37,16136448+i*37)
+            edge(i+1,4,t+1,i,8)
+            edge(i+1,5,t+4,i,i)
+            edge(i+1,15,t+1,1,3)
+            edge(i+1,24,t,16 if i==1 else i+16,5)
+            edge(i+1,2,t+5,7,1<<16 | (16+i))
+            edge(i+1,6,t+6,37,16136448+i*37)
+            edge(i+1,12,t+6,0,0x12000800)
+            edge(i+1,7,t+7,0,1)
+            edge(i+1,8,t+8)
+            edge(i+1,9,t+9)
+            edge(i+1,10,t+10)
+            edge(i+1,11,t+11)
+            for k in range(1,7):
+                edge(i+1,14,t+12,k)
+        phase=dict(ticks=300,calls=12,sd_calls=12,pi_bytes=12*37*512,sd_bytes=12*37*512,
+                   resident_expert=dict(used=[2],hit=[2],prefix=[2]),
+                   ring=dict(posted=12,wait=60),rpi=dict(ready_before_use=5))
+        meta=dict(i=2,hz=46875000,base=0,ticks=300,wrap=0,drop=0,rows=len(packets))
+        self.assertEqual(events.check(packets,meta,phase,depth=8)["counts"]["ready_call"],12)
+        for depth in (None,4):
+            with self.assertRaises(ValueError):
+                events.check(packets,meta,phase,depth=depth)
+        for k,field,value in [(2,"value",0),(15,"value",6),(24,"arg",0),(23,"arg",0),
+                              (24,"value",6),(24,"kind",16)]:
+            row=next(r for r in packets if r["kind"]==k)
+            old=row[field]
+            row[field]=value
+            with self.assertRaises(ValueError):
+                events.check(packets,meta,phase,depth=8)
+            row[field]=old
+
+
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
