@@ -15,6 +15,45 @@ import planner_build
 
 class CreditBundleEntryTest(unittest.TestCase):
     @unittest.skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked credit fixtures")
+    def test_explicit_q6_pair_and_scout_forward_envelope(self):
+        root = Path(os.environ['T64_Q4_PAIR']).resolve()
+        manifest = root/'queue8-20261230/credit-bundles-synthetic-eight.json'
+        if not manifest.is_file():
+            self.skipTest('saved linked credit manifest unavailable')
+        original = Path.read_text
+        spec = json.loads(original(manifest))
+        def with_mode(path, *args, **kwargs):
+            if path.resolve() == manifest.resolve():
+                return json.dumps(dict(spec, guest_mode='q6-down-pair'))
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'read_text', with_mode), \
+                patch.object(sys, 'argv', ['planner_build.py', '--credit-bundles', str(manifest),
+                    '--scout', str(root/'unused-q6d-scout.nm'), '--output',
+                    '/Volumes/NVM/T64-build/no-link-test']), \
+                patch('planner_build.subprocess.call', return_value=0) as build, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(planner_build.main(), 0)
+            self.assertEqual(json.loads(output.getvalue().splitlines()[0])['credit_selection']['guest_mode'],
+                             'q6-down-pair')
+            command = build.call_args.args[0]
+            self.assertIn('--queue-envelope', command)
+            self.assertIn('--mixed-link-scout', command)
+            self.assertIn('--scout-map', command)
+            self.assertEqual(build.call_args.kwargs['env']['T64_Q6D_PAIR'], '1')
+        def bad_mode(path, *args, **kwargs):
+            if path.resolve() == manifest.resolve():
+                return json.dumps(dict(spec, guest_mode='other'))
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'read_text', bad_mode), self.assertRaises(ValueError):
+            planner_build.select_credit_bundle(manifest)
+        with patch.object(sys, 'argv', ['planner_build.py', '--credit-bundles', str(manifest),
+                '--scout', str(root/'unused-q6d-scout.nm')]), \
+                patch.dict(os.environ, {'T64_SCOUT_PAGES':'some-pages.json'}), \
+                contextlib.redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            planner_build.main()
+        self.assertIn('T64_SCOUT_PAGES is incompatible', error.getvalue())
+
+    @unittest.skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked credit fixtures")
     def test_both_winners_reach_the_guest_emitter(self):
         from joint_placement_v8 import load as load_placement
         from joint_ring_v8 import lower_pages

@@ -32,7 +32,7 @@ def check_binding(info, binding):
         raise ValueError("route binding does not match workload identity")
 
 
-def select_credit_bundle(manifest):
+def select_credit_bundle(manifest, *, sizing=False):
     """Select among complete, matched linked bundles under explicit current demand."""
     from cart_pages_v6 import page_spans
     from codesign.tick_e2e.prefix_timeline import PacketTime
@@ -46,6 +46,9 @@ def select_credit_bundle(manifest):
     if (spec.get('schema') != 'tick-credit-bundles-v1' or not spec.get('bundles') or
             not isinstance(spec.get('demand_source'),str) or not spec['demand_source'].strip()):
         raise ValueError('missing credit bundle candidates')
+    guest_mode = spec.get('guest_mode')
+    if guest_mode not in (None, 'q6-down-pair'):
+        raise ValueError('unknown credit guest mode')
     def path(value):
         return (manifest.parent / value).resolve()
     def contents(bundle):
@@ -70,8 +73,18 @@ def select_credit_bundle(manifest):
     for bundle in bundle_paths:
         config, paths = contents(bundle)
         # Reconciliation verifies the whole policy, linked windows, split and reader inputs.
-        summary, flags = options(bundle)
+        summary, flags = options(bundle, sizing=sizing)
         description = json.loads(paths['model-description'].read_text())
+        if guest_mode == 'q6-down-pair':
+            from joint_imem_v8 import load as load_imem
+            from linked_pages_v8 import q6_down_choice
+            program = json.loads(paths['imem-plan'].read_text())
+            program = program.get('program', program)
+            q6_down_choice(dict(program, q6_down_backing='scheduled'), description)
+            binding = load_imem(paths['imem-plan'], description)
+            if (binding.strip_backing != 'scheduled' or binding.q4s_backing != 'qw' or
+                    binding.pages[7] not in ('q6', 'strip') or 'strip' in binding.pages[:7]):
+                raise ValueError('Q6D pair requires scheduled strip, Q4W and role 7')
         whole = json.loads(paths['whole-schedule'].read_text())
         policy = json.loads(paths['placement'].read_text())
         selected_session = load_session(paths['session-plan'],description)
@@ -113,7 +126,7 @@ def select_credit_bundle(manifest):
     bundle, summary, flags, _ = entries[result['index']]
     credit = {k:v for k,v in result.items() if k != 'selected'}
     credit.update(demand_source=spec['demand_source'],depth=len(result['selected']['rolling_pages']),
-                  bundle=str(bundle))
+                  bundle=str(bundle), guest_mode=guest_mode)
     summary = dict(summary,credit_selection=credit)
     flags = [*flags,'--queue-envelope',str(envelope_paths['whole-schedule'])]
     return bundle, summary, flags
@@ -690,7 +703,8 @@ def main():
     if args.objective and not args.measured_bundles:
         parser.error('--objective requires --measured-bundles')
     if (args.measured_bundles or args.credit_bundles) and (any((
-            args.bundle, args.workload, args.binding, args.link, args.scout, args.route_cpu,
+            args.bundle, args.workload, args.binding, args.link,
+            args.scout if args.measured_bundles else None, args.route_cpu,
             args.sd_profile, args.q4s_backing, args.issue_model, args.ring_issue, args.head_strip,
             args.controller_costs, args.operator_costs, args.sd_exposure, args.planned_split_cache,
     )) or args.observe is not None):
@@ -706,6 +720,8 @@ def main():
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
+    if args.credit_bundles and args.scout and os.environ.get('T64_SCOUT_PAGES'):
+        parser.error('credit scout uses the linked queue envelope; T64_SCOUT_PAGES is incompatible')
     if args.final_map and (args.scout or args.check or not selected):
         parser.error('a final map requires a selected bundle and an SDK link')
     if bool(args.produce) != bool(args.plan_out):
@@ -718,7 +734,7 @@ def main():
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
         if args.credit_bundles:
-            bundle, summary, flags = select_credit_bundle(args.credit_bundles)
+            bundle, summary, flags = select_credit_bundle(args.credit_bundles, sizing=bool(args.scout))
         elif args.measured_bundles:
             from plan_measurements import select_linked_bundle
             bundle, measured = select_linked_bundle(args.measured_bundles, objective=args.objective or 'decode')
@@ -787,6 +803,8 @@ def main():
         env = os.environ.copy()
         if args.credit_bundles:
             env.pop('T64_Q6D_PAIR', None)
+            if summary['credit_selection']['guest_mode'] == 'q6-down-pair':
+                env['T64_Q6D_PAIR'] = '1'
         if args.measured_bundles:
             env.pop('T64_Q6D_PAIR', None)
             if measured.get('guest_mode') == 'q6-down-pair':
