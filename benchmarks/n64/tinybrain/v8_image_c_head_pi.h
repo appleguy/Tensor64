@@ -16,10 +16,13 @@ static struct {
 } v8c_hp;
 
 #ifdef V8C_ROLL_SESSION
-/* The rolling header follows this one. Check the idle LIST prefix before
- * any slot guard access and again after PI restores the boot tuple. */
+/* The rolling header follows this one. Only keyed expert continuation
+ * can keep disjoint SD work outstanding across resident PI. */
 static inline void v8c_roll_boundary(struct v8_image_c *c);
 static inline void v8c_roll_restored(struct v8_image_c *c);
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+static inline void v8c_cont_boundary(struct v8_image_c *c,unsigned slot,void *ram,unsigned bytes);
+#endif
 #endif
 
 static inline bool v8c_hp_pending(void)
@@ -66,7 +69,12 @@ static inline bool v8c_xp_lookup(uint32_t lba,uint32_t sectors,void *ram,
     if (id>=mr_wave.count || id>=MR_MAX_QUOTA || mr_wave.prior[id]!=e ||
         mr_wave.next_id[id]!=e || (mr_wave.joined[id]&(1u<<j))) return false;
     *slot=mr_wave.slot+id;
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+    return *slot<MR_COUNT && (mr_prefix_mask(*slot)&(1u<<j)) &&
+           mr_resident_ready(*slot,e,j) && mr_slot_source(*slot,&p,source);
+#else
     return *slot<MR_COUNT && mr_ready[*slot]==e && mr_slot_source(*slot,&p,source);
+#endif
 }
 #endif
 
@@ -84,7 +92,11 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
         sc64aux_pi_reset_count()!=c->epoch)
         v8c_retain(c,223);
 #ifdef V8C_ROLL_SESSION
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+    if (source) v8c_roll_boundary(c);
+#else
     v8c_roll_boundary(c);
+#endif
 #endif
 
 #if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
@@ -92,6 +104,9 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
     if (!source) {
         unsigned slot,cart;
         if (!v8c_xp_lookup(lba,sectors,ram,&slot,&cart)) return v8c_fail(c,222);
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+        v8c_cont_boundary(c,slot,ram,sectors*512u);
+#endif
         mr_guard(c,slot,true);
         mr_wave.started=true;
         source=cart;

@@ -241,6 +241,12 @@ static inline void v8c_roll_restored(struct v8_image_c *c)
         v8c_tuple()!=V8C_BOOT || c->last_mode>>16!=0x5b06 ||
         v8c_roll_pending() || c->failure || c->armed!=c->calls+1 ||
         c->restored!=c->calls) v8c_retain(c,261);
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+    if (v8c_hp_pending() && v8c_hp.expert_phase && v8c_roll.joined!=v8c_roll.posted) {
+        v8c_roll_observe(c,0,false);
+        return;
+    }
+#endif
     v8c_roll_observe(c,v8c_roll.posted,true);
 }
 
@@ -506,6 +512,117 @@ static inline void v8c_roll_release(struct v8_image_c *c,uint32_t key,void *ram)
         ram==v8c_roll.ram || c->failure)
         v8c_retain(v8c_roll.owner ? v8c_roll.owner : c,258);
     g->key=0;
+}
+#endif
+
+#if defined(V8C_ROLL_CONTINUE) && V8C_ROLL_CONTINUE
+#if !defined(V8C_ROLL_PLANNED) || !defined(V8C_EXPERT_PI) || !V8C_EXPERT_PI
+#error "Expert continuation requires planned rolling PI and resident expert PI"
+#endif
+/* The live wave authorizes each ordinal. Its low ten bits distinguish all
+ * 24 x 28 demands. A selected but unfilled resident band is never a miss
+ * ticket. The guest advances the wave once after each restored suffix PI. */
+static inline uint32_t v8c_cont_key(struct v8_image_c *c,unsigned ordinal)
+{
+    if (!rh.phase || rh.phase>=2048 || !mr_wave.active || mr_wave.layer>=32 ||
+        ordinal>=mr_wave.limit || ordinal>=1024 || ordinal/MR_BANDS>=MR_EMPTY)
+        v8c_retain(c,280);
+    unsigned e=mr_wave.batch[ordinal/MR_BANDS];
+    if (e>=MR_EMPTY) v8c_retain(c,280);
+    return 0x80000000u | (rh.phase<<20) | (mr_wave.layer<<15) | (e<<10) | ordinal;
+}
+
+static inline uint32_t v8c_cont_packet(struct v8_image_c *c,unsigned ordinal,
+                                        struct mrd_transfer *p)
+{
+    uint32_t key=v8c_cont_key(c,ordinal);
+    unsigned e=mr_wave.batch[ordinal/MR_BANDS], j=ordinal%MR_BANDS;
+    unsigned id=mr_wave.slot_by_expert[e];
+    if (ordinal<mr_wave.next || !mrd_lookup(mr_wave.layer,e,j,p) ||
+        p->padded!=p->sectors*512u) v8c_retain(c,280);
+    if (id<mr_wave.count) {
+        unsigned slot=mr_wave.slot+id;
+        if (id>=MR_MAX_QUOTA || slot>=MR_COUNT || mr_wave.next_id[id]!=e ||
+            (mr_prefix_mask(slot)&(1u<<j))) v8c_retain(c,280);
+    }
+    return key;
+}
+
+/* Only xp may pass an outstanding rolling prefix. Recheck the entire
+ * guarded slot, not just the current PI payload. No LIST or mode PIO
+ * between PWD0 issue and restored join. */
+static inline void v8c_cont_boundary(struct v8_image_c *c,unsigned slot,void *ram,unsigned bytes)
+{
+    v8c_roll_check(c);
+    struct v8c_roll_grant *g=&v8c_roll.grant[ram!=v8c_roll.grant[0].base];
+    unsigned lo,hi,live=0;
+    if (g->base!=ram || g->key || g->bytes<bytes || !mrp_guard_span(slot,&lo,&hi))
+        v8c_retain(c,281);
+    if (v8c_roll.posted==v8c_roll.joined) {
+        v8c_roll_drained(c);
+        return;
+    }
+    for (unsigned i=0;i<4;i++) {
+        unsigned a=v8c_roll_source(i);
+        if (lo<a+V8R_SIZE+4u && hi>a-4u) v8c_retain(c,281);
+        struct v8c_roll_page *p=&v8c_roll.pages[i];
+        if (!p->key) continue;
+        struct mrd_transfer m;
+        if (p->key!=v8c_cont_packet(c,p->key&1023u,&m) || p->lba!=m.lba ||
+            p->sectors!=m.sectors || p->seq<v8c_roll.joined || p->seq>=v8c_roll.posted)
+            v8c_retain(c,281);
+        ++live;
+    }
+    if (live!=v8c_roll.posted-v8c_roll.joined) v8c_retain(c,281);
+    v8c_roll_observe(c,0,false);
+    v8c_roll_refresh(c,v8c_clock());
+}
+
+static inline void v8c_cont_submit(struct v8_image_c *c,unsigned ordinal,unsigned page)
+{
+    struct mrd_transfer p;
+    uint32_t key=v8c_cont_packet(c,ordinal,&p);
+    for (unsigned i=0;i<4;i++) {
+        uint32_t prev=v8c_roll.pages[i].key;
+        if (prev && ((prev&1023u)>=ordinal || prev!=v8c_cont_key(c,prev&1023u)))
+            v8c_retain(c,282);
+    }
+    v8c_roll_submit(c,key,p.lba,p.sectors,page);
+}
+
+static inline void v8c_cont_ready(struct v8_image_c *c,unsigned ordinal,unsigned page)
+{
+    struct mrd_transfer p;
+    uint32_t key=v8c_cont_packet(c,ordinal,&p);
+    v8c_roll_ready(c,key,p.lba,p.sectors,page);
+}
+
+static inline uint32_t v8c_cont_current(struct v8_image_c *c,unsigned ordinal,unsigned page,
+                                         struct mrd_transfer *p)
+{
+    uint32_t key=v8c_cont_packet(c,ordinal,p);
+    if (ordinal!=mr_wave.next || owner!=(p->role==MRD_DOWN ? 7u : 5u) ||
+        page>=4 || v8c_roll.pages[page].seq!=v8c_roll.joined) v8c_retain(c,283);
+    return key;
+}
+
+static inline void v8c_cont_start(struct v8_image_c *c,unsigned ordinal,unsigned page,void *ram)
+{
+    struct mrd_transfer p;
+    uint32_t key=v8c_cont_current(c,ordinal,page,&p);
+    v8c_roll_start(c,key,p.lba,p.sectors,page,ram);
+}
+
+static inline void v8c_cont_join(struct v8_image_c *c,unsigned ordinal,unsigned page,void *ram)
+{
+    struct mrd_transfer p;
+    uint32_t key=v8c_cont_current(c,ordinal,page,&p);
+    v8c_roll_join(c,key,p.lba,p.sectors,page,ram);
+}
+
+static inline void v8c_cont_release(struct v8_image_c *c,unsigned ordinal,void *ram)
+{
+    v8c_roll_release(c,v8c_cont_key(c,ordinal),ram);
 }
 #endif
 
