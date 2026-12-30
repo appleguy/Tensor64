@@ -4,7 +4,8 @@ import re
 import unittest
 
 from joint_placement_receipt import PLACE_PIN, placement_pin, plan_rows, validate
-from live_slots_receipt import decode_wave
+from joint_ring_receipt import _check_pi, session_lengths
+from live_slots_receipt import _reconcile, decode_wave
 from test_joint_receipt import sample as joint
 
 
@@ -45,6 +46,38 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 class TestPlacement(unittest.TestCase):
+    def test_prefix_counters_and_ring_suffix(self):
+        plan = diagnostic()
+        slot = plan["slots"][0]
+        slot["resident_packets"] = 16
+        slot["payload"][1] = slot["guard_after"] = slot["payload"][0] + 458752
+        self.assertIn("bytes=458752,", plan_rows(plan)[0])
+        slot["resident_packets"] = 28
+        with self.assertRaisesRegex(ValueError, "packet count"):
+            plan_rows(plan)
+
+        for cold in (True, False):
+            with self.subTest(cold=cold):
+                mask = {"fill": 1 if cold else 0, "hit": 0 if cold else 1}
+                p = dict(i=1 if cold else 2, sd_calls=56, sd_bytes=1568768,
+                         mix={"batches": 2}, projection={"d4": 0, "d6": 24},
+                         ticks=10, rail={"pi": 10})
+                wave = dict(layer=0, next=[0, 24, 24, 24], used=3, pin=1, bypass=2, **mask)
+                counts = dict(fills=16 if cold else 0, hits=0 if cold else 16, bypass=40,
+                              fill_bytes=458752 if cold else 0, hit_bytes=0 if cold else 458752,
+                              bypass_bytes=1110016)
+                _reconcile(p, counts, [wave], [{0}])
+                self.assertEqual(p["sd_calls"], 56 if cold else 40)
+                self.assertEqual(p["sd_bytes"], 1568768 if cold else 1110016)
+                self.assertEqual(p["resident_expert"]["prefix"], [1])
+                self.assertEqual(list(session_lengths(p["resident_expert"])), [40])
+                p["ring"] = dict(posted=40, wait=10)
+                row = (f"TBDS,RPI,i={p['i']},slot0=20,slot1=20,early=34,busy_use=0,"
+                       "busy_release=0,busy_join=0,span=2,wait=1,ready_before_use=1")
+                _check_pi("TBDS", p, row, (26,), suffix_early=(8,))
+                with self.assertRaisesRegex(ValueError, "PI schedule mismatch"):
+                    _check_pi("TBDS", p, row, (26,), suffix_early=(11,))
+
     def test_empty_and_full_layer_quota(self):
         quotas = [0, 4] + [3] * 8 + [2] * 2
         for layer, next_slots, hit, fill, bypass in (

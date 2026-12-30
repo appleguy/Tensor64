@@ -19,7 +19,8 @@ PI_ROW = re.compile("RPI" + "".join(f",{key}=([0-9]+)" for key in PI_FIELDS))
 
 def session_lengths(exp):
     """In ascending live expert order only an actual hit or fill closes a run."""
-    for mask, pin in zip(exp["used"],exp["pin"],strict=True):
+    prefixes = exp.get("prefix", [0]*len(exp["used"]))
+    for mask, pin, prefix in zip(exp["used"], exp["pin"], prefixes, strict=True):
         jobs = 0
         for expert in range(24):
             bit = 1<<expert
@@ -27,9 +28,10 @@ def session_lengths(exp):
                 continue
             if not pin & bit:
                 jobs += 28
-            elif jobs:
-                yield jobs
-                jobs = 0
+            else:
+                if jobs:
+                    yield jobs
+                jobs = 12 if prefix & bit else 0
         if jobs:
             yield jobs
 
@@ -44,7 +46,8 @@ def validate_pi(lines, *, physical=True, active=True):
 
 
 def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False,
-              landings=2, attention_handoffs=(), prompt=23, placement_pin=None):
+              landings=2, attention_handoffs=(), prompt=23, placement_pin=None,
+              suffix_early=None):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -72,9 +75,13 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
         # SESSION. Their RING rows still witness every bypass operation.
         lengths = [] if continuous else list(session_lengths(exp))
         n = exp["bypass"] if continuous else sum(lengths)
-        # Each expert has its own 28-action-group cursor. Only the first
-        # packet of each group is requested at the point it is submitted.
-        ahead = n-n//28 if rolling else 0
+        # Warm hits can submit the suffix while projecting their resident
+        # prefix. Cold fills join the gate before posting the suffix.
+        prefixes = exp.get("prefix", [0]*len(exp["used"]))
+        groups = sum(((used & ~pin) | (fill & prefix)).bit_count()
+                     for used, pin, fill, prefix in
+                     zip(exp["used"], exp["pin"], exp["fill"], prefixes, strict=True))
+        ahead = n-groups if rolling else 0
         wraps = sum((k-1)//64 for k in lengths)
         values = tuple(map(int,m.groups()))
         if (n != exp["bypass"] or values[:10] !=
@@ -92,11 +99,11 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
             raise ValueError(f"{tag} phase {p['i']} LIST accounting mismatch")
         p["ring"] = dict(zip(FIELDS,values),session_lengths=lengths)
         if early_pi is not None:
-            _check_pi(tag,p,rows[j+1],early_pi,landings)
+            _check_pi(tag,p,rows[j+1],early_pi,landings,suffix_early=suffix_early)
     return result
 
 
-def _check_pi(tag,p,row,active,landings=2):
+def _check_pi(tag,p,row,active,landings=2,*,suffix_early=None):
     m = PI_ROW.fullmatch(row[5:]) if row.startswith(tag+",") else None
     if not m:
         raise ValueError(f"{tag} malformed RPI")
@@ -109,7 +116,16 @@ def _check_pi(tag,p,row,active,landings=2):
         early = sum(count * (used & ~pin).bit_count()
                     for count, used, pin in zip(active, expert["used"], expert["pin"], strict=True))
     else:
-        early = 26*(n//28) if active else 0
+        expert = p["resident_expert"]
+        misses = sum((used & ~pin).bit_count()
+                     for used, pin in zip(expert["used"], expert["pin"], strict=True))
+        early = 26*misses if active else 0
+    expert = p["resident_expert"]
+    if "prefix" in expert:
+        if suffix_early is None or any(not 0 <= k <= 11 for k in suffix_early):
+            raise ValueError(f"{tag} prefix requires the selected suffix PI schedule")
+        early += sum(count * (used & prefix).bit_count() for count, used, prefix in
+                     zip(suffix_early, expert["used"], expert["prefix"], strict=True))
     if values[:4] != (p["i"],n-alternate,alternate,early):
         raise ValueError(f"{tag} phase {p['i']} PI schedule mismatch")
     use,release,join,span,wait,ready = values[4:]

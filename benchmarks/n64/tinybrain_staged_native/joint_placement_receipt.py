@@ -39,6 +39,8 @@ def plan_rows(plan):
             if not s or s["group"] != ("HALF" if layer in HALF else "Q4"):
                 raise ValueError("TBJP absent, repeated or wrong-shape slot")
             base, end = s["payload"]
+            if s.get("resident_packets", 28) != _resident_packets(layer, end-base):
+                raise ValueError("TBJP packet count disagrees with guarded payload")
             rows.append(f"TBJP,PLACE,l={layer},s={rank},rank={rank},base={base:08x},"
                         f"bytes={end-base},lo={s['guard_before']:08x},hi={s['guard_after']:08x},ok=1")
     if slots or not rows:
@@ -52,6 +54,15 @@ def placement_pin(rows):
                                    timeout=60).split()[0].decode("ascii")
 
 
+def _resident_packets(layer, size):
+    # The wire already includes the exact guarded payload length.
+    if size == 458752:
+        return 16
+    if size == (784384 if layer in HALF else 686080):
+        return 28
+    raise ValueError("TBJP inconsistent shape, alignment or guard addresses")
+
+
 def _placed_slots(rows, tag, pin, exchange, prompt):
     # validate_joint has checked every original tag and normalized to TBLF.
     first = next((i for i, s in enumerate(rows) if s.startswith("TBLF,PLACE,")), -1)
@@ -59,6 +70,7 @@ def _placed_slots(rows, tag, pin, exchange, prompt):
     if not 0 < first < end or not rows[first-1].startswith("TBLF,LAND,"):
         raise ValueError(f"{tag} requires PLACE between LAND and WAVE")
     quotas = [0]*LAYERS
+    prefix_ranks = [set() for _ in quotas]
     records = []
     occupied = []
     for row in rows[first:end]:
@@ -70,13 +82,18 @@ def _placed_slots(rows, tag, pin, exchange, prompt):
         if (layer >= LAYERS or (records and layer < records[-1]["layer"])
                 or slot != quotas[layer] or rank != slot):
             raise ValueError(f"{tag} wrong layer, slot or rank order")
-        if (size != (784384 if layer in HALF else 686080) or base % 2048
-                or lo != base-4 or hi != base+size):
+        packets = _resident_packets(layer, size)
+        if base % 2048 or lo != base-4 or hi != base+size:
             raise ValueError(f"{tag} inconsistent shape, alignment or guard addresses")
         occupied.append((lo, hi+4))
         quotas[layer] += 1
         records.append(dict(layer=layer, slot=slot, rank=rank, base=base, bytes=size,
                             lo=lo, hi=hi, ok=1))
+        if packets == 16:
+            prefix_ranks[layer].add(rank)
+            records[-1]["resident_packets"] = packets
+    if any(prefix_ranks) and (max(quotas) > 4 or len(records) > 48):
+        raise ValueError(f"{tag} prefix placement exceeds rank capacity")
     occupied.sort()
     if any(a[1] > b[0] for a, b in zip(occupied, occupied[1:])):
         raise ValueError(f"{tag} overlapping guarded slots")
@@ -84,7 +101,8 @@ def _placed_slots(rows, tag, pin, exchange, prompt):
     if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != pin:
         raise ValueError(f"{tag} layout differs from the registered placement")
     result = validate_slots(rows[:first]+rows[end:], physical=True, fixed=True, quotas=quotas,
-                            exchange=exchange, prompt=prompt)
+                            exchange=exchange, prompt=prompt,
+                            prefix_ranks=prefix_ranks if any(prefix_ranks) else ())
     result["placement"] = dict(pin=pin, quotas=quotas, slots=records)
     return result
 

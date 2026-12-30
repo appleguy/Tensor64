@@ -187,7 +187,7 @@ def reconcile(lines, split, *, events, decode):
                  {g["layer"]: _scheduled(g["chunks"]) for g in split.get("experts", [])})
 
 
-def _join(lines, events, decode, dense, experts):
+def _join(lines, events, decode, dense, experts, *, expert_prefix=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     lines = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -212,6 +212,7 @@ def _join(lines, events, decode, dense, experts):
         calls, size = g["native"]+g["compound"], g["native_bytes"]+g["compound_bytes"]
         exp = p.get("resident_expert", {})
         mask = exp.get("fill", ())
+        prefixes = exp.get("prefix", [0]*len(mask))
         issued = {}
         for k, name in enumerate(("dense", "expert")):
             r = _parse(lines[j+k+1], "ISSUE",
@@ -220,8 +221,14 @@ def _join(lines, events, decode, dense, experts):
                     r[field] != r["sd"] for field in ("ready","pi","joined","used","released","kept")):
                 raise ValueError("unjoined or misattributed transfer")
             if k:
-                expected = tuple(sum(m.bit_count() * experts.get(layer, (0,0))[n]
-                                     for layer, m in enumerate(mask)) for n in range(2))
+                if "prefix" in exp and expert_prefix is None:
+                    raise ValueError("prefix requires the selected retained fill schedule")
+                expected = tuple(
+                    sum((m & ~prefix).bit_count() * experts.get(layer, (0,0))[n]
+                        + (m & prefix).bit_count() * (expert_prefix or {}).get(layer, (0,0))[n]
+                        for layer, (m, prefix) in enumerate(zip(mask, prefixes, strict=True)))
+                    for n in range(2)
+                )
                 available = exp.get("fills", 0), exp.get("fill_bytes", 0)
             else:
                 available = tuple(sum(p[group][field] for group in ("resident", "resident_attention"))
@@ -253,7 +260,8 @@ DENSE_BACKING_ROMS = {
 }
 
 
-def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None):
+def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
+                         early_pi=True, suffix_early=None, expert_prefix=None):
     """Decode the shared strict split schedule used by the dense backing pair."""
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -263,10 +271,11 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None):
         _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
     return _join(
         lines, 17,
-        lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x300,
+        lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=0x300,
                            attention_handoffs=TOKEN_VO_HANDOFFS,
-                           placement_pin=placement_pin),
+                           placement_pin=placement_pin, suffix_early=suffix_early),
         (692, 641), dict.fromkeys(range(12), (28, 26)),
+        expert_prefix=expert_prefix,
     )
 
 

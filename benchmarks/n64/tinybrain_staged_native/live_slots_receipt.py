@@ -58,7 +58,7 @@ def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchan
                 pin=pin, used=used, hit=hit, fill=fill, bypass=used & ~pin)
 
 
-def _reconcile(p, counters, waves):
+def _reconcile(p, counters, waves, prefix_ranks=()):
     expected = dict.fromkeys(FIELDS, 0)
     d4 = d6 = 0
     for w in waves:
@@ -69,16 +69,28 @@ def _reconcile(p, counters, waves):
         else:
             d4 += 12*n
             size = 686080
+        prefix = sum(1 << w["next"][rank] for rank in prefix_ranks[w["layer"]]
+                     if w["next"][rank] != EMPTY) if prefix_ranks else 0
         for mask, count in (("fill", "fills"), ("hit", "hits"), ("bypass", "bypass")):
             experts = w[mask].bit_count()
             expected[count] += 28*experts
             expected[mask + "_bytes"] += size*experts
+            if mask != "bypass":
+                suffixes = (w[mask] & prefix).bit_count()
+                expected[count] -= 12*suffixes
+                expected[mask + "_bytes"] -= (size-458752)*suffixes
+                expected["bypass"] += 12*suffixes
+                expected["bypass_bytes"] += (size-458752)*suffixes
+        if prefix_ranks:
+            w["prefix"] = prefix
     if (expected != counters or (d4, d6) != (p["projection"]["d4"], p["projection"]["d6"])
             or sum(expected[k] for k in FIELDS[:3]) != 28*p["mix"]["batches"]):
         raise ValueError("expert slots: slot traffic disagrees with EXP or projection work")
     p["resident_expert"] = dict(counters)
     for key in ("pin", "used", "hit", "fill"):
         p["resident_expert"][key] = [w[key] for w in waves]
+    if prefix_ranks:
+        p["resident_expert"]["prefix"] = [w["prefix"] for w in waves]
     p["sd_calls"] -= counters["hits"]
     p["sd_bytes"] -= counters["hit_bytes"]
 
@@ -87,7 +99,8 @@ def validate(lines, *, physical=True):
     return validate_slots(lines, physical=physical, fixed=False)
 
 
-def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt=23):
+def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt=23,
+                   prefix_ranks=()):
     # The placement decoder supplies independently checked rank counts.
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
@@ -134,7 +147,7 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt
                                 quotas=quotas, exchange=exchange, prompt=prompt)
                 current.append(w)
                 waves.append(w)
-        _reconcile(p, x, current)
+        _reconcile(p, x, current, prefix_ranks)
     result["waves"] = waves
     result["media"]["build"] = build
     result["terminal"] = terminal

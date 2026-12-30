@@ -50,8 +50,13 @@ def _cache(p, landings=2):
     halves = [0, 0]
     for layer, (used, fill) in enumerate(zip(exp["used"], exp["fill"])):
         halves[int(layer in HALF)] += (used & ~fill).bit_count()
-    d4, d6 = (6*n for n in halves)
     gu = 8*sum(halves)
+    if "prefix" in exp:
+        # Cold prefix fills remain on primary. Their transient down
+        # suffix uses the same alternating landings as other misses.
+        for layer, (fill, prefix) in enumerate(zip(exp["fill"], exp["prefix"], strict=True)):
+            halves[int(layer in HALF)] += (fill & prefix).bit_count()
+    d4, d6 = (6*n for n in halves)
     warm = i > 1
     factor = 1 if warm else 2
     # Primary loses 12 last O packets, 12 last down packets and one head
@@ -170,13 +175,16 @@ def _bind(result, rows, active, *, landings=2, prompt=23):
     for p in phases[1:]:
         x = _read(rows, "XPI")
         exp = p["resident_expert"]
-        hits = [m.bit_count() for m in exp["hit"]]
-        n = sum(hits)
-        half = sum(hits[j] for j in HALF)
-        total = 28*n
-        alternate = 14*n if landings == 2 else 0
-        expected = (p["i"], total, 26*n if active else 0, total, total, total,
-                    total-alternate, alternate, exp["hit_bytes"], 16*n, 12*(n-half), 12*half)
+        hits = exp["hit"]
+        prefix = exp.get("prefix", [0]*len(hits))
+        gate = sum(m.bit_count() for m in hits)
+        down = [(m & ~prefix[j]).bit_count() for j, m in enumerate(hits)]
+        half = sum(down[j] for j in HALF)
+        q4 = sum(down)-half
+        total = 16*gate + 12*(q4+half)
+        alternate = total//2 if landings == 2 else 0
+        expected = (p["i"], total, 15*gate+11*(q4+half) if active else 0, total, total, total,
+                    total-alternate, alternate, exp["hit_bytes"], 16*gate, 12*q4, 12*half)
         if tuple(x.values()) != expected:
             raise ValueError("XPI resident schedule")
         p["xpi"] = x
