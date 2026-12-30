@@ -461,7 +461,9 @@ JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-co
 JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE = "tinybrain-joint-whole-v6-controller-pair"
 JOINT_WHOLE_V6_VO_B10_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10"
 JOINT_WHOLE_V6_RETENTION_B10_FIXTURES = ("tinybrain-joint-whole-v6-b10-retain32",
-                                        "tinybrain-joint-whole-v6-b10-retain48")
+                                        "tinybrain-joint-whole-v6-b10-retain48",
+                                        "tinybrain-joint-whole-v6-b10-common32",
+                                        "tinybrain-joint-whole-v6-b10-common48")
 JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10-off"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
