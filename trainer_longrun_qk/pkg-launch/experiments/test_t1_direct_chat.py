@@ -72,6 +72,28 @@ class TestDirectChat(unittest.TestCase):
                 reply.window512_training_data(args, lean_reply, tok)
             self.assertEqual(lean_reply.BATCH, 8)
 
+            def concise(extra_prompt):
+                short, _ = turns(7212, 647597)
+                short[0][3] += extra_prompt
+                data = b"".join(json.dumps(dict(prompt="a"*p, reply="b"*(r-1))).encode()
+                                + b"\n" for _, _, _, p, r in short)
+                public.update(rows=short, stream_zhash=reply.digest(data))
+                args.fit = manifest["arm"] = reply.CONCISE_ARM
+                args.window512_manifest = memory(json.dumps(manifest).encode())
+                args.chat = memory(data)
+                args.reply_input_pin = None
+                return reply.window512_training_data(args, lean_reply, tok)
+
+            batches, compact = concise(0)
+            self.assertTrue(all(len(x) == 16 for x, _ in batches))
+            self.assertEqual((len(batches), compact["turns"], compact["targets"]), (928, 14848, 1000000))
+            self.assertEqual(compact["qa2_targets"], recipe["qa2_targets"])
+            self.assertNotEqual(compact["input_binding"]["pairing"], recipe["input_binding"]["pairing"])
+            with self.assertRaises(ValueError):
+                reply.window512_identity(reply.STRONG_ARM, compact["input_binding"])
+            with self.assertRaisesRegex(ValueError, "concise"):
+                concise(100)
+
     def test_matched_fit(self):
         # Synthetic lengths with the real counts. Exercise the unmodified
         # loader, substitution, answer masking, batching and input identity.
