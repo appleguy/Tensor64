@@ -522,6 +522,9 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-q6dt4-attn",
                                        "tinybrain-joint-whole-v6-q6dt4-expert",
                                        "tinybrain-joint-whole-v6-q6dt4-both",
+                                       "tinybrain-joint-whole-v6-q6dv-a",
+                                       "tinybrain-joint-whole-v6-q6dv-b",
+                                       "tinybrain-joint-whole-v6-q6dv-c",
                                        "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
