@@ -540,6 +540,8 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-router-choice-b10-auto",
                                        "tinybrain-router-b10-copy",
                                        "tinybrain-router-b10-view",
+                                       "tinybrain-router-b10-conflict",
+                                       "tinybrain-router-b10-clear",
                                        "tinybrain-router-choice-b18-cpu",
                                        "tinybrain-router-choice-b18-selected",
                                        "tinybrain-router-choice-fold-cpu",
@@ -701,6 +703,7 @@ def terminals(fixture):
                                    "tinybrain-router-choice-b10-cpu", "tinybrain-router-choice-b10-selected",
                                    "tinybrain-router-choice-b10-auto",
                                    "tinybrain-router-b10-copy", "tinybrain-router-b10-view",
+                                   "tinybrain-router-b10-conflict", "tinybrain-router-b10-clear",
                                    *JOINT_WHOLE_V6_RETENTION_B10_FIXTURES) or
                        fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS))
         prompt, cap = (25, 11) if long_prompt else (23, 3)
