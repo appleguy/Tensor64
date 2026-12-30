@@ -547,6 +547,7 @@ ROUTER_VIEW = {
     **B10_VIEW,
     "tinybrain-router-prep-copy": ("c0d0ea30b2a9cc92d836026d082c38d9055047f587604dd9cbb23e60f1c67d37", 0),
     "tinybrain-router-prep-view": ("a3808fdebd1d08c6b6495eeed5d0d6728a18d989a074c09fca105d2790dd8588", 1),
+    "tinybrain-router-prep-view-dual": ("2b0f6a3a0293c517672f9046fb35734bf744267ad995f9f97a445599d5c8293b", 1),
 }
 
 
