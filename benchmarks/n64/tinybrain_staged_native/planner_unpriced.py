@@ -108,6 +108,166 @@ def _slots(doc):
     return slots, geometry
 
 
+def _warm_head(groups, waves, doc, layout, memory, exclusions=(), fallback=None):
+    """Lower the resident head onto two confirmed, non-overlapping landings.
+
+    The ordinary serial groups are left untouched when the linked grants do not
+    admit the complete resident cart stream.  This is a structural candidate;
+    the ordinary reader remains the final action and placement validator.
+    """
+    def reject(reason):
+        if fallback is not None:
+            fallback.append(reason)
+        return False
+
+    try:
+        if len(layout) != 2:
+            return reject("two landing grants required")
+        landings = [tuple(row) for row in layout]
+        cart = tuple(memory["head_cart"])
+    except (KeyError, TypeError, ValueError) as error:
+        return reject(f"invalid grants: {error}")
+    if any(len(row) != 2 or any(type(x) is not int for x in row)
+           for row in (*landings, cart)):
+        return reject("ineligible resident head")
+    if any(not 0x80000000 <= lo < hi <= 0x80800000 or lo % 64 or
+           hi-lo != precision.CAPACITY for lo, hi in landings):
+        return reject("ineligible resident head")
+    if landings[0][0] < landings[1][1] and landings[1][0] < landings[0][1]:
+        return reject("ineligible resident head")
+    sector = doc["sector_bytes"]
+    if cart[0] < 0 or cart[1] <= cart[0] or cart[0] % sector or cart[1] % sector:
+        return reject("ineligible resident head")
+    try:
+        cart_grant = wave.grant([cart])
+        ram_grant = wave.grant(landings)
+    except ValueError:
+        return reject("ineligible resident head")
+    group = next((g for g in groups if g.get("role") == "head"), None)
+    head_wave = next((w for w in waves if w.get("role") == "head"), None)
+    if group is None or head_wave is None or not group["requests"]:
+        return reject("ineligible resident head")
+    packets = group["requests"]
+    if len(packets) != len(head_wave["packets"]):
+        raise ValueError("head packet/action pairing changed")
+    source = doc["head"]
+    if len(source) != len(packets):
+        raise ValueError("head description/action pairing changed")
+
+    # Preflight every band and both physical grants before changing any packet.
+    cursor = cart[0]
+    bands, fences = [], []
+    for i, (p, paired, h) in enumerate(zip(packets, head_wave["packets"], source, strict=True)):
+        expected = dict(lba=h["lba"], source=p["cart"], bytes=h["padded_bytes"],
+                        valid=h["valid_bytes"], row=h["row"], rows=h["rows"])
+        if (p["lba"] != h["lba"] or p["row"] != h["row"] or
+                p["pi_bytes"] != h["padded_bytes"] or p["valid_bytes"] != h["valid_bytes"] or
+                any(paired.get(key) != value for key, value in expected.items()) or
+                type(p.get("pi_bytes")) is not int or type(p.get("valid_bytes")) is not int):
+            raise ValueError("invalid resident head packet")
+        fence_values = [item["fence"] for item in (p, paired, h) if "fence" in item]
+        if any(type(value) is not bool for value in fence_values) or len(set(fence_values)) > 1:
+            raise ValueError("conflicting resident head fence")
+        fences.append(fence_values[0] if fence_values else False)
+        if (p["pi_bytes"] <= 0 or p["pi_bytes"] > precision.CAPACITY or
+                p["pi_bytes"] % sector or not 0 < p["valid_bytes"] <= p["pi_bytes"]):
+            raise ValueError("invalid resident head extent")
+        if p["cart"] != cursor:
+            return reject("ineligible resident head")
+        band = jr.Band(f"head.{i}", doc["image"], 0, None, "head", p["row"],
+                       (p["lba"]-doc["image_lba"])*sector, p["lba"],
+                       p["pi_bytes"]//sector, p["pi_bytes"], p["valid_bytes"])
+        if (not cart_grant.permits(p["cart"], band.sd_bytes) or
+                not ram_grant.permits(landings[i % 2][0], band.pi_bytes)):
+            return reject("ineligible resident head")
+        bands.append(band)
+        cursor += band.pi_bytes
+    if cursor != cart[1]:
+        return reject("ineligible resident head")
+
+    # Reuse the resident stream's scan/fold boundaries and checked scheduler.
+    # No measured service time is introduced: every edge is one ordering tick.
+    import head_pi_v8
+    from head_pi_tick import schedule
+    stream = head_pi_v8.stream(description_v8.head_packets(doc))
+    checked = [dict(slot=item["slot"], valid=p["valid_bytes"], padded=p["pi_bytes"],
+                    reduce=item["reduce"], fence=fences[i])
+               for i, (p, item) in enumerate(zip(packets, stream, strict=True))]
+    edge = Quantity(1, "cp0_tick", "ordering", "structural ordering only")
+    costs = {op: edge for op in ("cache", "arm", "issue", "transfer", "join",
+                                 "restore", "publish", "consume")}
+    try:
+        schedule(checked, [costs]*len(checked), landings=landings,
+                 capacity=precision.CAPACITY, exclusions=exclusions,
+                 active=True, identity="structural.head")
+    except ValueError as error:
+        return reject(f"checked schedule: {error}")
+
+    requests, carry, prices, bindings = [], [], {}, {}
+    for i, (p, band) in enumerate(zip(packets, bands, strict=True)):
+        key = f"head.{i}"
+        use = key + ".use"
+        requests.append(jr.Request(key, band, "route", (use,), edge, edge, edge))
+        carry.append(jr.Resident("cart", band, p["cart"], "fill." + key, "prefill.complete"))
+        prices[use] = edge
+        bindings[use] = dict(first=p["row"], rows=source[i]["rows"],
+                             ordered_reduce=stream[i]["reduce"])
+    eligible = frozenset(requests[i].id for i in range(1, len(requests)) if not fences[i])
+    if not eligible:
+        return reject("no eligible resident-head edges")
+    model = wave.workload("structural.head", tuple(requests), prices, bindings)
+    policy = jr.Policy(mode="fixed", keep=tuple(("cart", r.id) for r in requests))
+    resident = wave.Wave(model, tuple(requests), dict(cart=cart_grant, rdram=ram_grant),
+                         tuple(carry), policy, eligible, {r.id: edge for r in requests})
+    try:
+        selected, rows = whole_policy.solve_wave(resident, early=True)
+        placed = {r.id: r for r in selected.reservations}
+        destinations = []
+        for i, (p, request, transfer) in enumerate(zip(packets, requests, selected.transfers, strict=True)):
+            if transfer.id != request.id or transfer.band != request.band:
+                raise ValueError("solver changed resident request identity")
+            cart = placed[transfer.cart]
+            ram = placed[transfer.ram]
+            if (cart.address != p["cart"] or ram.space != "rdram" or ram.band != request.band or
+                    ram.size != request.band.pi_bytes or not ram_grant.permits(ram.address, ram.size)):
+                raise ValueError("solver changed resident placement")
+            matches = [slot for slot, (lo, hi) in enumerate(landings)
+                       if ram.address == lo and ram.size <= hi-lo]
+            if len(matches) != 1:
+                raise ValueError("solver selected an invalid landing")
+            destinations.append((ram.address, matches[0]))
+        if [row[0] for row in rows if row[1] == "USE"] != list(range(len(requests))):
+            raise ValueError("head consumer order changed")
+        at = {(request, op): i for i, (request, op, _, _) in enumerate(rows)}
+        if len(at) != 4*len(requests):
+            raise ValueError("head action count changed")
+        for i, (_, slot) in enumerate(destinations):
+            if not (at[i, "PI_ISSUE"] < at[i, "PI_JOIN_RESTORE"] <
+                    at[i, "USE"] < at[i, "RELEASE"]):
+                raise ValueError("head PI handoff order changed")
+            if any(row[3] != slot for row in rows if row[0] == i):
+                raise ValueError("head action/landing metadata differs")
+            if i and fences[i] and at[i, "PI_ISSUE"] < at[i-1, "USE"]:
+                raise ValueError("early PI crosses fence")
+            if i and not fences[i] and at[i, "PI_ISSUE"] >= at[i-1, "USE"]:
+                raise ValueError("missing eligible early neighbor")
+            if i and (at[i - 1, "RELEASE"] >= at[i, "PI_JOIN_RESTORE"] or
+                      at[i - 1, "RELEASE"] >= at[i, "USE"]):
+                raise ValueError("head reused a landing before release")
+            if i >= 2 and at[i - 2, "RELEASE"] >= at[i, "PI_ISSUE"]:
+                raise ValueError("head overwrote a live landing")
+        if rows[-1][0] != len(requests)-1 or rows[-1][1] != "RELEASE":
+            raise ValueError("head final tail changed")
+    except jr.SearchIncomplete as error:
+        return reject(f"solver: {error}")
+    except ValueError as error:
+        return reject(f"solver validation: {error}")
+    for p, (address, _) in zip(packets, destinations, strict=True):
+        p["ram"] = address
+    group["actions"] = head_wave["actions"] = rows
+    return True
+
+
 def _groups(doc, layout, memory, pages):
     sector = doc["sector_bytes"]
     matrices = description_v8.attention_catalog(doc, *memory["attention_cart"])
@@ -218,6 +378,8 @@ def produce(workload, out, *, link=None, probe=None):
     layout = [[primary, primary+precision.CAPACITY],list(symbols[precision.LANDING])]
     if layout[0][1] > symbols["buffer"][1]:
         raise ValueError("short primary landing")
+    exclusions = [span for name,span in symbols.items()
+                  if name not in ("buffer", precision.ARENA, precision.LANDING)]
     home = {k:list(symbols[k]) for k in (precision.ARENA,precision.LANDING)}
     slots, geometry = _slots(doc)
     files["producer-evidence"] = save("producer-evidence", geometry)
@@ -229,6 +391,13 @@ def produce(workload, out, *, link=None, probe=None):
         control=dict(session, lifetime="batch", ordinary="direct"),
         selected=dict(session, lifetime="handback", ordinary="singleton", sd_receive=FAST_SD)))
     groups, waves, cold, split, transfer = _groups(doc,layout,memory,pages)
+    warm_head, head_fallback = False, None
+    if link is not None and probe is None:
+        reasons = []
+        warm_head = _warm_head(groups, waves, doc, layout, memory,
+                               exclusions=exclusions, fallback=reasons)
+        if reasons:
+            head_fallback = reasons[0]
     label = UNPRICED
     if probe is not None:
         import planner_calibration_probe as calibration
@@ -304,6 +473,11 @@ def produce(workload, out, *, link=None, probe=None):
         metadata["fixed"].update(dense="head PI pair, serial remainder",
                                  experts="bypass SD pair, serial remainder")
         metadata["generated"]["transfers"] = "Tick two-request transitions and serial cursors"
+    if warm_head:
+        metadata["fixed"]["dense"] = "resident head alternating PI ahead, serial elsewhere"
+        metadata["generated"]["transfers"] = "structural resident head and ordinary serial cursors"
+    if head_fallback is not None:
+        metadata["head_fallback"] = head_fallback
     binding = save("binding",metadata)
     bundle = save("bundle",dict(schema="tinybrain-development-v1",strict_tickets=True,
                   observe=True,route_cpu="paired",workload=relative(workload),workload_info=info,
