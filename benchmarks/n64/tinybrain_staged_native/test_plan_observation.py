@@ -130,6 +130,28 @@ class Observation(unittest.TestCase):
             observe.validate(rows, fixture=observe.TOKEN_VO_B10_FIXTURE,
                              rom_zhash=observe.TOKEN_ROMS[observe.TOKEN_VO_FIXTURE])
 
+        # The frozen layouts start all 26 eligible bypass transfers per expert.
+        # This synthetic prefill has a 32-slot PLACE table and stops immediately.
+        for i, row in enumerate(rows):
+            if row.startswith("TBDS,RPI,i=1,"):
+                groups = int(row.split(",slot0=")[1].split(",")[0]) // 14
+                rows[i] = (row.replace(f"early={early}", f"early={26 * groups}")
+                           .replace(f"busy_use={early}", f"busy_use={26 * groups}")
+                           .replace(f"busy_join={28 * groups - early}", f"busy_join={2 * groups}"))
+            elif row.startswith("TBDS,ISSUE,i=1,"):
+                rows[i] = row.replace("early=581,", "early=641,").replace("early=768,", "early=832,")
+        def frozen(name, pin):
+            return observe.validate(rows, fixture=name, rom_zhash=pin)
+        control, prefix = observe.B10_CONTROL, observe.B10_PREFIX
+        pins = observe.B10_RETENTION
+        answer = frozen(control, pins[control])
+        self.assertEqual((answer["offset"], answer["ids"]["steps"]), (0x480, 0))
+        with self.assertRaisesRegex(ValueError, "layout differs"):
+            frozen(prefix, pins[prefix])
+        for name in (prefix, None, observe.TOKEN_VO_B10_FIXTURE):
+            with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
+                frozen(name, pins[control])
+
     def test_streaming_matches_selected_program(self):
         summary, _ = planner_build.options(planner_build.DEFAULT)
         split = json.loads((planner_build.DEFAULT.parent / "whole_split.json").read_text())

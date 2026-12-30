@@ -264,6 +264,14 @@ BANK_ROMS = {
     "tinybrain-joint-whole-v6-bank3": "a616d5e8caa8aabd4efb69bd4b2ce3440d3ce8254629a163364178519e4bf048",
 }
 
+# Same four-page schedules and kernels, b10 prompt and decision capacity.
+B10_CONTROL = "tinybrain-joint-whole-v6-b10-retain32"
+B10_PREFIX = "tinybrain-joint-whole-v6-b10-retain48"
+B10_RETENTION = {
+    B10_CONTROL: "f589fb4dc51b0861dacc2d5989c55a440d57e7e1ec1e3fabd660df6fe3acfeb4",
+    B10_PREFIX: "da60fb831ffd5c2bc1dcdd7905a0ffc38ba3dde92daaf42369bd9aa645187671",
+}
+
 DENSE_BACKING_ROMS = {
     "tinybrain-joint-whole-v6-token-sdctl": "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133",
     "tinybrain-joint-whole-v6-token-sdplan": "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654",
@@ -289,7 +297,8 @@ PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6
 
 
 def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
-                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300, q6_down=False):
+                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300, q6_down=False,
+                         prompt=23):
     """Decode the shared strict split schedule used by the dense backing pair."""
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -301,7 +310,8 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
         lines, 17,
         lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
                            attention_handoffs=TOKEN_VO_HANDOFFS,
-                           placement_pin=placement_pin, suffix_early=suffix_early, q6_down=q6_down),
+                           placement_pin=placement_pin, suffix_early=suffix_early,
+                           q6_down=q6_down, prompt=prompt),
         (692, 641), dict.fromkeys(range(12), (28, 26)),
         expert_prefix=expert_prefix,
     )
@@ -309,6 +319,16 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture in B10_RETENTION or rom_zhash in B10_RETENTION.values():
+        if fixture not in B10_RETENTION or B10_RETENTION[fixture] != rom_zhash:
+            raise ValueError("b10 retention fixture and linked ROM disagree")
+        prefix = fixture == B10_PREFIX
+        return decode_dense_backing(
+            lines, physical=physical, rom_zhash=rom_zhash, prompt=25, offset=0x480,
+            placement_pin=PARTIAL_PLACEMENT if prefix else None,
+            early_pi=(26,)*12, suffix_early=(11,)*12 if prefix else None,
+            expert_prefix=dict.fromkeys(range(12), (16, 15)) if prefix else None,
+        )
     partial = {PARTIAL_FIXTURE: PARTIAL_ROM, **QUEUE_ROMS,
                **{name: pair[0] for name, pair in QUEUE_PAIR.items()}}
     if fixture in partial or rom_zhash in partial.values():
