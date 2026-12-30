@@ -1,0 +1,88 @@
+"""Exercise CPU observation edges with a synthetic whole-session wire."""
+from base64 import b64encode
+from struct import pack
+import unittest
+
+import whole_v6_events_receipt as events
+from test_whole_v6_cost_receipt import sample as cost_sample
+
+
+def sample():
+    lines = [line for line in cost_sample().splitlines()
+             if not line.startswith(("TBDS,COST,", "TBDS,CLOCK,"))]
+    result = events._join(lines,17,lambda body: events._split(body,True,events.EVENT_ROM,early_pi=True),
+                          (692,581),dict.fromkeys(range(12),(28,24)))
+    phase = result["phases"][2]
+    out = bytearray()
+
+    def emit(kind, arg=0, value=0, t=0):
+        out.extend(pack(">III", start+t, value, job<<16 | kind<<8 | arg))
+
+    start = job = 0
+    emit(1,3)
+    cold = phase["sd_calls"]
+    hot = phase["calls"] - cold
+    for job in range(1,phase["calls"]+1):
+        start = 100*job
+        staged = job<=cold
+        count, total, rank = ((cold,phase["sd_bytes"],job) if staged else
+                              (hot,phase["pi_bytes"]-phase["sd_bytes"],job-cold))
+        size, extra = divmod(total//512,count)
+        size += rank<=extra
+        emit(13,7 if staged else 3,0x80010000)
+        if staged:
+            emit(3,size,16136448)
+            emit(4,(job-1)%64,1,1)
+            emit(5,(job-1)%64,job-1,2)
+            emit(15,1,2)
+        emit(2,7 if staged else 3,0,3)
+        emit(6,size,16136448,4)
+        emit(12,0,0x12000800,4)
+        emit(7,0,1,5)
+        emit(8,0,0,6)
+        emit(9,0,0,7)
+        emit(10,0,0x8046c540,8)
+        emit(17,0,16,9)
+        emit(18,1,1,10)
+        emit(16,0,0,11)
+        emit(20,1,2,12)
+        emit(22,0,3,14)
+        emit(11,0,0,17)
+        for op in range(1 if staged else 3,7):
+            emit(14,op,(op-1)<<16,18)
+    chunks = [f"TBDS,EV,n={i//12},d={b64encode(out[i:i+288]).decode()}" for i in range(0,len(out),288)]
+    chunks.append(f"TBDS,EVMETA,i=2,hz=46875000,rows={len(out)//12},drop=0,wrap=1,base=4294967290,ticks={phase['ticks']}")
+    i = next(i for i,line in enumerate(lines) if line.startswith("TBDS,IDS,"))
+    return "\n".join(lines[:i]+chunks+lines[i:])+"\n"
+
+
+class Events(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.wire=sample()
+
+    def test_rollover_and_high_address(self):
+        result=events.validate(self.wire,rom_zhash=events.EVENT_ROM)
+        self.assertEqual(result["events"]["jobs"],result["phases"][2]["calls"])
+        rows=list(events.iter_events(self.wire))
+        self.assertEqual(next(r["value"] for r in rows if r["kind"]==10),0x8046c540)
+        self.assertLessEqual(max(map(len,self.wire.splitlines())),408)
+
+    def test_reject_drops_and_discontinuity(self):
+        for a,b in (("drop=0","drop=1"),("wrap=1","wrap=0"),("EV,n=24,","EV,n=25,"),
+                    ("EVMETA,","NOTMETA,"),("EV,n=0,d=","EV,n=0,d=!")):
+            with self.subTest(a=a),self.assertRaises(ValueError):
+                events.validate(self.wire.replace(a,b,1),rom_zhash=events.EVENT_ROM)
+        with self.assertRaises(ValueError):
+            events.validate(self.wire,rom_zhash="old")
+
+    def test_missing_and_late_ready(self):
+        result=events.validate(self.wire,rom_zhash=events.EVENT_ROM)
+        rows=list(events.iter_events(self.wire))
+        edge=next(e for e in rows if e["kind"]==5)
+        for k,v in (("tick",300),("job",0),("kind",8)):
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                events.check(({**e,k:v} if e is edge else e for e in rows),
+                             result["events"],result["phases"][2])
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

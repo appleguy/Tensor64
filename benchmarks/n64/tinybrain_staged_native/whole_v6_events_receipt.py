@@ -1,0 +1,128 @@
+"""Physical Q4W phase-2 CPU observations, with the unchanged whole-session decoder."""
+from base64 import b64decode
+from collections import Counter, defaultdict
+from pathlib import Path
+import re
+from runpy import run_path
+from struct import iter_unpack
+
+try:
+    from tinybrain_plan_observation_log import _join, _parse
+    from tinybrain_joint_whole_v6_log import _split
+except ModuleNotFoundError:
+    _plan = run_path(str(Path(__file__).with_name("plan_observation.py")))
+    _join, _parse = _plan["_join"], _plan["_parse"]
+    _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
+
+EVENT_FIXTURE = "tinybrain-joint-whole-v6-events"
+EVENT_ROM = "8594c2961a9dfb0d36a2b7756ba6ebf4dcc49bbd7d67a63232e8ebedff99a279"
+CAP = 114688
+KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
+         "pi_poll", "pi_idle", "restore", "use", "last_use", "cart", "group",
+         "commit", "sd_poll", "sp_launch", "dma_launch", "dma_poll", "sp_gate",
+         "halt_poll", "signal_poll", "fold")
+SPANS = {7, 15, 18, 19, 20, 21, 22}
+
+
+def iter_events(lines):
+    """Decode wire order. Sort on (tick,index) for a timeline. Values are unsigned."""
+    index = 0
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    for line in lines:
+        if not line.startswith("TBDS,EV,"):
+            continue
+        match = re.fullmatch(r"TBDS,EV,n=([0-9]+),d=([A-Za-z0-9+/]{16,384})", line.strip())
+        if not match or int(match[1]) != index or index % 24 or len(match[2]) % 16:
+            raise ValueError("invalid or discontinuous event block")
+        for tick, value, code in iter_unpack(">III", b64decode(match[2], validate=True)):
+            kind = (code >> 8) & 255
+            if index >= CAP or not 0 < kind < len(KINDS):
+                raise ValueError("invalid event kind or capacity")
+            yield dict(index=index, tick=tick, job=code >> 16, kind=kind, arg=code & 255, value=value)
+            index += 1
+
+
+def check(rows, meta, phase):
+    ticks = phase["ticks"]
+    if (meta["i"] != 2 or meta["hz"] != 46875000 or meta["drop"] or
+            not 0 < meta["rows"] <= CAP or meta["ticks"] != ticks or
+            not 0 < ticks < 2**32 or meta["base"] >= 2**32 or
+            meta["wrap"] != (meta["base"] + ticks) >> 32):
+        raise ValueError("incomplete or inconsistent Count timeline")
+    jobs = defaultdict(dict)
+    counts = Counter()
+    opcodes = defaultdict(list)
+    pi = sd = 0
+    for e in rows:
+        job, kind, tick, value, arg = (e[k] for k in ("job", "kind", "tick", "value", "arg"))
+        if tick + (value if kind in SPANS else 0) > ticks or job > phase["calls"]:
+            raise ValueError("event outside measured decision")
+        counts[kind] += 1
+        if kind in (1, 15) or kind >= 16:
+            continue
+        if not job:
+            raise ValueError("transfer without job")
+        rec = jobs[job]
+        if kind == 4:
+            if not 1 <= value <= 4:
+                raise ValueError("invalid pending depth")
+            rec[kind] = e
+        elif kind == 14:
+            opcodes[job].append(arg)
+        elif kind in rec:
+            raise ValueError("duplicate transfer edge")
+        else:
+            rec[kind] = e
+        if kind == 6:
+            pi += arg
+        if kind == 3:
+            sd += arg
+    if (sum(counts.values()) != meta["rows"] or len(jobs) != phase["calls"] or
+            counts[3] != phase["sd_calls"] or sd * 512 != phase["sd_bytes"] or
+            pi * 512 != phase["pi_bytes"] or not all(counts[k] for k in (1, 16, 17, 18, 20, 22))):
+        raise ValueError("event coverage disagrees with live decision")
+    for job, r in jobs.items():
+        if not {2, 6, 7, 8, 9, 10, 11, 12} <= r.keys():
+            raise ValueError("missing PI or consumer edge")
+        demand, launch = r[2], r[6]
+        order = [r[k]["tick"] for k in (6, 7, 8, 9, 10, 11)]
+        if (order != sorted(order) or demand["tick"] > r[10]["tick"] or
+                r[7]["tick"] + r[7]["value"] != r[8]["tick"] or
+                r[7]["arg"] != r[8]["arg"] or r[12]["tick"] != launch["tick"] or
+                not 1 <= launch["arg"] <= 128 or r[10]["arg"] != r[11]["arg"]):
+            raise ValueError("invalid PI, landing or consumer lifetime")
+        cold = demand["arg"] in (0, 7)
+        if cold != (3 in r) or cold != (5 in r) or (4 in r and not cold):
+            raise ValueError("resident or staged dependency mismatch")
+        if cold and (not r[3]["tick"] <= r.get(4,r[3])["tick"] <= r[5]["tick"] <= launch["tick"]
+                     or any(r[3][k] != launch[k] for k in ("arg", "value"))):
+            raise ValueError("invalid SD readiness or payload")
+        if demand["arg"]:
+            expected = [1, 2, 3, 4, 5, 6] if cold else [3, 4, 5, 6]
+            if opcodes[job] != expected:
+                raise ValueError("unclosed planner action sequence")
+    return {**meta, "jobs":len(jobs), "counts":{KINDS[i]:n for i,n in sorted(counts.items())}}
+
+
+def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
+    if fixture != EVENT_FIXTURE or rom_zhash != EVENT_ROM:
+        raise ValueError("wrong V6 events fixture or image")
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    lines = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
+    start = next((i for i,s in enumerate(lines) if s.startswith("TBDS,EV,")), -1)
+    end = next((i for i,s in enumerate(lines) if s.startswith("TBDS,EVMETA,")), -1)
+    if not (0 < start < end < len(lines)-1 and lines[end+1].startswith("TBDS,IDS,")
+            and all(s.startswith("TBDS,EV,") for s in lines[start:end])):
+        raise ValueError("missing or misplaced event dump")
+    meta = _parse(lines[end], "EVMETA", "i hz rows drop wrap base ticks")
+    result = _join(lines[:start]+lines[end+1:], 17,
+                   lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x700),
+                   (692,581), dict.fromkeys(range(12),(28,24)))
+    if len(result["phases"]) < 3:
+        raise ValueError("no warm decision")
+    result["events"] = check(iter_events(lines[start:end]), meta, result["phases"][2])
+    return result
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

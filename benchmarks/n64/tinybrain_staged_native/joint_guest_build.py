@@ -625,6 +625,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             import joint_prefix_v8
             source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"]),)
             target += "_prefix"
+        if os.environ.get("T64_Q4W_EVENTS") == "1":
+            if not (args.observe and args.whole_schedule and args.imem_plan and
+                    imem_plan.q4s_backing == "qw" and not args.operator_costs):
+                parser.error("events require the observed Q4W whole-token guest")
+            import joint_events
+            source_passes += (joint_events.apply,)
+            target = "tinybrain_joint_whole_v6_events"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
