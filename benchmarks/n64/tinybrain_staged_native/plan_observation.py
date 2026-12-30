@@ -289,7 +289,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("partial expert fixture and linked ROM disagree")
         return decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
-            early_pi=(26,)*12, suffix_early=(11,)*12,
+            offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
             expert_prefix=dict.fromkeys(range(12), (16, 15)),
         )
     if fixture in DENSE_BACKING_ROMS or rom_zhash in DENSE_BACKING_ROMS.values():
