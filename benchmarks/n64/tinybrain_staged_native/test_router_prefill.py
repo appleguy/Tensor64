@@ -61,4 +61,81 @@ class TestRouter(unittest.TestCase):
             observe.validate(text,fixture="tinybrain-router-prefill-control",rom_zhash=pin)
 
 
+
+
+class Guest(unittest.TestCase):
+    def test_cpu_reorder_ties_and_rejection(self):
+        """Control the proposed logits and confidence answer, use real CPU dots."""
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        import joint_route_cpu
+        import joint_router_v6 as guest
+        from test_route_cpu import fragment
+        source = guest.HERE.parent/"tinybrain/tinybrain.c"
+        paired = joint_route_cpu.apply(source,source.read_text())
+        parts = ["""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <math.h>
+#include <string.h>
+enum { D=768, EXPERTS=24, SELECTED=4 };
+struct token_state { float x[D]; struct { int ids[4]; float prob[4]; } ffn; };
+static _Alignas(64) uint8_t buffer[24*D*4];
+struct jrt_space { float scores[24], bounds[2][24]; };
+static struct {struct jrt_space rt;} jrt_storage;
+static struct {bool failed;} packed_sp;
+static bool cert;
+enum tb_pk_rt_result { TB_PK_RT_OK, TB_PK_RT_CPU, TB_PK_RT_ERROR };
+static enum tb_pk_rt_result mock_result;
+static bool tb_rt_confident(float b[2][24],float *s,int *ids,float fourth,uint32_t peak) {
+    assert(ids[0]==9 && ids[1]==7 && ids[2]==3 && ids[3]==4 && fourth==1);
+    assert(peak==123);
+    return cert;
+}
+static unsigned jrt_now(void) {static unsigned ticks;return ++ticks;}
+static bool jrt_idle(void) {return true;}
+static void jrt_fault(void) {assert(0);}
+#define jrt_scores(sp,w,x,peak,b) (*(peak)=123,mock_result)
+""", (guest.HERE/"joint_router_types.inc").read_text()]
+        parts.extend(fragment(paired,name) for name in
+                     ("from_bits","route_weight_le","softmax","route"))
+        code = (guest.HERE/"joint_router.inc").read_text()
+        parts.extend(fragment(code,name) for name in ("jrt_rescore","jrt_route"))
+        parts.append("""
+int main(void) {
+    struct token_state x={.x={1}}, expected=x;
+    struct jrt_row row={0};
+    float *s=jrt_storage.rt.scores;
+    s[4]=4; s[9]=3; s[3]=2; s[7]=1;
+    for(int e=0;e<24;++e) {
+        float value=e==9 ? 3 : e==7 ? 2 : (e==3 || e==4);
+        memcpy(buffer+e*D*4,&value,4);
+    }
+    route(&expected);
+    cert=true;
+    jrt_route(&row,&x,true);
+    assert(row.accept==1 && row.full==0 && (row.ids[0]>>20)==2);
+    assert(!memcmp(&x.ffn,&expected.ffn,sizeof x.ffn));
+    float winner=5;
+    memcpy(buffer,&winner,4);
+    route(&expected);
+    cert=false;
+    jrt_route(&row,&x,true);
+    assert(row.reject==1 && row.full==1 && (row.ids[1]>>20)==1);
+    assert(x.ffn.ids[0]==0 && !memcmp(&x.ffn,&expected.ffn,sizeof x.ffn));
+    mock_result=TB_PK_RT_CPU;
+    jrt_route(&row,&x,true);
+    assert(row.reject==1 && row.full==2 && (row.ids[2]>>20)==0);
+    jrt_route(&row,&x,false);
+    assert(row.full==3 && row.n==4);
+}
+""")
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as work:
+            exe = Path(work)/"route-test"
+            subprocess.run(["cc","-O3","-std=c11","-fno-fast-math","-ffp-contract=off",
+                            "-x","c","-","-lm","-o",exe], input="\n".join(parts),text=True,check=True)
+            subprocess.run([exe],check=True)
+
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
