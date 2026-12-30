@@ -333,6 +333,54 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual([pair[1][0] for _, pair in layouts],
                              list(range(0x20000, 0x20000+slack+1, 64)))
 
+    def test_default_and_lookahead_preserve_offsets(self):
+        from unittest.mock import Mock
+        config = entry.DEFAULT.with_name("tinybrain-search.json")
+        spec = json.loads(config.read_text())
+        self.assertIsNone(spec["offsets"])
+        class Bound(Exception):
+            pass
+
+        with patch.dict(entry.os.environ, {}, clear=True), TemporaryDirectory(dir=Path.cwd()) as root:
+            for issue, offsets in ((None, None), ("lookahead", None), ("lookahead", [0, 64])):
+                probe = Mock(side_effect=Bound)
+                with patch.object(entry.json, "loads", return_value=dict(spec, offsets=offsets)):
+                    with self.assertRaises(Bound):
+                        entry.produce(config, Path(root)/"plan", ring_issue=issue, bind=probe)
+                self.assertEqual(probe.call_args.kwargs["offsets"], tuple(offsets) if offsets else None)
+
+    def test_kernel_input_path_and_transitive_offers(self):
+        from joint_kernel_choices import expand_offers
+        config = entry.DEFAULT.with_name("tinybrain-search.json")
+        spec = json.loads(config.read_text())
+        self.assertTrue(entry.kernel_inputs_available(config, spec))
+        symbols = (config.parent/spec["kernel_incumbent"]["link"]).read_text()
+        self.assertTrue({"tb_pk_project", "jv_step", "reduce", "project_matrix", "jpa_prepare",
+                         "tb_pk_prepare_rsp", "jpa_boundary"} <= {line.split()[-1] for line in symbols.splitlines()})
+        kernel = dict(spec["kernel_options"])
+        for key in ("price_table", "schedule_table"):
+            missing = dict(spec, kernel_options=dict(kernel, **{key:"absent.json"}))
+            with self.assertRaisesRegex(FileNotFoundError, key + ".*absent.json"):
+                entry.kernel_inputs_available(config, missing)
+            kernel[key] = config.parent / kernel[key]
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            result = expand_offers(kernel, Path(root))
+            evidence = json.loads(Path(result["v_evidence"]).read_text())
+            self.assertEqual(set(evidence["schedules"]), {"base", "t4", "t5", "t4+t5"})
+            for name, rel in evidence["schedules"].items():
+                self.assertEqual(Path(rel).name, rel)
+                split = json.loads((Path(root)/rel).read_text())
+                self.assertEqual("attention_runs" in split, "t4" in name)
+                self.assertEqual(len(split["experts"]), 12)
+                self.assertIsInstance(split["chunks"][0]["actions"], list)
+            from codesign.tick_e2e.router_choice import price_table
+            from router_choice_v6 import default_workload
+            router = json.loads(Path(result["router_prices"]).read_text())
+            self.assertEqual(len(price_table(router, default_workload().prompt)), 11)
+            ap = json.loads(Path(result["ap_prices"]).read_text())
+            self.assertEqual(len(ap["rows"]), 144)
+            self.assertTrue(any(r["rsp"]["sd_ticks"] for r in ap["rows"]))
+
     def test_eligible_default_prices_both_passes(self):
         with (patch.dict(entry.os.environ, {}, clear=True),
               patch.object(entry, "kernel_inputs_available", return_value=True),

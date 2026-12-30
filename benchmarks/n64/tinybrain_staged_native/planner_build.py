@@ -273,7 +273,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     cut = first_tile_rows(params, params.get('position'))
     if route_cpu is None:
         route_cpu = spec.get('route_cpu')
-    if route_cpu == 'stock':
+    stock_router = route_cpu == 'stock'
+    if stock_router:
         route_cpu = None
     if route_cpu not in (None, 'paired'):
         raise ValueError('unknown CPU router implementation')
@@ -291,19 +292,30 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         return (config.parent / path).resolve()
     kernel = spec.get("kernel_options")
     incumbent = spec.get("kernel_incumbent")
+    exclusions = []
     if incumbent:
-        # Keep other workloads and explicit controls on their own planner.
-        if (not observe or split_cache or route_cpu is not None or workload or binding
-                or ring_issue or q4s_backing or sd_profile or issue_model or head_strip not in (None, "auto")
-                or os.environ.get("T64_STEP5_OFFSET") or os.environ.get("T64_STEP5_BANK")
-                or not kernel_inputs_available(config, spec)):
+        for incompatible, reason in (
+                (not observe, "requires observation"),
+                (split_cache, "split cache control"),
+                (stock_router, "stock CPU router control"),
+                (workload or binding, "different workload or binding"),
+                (ring_issue not in (None, "lookahead"), "different issue policy"),
+                (q4s_backing not in (None, "qw"), "different Q4 backing"),
+                (sd_profile not in (None, "auto") or issue_model, "different service model"),
+                (head_strip not in (None, "auto", "scheduled"), "different head strip"),
+                (os.environ.get("T64_STEP5_BANK"), "stock bank splice")):
+            if incompatible:
+                exclusions.append(reason)
+        if exclusions:
             kernel = None
+            print("kernel offers excluded:", ", ".join(exclusions), file=sys.stderr)
         else:
+            kernel_inputs_available(config, spec)
             link = link or resolve(incumbent["link"])
-            head_strip = None  # The sized Q6D program already binds its strip.
+            head_strip = None
             route_cpu, ring_issue = "paired", "lookahead"
-            params.update(imem_plan=incumbent["imem_plan"], q4s_backing="qw", ring_issue=ring_issue)
-            spec = dict(spec, offsets=incumbent["offsets"])
+            params.update(q4s_backing="qw", ring_issue=ring_issue,
+                          dense_incumbent=incumbent["dense_incumbent"])
     if kernel is not None:
         if "t4_prices" in kernel or "t5_prices" in kernel:
             raise ValueError("T4 and T5 use the joint v_prices comparison")
@@ -318,7 +330,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         kernel = dict(kernel, prompt=prompt, steps=steps,
                       workload=str(workload.resolve()) if workload else None)
         for key in ("queue_envelope", "router_confidence", "router_prices", "ap_prices",
-                    "v_prices", "v_evidence"):
+                    "v_prices", "v_evidence", "price_table", "schedule_table"):
             if kernel.get(key):
                 kernel[key] = str(resolve(kernel[key]))
         params["kernel_options"] = kernel
@@ -362,6 +374,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if link:
         import planned_session
         out.mkdir(parents=True)
+        if kernel is not None and incumbent:
+            from joint_kernel_choices import expand_offers, seed_program
+            params["kernel_options"] = kernel = expand_offers(kernel, out)
+            params["imem_plan"] = seed_program(params["imem_plan"], inputs.description, incumbent, out)
         resized = {"q4s": "qw"} if params.get("q4s_backing") == "qw" else {}
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
                                                        paths['link'], out, head_strip=head_strip, **resized)
@@ -402,6 +418,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
             # compatible kernel and transport choices as an unpriced seed.
             table = dict(table, programs=[])
     files, audit = measurements.solve(assemble, table=table, context=context, options=params, out=out)
+    if exclusions:
+        audit["kernel_exclusions"] = exclusions
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})
     if workload is not None:
@@ -714,7 +732,8 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     cut = planned_cut(split, summary.get('workload', {}).get('position'))
     if cut is not None:
         summary.update(prompt_rows=cut[0], first_tile_rows=cut[1])
-    if route_cpu == 'stock':
+    stock_router = route_cpu == 'stock'
+    if stock_router:
         if config.get('route_cpu') is not None:
             raise ValueError('router differs from the planned implementation')
         route_cpu = None
@@ -767,10 +786,13 @@ def kernel_inputs_available(config, spec):
     if not incumbent:
         return False
     offers = spec["kernel_options"]
-    return all((config.parent / path).is_file() for path in (
-        incumbent["link"], incumbent["imem_plan"], offers["queue_envelope"],
-        offers["router_confidence"], offers["router_prices"], offers["ap_prices"],
-        offers["v_prices"], offers["v_evidence"]))
+    for name, filename in (("link", incumbent["link"]), ("imem_plan", spec["options"]["imem_plan"]),
+                           *((key, offers[key]) for key in ("queue_envelope", "router_confidence",
+                                                            "price_table", "schedule_table"))):
+        path = (config.parent / filename).resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"missing kernel input {name}: {path}")
+    return True
 
 
 def development_command(args):

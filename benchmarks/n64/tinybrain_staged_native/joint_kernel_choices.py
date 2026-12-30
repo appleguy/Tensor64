@@ -4,6 +4,68 @@ from pathlib import Path
 import sys
 
 
+def seed_program(source, description, incumbent, out):
+    """Replay the deployed epochs using the measured implementations, before rebinding."""
+    from planned_session import resize_program
+    previous = json.loads(source.read_text())
+    program = resize_program(description, previous.get("program", previous),
+                             incumbent["strip"], "qw", q6_down=incumbent["q6_down"])
+    program["v_kernel"] = incumbent["v_kernel"]
+    target = out / "seed-program.json"
+    target.write_text(json.dumps(program))
+    return target
+
+
+def expand_offers(kernel, out):
+    """Expand compact measured columns and shared action patterns for the existing binders."""
+    if "price_table" not in kernel and "schedule_table" not in kernel:
+        return kernel
+    prices = json.loads(Path(kernel["price_table"]).read_text())
+    schedules = json.loads(Path(kernel["schedule_table"]).read_text())
+
+    def emit(name, doc):
+        path = out / (name + ".json")
+        path.write_text(json.dumps(doc) + "\n")
+        return str(path)
+
+    def rows(key):
+        table = prices[key]
+        return [dict(zip(table["columns"], row, strict=True)) for row in table["values"]]
+
+    ap = rows("ap")
+    for row in ap:
+        for arm in ("cpu", "rsp"):
+            row[arm] = dict(zip(("kernel_ticks", "sd_ticks", "pi_ticks", "other_ticks"),
+                                row[arm], strict=True))
+
+    def expand(item):
+        if isinstance(item, list):
+            return [expand(x) for x in item]
+        if isinstance(item, dict):
+            if "actions" in item:
+                return dict(item, actions=schedules["patterns"][item["actions"]])
+            return {k: expand(v) for k, v in item.items()}
+        return item
+
+    paths = {}
+    for name in ("base", "t4", "t5", "t4+t5"):
+        split = dict(schedules["base"])
+        if "t4" in name:
+            split["attention_runs"] = schedules["t4"]
+        if "t5" in name:
+            split["experts"] = schedules["t5"]
+        paths[name] = Path(emit("offer-" + name, expand(split))).name
+    return dict(kernel,
+        v_evidence=emit("offer-evidence", dict(evidence=schedules["evidence"],
+                                               occupied=schedules["occupied"], schedules=paths)),
+        v_prices=emit("offer-value", dict(fitted=dict(candidates=rows("value")))),
+        ap_prices=emit("offer-prep", dict(prompt=prices["prompt"], steps=prices["steps"],
+                                          clock_hz=prices["clock_hz"], rows=ap,
+                                          deferred_candidates=rows("defer"))),
+        router_prices=emit("offer-router", dict(kind=prices["router_kind"], source=prices["basis"]["router"],
+                                               rows=rows("router"))))
+
+
 def bind_pages(files, envelope, out):
     """Describe the controller's implicit page cycle without moving any request."""
     from cart_pages_v6 import page_spans
