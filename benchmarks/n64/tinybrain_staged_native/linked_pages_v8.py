@@ -52,6 +52,8 @@ def q6_down_choice(program, description=None):
     if variant == "scheduled":
         if strip_choice(program) != "scheduled":
             raise ValueError("Q6D requires the scheduled strip backing")
+        if q4s_choice(program)[0] != "qw":
+            raise ValueError("Q6D requires the Q4W backing")
         if description is not None:
             for layer in description["expert_layers"]:
                 if layer["group"] == "Q4":
@@ -213,6 +215,8 @@ def replay(epochs, q4s_mask, *, strip="stock", q4s="q", q6_down="stock"):
         raise ValueError("Q4W requires all Q4 strip roles")
     if q6_down not in ("stock", "scheduled") or (q6_down == "scheduled" and strip != "scheduled"):
         raise ValueError("Q6D requires the scheduled strip backing")
+    if q6_down == "scheduled" and q4s != "qw":
+        raise ValueError("Q6D requires the Q4W backing")
     windows, pages = layout(strip, q4s)
     visits, drains = [], []
     offset = 0

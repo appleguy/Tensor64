@@ -19,7 +19,7 @@ def resize_program(description, previous, strip, variant, *, q6_down=None):
     """Rebuild the page stream without reusing kernel timing or backing addresses."""
     import joint_imem_v8 as imem
     from linked_pages_v8 import q6_down_choice
-    prior_down = q6_down_choice(previous)
+    prior_down = q6_down_choice(previous, description)
     q6_down = prior_down if q6_down is None else q6_down
     pages = imem.images(strip, variant)
     program = imem.replay(imem.deployed_epochs(description), previous["q4s_mask"],
@@ -62,7 +62,7 @@ def rebind(source, description, link, out, *, head_strip=None, q4s=None):
         from linked_pages_v8 import q6_down_choice
         # The retired image's visit costs and linked addresses are stale.
         fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"],
-                            strip=strip, q4s=variant, q6_down=q6_down_choice(program))
+                            strip=strip, q4s=variant, q6_down=q6_down_choice(program, description))
         for visit in fresh["visits"]:
             page = visit["id"]
             visit.update(impl=page, pc=imem.images(strip, variant)[page][1])

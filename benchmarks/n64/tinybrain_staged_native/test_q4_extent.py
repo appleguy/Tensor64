@@ -38,6 +38,16 @@ class Extent(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different workload"):
                 rebind_link.scout(source, root/"bad", "auto", comparison=table)
 
+            with self.assertRaisesRegex(ValueError, "requires the Q4W"):
+                rebind_link.scout(source, root/"q6d-on-qi", q6_down=True)
+            self.assertFalse((root/"q6d-on-qi").exists())
+            q6d = rebind_link.scout(scout, root/"q6d", q6_down=True)
+            summary, _ = planner_build.options(q6d)
+            self.assertEqual(summary["q6_down_backing"], "scheduled")
+            with self.assertRaisesRegex(ValueError, "requires the Q4W"):
+                rebind_link.scout(q6d, root/"q6d-away-from-qw", "qi")
+            self.assertFalse((root/"q6d-away-from-qw").exists())
+
     def test_charge_only_misses_and_require_new_link(self):
         dev = imem.HERE/"development/v6"
         bundle = dev/"bundle.json"
@@ -92,12 +102,16 @@ class Extent(unittest.TestCase):
         descfile = imem.HERE/"development/v6/description_v8.json"
         desc = producer.read(descfile)
         program = dict(q6_down_backing="scheduled", strip_backing="scheduled",
-                       strip_zhash=pages.STRIP_ZHASH)
+                       strip_zhash=pages.STRIP_ZHASH, q4s_backing="qw",
+                       q4s_zhash=pages.Q4S_ARTIFACTS["qw"][1])
         self.assertEqual(pages.q6_down_choice(program, desc), "scheduled")
         with self.assertRaisesRegex(ValueError, "unknown Q6"):
             pages.q6_down_choice(dict(program, q6_down_backing="qw"), desc)
         with self.assertRaisesRegex(ValueError, "scheduled strip"):
             pages.q6_down_choice(dict(program, strip_backing="stock", strip_zhash=None), desc)
+        with self.assertRaisesRegex(ValueError, "requires the Q4W"):
+            pages.q6_down_choice(dict(program, q4s_backing="qi",
+                                      q4s_zhash=pages.Q4S_ARTIFACTS["qi"][1]), desc)
         desc["expert_layers"][0]["roles"]["down"]["lookup_role"] = 6
         with self.assertRaisesRegex(ValueError, "role 7"):
             pages.q6_down_choice(program, desc)
