@@ -480,7 +480,9 @@ JOINT_WHOLE_V6_PROMPT33_FIXTURES = ("tinybrain-joint-whole-v6-prompt33-first1",
                                    "tinybrain-joint-whole-v6-prompt33-word16",
                                    "tinybrain-joint-whole-v6-prompt33-word32",
                                    "tinybrain-prompt33-ready16",
-                                   "tinybrain-prompt33-ready32")
+                                   "tinybrain-prompt33-ready32",
+                                   "tinybrain-prompt33-totals16",
+                                   "tinybrain-prompt33-totals32")
 AP_MODES = {"tinybrain-q6d-apcpu": 0, "tinybrain-q6d-aprsp": 1}
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        *AP_MODES,
@@ -938,6 +940,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture in ("tinybrain-prompt33-ready16", "tinybrain-prompt33-ready32"):
         validate = _validator("tinybrain_ready_window_log",
                               "tinybrain_staged_native/ready_window_receipt.py")
+        return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
+    if fixture in ("tinybrain-prompt33-totals16", "tinybrain-prompt33-totals32"):
+        validate = _validator("tinybrain_ready_totals_log",
+                              "tinybrain_staged_native/ready_totals_receipt.py")
         return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
     if fixture in JOINT_WHOLE_V6_OBSERVATION_FIXTURES:
         ap = None
