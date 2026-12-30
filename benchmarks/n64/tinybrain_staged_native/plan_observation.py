@@ -550,7 +550,14 @@ FIRST_DOWN = {
     "tinybrain-router-first-down-cpu": ("6c1f7cdf60ca8e86e0d5cce146f13e0ac6e43305bff5f21075fd80897bc27e77", 0),
 }
 
+GATE_PREP = {
+    "tinybrain-router-gate-shadow": ("c4b70203efe24fbd0626e7dd1dcbc0f5892bb0eecf8c729e9e2ffa48b1fa8bf1", 0),
+    "tinybrain-router-gate-cpu": ("00d7db410856ec1ebb5ce6dd0fae9099039b7ab5b7a939471050665e82cd705f", 1),
+    "tinybrain-router-gate-rsp": ("9933fd5cfb7eaf8649812de198661e8ef08d0a662394e4f5e9475f8ed3f0b543", 2),
+}
+
 DOWN_PREP = {
+    **{name: (pin, 1) for name, (pin, _) in GATE_PREP.items()},
     **FIRST_DOWN,
     "tinybrain-router-prep-view-down": ("0576f7754f3e0bebc649ab032a6a75522024d3f542c67076e94d0b3697aae643", 1),
     "tinybrain-router-prep-view-down-cpu": ("7046bf3f25f5ff3143c6ca397d5d33c76bf9ccb9e80dfd1eb51b9d67e6a44cda", 0),
@@ -621,6 +628,25 @@ def _check_first_down(result, rows):
     if pending or any(waits[i] > result["phases"][i]["operators"]["down"]["sd"]
                       for i in range(2, len(waits))):
         raise ValueError("incomplete first down coverage or excessive SD wait")
+
+
+def _gate_rows(lines, mode):
+    """The three arms share the same cut after the router releases its page."""
+    start = next((i for i, line in enumerate(lines) if line.startswith("TBDS,GPREP,")), -1)
+    end = next((i for i, line in enumerate(lines) if line.startswith("TBDS,DPREP,")), -1)
+    if start < 0 or not 1 <= end - start <= 4:
+        raise ValueError("missing gate preparation block")
+    rows = []
+    for phase, line in enumerate(lines[start:end], 1):
+        row = _parse(line, "GPREP", "i mode rows shadow loads joined ticks")
+        count = 11*23+1 if phase == 1 else 12
+        expected = (phase, mode, count, count if mode == 0 else 0,
+                    count if mode == 2 else 0, count)
+        if (tuple(row[k] for k in ("i", "mode", "rows", "shadow", "loads", "joined"))
+                != expected or not 0 < row["ticks"] < 1 << 32):
+            raise ValueError("invalid gate preparation mode, rows, loads or clocks")
+        rows.append(row)
+    return lines[:start] + lines[end:], rows
 
 
 def _down_rows(lines, rsp):
@@ -791,6 +817,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if fixture in FIRST_DOWN:
             import down_request16_receipt
             lines, first = down_request16_receipt.decode(lines)
+        if fixture in GATE_PREP:
+            lines, gate_rows = _gate_rows(lines, GATE_PREP[fixture][1])
         if fixture in DOWN_PREP:
             lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
@@ -913,6 +941,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     if fixture in FIRST_DOWN:
         _check_first_down(result, first["rows"])
         result["first_down"] = first["rows"]
+    if fixture in GATE_PREP:
+        for row, phase in zip(gate_rows, result["phases"][1:], strict=True):
+            op = phase["operators"]["prepare"]
+            if op["reader"] or row["ticks"] > op["wall"]:
+                raise ValueError("gate preparation outside exclusive OP10 time")
+        result["gate_prep"] = gate_rows
     if queue is not None:
         result["queue"] = queue
     return result

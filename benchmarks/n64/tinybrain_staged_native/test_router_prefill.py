@@ -91,6 +91,20 @@ def prep_wire(name, tokens=(7,)):
 
 
 class TestRouter(unittest.TestCase):
+    def test_packed_gate_modes(self):
+        for _, mode in observe.GATE_PREP.values():
+            for steps in range(4):
+                wire = [f"TBDS,GPREP,i={i},mode={mode},rows={n},shadow={n if mode == 0 else 0},"
+                        f"loads={n if mode == 2 else 0},joined={n},ticks=123"
+                        for i, n in enumerate([254]+[12]*steps, 1)]
+                clean, records = observe._gate_rows(wire+["TBDS,DPREP,"], mode)
+                self.assertEqual(clean, ["TBDS,DPREP,"])
+                self.assertEqual(len(records), 1+steps)
+                for field in ("mode", "rows", "shadow", "loads", "joined", "ticks"):
+                    with self.assertRaises(ValueError):
+                        observe._gate_rows([re.sub(field+r"=\d+", field+"=0" if field == "ticks"
+                                                  else field+"=255", wire[0]), *wire[1:], *clean], mode)
+
     def test_b10_view_wire(self):
         for name, (pin, direct) in observe.B10_VIEW.items():
             early = choice_wire("tinybrain-router-choice-b10-auto")
