@@ -22,6 +22,40 @@ class Switch:
     early: tuple
     initial: bool
     launch: tuple = ()  # automatic (prepared, issue) pairs, same tick
+    cpu_move: tuple = ()  # post, then the contiguous retirements it may precede
+
+
+def fifo_pairs(tasks, witness, switches=()):
+    """Preserve order outside switchable post/retirement blocks.
+
+    Both orders have the same neighbors. Inside the block the switch
+    dependencies place the post on one side of the entire retirement chain.
+    """
+    order = sorted(tasks, key=lambda k: witness[k].start)
+    blocks = {}
+    positions = {k: i for i, k in enumerate(order)}
+    occupied = set()
+    for switch in switches:
+        block = switch.cpu_move
+        if not block:
+            continue
+        if len(block) < 2 or not set(block) <= positions.keys() or occupied.intersection(block):
+            raise ValueError("missing or overlapping CPU handoff")
+        start = min(positions[k] for k in block)
+        actual = tuple(order[start:start+len(block)])
+        if actual not in (block, block[1:] + block[:1]):
+            raise ValueError("handoff crosses unrelated CPU work")
+        occupied.update(block)
+        blocks[start] = block
+    i, ends = 0, ()
+    while i < len(order):
+        block = blocks.get(i, (order[i],))
+        for src in ends:
+            for dst in block[:2]:
+                yield src, dst
+        yield from zip(block[1:], block[2:])
+        ends = (block[0],) if len(block) == 1 else (block[0], block[-1])
+        i += len(block)
 
 
 @dataclass(frozen=True)
@@ -145,9 +179,8 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
             for r in e.resources:
                 claims[r].append(e.id)
     if fixed_order:
-        for tasks in claims.values():
-            tasks.sort(key=lambda k: token.witness[k].start)
-            for a,b in zip(tasks,tasks[1:]):
+        for rail, tasks in claims.items():
+            for a,b in fifo_pairs(tasks, token.witness, switches if rail=="cpu" else ()):
                 deps[b].add(a)
     # Forward and reverse longest paths on the unconditional DAG. Removing
     # the switch arcs is a relaxation, so these bounds also hold when they

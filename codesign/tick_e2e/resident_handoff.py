@@ -21,6 +21,8 @@ def bind(token, names, *, active=None):
     opened = whole_token.join(token.streams,after=token.after,sp_dma=token.sp_dma,advance=names)
     added = defaultdict(list)
     switches = []
+    cpu = {e.id for e in opened.model.graph.events
+           if "cpu" in e.resources and opened.witness[e.id].start < opened.witness[e.id].end}
     for i,(name,p,_) in enumerate(token.streams):
         if name not in names:
             continue
@@ -38,8 +40,14 @@ def bind(token, names, *, active=None):
         post, issue = f"{i}/{first.id}.post", f"{i}/{first.events['pi_issue']}"
         use = f"{i-1}/{last.consumers[-1]}"
         serial = tuple((cut.previous, f"{i}/{e.id}") for e in p.graph.events if not e.prerequisites)
+        # Launch may move in front of CPU retirement, never in front of
+        # another submission. Serial issue remains behind the entire cut.
+        prior_name = token.streams[i-1][0]
+        retire = tuple(k for j in range(len(token.after.get(prior_name, ())))
+                       if (k := f"token.{i-1}.after.{j}") in cpu)
+        move = (post, *retire) if retire and post in cpu else ()
         switch = token_cpsat.Switch(("handoff", name),serial,((post,use),),
-                                    name in active,((post,issue),))
+                                    name in active,((post,issue),), move)
         switches.append(switch)
         for a,b in switch.early if switch.initial else switch.serial:
             added[b].append(a)
@@ -51,7 +59,7 @@ def bind(token, names, *, active=None):
     # The existing witness fixes service order. The imposed launch edges
     # require a new earliest replay, including the cost of submitting PI.
     eager = {}
-    token_boundaries._floor(result,fixed=True,stamps=eager)
+    token_boundaries._floor(result,fixed=True,stamps=eager,moves=switches)
     for s in switches:
         for post,issue in s.launch:
             if eager[post].end != eager[issue].start:

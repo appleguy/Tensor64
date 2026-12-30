@@ -145,7 +145,8 @@ def complete_masks(groups, selected):
     return masks,retained
 
 
-def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_policy=None):
+def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_policy=None,
+           cpu_services=None):
     from resident_cuts_v6 import opportunities
     if handoffs not in (None,"control","solve","attention","attention-control"):
         raise ValueError("unknown handoff choice")
@@ -158,7 +159,8 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
         raise ValueError("reselect cart policy for a compiled rolling bundle")
     if "matrix_handoffs" in schedule and handoffs is None:
         raise ValueError("reselect solve or control for a compiled handoff bundle")
-    token = project(config, bundle, on_wave=waves.__setitem__, use_handoffs=False)
+    token = project(config, bundle, on_wave=waves.__setitem__, use_handoffs=False,
+                    cpu_services=cpu_services)
     edges = tuple(issue_edges(token, waves))
     dense = json.loads((bundle.parent/files["token-waves"]).read_text())
     layouts,initial = homes(dense)
@@ -170,6 +172,12 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
     available = opportunities(token,dense) if handoffs in ("solve","attention","attention-control") else {}
     if handoffs != "attention":
         available = {name:row for name,row in available.items() if row[2] != 3}
+    if cpu_services:
+        # Do not let an early PI cross a measured input preparation. Other
+        # transitions (such as Q to K with shared input) remain admissible.
+        preparations = {e.id for e in token.model.graph.events if e.operation.startswith("prepare.")}
+        available = {name:row for name,row in available.items()
+                     if token.cuts[name].previous not in preparations}
     offered, cuts = resident_handoff.bind(token,available)
     session = json.loads((bundle.parent/files["session-plan"]).read_text())
     program = json.loads((bundle.parent/files["imem-plan"]).read_text())
@@ -247,14 +255,16 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
             if emitted.witness[arm].end != emitted.witness[issue].start:
                 raise ValueError("controller delayed automatic launch")
     resources = {e.id:e.resources for e in token.model.graph.events}
-    last = {}
-    for key,stamp in sorted(token.witness.items(),key=lambda pair:pair[1].start):
+    by_rail = {}
+    for key,stamp in token.witness.items():
         if stamp.start == stamp.end:
             continue
         for rail in resources[key]:
-            if emitted.witness[key].start < last.get(rail,0):
+            by_rail.setdefault(rail, []).append(key)
+    for rail, keys in by_rail.items():
+        for prior, key in cp.fifo_pairs(keys, token.witness, cuts if rail=="cpu" else ()):
+            if emitted.witness[key].start < emitted.witness[prior].end:
                 raise ValueError("controller changed fixed resource order")
-            last[rail] = emitted.witness[key].end
     score = ticks + result["correction"]
     if score < result["score_bound"]:
         raise ValueError("lowered controller violates the fitted score bound")
@@ -263,20 +273,25 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
                   stamps=[(emitted.witness[e.id].start,emitted.witness[e.id].end)
                           for e in token.model.graph.events])
     coverage = cut_coverage(emitted)
-    result.update(cut_counts=Counter(row["status"] for row in coverage.values()),
+    counts = Counter(row["status"] for row in coverage.values())
+    if cpu_services:
+        result["cpu_calibration"] = {k:cpu_services[k] for k in
+                                     ("schema","rom_zhash","position","evidence")}
+    result.update(cut_counts=counts,
                   unpriced_services=[row["operation"] for row in coverage.values()
                                      if row["status"] == "unknown"],
                   events=len(token.model.graph.events),reservations=len(token.reservations),
                   packed_logical_accesses=packed_accesses(emitted),
                   resources=Counter(r for e in token.model.graph.events for r in e.resources),
-                  waves=len(token.cuts),unpriced_fences=len(token.markers),layouts=len(layouts),
+                  waves=len(token.cuts),unpriced_fences=counts["unknown"],layouts=len(layouts),
                   application_count=len(edges)+len(cuts),
                   scope="admitted warm token, fixed traffic and FIFO resources, inclusive SP",
                   offered_boundaries=len(cuts))
     return result
 
 
-def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=None, cart_policy=None):
+def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=None, cart_policy=None,
+          cpu_services=None):
     """Emit controller tables in a new directory or refine a fresh search."""
     from token_mixed import calibrated
     from whole_queue_v6 import compile_credit
@@ -290,7 +305,8 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     if out is None and any(paths[k].parent != root.resolve() for k in outputs):
         raise ValueError("refinement requires private generated plan tables")
     policy,whole,mixed = (json.loads(paths[k].read_text()) for k in outputs)
-    report = search(config,bundle,seconds=seconds,handoffs=handoffs,cart_policy=cart_policy)
+    report = search(config,bundle,seconds=seconds,handoffs=handoffs,cart_policy=cart_policy,
+                    cpu_services=cpu_services)
     layout = tuple(map(tuple,whole["layout"]))
     if tuple(map(tuple,report["selected_layout"])) != layout:
         raise ValueError("new layout requires dense rebinding")
@@ -339,7 +355,7 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     return report
 
 
-def refine(config, bundle, out, seconds, handoffs=None, cart_policy=None):
+def refine(config, bundle, out, seconds, handoffs=None, cart_policy=None, cpu_services=None):
     """Reoptimize issue order against an existing physical search, keeping its layout."""
     from token_inputs import TokenInputs
     from planner_build import options
@@ -351,7 +367,8 @@ def refine(config, bundle, out, seconds, handoffs=None, cart_policy=None):
     binding = bundle.parent/document["binding"] if "binding" in document else config.parent/spec["binding"]
     inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),
                               landing_count=2,offsets=None,binding=binding)
-    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs,cart_policy=cart_policy)
+    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs,
+                 cart_policy=cart_policy,cpu_services=cpu_services)
 
 
 if __name__ == "__main__":
@@ -362,13 +379,16 @@ if __name__ == "__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--seconds",type=float,default=15)
     parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
+    parser.add_argument("--cpu-services",type=Path,help="emulated CPU service receipt for the input bundle")
     parser.add_argument("--cart-policy",choices=("control","solve"))
     parser.add_argument("--handoffs",choices=("control","solve","attention","attention-control"))
     args = parser.parse_args()
+    services = json.loads(args.cpu_services.read_text()) if args.cpu_services else None
     if args.refine:
-        result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs,args.cart_policy)
+        result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs,args.cart_policy,services)
     else:
-        result = search(args.config,args.bundle,seconds=args.seconds,handoffs=args.handoffs,cart_policy=args.cart_policy)
+        result = search(args.config,args.bundle,seconds=args.seconds,handoffs=args.handoffs,
+                        cart_policy=args.cart_policy,cpu_services=services)
         with args.output.open("x") as stream:
             json.dump(result,stream)
     del result["stamps"]

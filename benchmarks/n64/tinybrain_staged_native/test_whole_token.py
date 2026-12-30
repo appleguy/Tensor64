@@ -149,6 +149,28 @@ class TestWholeToken(TestCase):
             with self.assertRaises(ValueError):
                 v6._measured_cpu_rom(*args)
 
+    def test_captured_preparation_blocks_pi_and_retires_once(self):
+        from whole_token_v6 import _bind_retirements
+        band = replace(B, role="q", layer=0)
+        q = decision("matrix", (band,), jr.Policy(mode="fixed"))
+        base = whole_token.join([("a", self.cold, None), ("q", q, None)],
+                                after={"a": [], "q": [("drain.q0", None)]})
+        common = dict(pi_overlap_master=0, sp_dma_overlap_master=0, parent_overlap_master={},
+                      pi_issues=0, pi_joins=0, rsp_starts=0)
+        prep = dict(common, ticks=3, master=[12,24], first_pi_master=25)
+        drain = dict(common, ticks=2, master=[28,36], cut_id="token.1.after.0", matched_pi_calls=1)
+        def replay(a=prep, b=drain):
+            return _bind_retirements(base, dict(phase_master=[0,40], parent_events={}, rom_zhash="r",
+                                     events={"drain.q0": b, "prepare.q0": a}))
+        bound = replay()
+        self.assertEqual(bound.verify(bound.witness), base.verify(base.witness) + 5)
+        self.assertEqual(bound.cuts["q"].previous, "token.0.after.0")
+        self.assertFalse(bound.markers)
+        for a, b in [(dict(prep, first_pi_master=23), drain), (prep, dict(drain, cut_id="wrong")),
+                     (dict(prep, sp_dma_overlap_master=1), drain), (prep, dict(drain, master=[20,28]))]:
+            with self.assertRaises(ValueError):
+                replay(a, b)
+
     def test_cpu_services_respect_chronology_and_cost_domain(self):
         from whole_token_v6 import _cpu_cut_prices
         attend = dict(ticks=2, master=[7, 12], pi_overlap_master=0)

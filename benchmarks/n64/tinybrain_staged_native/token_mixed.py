@@ -31,7 +31,7 @@ def price(w,group,clocks):
             role='down_q4'
         if role in clocks:
             key,=r.consumers
-            costs[key]=replace(costs[key],value=clocks[role],source='TB4S decode inclusive per-call mean')
+            costs[key]=replace(costs[key],value=clocks[role],source='TB4S decode project-call mean (excludes prepare and batch drain)')
     return replace(w,model=replace(w.model,event_prices=costs))
 
 

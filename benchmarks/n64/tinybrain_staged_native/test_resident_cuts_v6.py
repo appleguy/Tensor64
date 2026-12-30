@@ -30,6 +30,20 @@ def wave(dst):
 
 
 class ResidentCuts(TestCase):
+    def test_post_can_pass_retirement_but_join_still_waits(self):
+        from codesign.tick_e2e.inventory import Quantity
+        tick = Quantity(2, "cp0_tick", "synthetic", "drain")
+        base = whole_token.join([("a", wave(256), None), ("b", wave(320), None)],
+                                after={"a": [("finish", tick), ("release", tick)]})
+        for active, ticks in (((), 30), (("b",), 26)):
+            x, picks = resident_handoff.bind(base, ("b",), active=active)
+            self.assertEqual(x.verify(x.witness), ticks)
+            self.assertGreaterEqual(x.witness["1/join"].start, x.witness["token.0.after.1"].end)
+            result = token_cpsat.solve(x, picks)
+            self.assertEqual(result.ticks, 26)
+            self.assertLessEqual(result.witness["1/packet.post"].end, result.witness["0/use"].start)
+            self.assertGreaterEqual(result.witness["1/join"].start, result.witness["token.0.after.1"].end)
+
     def test_switch_and_drain(self):
         base = whole_token.join([("a",wave(256),None),("b",wave(320),None)])
         for active, ticks in (((),26), (("b",),22)):

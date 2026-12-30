@@ -5,7 +5,7 @@ from codesign.tick_e2e import token_cpsat, whole_token
 from codesign.tick_e2e.verify_schedule import Interval
 
 
-def _floor(token, *, fixed, outer=False, switches=(), stamps=None):
+def _floor(token, *, fixed, outer=False, switches=(), stamps=None, moves=()):
     """Dependency longest path and release/work/tail on each exclusive resource."""
     deps, _ = token_cpsat._edges(token.model.graph, switches)
     t = token.witness
@@ -40,9 +40,8 @@ def _floor(token, *, fixed, outer=False, switches=(), stamps=None):
             for r in e.resources:
                 claims[r].append(e.id)
     if fixed:
-        for group in claims.values():
-            group.sort(key=lambda k: t[k].start)
-            for a, b in zip(group, group[1:]):
+        for rail, group in claims.items():
+            for a, b in token_cpsat.fifo_pairs(group, t, (moves or switches) if rail=="cpu" else ()):
                 deps[b].add(a)
     order = tuple(TopologicalSorter(deps).static_order())
     earliest, tail = {}, dict.fromkeys(order, 0)

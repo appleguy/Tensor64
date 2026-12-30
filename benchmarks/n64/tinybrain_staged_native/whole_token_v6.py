@@ -342,6 +342,70 @@ def _cpu_cut_prices(services, rom, image, position, layers):
     return prices
 
 
+def _bind_retirements(token, receipt):
+    """Charge measured cuts once, in program order on the captured serial boundaries."""
+    rows = receipt["events"]
+    parents = receipt["parent_events"]
+    after = {name: list(cuts) for name, cuts in token.after.items()}
+    unpriced = {k: v["operation"] for k, v in cut_coverage(token).items()
+                if v["status"] == "unknown"}
+    start, end = receipt["phase_master"]
+    seen = set()
+    previous = None
+    for i, (name, plan, _) in enumerate(token.streams):
+        band = plan.transfers[0].band
+        if band.role in ("q", "v", "o"):
+            # The K matrix shares Q's prepared input. Append the preparation
+            # to the preceding cut so the first PI issue depends on it.
+            op = f"prepare.{band.role}{band.layer}"
+            if previous is None or op not in rows:
+                raise ValueError(f"missing CPU preparation at {name}")
+            after[previous].append((op, None))
+        previous = name
+        for j, (op, _) in enumerate(after[name]):
+            key = f"token.{i}.after.{j}"
+            if unpriced.get(key) == op and (op not in rows or rows[op].get("cut_id") != key
+                    or rows[op]["matched_pi_calls"] != len(plan.transfers)):
+                raise ValueError(f"missing or mismatched retirement at {key}")
+    # Iterate the graph order, independent of the receipt's key order. The
+    # earlier attention/residual receipt already priced the parent intervals.
+    for i, (name, _, _) in enumerate(token.streams):
+        for j, (op, cost) in enumerate(after[name]):
+            if op in parents:
+                lo, hi = parents[op]["master"]
+                if lo < start:
+                    raise ValueError(f"CPU overlap before {op}")
+                start = hi
+                continue
+            if op not in rows:
+                continue
+            row = rows[op]
+            lo, hi = row["master"]
+            ticks = row["ticks"]
+            if (op in seen or cost is not None or
+                    type(lo) is not int or type(hi) is not int or
+                    not start <= lo < hi <= end or type(ticks) is not int or
+                    ticks <= 0 or ticks != hi//4 - lo//4 or row["parent_overlap_master"] or
+                    any(row[k] != 0 for k in ("pi_overlap_master", "sp_dma_overlap_master",
+                                               "rsp_starts", "pi_issues", "pi_joins"))):
+                raise ValueError(f"overlapping or inconsistent CPU service {op}")
+            if op.startswith("prepare."):
+                first = row["first_pi_master"]
+                if type(first) is not int or not hi <= first < end:
+                    raise ValueError(f"preparation must precede first PI issue at {op}")
+                start = first
+            else:
+                if unpriced.get(f"token.{i}.after.{j}") != op:
+                    raise ValueError(f"no unpriced retirement for {op}")
+                start = hi
+            seen.add(op)
+            after[name][j] = op, Quantity(ticks, "cp0_tick", "ares_emulated_cpu",
+                                          receipt["rom_zhash"], calibration_domain="emulator_only")
+    if seen != rows.keys():
+        raise ValueError("foreign CPU services")
+    return whole_token.join(token.streams, after=after, sp_dma=token.sp_dma)
+
+
 def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_services=None):
     def read(path):
         return json.loads(path.read_text())
@@ -390,9 +454,14 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
                     for i,op,page,_ in g["actions"] if op == "USE"):
                 raise ValueError("template and rolling page disagree")
     prices = _cut_prices(t, spec.get("cut_calibration"), document.get("workload_info"))
+    retirement = cpu_services is not None and cpu_services["schema"] == "tick-retirement-cpu-v1"
     if cpu_services is not None:
         rom = _measured_cpu_rom(config, spec, bundle, document, decision, search, session)
-        prices.update(_cpu_cut_prices(cpu_services, rom, t.doc["image"],
+        if retirement and (advance or use_handoffs and schedule.get("matrix_handoffs")):
+            raise ValueError("captured preparation order requires drained matrix boundaries")
+        parent = (dict(cpu_services, schema="tick-attention-cpu-v1",
+                       events=cpu_services["parent_events"]) if retirement else cpu_services)
+        prices.update(_cpu_cut_prices(parent, rom, t.doc["image"],
                                       search["position"], t.doc["layers"]))
     streams, after, admission = [], {}, {}
     native_rows = iter((g, i, r) for node in policy["sequence"] if "call" in node
@@ -501,6 +570,8 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     if next(visits, None) is not None:
         raise ValueError("unused visits")
     base = whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
+    if retirement:
+        base = _bind_retirements(base, cpu_services)
     from selector_scan_v6 import bind_selector_scans
     base = bind_selector_scans(base, t.nm["head_scores"], abi)
     if not use_handoffs:
