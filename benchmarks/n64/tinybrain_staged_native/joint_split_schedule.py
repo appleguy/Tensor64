@@ -1,6 +1,7 @@
 """Bind checked cold chunks to the common action consumer."""
 import json
 from pathlib import Path
+from v6_tile_geometry import planned_cut
 
 HERE = Path(__file__).resolve().parent
 
@@ -138,6 +139,7 @@ def load(path, cold_path, token):
     cold = json.loads(cold_path.read_text())
     if type(doc.get("active_demand", False)) is not bool:
         raise ValueError("active demand must be a boolean")
+    planned_cut(doc)
     if (doc["schema"] != "tick-split-v1" or doc["image"] != cold["image"]
             or doc["landing"] != cold["landing"] or tuple(doc["landing"]) != token.layout[0]):
         raise ValueError("split image or primary grant differs from checked cold binding")
@@ -235,6 +237,28 @@ def load(path, cold_path, token):
         code.append("static const struct { const struct js_chunk *chunks; const uint8_t *index; } "
                     "js_experts[]={"+",".join(layer_tables)+"};")
     return f"#define JS_CARTS {max_carts}\n"+"\n".join(code)
+
+
+def bind_active(path, workload_rows=None):
+    cut = planned_cut(json.loads(path.read_text()), workload_rows)
+    if cut is None:
+        return active_apply
+    rows, first = cut
+
+    def apply_cut(unit, source):
+        from resident_frequency_build import edit
+        source = active_apply(unit, source)
+        if unit.name == "native.c":
+            return source + f'\n_Static_assert(sizeof prompt/sizeof *prompt == {rows}, "planned prompt length");\n'
+        if unit.name != "tinybrain.c":
+            return source
+        # Only the initial prompt uses this partition. Keep forward's position,
+        # count, pruning and route updates on the existing execution path.
+        default = "n = count < TILE ? count : TILE;"
+        return edit(source, default,
+                    f"if (!position && predict && count == {rows}) n = {first};\n        else {default}")
+
+    return apply_cut
 
 
 def active_apply(unit, source):

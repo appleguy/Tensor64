@@ -266,6 +266,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     check_binding(info, binding)
     if info is not None:
         params['position'] = info['position']
+    from v6_tile_geometry import first_tile_rows
+    cut = first_tile_rows(params, params.get('position'))
     if route_cpu is None:
         route_cpu = spec.get('route_cpu')
     if route_cpu == 'stock':
@@ -288,7 +290,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     tables = json.loads(resolve(spec['measurements']).read_text()) if 'measurements' in spec else None
     if link is None and observe and spec.get('observed_link'):
         link = resolve(spec['observed_link'])
-        if tables and not workload and spec.get('observed_alternatives'):
+        if tables and not workload and cut is None and spec.get('observed_alternatives'):
             links = [link, *map(resolve, spec['observed_alternatives'])]
             link = measurements.choose_link(links, tables, params, observed=observe, split_cache=split_cache)
             head_strip = 'auto'
@@ -345,6 +347,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     table = context = None
     if tables is not None:
         context = measurements.context(paths['link'], params, observe, split_cache)
+        if cut is not None:
+            context['first_tile_rows'] = cut
         if workload is not None:
             # Equal prompt lengths need not visit the same experts.
             context['workload'] = info
@@ -379,6 +383,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         audit.update({k: summary[k] for k in ('strip_backing', 'strip_upload_bytes', 'strip_slot_bytes')})
     if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
             or summary['planned_early_sd'] != audit['early_sd']
+            or summary.get('first_tile_rows') != cut or audit.get('first_tile_rows') != cut
             or summary.get('placement_rule') != audit.get('placement_rule')
             or summary.get('early_expert_sd_templates', 0) != audit.get('early_expert_sd_templates', 0)):
         raise ValueError('selected plan and reader inputs disagree')
@@ -609,12 +614,14 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
                 or cold['schema'] != 'tick-whole-v1'):
             raise ValueError('different cold image or linked landing')
         summary['cold_templates'] = sum(len(g['requests']) for g in cold['groups'])
+    split = {}
     if 'split-schedule' in paths:
         if not config.get('strict_tickets') or 'cold-schedule' not in paths:
             raise ValueError('split schedules require strict tickets and cold inputs')
         required.add('split-schedule')
         waves = json.loads(paths['token-waves'].read_text())['waves']
-        summary.update(reconcile_split(json.loads(paths['split-schedule'].read_text()), cold, waves))
+        split = json.loads(paths['split-schedule'].read_text())
+        summary.update(reconcile_split(split, cold, waves))
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
@@ -636,9 +643,7 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         if path is None:
             continue
         if key == 'workload':
-            active = ('split-schedule' in paths and
-                      json.loads(paths['split-schedule'].read_text()).get('active_demand') is True)
-            info = workload_info(path, active_demand=active)
+            info = workload_info(path, active_demand=split.get('active_demand') is True)
             if not sizing and info != config.get('workload_info'):
                 raise ValueError('workload changed since solve')
             summary[key] = info
@@ -646,6 +651,10 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         else:
             resolved_binding = path
     check_binding(summary.get('workload'), resolved_binding)
+    from v6_tile_geometry import planned_cut
+    cut = planned_cut(split, summary.get('workload', {}).get('position'))
+    if cut is not None:
+        summary.update(prompt_rows=cut[0], first_tile_rows=cut[1])
     if route_cpu == 'stock':
         if config.get('route_cpu') is not None:
             raise ValueError('router differs from the planned implementation')

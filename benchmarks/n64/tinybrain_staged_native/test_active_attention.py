@@ -8,7 +8,7 @@ import joint_split_schedule as split
 import planner_build
 import joint_workload_v6 as workload
 import whole_split_v6 as whole
-from v6_tile_geometry import ACTIVE_TILE_CAPACITY, tile_capacity
+from v6_tile_geometry import ACTIVE_TILE_CAPACITY, first_tile_rows, planned_cut, tile_capacity
 
 
 def fixture():
@@ -31,6 +31,37 @@ def fixture():
 
 
 class ActiveAttentionTest(unittest.TestCase):
+    def test_cut_binds_two_legal_tiles_and_preserves_default(self):
+        source = (split.HERE.parent/'tinybrain/tinybrain.c').read_text()
+        unit = SimpleNamespace(name='tinybrain.c')
+        def bind(doc, n):
+            return split.bind_active(SimpleNamespace(read_text=lambda: json.dumps(doc)), n)
+        self.assertIs(bind(dict(active_demand=True), 33), split.active_apply)
+        for rows, first in ((33, 1), (33, 32), (23, 11), (64, 32)):
+            with self.subTest(rows=rows, first=first):
+                doc = dict(active_demand=True, prompt_rows=rows, first_tile_rows=first)
+                self.assertEqual(first_tile_rows(doc, rows), first)
+                self.assertEqual(planned_cut(doc, rows), (rows, first))
+                generated = bind(doc, rows)(unit, source)
+                self.assertIn(f'if (!position && predict && count == {rows}) n = {first};', generated)
+                self.assertIn('else n = count < TILE ? count : TILE;', generated)
+                self.assertIn('exec_positions[t] = position + row_base + t;', generated)
+                with self.assertRaises(ValueError):
+                    bind(doc, rows + 1)
+
+    def test_invalid_cut_or_inactive_reader(self):
+        for rows, first in ((33,0), (33,True), (33,None), (33,1.0), (23,23),
+                            (34,1), (34,33), (65,32), (None,1)):
+            with self.subTest(rows=rows, first=first), self.assertRaises(ValueError):
+                planned_cut(dict(active_demand=True, prompt_rows=rows, first_tile_rows=first))
+        with self.assertRaises(ValueError):
+            planned_cut(dict(prompt_rows=33, first_tile_rows=32))
+        with self.assertRaises(ValueError):
+            planned_cut(dict(active_demand=True, prompt_rows=33))
+        with patch('v6_tile_geometry.tile_capacity', return_value=16):
+            with self.assertRaises(ValueError):
+                first_tile_rows(dict(active_demand=True, first_tile_rows=16), 33)
+
     def test_kv_only_preserves_qo_and_flat_packet_identity(self):
         cold,doc,waves,run=fixture()
         active=dict(doc,active_demand=True,attention_runs=[run])

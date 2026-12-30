@@ -22,6 +22,7 @@ import whole_cold
 import whole_queue_v6
 import whole_split_v6
 import whole_expert_v6
+from v6_tile_geometry import first_tile_rows
 from codesign.tick_e2e import whole_selection
 import whole_v6 as v6
 from codesign.tick_e2e import joint_homes, whole_policy as wp
@@ -275,6 +276,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     position = opts.get("position",len(positions))
     if type(position)!=int or position<0 or (not positions and "position" not in opts):
         raise ValueError("supply known position when no prompt prefix is available")
+    cut = first_tile_rows(opts, position)
     inp = _Position(**dict(vars(inputs),routes=()),position=position)
     seconds = opts.get("seconds",.25)
     if seconds<0 or type(opts.get("lock",False))!=bool:
@@ -332,7 +334,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     active_demand = opts.get('active_demand', False)
     if type(active_demand) is not bool:
         raise ValueError('active_demand must be a boolean')
-    tile_length = min(position, whole_split_v6.tile_capacity()) if active_demand else position
+    tile_length = cut or (min(position, whole_split_v6.tile_capacity()) if active_demand else position)
     header,work = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=tile_length,inputs=inputs)
     chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
     schedule = dict(header,chunks=chunks)
@@ -340,6 +342,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         # Keep every canonical packet and its fallback chunks. Only combine
         # final K/V, because Q/O may first be requested on a later tile.
         schedule['active_demand'] = True
+        if cut is not None:
+            schedule.update(first_tile_rows=cut, prompt_rows=position)
     trials = []
     joint_states = opts.get("prefill_attention_states", 0)
     joint_seconds = opts.get("prefill_seconds", seconds)
@@ -386,6 +390,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    prefill_attention=trials,split_states=states,
                    split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
+    if cut is not None:
+        details['first_tile_rows'] = cut
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
     details.update(placement_rule=rule,expert_split=enabled,ring_issue=opts.get("ring_issue","auto"),**expert)
     if "dense_contacts" in opts:
