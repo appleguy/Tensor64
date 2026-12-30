@@ -114,7 +114,7 @@ def check_span_parent(state, branch):
 
 
 def paired_endpoint(step, arm, pairing):
-    return ((step == 12288 and arm in REPLY_PLANS and arm not in WINDOW512_FITS) or
+    return ((step == 12288 and arm in REPLY_PLANS and (arm not in WINDOW512_FITS or arm == SWAP_ARM)) or
             (step == 15872 and arm in WINDOW512_FITS) or
             (step in (SPAN_STEP, 15872) and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
 
@@ -273,7 +273,7 @@ def main():
         cli.error("--quarter is required only for QA2 quarter or eighth fits")
     if (paired_arm or args.step in (SPAN_STEP, 15872)) and not paired_endpoint(
             args.step, paired_arm, args.reply_input_pin):
-        cli.error("Use a paired arm supported by this parent. The 512-token fits require step 15872.")
+        cli.error("Use a supported parent. Only the chat1m QA2 comparison also uses 512 tokens at step 12288.")
     if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
         cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
@@ -686,8 +686,11 @@ def window512_training_data(args, trainer, tok):
     manifest = json.loads(manifest_raw)
     public = manifest["chat"]
     if args.fit in (CHAT1M_ARM, SWAP_ARM):
-        if manifest.get("arm") != CHAT1M_ARM or manifest.get("parent_step") != args.step:
-            raise ValueError("Expected the chat1m-window512 selection for this parent")
+        # Both checkpoints use the exact selection originally made for 15872.
+        # Parent identity is checked separately on checkpoint and child load.
+        if (manifest.get("arm") != CHAT1M_ARM or manifest.get("parent_step") != 15872
+                or not paired_endpoint(args.step, args.fit, None)):
+            raise ValueError("Expected the original chat1m-window512 selection and a supported parent")
         public_raw = checked(args.chat, public["stream_zhash"])
         turns = complete(public_raw.splitlines())
         counts = [[len(p), len(r)] for p, r in turns]

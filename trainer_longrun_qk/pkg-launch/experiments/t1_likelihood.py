@@ -80,7 +80,7 @@ def child_path(args):
         return child
     if not paired_endpoint(args.step, arm, pair_pin) or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
         if arm in WINDOW512_FITS:
-            raise ValueError("512-token child scoring requires the step 15872 parent")
+            raise ValueError("Use step 15872 or the step 12288 control for the chat1m QA2 comparison")
         raise ValueError("Use the verified 12288 parent or 13824/15872 matched QA2 with the exact reply input pin")
     check_reply_input(arm, plan, pair_pin, clean_pin, quarter_pin=quarter_pin, scoring=True)
     return child

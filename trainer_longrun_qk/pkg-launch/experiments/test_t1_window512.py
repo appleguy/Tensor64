@@ -17,6 +17,21 @@ def memory(raw):
 
 
 class TestWindow512(unittest.TestCase):
+    def test_earlier_control_uses_the_late_selection_only_for_the_matched_swap(self):
+        self.args.step, self.args.branch = 12288, "control"
+        self.args.reply_arm = reply.SWAP_ARM
+        self.args.reply_input = reply.SWAP_PLAN
+        self.args.reply_input_pin = "a"*64
+        self.assertEqual(stock.child_path(self.args), self.args.child)
+        self.assertFalse(reply.paired_endpoint(12288, reply.CHAT1M_ARM, None))
+        self.assertFalse(reply.paired_endpoint(13824, reply.SWAP_ARM, None))
+        self.args.branch = "wiki8"
+        with self.assertRaisesRegex(ValueError, "Wiki8"):
+            stock.child_path(self.args)
+        self.manifest.update(arm=reply.CHAT1M_ARM, parent_step=12288)
+        with self.assertRaisesRegex(ValueError, "original"):
+            self.prepare(reply.SWAP_ARM)
+
     def test_replacement_preserves_length_and_labels(self):
         # The window [3, 5, 7] overshoots by two. Restore the outgoing 1.
         lengths = [9, 5, 7, 1, 3]

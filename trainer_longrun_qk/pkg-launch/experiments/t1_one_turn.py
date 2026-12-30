@@ -56,6 +56,7 @@ def main(engine=None):
     for name in ("checkpoint", "tokenizer", "child"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--reply-arm", choices=WINDOW512_FITS, required=True)
+    parser.add_argument("--step", choices=(12288, 15872), type=int, default=15872)
     parser.add_argument("--reply-input-pin", required=True)
     parser.add_argument("--message", help="One user message. Defaults to terminal input or stdin.")
     parser.add_argument("--max-new-tokens", type=int, default=256)
@@ -65,8 +66,7 @@ def main(engine=None):
         message = input("You: ") if sys.stdin.isatty() else sys.stdin.read()
     if not message.strip() or args.max_new_tokens < 1:
         parser.error("Provide a message and a positive reply cap")
-    args.step = 15872
-    args.branch = "span2048"
+    args.branch = "control" if args.step == 12288 else "span2048"
     args.smoke = True  # The stock loader uses CPU in this mode. No score is run.
     args.batch_size = 1
     args.reply_input = REPLY_PLANS[args.reply_arm]
