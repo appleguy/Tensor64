@@ -325,7 +325,7 @@ class DevelopmentTest(unittest.TestCase):
         from token_inputs import TokenInputs
         from types import SimpleNamespace
         search = json.loads(entry.DEFAULT.with_name("tinybrain-search.json").read_text())
-        request = SimpleNamespace(landing_count=2, offsets=search.get("offsets"))
+        request = SimpleNamespace(landing_count=2, offsets=search.get("offsets"), read_only_arena=None)
         for slack in (0x840, 0x83, 0):
             nm = dict(jp_landing_arena=(0x20000, 0x30000+slack),
                       hp_second=(0x20000, 0x30000), buffer=(0x40000, 0x50000))
@@ -333,8 +333,20 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual([pair[1][0] for _, pair in layouts],
                              list(range(0x20000, 0x20000+slack+1, 64)))
 
+    def test_eligible_default_prices_both_passes(self):
+        with (patch.dict(entry.os.environ, {}, clear=True),
+              patch.object(entry, "kernel_inputs_available", return_value=True),
+              patch.object(entry.sys, "argv", ["planner_build.py", "--output", "/sdk/example"]),
+              patch.object(entry.subprocess, "call", return_value=0) as invoke):
+            self.assertEqual(entry.main(), 0)
+        command = invoke.call_args.args[0]
+        self.assertIn("solve-link", command)
+        self.assertIn("T64_OUTPUT=/sdk/example", command)
+        self.assertFalse(any(x.startswith(("T64_SEED", "T64_SCOUT", "T64_CART_POLICY")) for x in command))
+
     def test_default_sizes_guest_before_final_solve(self):
-        with patch.dict(entry.os.environ, {}, clear=True), \
+        with patch.object(entry, "kernel_inputs_available", return_value=False), \
+             patch.dict(entry.os.environ, {}, clear=True), \
              patch.object(entry.sys, "argv", ["planner_build.py", "--output", "/sdk/example"]), \
              patch.object(entry.subprocess, "call", return_value=0) as invoke:
             self.assertEqual(entry.main(), 0)

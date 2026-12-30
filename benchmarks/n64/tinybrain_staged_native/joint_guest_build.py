@@ -128,6 +128,7 @@ def configuration(args, *, dense_lbas=None):
 
 
 def options(parser):
+    parser.add_argument("--kernel-choices", type=Path, help="linked mixed-v6 kernel decisions")
     parser.add_argument("--router-prefill", choices=("control","active","selected"))
     parser.add_argument("--router-prices", type=Path)
     parser.add_argument("--router-confidence", type=Path)
@@ -229,6 +230,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    choices = prep = None
+    if args.kernel_choices:
+        import joint_kernel_choices as kernels
+        choices = kernels.configure(args)
     if args.queue_envelope and (args.scout_pages or not (args.mixed_issue_plan and args.whole_schedule
             and args.split_schedule and args.session_plan and args.strict_tickets and args.observe)):
         parser.error("queue comparison requires the observed strict split session")
@@ -696,6 +701,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 import joint_events as observer
             source_passes += (observer.apply,)
             target = target + "_events" if q6d_pair else "tinybrain_joint_whole_v6_events"
+        if choices:
+            from linked_pages_v8 import V_STOCK
+            if choices["v_kernel"] != (imem_plan.v_kernel or V_STOCK):
+                raise ValueError("selected V kernel changed before emission")
         if args.router_prefill:
             selected = args.router_prefill=="selected"
             if not (q6d_pair and args.route_cpu=="paired" and args.router_confidence
@@ -710,6 +719,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if selected:
                 router_workload = workload if args.workload else None
                 router_tiles,mode = router.choice(args,token_plan.memory,router_workload)
+                if choices and not args.mixed_link_scout and kernels.router_mask(choices, router_tiles) != mode:
+                    raise ValueError("selected router changed before emission")
                 print("router tiles",router_tiles,"selection",hex(mode))
             elif args.router_prefill=="active":
                 router_plan = router.plan(args,token_plan.memory)
@@ -718,6 +729,15 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             source_passes += (partial(router.apply,mode=mode,tiles=router_tiles,
                                       confidence=router.certificate(args.router_confidence)),)
             target = "tinybrain_router_choice" if selected else "tinybrain_router_prefill"
+        if choices and choices.get("ap"):
+            from router_choice_v6 import default_workload
+            prep = kernels.preparation(args, choices, workload if args.workload else default_workload())
+            if prep:
+                adapter, action_plan, verify_preparation = prep
+                source_passes += (partial(adapter.apply, plan=action_plan),)
+                if verify_preparation:
+                    link_checks += (verify_preparation,)
+                print("attention preparation", adapter.compact(action_plan))
         if tile_observer is not None:
             if not (args.tile_cut_word and args.observe and args.planned_split_cache and
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):
@@ -776,6 +796,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                     imem.assemble_strip(remote, folder, sdk, binding=imem_plan)
                 else:
                     imem.assemble_stock_strip(remote, folder, sdk, imem_plan)
+                if prep:
+                    adapter.prepare(remote, folder, sdk)
         build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:

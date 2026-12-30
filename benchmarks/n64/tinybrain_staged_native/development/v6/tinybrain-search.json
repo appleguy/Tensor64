@@ -1,6 +1,30 @@
 {
   "schema": "tinybrain-search-v1",
   "adapter": "mixed-v6",
+  "kernel_incumbent": {
+    "link": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/choice/prep/make2/final.nm",
+    "imem_plan": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/choice/prep/make2/solve/linked-program.json",
+    "offsets": [
+      1792
+    ]
+  },
+  "kernel_options": {
+    "router_grant": [
+      2148307840,
+      2148361600
+    ],
+    "router_confidence": "../../../tinybrain_packed_kernels/confidence.h",
+    "router_prices": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/router/ROUTER-B18-CAUSAL-PRICE.json",
+    "ap_prices": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/choice/prep/standard3/ap.json",
+    "queue_envelope": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/bound8/whole-schedule.json",
+    "v_prices": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/vc/SIM-KERNEL-SELECTION.json",
+    "v_evidence": "../../../../../../lead/unified-console-20261229/q6d-full-credits-20261230/choice/prep/v-evidence.json",
+    "v_arena": [
+      2148130816,
+      2148131840
+    ],
+    "ap_policy": "selected"
+  },
   "whole_token_seconds": 20,
   "cut_calibration": {
     "source": "FULL-PAIR 25117188 phase 2 exclusive OP wall, modeled equal split",

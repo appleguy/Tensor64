@@ -289,6 +289,39 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params['sd_profile'] = sd_profile
     def resolve(path):
         return (config.parent / path).resolve()
+    kernel = spec.get("kernel_options")
+    incumbent = spec.get("kernel_incumbent")
+    if incumbent:
+        # Keep other workloads and explicit controls on their own planner.
+        if (not observe or split_cache or route_cpu is not None or workload or binding
+                or ring_issue or q4s_backing or sd_profile or issue_model or head_strip not in (None, "auto")
+                or os.environ.get("T64_STEP5_OFFSET") or os.environ.get("T64_STEP5_BANK")
+                or not kernel_inputs_available(config, spec)):
+            kernel = None
+        else:
+            link = link or resolve(incumbent["link"])
+            head_strip = None  # The sized Q6D program already binds its strip.
+            route_cpu, ring_issue = "paired", "lookahead"
+            params.update(imem_plan=incumbent["imem_plan"], q4s_backing="qw", ring_issue=ring_issue)
+            spec = dict(spec, offsets=incumbent["offsets"])
+    if kernel is not None:
+        if "t4_prices" in kernel or "t5_prices" in kernel:
+            raise ValueError("T4 and T5 use the joint v_prices comparison")
+        from router_choice_v6 import default_workload
+        if info is None:
+            default = default_workload()
+            prompt, steps = len(default.prompt), default.cap
+        else:
+            prompt, steps = info["position"], info["cap"]
+        if params["position"] != prompt:
+            raise ValueError("kernel choices require the guest's actual prompt")
+        kernel = dict(kernel, prompt=prompt, steps=steps,
+                      workload=str(workload.resolve()) if workload else None)
+        for key in ("queue_envelope", "router_confidence", "router_prices", "ap_prices",
+                    "v_prices", "v_evidence"):
+            if kernel.get(key):
+                kernel[key] = str(resolve(kernel[key]))
+        params["kernel_options"] = kernel
     import plan_measurements as measurements
     tables = json.loads(resolve(spec['measurements']).read_text()) if 'measurements' in spec else None
     if link is None and observe and spec.get('observed_link'):
@@ -332,6 +365,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         resized = {"q4s": "qw"} if params.get("q4s_backing") == "qw" else {}
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
                                                        paths['link'], out, head_strip=head_strip, **resized)
+    # solve() returns its last generated candidate. Keep only that candidate's
+    # in-memory dense trace, outside the JSON audit and the solver arguments.
+    dense_capture = {}
     def assemble(*, out, options):
         if 'history' in spec:
             # V → O may straddle attention only if its KV reads stay local.
@@ -340,7 +376,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
             out.mkdir(parents=True, exist_ok=True)
             history = planned_session.history(spec['history'], paths['link'], out)
             options = dict(options, local_history_capacity=planned_session.read_history(history).capacity)
-        files, audit = producer(inputs=inputs, out=out, options=options, **paths)
+        dense_capture.clear()
+        extra = {"dense_capture": dense_capture} if kernel is not None else {}
+        files, audit = producer(inputs=inputs, out=out, options=options, **paths, **extra)
         if 'lifecycle' in spec:
             files['lifecycle'] = resolve(spec['lifecycle'])
         if 'history' in spec:
@@ -414,6 +452,20 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         whole["matrix_handoffs"] = []
         target.write_text(json.dumps(whole,indent=2)+"\n")
         options(bundle)
+    if kernel is not None:
+        from joint_kernel_choices import bind_pages
+        from planner_producer import bind_kernel_choices
+        if kernel.get("queue_envelope"):
+            bind_pages(files, kernel["queue_envelope"], out)
+        doc.pop("reference_rom", None)
+        bind_kernel_choices(files=files, options=params, link=paths["link"], out=out,
+                            audit=audit, dense_capture=dense_capture)
+        doc["inputs"] = {k:os.path.relpath(p, out) for k,p in files.items()}
+        summary, _ = options(bundle, config=doc)
+        audit["early_sd"] = summary["planned_early_sd"]
+        audit["early_expert_sd_templates"] = summary.get("early_expert_sd_templates", 0)
+        bundle.write_text(json.dumps(doc, indent=2)+"\n")
+        (out/"search.json").write_text(json.dumps(audit, indent=2)+"\n")
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
     return bundle
 
@@ -625,6 +677,10 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         waves = json.loads(paths['token-waves'].read_text())['waves']
         split = json.loads(paths['split-schedule'].read_text())
         summary.update(reconcile_split(split, cold, waves))
+    if "kernel-choices" in paths:
+        required.add("kernel-choices")
+        from joint_kernel_choices import summary_for
+        summary.update(summary_for(paths, program))
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
@@ -706,12 +762,31 @@ def proposed_router(args):
     return development_router(DEFAULT, DEFAULT.with_name('tinybrain-search.json'))
 
 
+def kernel_inputs_available(config, spec):
+    incumbent = spec.get("kernel_incumbent")
+    if not incumbent:
+        return False
+    offers = spec["kernel_options"]
+    return all((config.parent / path).is_file() for path in (
+        incumbent["link"], incumbent["imem_plan"], offers["queue_envelope"],
+        offers["router_confidence"], offers["router_prices"], offers["ap_prices"],
+        offers["v_prices"], offers["v_evidence"]))
+
+
 def development_command(args):
     """Size the selected controller and its tables, then solve on the actual symbols."""
     from datetime import datetime
     out = os.environ.get("T64_PLAN_OUT") or CORE / "build" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")
     command = ["make", "-C", str(CORE), "solve-link", f"PYTHON={sys.executable}",
                f"T64_PLAN_OUT={Path(out).resolve()}"]
+    config = DEFAULT.with_name("tinybrain-search.json")
+    if (not any(os.environ.get(k) for k in ("T64_SEARCH","T64_SEED","T64_STEP5_BANK","T64_STEP5_OFFSET"))
+            and not any((args.route_cpu, args.workload, args.binding, args.head_strip, args.sd_profile,
+                         args.operator_costs, args.controller_costs, args.sd_exposure, args.planned_split_cache))
+            and args.observe is not False and kernel_inputs_available(config, json.loads(config.read_text()))):
+        if args.output:
+            command.append(f"T64_OUTPUT={args.output}")
+        return command
     if not os.environ.get("T64_SEARCH") and not os.environ.get("T64_SEED"):
         # The old export has eight cart states. A larger cursor relocates
         # code, KV history and both landings. Restrict only the sizing solve.
@@ -917,7 +992,7 @@ def main():
             flags.append('--planned-split-cache')
         if args.scout:
             if (not args.credit_bundles and observe and summary.get("route_cpu") == "paired"
-                    and "matrix_handoffs" not in summary):
+                    and "matrix_handoffs" not in summary and "--kernel-choices" not in flags):
                 flags.append("--scout-handoffs")
             if os.environ.get("T64_SCOUT_OUTPUT") == "1":
                 flags.append("--scout-output")
