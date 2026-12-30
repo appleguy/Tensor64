@@ -42,6 +42,11 @@ class Precision:
     seconds: float
     # Padding around a live landing, outside its payload.
     guards: tuple
+    # An already-executed prefix in model tests. An empty tuple starts
+    # unseeded. These contacts do not enter the candidate's elapsed cost.
+    # Share a prefix only when its addresses are placement-independent.
+    # Rebind earlier accesses to moved objects in each candidate's spec.
+    entry_contacts: tuple[Access, ...] = ()
 
     def with_hot(self, contacts):
         """Add disjoint CPU contacts per candidate. Base contacts win time ties."""
@@ -52,6 +57,20 @@ class Precision:
             yield from resolved(contacts(wave, plan, detail), plan.result.makespan)
 
         return replace(self, trace=combined)
+
+
+def candidate_metrics(spec, accesses):
+    """Replay each candidate from the same independently checked prefix."""
+    from .precision_check import check
+
+    cache, rows = {}, {}
+    if spec.entry_contacts:
+        prefix_cost = metrics(spec.geometry, spec.entry_contacts, cache=cache, rows=rows)
+        check(spec.geometry, spec.entry_contacts, prefix_cost, final=(cache, rows))
+    initial = cache.copy(), rows.copy()
+    costs = metrics(spec.geometry, accesses, cache=cache, rows=rows)
+    check(spec.geometry, accesses, costs, initial=initial, final=(cache, rows))
+    return costs
 
 
 def split(g,a):
@@ -175,7 +194,6 @@ def bind(wave, spec, windows, exclusions):
 def variants(wave, homes, programs, spec, *, limit, exclusions, serial_primary=False, **options):
     """Exact table over verified Tick schedules. No extrapolation outside alternatives."""
     from .joint_homes import select
-    from .precision_check import check
     if not spec.layouts or limit<=0 or spec.seconds<0:
         raise ValueError("missing layout or budget")
     if not programs or any(len(home.choices)!=1 for home in homes):
@@ -220,8 +238,7 @@ def variants(wave, homes, programs, spec, *, limit, exclusions, serial_primary=F
                 raise ValueError("incomplete inner alternatives")
             # Only an adapter may supply the actual access trace for a candidate.
             accesses=tuple(spec.trace(choice,plan,detail))
-            costs=metrics(spec.geometry,accesses)
-            check(spec.geometry,accesses,costs)
+            costs=candidate_metrics(spec,accesses)
             variant={"program":program.name} if len(programs)>1 else {}
             candidates.append((choice,plan,detail,dict(variant,label=label,windows=windows,early=early,
                               wall=plan.result.makespan,metrics=costs),accesses))

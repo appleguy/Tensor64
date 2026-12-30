@@ -3,6 +3,7 @@ from dataclasses import replace
 import unittest
 
 from . import joint_residency as jr, model_description as md
+from . import joint_guest, joint_homes, joint_precision, section_slot_rank
 from .event_ir import Event, Graph
 from .inventory import Quantity
 from .workload import ModelWorkload
@@ -36,6 +37,24 @@ class ModelDescriptionTests(unittest.TestCase):
                        prices={"project0": ticks(7), "project1": ticks(11)},
                        services={p.key: (ticks(20), ticks(12), ticks(1)) for p in packets})
 
+    def test_row_contrast_keeps_issue_and_other_landings(self):
+        geometry = joint_precision.Geometry(0, 2, 8192, 2048, 32, 8, 16, 8)
+        domain = {
+            "rows": [
+                dict(windows=((0, 4096), (6144 - 256, 10240 - 256)), issues=(True,)),
+                dict(windows=((0, 4096), (6144, 10240)), issues=(True,)),
+                dict(windows=((0, 4096), (6144, 10240)), issues=(False,)),
+                dict(windows=((0, 2048), (6144, 10240)), issues=(True,)),
+                dict(windows=((0, 4096), (6144 - 256, 10240 - 256)), issues=(True,)),
+            ],
+            "cells": [dict(offset=16, row=i) for i in range(5)] + [dict(offset=32, row=1)],
+        }
+        self.assertEqual(section_slot_rank.row_contrasts(domain, (16, 0), 1,
+                                                        ((0, 2048), (64, 512)), geometry),
+                         (((16, 1), 2),))
+        self.assertEqual(section_slot_rank.row_contrasts(domain, (16, 0), 1,
+                           ((0, 2048),), geometry, excluded={(16, 1)}), ())
+
     def test_dense_and_mixed_geometry_replay(self):
         shared, down = self.packets
         routed = replace(down, band=replace(down.band, expert=2))
@@ -67,3 +86,41 @@ class ModelDescriptionTests(unittest.TestCase):
         for expert in (-1, False, 0.0):
             with self.subTest(expert=expert), self.assertRaisesRegex(ValueError, "invalid packed band"):
                 replace(packet.band, expert=expert)
+
+    def test_packet_geometry_changes_selected_page(self):
+        geometry = joint_precision.Geometry(0x80400000, 1, 1 << 20, 2048, 32, 512, 16, 512)
+        first, second = 0x80401600, 0x80402000
+        size = 1024
+
+        def trace(wave, plan, detail):
+            transfer, = plan.transfers
+            ram, = (r for r in plan.reservations if r.id == transfer.ram)
+            issue = plan.witness[transfer.events["pi_issue"]]
+            yield joint_precision.Access(issue.start, issue.end, "PI", ram.address, ram.size)
+
+        spec = joint_precision.Precision(
+            geometry, ((0x80401000, 0x80402800),),
+            (("first", ((first, first + size),)), ("second", ((second, second + size),))),
+            trace, {"wall": 1, "PI_rows": 1}, 1, ((0, 0),))
+        program = joint_homes.Program("project", (), (), ((),))
+        packet = self.packets[0]
+        entry, project, _, done = self.graph.events
+        graph = Graph((entry, project, replace(done, prerequisites=(project.id,))), complete=True)
+        for length, sectors, wanted in ((384, 1, "first"), (768, 2, "second")):
+            doc = dict(self.doc, image=f"fixture-{length}")
+            candidate = replace(packet, band=replace(
+                packet.band, image=doc["image"], sd_sectors=sectors,
+                pi_bytes=length, valid_bytes=length, pi_offset=0))
+            md.layout(doc, (candidate,), sectors * 512)
+            model, requests = md.bind(doc, "page fixture", graph, (candidate,),
+                                      prices={project.id: ticks(7)},
+                                      services={packet.key: (ticks(20), ticks(12), ticks(1))})
+            grants = {"cart": replace(self.grants["cart"], guard_before=0, guard_after=0),
+                      "rdram": jr.Grant(((first, first + size),), guard_before=0, guard_after=0)}
+            wave = joint_guest.Wave(model, requests, grants, (), jr.Policy(), frozenset(),
+                                    {packet.key: ticks(1)},
+                                    known=("entry",))
+            detail, plan = joint_homes.select(wave, (), (program,), precision=spec, limit=2)
+            selected = detail["precision"]["rows"][detail["precision"]["index"]]
+            self.assertEqual(selected["label"], wanted)
+            self.assertEqual(plan.traffic.pi_bytes, length)

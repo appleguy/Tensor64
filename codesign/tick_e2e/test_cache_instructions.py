@@ -1,5 +1,6 @@
 """Check the distinction between issuing CACHE and actually moving a dirty line."""
 import unittest
+from dataclasses import replace
 
 from . import joint_precision as jp
 from .precision_check import check
@@ -41,6 +42,21 @@ class CacheInstructions(unittest.TestCase):
         self.assertEqual(rows[1]["delta"], -2)
         # With a measured incumbent, sensitivity alone cannot change the winner.
         self.assertEqual(jp.choose(rows, prices, 1, incumbent=0)[0], 0)
+
+    def test_entry_contacts_seed_tags_and_first_open_row(self):
+        spec = jp.Precision(self.geometry, (), (), None, {}, 1, (),
+                            entry_contacts=(jp.Access(0, 1, "W", 0, 16),
+                                            jp.Access(1, 2, "PI", 2048, 16)))
+        same = (jp.Access(0, 1, "R", 0, 16), jp.Access(1, 2, "PI", 2048, 16))
+        conflict = (jp.Access(0, 1, "R", 8192, 16), jp.Access(1, 2, "PI", 2048, 16))
+        hit = jp.candidate_metrics(spec, same)
+        miss = jp.candidate_metrics(spec, conflict)
+        self.assertEqual((hit["D_hit"], hit["dirty_end"], hit.get("row_change", 0)), (1, 1, 0))
+        self.assertEqual((miss["D_miss"], miss["writeback"], miss["dirty_end"]), (1, 1, 0))
+        self.assertEqual(miss["row_change"], 3)
+        self.assertEqual(jp.candidate_metrics(spec, same), hit)
+        cold = jp.candidate_metrics(replace(spec, entry_contacts=()), same)
+        self.assertEqual(cold, self.score(same))
 
 
 if __name__ == "__main__":

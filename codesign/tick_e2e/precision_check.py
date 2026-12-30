@@ -3,12 +3,12 @@ from collections import defaultdict,Counter
 from itertools import combinations
 
 
-def check(g,access,expected,*,final=None):
-    tags,open_rows={},{}
+def check(g,access,expected,*,initial=None,final=None):
+    tags,open_rows=({}, {}) if initial is None else (initial[0].copy(), initial[1].copy())
     bins=defaultdict(list)
     # Each set can only hold its last allocation or be empty. Keep this
     # overestimate even after invalidation. The set replay decides hits.
-    allocated={}
+    allocated={slot: tag*g.d_line for (kind,slot),(tag,_) in tags.items() if kind=="D"}
     traffic=[]
     totals=Counter()
     for index,a in enumerate(sorted(access,key=lambda x:x.begin)):
@@ -36,8 +36,8 @@ def check(g,access,expected,*,final=None):
                 bins[k,slot].append((addr,a))
                 addr+=w
     for (kind,slot),log in bins.items():
-        live=None
-        dirty=False
+        tag,dirty=tags.pop((kind,slot),(None,False))
+        live=None if tag is None else tag*(g.i_line if kind=="I" else g.d_line)
         for addr,a in log:
             if a.op in ("invalidate","wb","flush","index"):
                 if a.op!="index" and addr!=live:
@@ -64,9 +64,7 @@ def check(g,access,expected,*,final=None):
                 traffic.append((a,"CPU",addr,g.i_line if kind=="I" else g.d_line))
         if live is not None:
             tags[kind,slot]=(live//(g.i_line if kind=="I" else g.d_line),dirty)
-        if dirty:
-            totals["dirty_end"]+=1
-    totals["dirty_end"]+=0
+    totals["dirty_end"]=sum(dirty for _,dirty in tags.values())
     streams=defaultdict(list)
     for a,actor,addr,size in traffic:
         first=addr-g.base
@@ -86,6 +84,9 @@ def check(g,access,expected,*,final=None):
             grouped[b].append((start,stop,actor,page))
     for bank,events in grouped.items():
         pages=[e[3] for e in sorted(events)]
+        prior=open_rows.get(bank)
+        if prior is not None and pages[0]%(g.bank_bytes//g.row)!=prior:
+            totals["row_change"]+=1
         open_rows[bank]=pages[-1]%(g.bank_bytes//g.row)
         for a,b in zip(pages,pages[1:]):
             if a!=b:
