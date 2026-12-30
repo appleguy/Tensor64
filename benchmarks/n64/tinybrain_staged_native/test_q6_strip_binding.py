@@ -54,6 +54,54 @@ class StripBinding(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pages.strip_choice(doc)
 
+    def test_cpu_fold_binding(self):
+        base = 0x80004000
+        symbols = {"tb_pk_project": (base, 12), "tb_pk_value_fold.constprop.0": (base+12, 4),
+                   "tb_pk_value_parts": (base+16, 1024)}
+        jal = (0x0c000000 | (((base+12) >> 2) & 0x03ffffff)).to_bytes(4, "big")
+        text = {".text": (base, 16, jal + bytes(12))}
+        self.assertEqual(pages.linked_fold(text, symbols), (base+16, base+1040))
+        self.assertIsNone(pages.linked_fold(text, {"tb_pk_project": (base, 12)}))
+        with self.assertRaisesRegex(ValueError, "no V fold call"):
+            pages.linked_fold({".text": (base, 16, bytes(12) + jal)}, symbols)
+        with self.assertRaisesRegex(ValueError, "moved"):
+            pages.linked_fold(text, symbols, (base+32, base+1056))
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            pages.linked_fold(text, dict(symbols, adjacent=(base+1036, 8)))
+
+    def test_planned_value(self):
+        desc = json.loads((imem.HERE/"development/v6/description_v8.json").read_text())
+        epochs = tuple(imem.deployed_epochs(desc))
+        plan = dict(pages.replay(epochs, 63), epochs=epochs)
+        folder = imem.HERE.parent / "tinybrain_packed_kernels"
+        kernel, embed = folder/"packed_kernels.c", folder/"embed.S"
+        with TemporaryDirectory() as out:
+            source = Path(out)/"program.json"
+            for choice in (None, pages.V_STOCK, pages.V_PAIRED, pages.V_FOLD):
+                doc = plan if choice is None else dict(plan, v_kernel=choice)
+                source.write_text(json.dumps({"program": doc}))
+                binding = imem.load(source, desc)
+                self.assertEqual(binding.v_kernel, choice)
+                self.assertEqual(binding.pages[6], "q8")
+                resized = planned_session.resize_program(desc, doc, "scheduled", "qw")
+                self.assertEqual(resized.get("v_kernel"), choice)
+                code = imem.value_unit(kernel, kernel.read_text(), binding)
+                image = imem.value_unit(embed, embed.read_text(), binding)
+                self.assertEqual(pages.V_PAIR_BIN in image, choice in (pages.V_PAIRED, pages.V_FOLD))
+                self.assertEqual("tb_pk_value_parts" in code, choice == pages.V_FOLD)
+                if choice == pages.V_FOLD:
+                    self.assertNotIn("static void fold_q8(", code)
+                    with self.assertRaisesRegex(ValueError, "assembled value_pair"):
+                        imem.assemble_value(lambda *a, **k: "wrong", out, "/sdk", binding)
+            for choice in ("unsupported", None):
+                source.write_text(json.dumps(dict(plan, v_kernel=choice)))
+                with self.assertRaisesRegex(ValueError, "unknown A12 V"):
+                    imem.load(source, desc)
+            source.write_text(json.dumps(dict(plan, v_kernel=pages.V_FOLD)))
+            desc["attention"][0]["v"]["lookup_role"] = 6
+            with self.assertRaisesRegex(ValueError, "deployed A12"):
+                imem.load(source, desc)
+
     def test_rebind(self):
         desc = json.loads((imem.HERE/"development/v6/description_v8.json").read_text())
         epochs = tuple(imem.deployed_epochs(desc))

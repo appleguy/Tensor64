@@ -20,6 +20,20 @@ IMAGES = {
     "head": (536, 0x800, None, "tinybrain-packed-head-20261228/obj/head.bin"),
     "q4s": (832, 0, 8, "tinybrain-packed-q4-strip-20261229/obj/q4_strip.bin"),
 }
+V_STOCK = "v-a12-stock"
+V_PAIRED = "v-a12-paired"
+V_FOLD = "v-a12-paired-fold"
+V_PAIR_BIN = "build/value_pair.bin"
+V_PAIR_ZHASH = "4fdbd8f88bbff7afa9525eac2b8d0bfc5b3d8e6472ef502354ebb682a4ccabfc"
+
+
+def value_choice(program):
+    name = program.get("v_kernel", V_STOCK)
+    if name not in (V_STOCK, V_PAIRED, V_FOLD):
+        raise ValueError("unknown A12 V kernel")
+    return name
+
+
 CONSTANTS = {"q4": 16, "q4s": 16, "q6": 32, "strip": 32}
 
 
@@ -112,12 +126,59 @@ def verify_q4s(sections, symbols, root, program):
     return found
 
 
+def linked_fold(sections, symbols, expected=None):
+    """The paired kernels share an RSP digest. Resolve the CPU call separately."""
+    table = symbols.get("tb_pk_value_parts")
+    folds = [a for label, (a, size) in symbols.items()
+             if label.split(".")[0] == "tb_pk_value_fold" and size]
+    if not table and not folds:
+        return None
+    if not table or table[0] % 16 or table[1] != 1024:
+        raise ValueError("missing or unaligned V fold table")
+    start, end = table[0], table[0] + table[1]
+    if not 0x80000000 <= start < end <= 0x80800000:
+        raise ValueError("V fold table outside RDRAM")
+    if expected is not None and tuple(expected) != (start, end):
+        raise ValueError("V fold table moved outside selected binding")
+    if any(start < a+n and a < end for label, (a,n) in symbols.items()
+           if n and label != "tb_pk_value_parts"):
+        raise ValueError("V fold table overlaps another linked object")
+    base, length, code = sections[".text"]
+    addr, size = symbols["tb_pk_project"]
+    if (len(folds) != 1 or not base <= folds[0] < base+length or
+            not base <= addr < addr+size <= base+length):
+        raise ValueError("missing executable V fold or project")
+    jal = (0x0c000000 | ((folds[0] >> 2) & 0x03ffffff)).to_bytes(4, "big")
+    if not any(code[i:i+4] == jal for i in range(addr-base, addr+size-base, 4)):
+        raise ValueError("no V fold call in tb_pk_project")
+    return start, end
+
+
+def verify_value(sections, symbols, root, program):
+    found, embedded = linked_image(sections, symbols, "q8")
+    choice = value_choice(program)
+    table = linked_fold(sections, symbols, program.get("v_fold_table"))
+    if (choice == V_FOLD) != bool(table):
+        raise ValueError("V fold dispatch differs from selected program")
+    if choice == V_STOCK:
+        donor = Path(root) / IMAGES["q8"][3]
+        expected = "1588ad969b2b61a2a20d13ba2fbdae82b4a9078f7608d1a198d3908d7014c6e0"
+    else:
+        donor, expected = Path(V_PAIR_BIN), V_PAIR_ZHASH
+    digest = subprocess.check_output(["zhash", "-"], input=embedded).decode().split()
+    if not digest or digest[0] != expected or embedded != donor.read_bytes():
+        raise ValueError("linked V kernel differs from plan")
+    return found
+
+
 def verify_link(sections, symbols, root, *, program=None):
     """Use joint_state_link.image on the SDK host. Compare embedded bytes in place."""
     result = {}
     strip = strip_choice(program or {})
     for name, (_, _, _, binary) in images(strip, q4s_choice(program or {})[0]).items():
-        if name == "q4s":
+        if name == "q8" and program and "v_kernel" in program:
+            result[name] = verify_value(sections, symbols, root, program)
+        elif name == "q4s":
             result[name] = verify_q4s(sections, symbols, root, program or {})
         else:
             result[name], embedded = linked_image(sections, symbols, name, strip=strip)

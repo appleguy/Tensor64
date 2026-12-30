@@ -9,6 +9,7 @@ from down_pages_build import strip_unit
 from linked_pages_v8 import STRIP_ZHASH, images, strip_choice
 from linked_pages_v8 import CONSTANTS, FIXED, IMAGES, Q4_ROLES, Q4S_ARTIFACTS, dmem, layout, q4s_choice, replay
 
+from linked_pages_v8 import V_STOCK, V_FOLD, V_PAIR_BIN, V_PAIR_ZHASH, value_choice
 from resident_frequency_build import edit
 
 BUILD_ROOT = "/Volumes/NVM/T64-build"
@@ -76,6 +77,8 @@ class Binding:
     q4s_backing: str = "q"
     q4s_zhash: str | None = None
     strip_backing: str = "stock"
+    v_kernel: str | None = None
+    v_fold_table: tuple | None = None
 
 
 def deployed_epochs(description):
@@ -95,6 +98,13 @@ def load(path, description):
     if "program" in doc:
         doc = doc["program"]
     backing, digest = q4s_choice(doc)
+    value = value_choice(doc) if "v_kernel" in doc else None
+    if value is not None:
+        for layer in description["attention"]:
+            v = layer["v"]
+            if (v["lookup_role"], v["format"], v["cols"], v["rows"], v["bands"],
+                    v["valid_bytes"], v["padded_bytes"]) != (3, 3, 768, 64, 4, 52224, 52224):
+                raise ValueError("V plan requires deployed A12 Q8 packets")
     mask = doc["q4s_mask"]
     epochs = tuple(tuple(tuple(row) for row in epoch) for epoch in doc["epochs"])
     if epochs != tuple(deployed_epochs(description)):
@@ -138,7 +148,21 @@ def load(path, description):
              q6_down=role == "down_q6" and q6_down == "scheduled")
     dmem("strip",768)
     dmem("head",832)
-    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip)
+    table = doc.get("v_fold_table")
+    if table is not None:
+        if (value != V_FOLD or not isinstance(table, list) or len(table) != 2 or
+                any(type(a) is not int for a in table) or table[0] % 16 or
+                table[1]-table[0] != 1024 or not 0x80000000 <= table[0] < table[1] <= 0x80800000):
+            raise ValueError("invalid bound V fold table")
+        table = tuple(table)
+    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip, value, table)
+
+
+def assemble_value(remote, folder, sdk, binding):
+    if binding.v_kernel in (None, V_STOCK):
+        return
+    source = (HERE.parent / "tinybrain_packed_kernels/value_pair.S").read_text()
+    assemble_payload(remote, folder, sdk, "value_pair", source, V_PAIR_ZHASH)
 
 
 def assemble_strip(remote, folder, sdk, *, binding=None):
@@ -182,9 +206,13 @@ def assemble_payload(remote, folder, sdk, name, source, expected):
 
 
 def verify_backing(binding, remote, folder, target):
-    if binding.q4s_zhash is None and binding.strip_backing == "stock":
+    if binding.q4s_zhash is None and binding.strip_backing == "stock" and binding.v_kernel is None:
         return
     program = dict(q4s_backing=binding.q4s_backing)
+    if binding.v_kernel is not None:
+        program["v_kernel"] = binding.v_kernel
+        if binding.v_fold_table is not None:
+            program["v_fold_table"] = binding.v_fold_table
     if binding.q4s_zhash is not None:
         program.update(q4s_zhash=binding.q4s_zhash)
     if binding.strip_backing == "scheduled":
@@ -193,6 +221,8 @@ def verify_backing(binding, remote, folder, target):
     check = (HERE/"linked_pages_v8.py").read_text() + "\n" + elf_reader
     verify = "verify_link" if binding.strip_backing != "stock" else "verify_q4s"
     check += f"\nprint({verify}(*image('.', {target!r}), {BUILD_ROOT!r}, program={program!r}))\n"
+    if binding.v_kernel is not None and verify != "verify_link":
+        check += f"print(verify_value(*image('.', {target!r}), {BUILD_ROOT!r}, {program!r}))\n"
     print("linked Q4S backing", binding.q4s_backing,
           remote("python3", "-B", "-", directory=folder, data=check, capture=True).strip())
 
@@ -346,7 +376,23 @@ def native(data, binding):
     return edit(data, anchor, anchor+"\n        jip_report(end);")
 
 
+def value_unit(unit, data, binding):
+    # V remains page 4, PC zero. Both paired schedules return the same HI:MD
+    # words. Only the ordered fold changes CPU processing of those words.
+    if binding.v_kernel in (None, V_STOCK):
+        return data
+    if unit.name == "embed.S":
+        return edit(data, ".incbin TB_PK_Q8_BIN", f'.incbin "{V_PAIR_BIN}"')
+    if unit.name == "packed_kernels.c" and binding.v_kernel == V_FOLD:
+        start = data.index("static void fold_q8(")
+        end = data.index("\n}", start) + 2
+        fold = (HERE.parent / "tinybrain_packed_kernels/value_fold.h").read_text()
+        return data[:start] + fold + "\n#define fold_q8 tb_pk_value_fold\n" + data[end:]
+    return data
+
+
 def apply(unit, data, binding, *, strip_linked):
+    data = value_unit(unit, data, binding)
     if unit.name=="tinybrain.c":
         return role_bind(data)
     if unit.name=="native.c":

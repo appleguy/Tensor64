@@ -39,6 +39,8 @@ def resize_program(description, previous, strip, variant, *, q6_down=None):
         program.update(strip_zhash=imem.STRIP_ZHASH)
     if q6_down == "scheduled":
         program["q6_down_backing"] = q6_down
+    if "v_kernel" in previous:
+        program["v_kernel"] = imem.value_choice(previous)
     program.update(epochs=previous["epochs"], q4s_backing=variant,
                    q4s_zhash=imem.Q4S_ARTIFACTS[variant][1])
     return program
@@ -73,6 +75,15 @@ def rebind(source, description, link, out, *, head_strip=None, q4s=None):
             program.update(strip_backing=strip)
         if strip == "scheduled":
             program.update(strip_backing=strip, strip_zhash=imem.STRIP_ZHASH)
+    if previous.v_kernel == imem.V_FOLD:
+        tables = [(int(t[0], 16), int(t[1], 16)) for line in link.read_text().splitlines()
+                  if len(t := line.split()) == 4 and t[-1] == "tb_pk_value_parts"]
+        if len(tables) != 1 or tables[0][1] != 1024:
+            raise ValueError("missing sized V fold table in scout")
+        addr = tables[0][0]
+        if previous.v_fold_table not in (None, (addr, addr+1024)):
+            raise ValueError("V fold table differs from selected grant")
+        program["v_fold_table"] = [addr, addr+1024]
     program.update(binding_backings=backing, linked=link.name)
     for visit in program['visits']:
         visit['backing'] = int(backing[visit['id']][0], 16)

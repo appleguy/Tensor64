@@ -659,7 +659,7 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
         if args.split_schedule and json.loads(args.split_schedule.read_text()).get("active_demand") is True:
             if not (args.planned_split_cache and args.strict_tickets and args.lifecycle):
                 parser.error("active demand requires planned split cache and strict lifecycle")
-            source_passes += (split.active_apply,)
+            source_passes += (split.bind_active(args.split_schedule, workload.position if args.workload else None),)
             target += "_active"
         q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
         if q6d_pair:
@@ -719,6 +719,7 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
         if args.imem_plan:
             def prepare(remote, folder, sdk):
                 imem.assemble_q4s(remote, folder, sdk, imem_plan)
+                imem.assemble_value(remote, folder, sdk, imem_plan)
                 if imem_plan.strip_backing == "scheduled":
                     imem.assemble_strip(remote, folder, sdk, binding=imem_plan)
                 else:
