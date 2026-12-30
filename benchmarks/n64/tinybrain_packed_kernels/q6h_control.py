@@ -1,6 +1,8 @@
 """Ordinary optional signed Q6 down residency. No workload names or price defaults.
 
-The planner passes *only priced* whole epochs for all decode phases, plus
+This consumer supports exactly four active experts, with twelve 64-row
+bands of 512-column signed HALF down per active expert. The planner passes
+*only priced* whole epochs for all decode phases, plus
 the union of other live DMEM bytes including gaps between calls. Empty epochs
 or no compatible offer means the incumbent. A final binding must be identical
 to the selection emitted for that link. Never use a sizing address at runtime.
@@ -12,6 +14,9 @@ import q6d_resident as resident
 HERE = Path(__file__).resolve().parent
 _once = resident._once
 SCHEMA = "q6h-control-v1"
+RANKS = 4
+HALF_DOWN = dict(lookup_role=7, format=2, bands=12, rows=64, cols=512,
+                 valid_bytes=26880, padded_bytes=27136)
 
 
 def _requests(epochs, live):
@@ -33,7 +38,7 @@ def _epochs(description, program):
         raise ValueError("Q6H requires the actual deployed epoch order")
     # A layer has ordered Q,K,V,O followed by one gate/up and one down
     # per service ordinal. Match the deployed iterator, never an expert ID.
-    indices = [i for i, epoch in enumerate(ordered) if epoch == (("down_q6", 12),)]
+    indices = [i for i, epoch in enumerate(ordered) if epoch == (("down_q6", HALF_DOWN["bands"]),)]
     roles = [(expert["layer"], rank, expert["roles"]["down"])
              for expert in description["expert_layers"] if expert["group"] == "HALF"
              for rank in range(description["top_k"])]
@@ -48,12 +53,20 @@ def bind(*, program, description, nm, epochs, live):
     from q6d_offer import offer
 
     _requests(epochs, live)
-    if not epochs or description["top_k"] != 4 or program.get("q4s_mask") != 63:
+    if not epochs or description["top_k"] != RANKS or program.get("q4s_mask") != 63:
         return None
+    # Different valid matrix geometries keep their original implementation.
+    # Decline before a shape-specific page check or epoch-to-rank zip.
+    layers = description["expert_layers"]
+    for layer in layers:
+        if layer["group"] == "Q4":
+            continue
+        role = layer["roles"]["down"]
+        if layer["group"] != "HALF" or any(role[k] != v for k, v in HALF_DOWN.items()):
+            return None
     if (program.get("strip_zhash") != resident.PIN or program.get("q4s_backing") != "qw"
             or q6_down_choice(program, description) != "scheduled"):
         return None
-    layers = description["expert_layers"]
     if [e["layer"] for e in layers] != list(range(len(layers))):
         raise ValueError("Q6H layer ordinals disagree with service order")
     roles = _epochs(description, program)

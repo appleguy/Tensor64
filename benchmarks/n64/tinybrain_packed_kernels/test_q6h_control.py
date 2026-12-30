@@ -81,6 +81,22 @@ class Control(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.choose(live=live)
 
+    def test_unsupported_geometry_keeps_incumbent(self):
+        desc = self.inputs["description"]
+        for top_k in (1, 3, 5, 8):
+            self.assertIsNone(self.choose(description=dict(desc, top_k=top_k)))
+        q4, half = desc["expert_layers"]
+        for change in (dict(bands=11), dict(bands=6, rows=128, valid_bytes=53760,
+                                            padded_bytes=53760),
+                       dict(cols=768, valid_bytes=40320, padded_bytes=40448),
+                       dict(format=1), dict(lookup_role=5), dict(padded_bytes=27648)):
+            with self.subTest(change=change):
+                role = dict(half["roles"]["down"], **change)
+                other = dict(half, roles=dict(down=role))
+                shape = dict(desc, expert_layers=[q4, other])
+                self.assertIsNone(self.choose(description=shape))
+        self.assertTrue(self.choose())
+
     def test_link_and_custody(self):
         plan = self.choose()
         nm = self.inputs["nm"]
