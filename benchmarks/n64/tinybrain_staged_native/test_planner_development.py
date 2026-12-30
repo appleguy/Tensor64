@@ -53,6 +53,28 @@ class Development(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dev.dense_index({"rows":other}, observed)
 
+    def test_handoff_specialization_only_for_requested_empty_controller(self):
+        base, out = Path("ordinary"), Path("controller")
+        absent = dict(warm_router=True, matrix_handoffs_present=False)
+        with (patch.object(dev, "inputs", return_value={"whole-schedule":"whole"}),
+              patch.object(dev, "read") as read, patch.object(dev, "save") as save,
+              patch.object(Path, "mkdir"), patch.object(dev.rebind_link, "_emit") as emit):
+            for row in (dict(warm_router=True), dict(absent, matrix_handoffs_present=True),
+                        dict(absent, warm_router=False)):
+                self.assertIs(dev.warm_controller(base,out,[row]), base)
+            read.assert_not_called()
+            read.return_value = {"groups":[1]}
+            self.assertIs(dev.warm_controller(base,out,[absent]), base)
+            for whole in (dict(matrix_handoffs=[[1]]), dict(matrix_handoffs=None),
+                          dict(matrix_handoffs=[],matrix_output=True)):
+                read.return_value = whole
+                with self.assertRaisesRegex(ValueError, "live"):
+                    dev.warm_controller(base,out,[absent])
+            save.assert_not_called()
+            read.side_effect = [dict(matrix_handoffs=[],groups=[1]), {}]
+            self.assertIs(dev.warm_controller(base,out,[absent]), emit.return_value)
+            save.assert_called_once_with(out/"whole-schedule.json", dict(groups=[1]))
+
     def test_fold_reservation_cannot_alias_a_landing_or_grow(self):
         from joint_imem_v8 import V_FOLD
         old = [0x80010000,0x80010400]

@@ -236,6 +236,26 @@ def sdk_map(bundle, placement, out, *, scout):
     return symbol_map
 
 
+def warm_controller(base, out, recipes):
+    """An explicit empty list emits a handoff controller even with no edges."""
+    modes = [r.get("matrix_handoffs_present") for r in recipes if r["warm_router"]]
+    if not any(mode is False for mode in modes):
+        return base
+    if not all(mode is False for mode in modes):
+        raise ValueError("different handoff controllers require separate scouts")
+    files = inputs(base)
+    whole = read(files["whole-schedule"])
+    if "matrix_handoffs" not in whole:
+        return base
+    if whole["matrix_handoffs"] != [] or whole.get("matrix_output"):
+        raise ValueError("cannot suppress live matrix handoffs")
+    del whole["matrix_handoffs"]
+    out.mkdir(parents=True)
+    files["whole-schedule"] = out / "whole-schedule.json"
+    save(files["whole-schedule"], whole)
+    return rebind_link._emit(base, read(base), files, out)
+
+
 def bind_offers(base, final, out, score_path, *, link=sdk_map):
     """Generate controls from the incumbent, without a second placement solve."""
     score = read(score_path) if score_path else None
@@ -247,6 +267,7 @@ def bind_offers(base, final, out, score_path, *, link=sdk_map):
     if arenas and any(a != arenas[0] for a in arenas):
         raise ValueError("different reservations require separate scouts")
     seed = reserve_fold(base, out/"reservation", arenas[0] if arenas else None)
+    seed = warm_controller(seed, out/"controller", recipes.values())
     scout = warm_bundle(seed, out / "warm-scout")
     # A section-mode scout gives the actual bounds for every legal aligned
     # offset. Its extra linker symbols cannot stand in for a legacy receipt.
