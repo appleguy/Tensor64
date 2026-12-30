@@ -524,6 +524,7 @@ ROUTER_CHOICE = {
 
 
 ROUTER_PREP = {
+    "tinybrain-router-b18-jv000": ("253615ae4980fb8aadd7273a5e359ec0831d755d7f4c256a153c4aa260374b0b", 1),
     "tinybrain-router-prep-dual": ("9550be77891d881341d204447d0979f861d66d3cf3a648255621dcac0aec7cf5", 1),
     "tinybrain-router-prep-pi6": ("7fcb7a4a49e3ad2986bf4a1b0a60fd803a0e63937e61f583d77dbdfb72484a2e", 1),
     "tinybrain-sw-placement-conflict2": ("aa940750c7dca5653d1db967852ba572c4a1f42785e4c259fea4f780fe7cf238", 1),
