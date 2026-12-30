@@ -40,6 +40,17 @@ def early_wire(serial):
     return "\n".join(rows) + "\n"
 
 
+def signed_wire(control):
+    # The selected page replaces all HALF epochs. The head still loads once.
+    signed = "\n".join(row for row in control.splitlines() if not (
+        row.startswith("TBDS,IMEM,") and ",id=2," in row))
+    signed = (signed.replace("id=3,load=1,reuse=307,ticks=1",
+                             "id=3,load=76,reuse=5800,ticks=76", 1)
+              .replace("id=3,load=1,reuse=307,ticks=1", "id=3,load=25,reuse=571,ticks=25")
+              .replace("0ad28351", "fbf07136").replace("25e5757f", "e7406c7f"))
+    return signed
+
+
 class Observation(unittest.TestCase):
     def test_split_requires_the_selected_guarded_placement(self):
         rows = sample().splitlines()
@@ -176,13 +187,7 @@ class Observation(unittest.TestCase):
 
     def test_signed_down_pair(self):
         control = early_wire(sample())
-        # The selected page replaces all HALF epochs. The head still loads once.
-        signed = "\n".join(row for row in control.splitlines() if not (
-            row.startswith("TBDS,IMEM,") and ",id=2," in row))
-        signed = (signed.replace("id=3,load=1,reuse=307,ticks=1",
-                                 "id=3,load=76,reuse=5800,ticks=76", 1)
-                  .replace("id=3,load=1,reuse=307,ticks=1", "id=3,load=25,reuse=571,ticks=25")
-                  .replace("0ad28351", "fbf07136").replace("25e5757f", "e7406c7f"))
+        signed = signed_wire(control)
         for fixture, wire, other in ((observe.Q6D_FIXTURE, signed, control),
                                      (observe.Q6D_CONTROL, control, signed)):
             pin = observe.IMEM_ROMS[fixture]

@@ -424,6 +424,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 _,addresses = candidates(cfg["placement"],spec,(),addresses)
                 place_requests({g["id"]:g for g in schedule.get("groups",())},addresses)
             controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses, **domain)
+            rolling_credits = len(pages)
+            if rolling_credits == 8 and not (args.session_plan and args.strict_tickets and args.split_schedule):
+                parser.error("eight rolling pages need a planned split session")
             print("LIST PI link candidates", (pages, descriptors))
             if args.whole_schedule:
                 import joint_whole_schedule as whole
@@ -431,7 +434,7 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                     schedule, mixed_doc, cfg["description"], pages)
             mixed = mixed_issue_v8.load(mixed_doc,
                                         cfg["description"], token_plan, args.mixed_issue_choice,
-                                        program.get("program",program)["q4s_mask"])
+                                        program.get("program",program)["q4s_mask"], credits=rolling_credits)
             base_mixed = adapt
             def adapt(unit, data, *, control=controller):
                 emitted = expert.apply(unit, base_mixed(unit, data), mixed.expert, "early", mixed=True)
@@ -522,6 +525,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 parser.error("long LIST requires the checked selected mixed issue")
             import joint_session_v8 as session
             lifecycle = session.load(args.session_plan, cfg["description"])
+            if lifecycle["credits"] != rolling_credits:
+                parser.error("selected session credit count differs from the explicit rolling pages")
             handback = lifecycle["lifetime"] == "handback"
         if handback:
             base_session = adapt
@@ -623,11 +628,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                     args.whole_schedule and not args.carry_policy):
                 parser.error("partial experts need the fixed V6 split and rolling session")
             import joint_prefix_v8
-            source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"]),)
+            source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"], credits=rolling_credits),)
             target += "_prefix"
-        if (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1":
-            if not (args.observe and args.whole_schedule and args.imem_plan) or os.environ.get("T64_Q4W_EVENTS") == "1":
-                parser.error("Q6D needs an observed whole-token IMEM plan without Q4W events")
+        q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
+        if q6d_pair:
+            if not (args.observe and args.whole_schedule and args.imem_plan):
+                parser.error("Q6D needs an observed whole-token IMEM plan")
             import joint_q6_down
             source_passes += (partial(joint_q6_down.apply, binding=imem_plan),)
             target = "tinybrain_joint_whole_v6_q6d"
@@ -637,7 +643,7 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 parser.error("events require the observed Q4W whole-token guest")
             import joint_events
             source_passes += (joint_events.apply,)
-            target = "tinybrain_joint_whole_v6_events"
+            target = target + "_events" if q6d_pair else "tinybrain_joint_whole_v6_events"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

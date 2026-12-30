@@ -17,7 +17,11 @@ except ModuleNotFoundError:
 EVENT_FIXTURE = "tinybrain-joint-whole-v6-events-wide"
 EVENT_ROM = "fe76a4f1fda62d92f74e544ba8ea1f36f5babed7a19fcc574b62609d24ce1c7f"
 CAP = 131072
+Q6D_EVENTS = "tinybrain-joint-whole-v6-q6d-events"
+Q6D_CONTROL_EVENTS = "tinybrain-joint-whole-v6-q6d-control-events"
 IMAGE_PROFILES = {
+    Q6D_EVENTS: ("c7ad9665e11490fc5bf008244fc4ce2060a9c4c4dff6476be83f8f47a8fd810c", CAP),
+    Q6D_CONTROL_EVENTS: ("414037d5aaa88516c3240a222dce57abe023e62960e8dd405d0e6375afdb482f", CAP),
     EVENT_FIXTURE: (EVENT_ROM, CAP),
     "tinybrain-joint-whole-v6-events": (
         "8594c2961a9dfb0d36a2b7756ba6ebf4dcc49bbd7d67a63232e8ebedff99a279", 114688
@@ -126,7 +130,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
         raise ValueError("missing or misplaced event dump")
     meta = _parse(lines[end], "EVMETA", "i hz rows drop wrap base ticks")
     result = _join(lines[:start]+lines[end+1:], 17,
-                   lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x700),
+                   lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x700,
+                                      q6_down=fixture == Q6D_EVENTS),
                    (692,581), dict.fromkeys(range(12),(28,24)))
     if len(result["phases"]) < 3:
         raise ValueError("no warm decision")

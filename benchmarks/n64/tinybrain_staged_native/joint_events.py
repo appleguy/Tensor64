@@ -134,7 +134,13 @@ def kernel(s):
                      r'\1unsigned fire=pk_count();\n\1\2\n\1if (je_live) je_record(16,0,fire,\3);',s)
     s,folds=re.subn(r'(?m)^( +)((?:reduce\(input, previous_slab,|(?:fold_q8|q4s_fold|fold_strip)\()[^;]+\));',
                      r'\1do { unsigned fold=pk_count(); \2; if (je_live) je_record(22,0,fold,pk_count()-fold); } while (0);',s)
-    if (sites,folds)!=(2,7):
+    q6d = "bool tb_pk_project_q6_down(" in s
+    if q6d:
+        # Bracket each of the three ordered folds, including the SIG1 return.
+        s=edit(s, "#define Q6D_FOLD(expr) do { expr; } while (0)",
+               "#define Q6D_FOLD(expr) do { unsigned fold=pk_count(); expr; "
+               "if (je_live) je_record(22,0,fold,pk_count()-fold); } while (0)")
+    if (sites,folds)!=(2+int(q6d),7):
         raise ValueError((sites,folds))
     return s
 

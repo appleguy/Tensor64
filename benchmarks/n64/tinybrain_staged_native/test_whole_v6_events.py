@@ -88,6 +88,19 @@ class Events(unittest.TestCase):
         with self.assertRaises(ValueError):
             events.validate(self.wire,rom_zhash="old")
 
+    def test_q6d_pair(self):
+        from test_plan_observation import signed_wire
+        signed = signed_wire(self.wire)
+        for fixture, wire, other in ((events.Q6D_EVENTS, signed, self.wire),
+                                     (events.Q6D_CONTROL_EVENTS, self.wire, signed)):
+            pin = events.IMAGE_PROFILES[fixture][0]
+            result = events.validate(wire, fixture=fixture, rom_zhash=pin)
+            self.assertEqual(result["events"]["jobs"], result["phases"][2]["calls"])
+            with self.assertRaisesRegex(ValueError, "IMEM"):
+                events.validate(other, fixture=fixture, rom_zhash=pin)
+            with self.assertRaises(ValueError):
+                events.validate(wire, fixture=fixture, rom_zhash=events.EVENT_ROM)
+
     def test_missing_and_late_ready(self):
         result=events.validate(self.wire,rom_zhash=events.EVENT_ROM)
         rows=list(events.iter_events(self.wire))
