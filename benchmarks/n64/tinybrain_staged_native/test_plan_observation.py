@@ -327,10 +327,23 @@ class Observation(unittest.TestCase):
                                     f"band={band},lba={lba},n={sectors},join=4294967294,"
                                     f"post={post},use=4,release=8")
                     slot += 1
+            if name in observe.Q6D_VC:
+                for i in range(1, 5):
+                    if i > 1:
+                        wire = wire.replace(f"TBDS,OP,i={i},op=0,wall=61,", f"TBDS,OP,i={i},op=0,wall=60,")
+                        wire = wire.replace(f"TBDS,OP,i={i},op=3,wall=1,", f"TBDS,OP,i={i},op=3,wall=2,")
+                    rows.append(f"TBDS,VALUE,mode=2,i={i},matrices=12,bands=48,"
+                                f"jobs={1104 if i == 1 else 48},body=1,total=2")
             wire = wire.replace("TBDS,SESSION_EDGE,", "\n".join(rows) +
                                 "\nTBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
             result = observe.validate(wire, fixture=name, rom_zhash=pin)
             self.assertEqual(len(result["t5"]), 64)
+            if name in observe.Q6D_VC:
+                self.assertEqual(len(result["value"]), 4)
+                for bad in (wire.replace("VALUE,mode=2", "VALUE,mode=1", 1),
+                            wire.replace(rows[-1]+"\n", "")):
+                    with self.assertRaises(ValueError):
+                        observe.validate(bad, fixture=name, rom_zhash=pin)
             if name in observe.Q6D_T4:
                 self.assertEqual(len(result["t4"]), 12)
                 for before, after in (("q=12,", "q=276,"), ("v=92,o=12", "v=4,o=12"),

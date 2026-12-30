@@ -326,7 +326,13 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
     )
 
 
+Q6D_VC = {
+    "tinybrain-joint-whole-v6-q6dvc-base": ("6dea44bb0accfc3eff65a16d06e47d33c0045faba42b687a18112e533876f5f5", 0),
+    "tinybrain-joint-whole-v6-q6dvc-both": ("5c42518f8ef827571cd18837cde314bbe4b8519b6099f8a0de1e652e9bcb14af", 3),
+}
+
 Q6D_T4 = {
+    **Q6D_VC,
     "tinybrain-joint-whole-v6-q6dt4-base": ("180f9664a56a82d0e24dba9fdb3224c3fcafe9d4832eda07889bd344553d007a", 0),
     "tinybrain-joint-whole-v6-q6dt4-attn": ("4d7d0689553673b850c6cd7c368efc30eb2094be6bdbad98fbe47f8184c8a80a", 1),
     "tinybrain-joint-whole-v6-q6dt4-expert": ("31c15116a78444d5ee80f725e2f6aa55f035e14b8327342ab79195083164f17d", 2),
@@ -474,7 +480,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         return decode_dense_backing(lines, physical=physical, rom_zhash=rom_zhash)
     attention_handoffs = ()
     queue = None
-    value = [] if fixture in Q6D_VALUE else None
+    value_mode = 2 if fixture in Q6D_VC else Q6D_VALUE.get(fixture, (None, None))[1]
+    value = [] if value_mode is not None else None
     t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
     if fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
@@ -548,7 +555,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
 
     result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
     if value is not None:
-        result["value"] = _value_witness(value, Q6D_VALUE[fixture][1], result)
+        result["value"] = _value_witness(value, value_mode, result)
     if t4 is not None:
         result["t4"] = _t4_witness(t4, Q6D_T4[fixture][1])
     if t5 is not None:
