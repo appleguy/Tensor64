@@ -132,8 +132,9 @@ class TestRouter(unittest.TestCase):
 
     def test_b18_slot_pair(self):
         wire = prep_wire("tinybrain-router-prep-selected")
-        names = ("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear")
-        for name, other in (names, names[::-1]):
+        pairs = (("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear"),
+                 ("tinybrain-router-b18-loop340", "tinybrain-router-b18-hold460"))
+        for name, other in (*pairs, *(pair[::-1] for pair in pairs)):
             pin, mode = observe.ROUTER_VIEW[name]
             self.assertEqual(mode, 1)
             result = observe.validate(wire, fixture=name, rom_zhash=pin)
