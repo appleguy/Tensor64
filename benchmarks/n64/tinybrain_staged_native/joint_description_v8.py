@@ -3,15 +3,15 @@
 from pathlib import Path
 
 from description_v8 import load_description
-from planned_resident_build import manifest_entries
+from planned_resident_build import PACKED_HASH, manifest_entries
 from resident_frequency_build import edit
 
 HERE = Path(__file__).resolve().parent
 ROLES = ("gate", "up", "down")
 
 
-def load(path, lookup):
-    desc = load_description(path, entries=manifest_entries(lookup))
+def load(path, lookup, *, image=PACKED_HASH):
+    desc = load_description(path, entries=manifest_entries(lookup), image=image)
     # The production executor currently admits this kernel and issue layout.
     # A resident offset may change without changing that issue sequence.
     if (desc["layers"], desc["experts"], desc["top_k"], desc["sector_bytes"]) != (12,24,4,512):

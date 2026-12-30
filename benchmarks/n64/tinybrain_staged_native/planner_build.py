@@ -387,6 +387,13 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    if 'dense_backing' in config:
+        import dense_sd
+        image, _ = dense_sd.binding(bundle)
+        if image != summary['image']:
+            raise ValueError('planned backing differs from schedule')
+        flags += ['--dense-backing', str(bundle.resolve())]
+        summary['dense_manifest'] = config['dense_backing']['manifest_digest']
     resolved_binding = None
     for key, requested in (('workload', workload), ('binding', binding)):
         saved = (bundle.parent / config[key]).resolve() if key in config else None
@@ -487,6 +494,10 @@ def development_command(args):
 
 
 def main():
+    if sys.argv[1:2] in (["sd-plan"], ["sd-bind"]):
+        sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
+        import dense_sd
+        return dense_sd.main(sys.argv[1:])
     if sys.argv[1:2] == ["n1-host"]:
         # The host reader exercises the same Tick plan on incoming N1 routes.
         # Keep image, window and retention options owned by its existing driver.

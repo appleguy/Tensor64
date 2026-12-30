@@ -37,6 +37,24 @@ class Token:
             raise ValueError("placed token landing addresses differ from the linked image")
 
 
+def check_head_extent(model, sector_bytes):
+    """The V6 head executor scans one contiguous range with a short tail."""
+    if len(model) != 308:
+        raise ValueError("head packet count differs from V8 kernel shape")
+    first = model[0]["lba"]
+    end = first
+    for i, packet in enumerate(model):
+        rows = 72 if i == 307 else 104
+        valid = rows * 630
+        padded = (valid + sector_bytes - 1) // sector_bytes * sector_bytes
+        if (packet["row"], packet["rows"], packet["cols"], packet["format"],
+                packet["valid_bytes"], packet["padded_bytes"]) != (i*104, rows, 768, 2, valid, padded):
+            raise ValueError("head packet differs from V8 kernel shape")
+        if packet["lba"] != end:
+            raise ValueError("head packets must follow one contiguous packed extent")
+        end += padded // sector_bytes
+
+
 def load(path, description, position, head, attention, *, memory=None):
     if not description or not position or not attention:
         raise ValueError("placed token requires the deployed model, checked link and attention")
@@ -71,6 +89,7 @@ def bind(doc, description, position, head, attention, *, memory=None):
             not (primary[1] <= secondary[0] or secondary[1] <= primary[0])):
             raise ValueError("placed token landings must be aligned, exclusive and match precision")
 
+    check_head_extent(description["head"], description["sector_bytes"])
     expected = [(layer, role) for layer in range(description["layers"]) for role in ROLES]
     expected.append((-1, "head"))
     waves = doc.get("waves")
@@ -146,7 +165,35 @@ def head_source(source, plan):
     return action_source(source, plan.waves[-1].rows)
 
 
-def apply(unit, data, plan):
+def bind_sd_checks(data):
+    """Use the planned keys for SD checks while keeping legacy ROM links reproducible."""
+    data = edit(data, "RH_LBA=V8C_PACKED_FIRST+1505, ", "")
+    data = edit(data, """    if (lba>=RH_LBA+RH_N || (lba<RH_LBA && n<=RH_LBA-lba)) return 0;
+    if (lba<RH_LBA || !rh.phase || rh.phase>4 || rh.visited>=308 ||
+        lba!=RH_LBA+128*rh.visited || n!=(rh.visited==307 ? 89u : 128u)) return -1;""",
+                """    const unsigned first=jvt_head_keys[0].lba;
+    const unsigned count=sizeof(jvt_head_keys)/sizeof(*jvt_head_keys);
+    const struct jvt_packet *last=&jvt_head_keys[count-1];
+    const unsigned end=last->lba+last->bytes/512u;
+    if (lba>=end || (lba<first && n<=first-lba)) return 0;
+    if (!rh.phase || rh.phase>4 || rh.visited>=count ||
+        lba!=jvt_head_keys[rh.visited].lba || n!=jvt_head_keys[rh.visited].bytes/512u) return -1;""")
+    start = data.index("    return i < HP_COUNT ? ", data.index("static inline unsigned hp_lba("))
+    end = data.index("\n",start)
+    data = data[:start]+"    return i < HP_COUNT ? jvt_head_keys[i].lba : 0u;"+data[end:]
+    data = edit(data, "(i == HP_COUNT-1u ? 89u : 128u)", "jvt_head_keys[i].bytes/512u")
+    start = data.index("static const unsigned rq_lba[")
+    end = data.index("\n", start)
+    data = data[:start]+data[end+1:]
+    data = edit(data, """lba!=rq_lba[j]) return -1;
+    const bool value=(j%32>=16 && j%32<20);
+    if (n!=(value ? 102u : 56u)) return -1;""",
+                """lba!=jvt_attn_keys[j].lba ||
+        n!=jvt_attn_keys[j].bytes/512u) return -1;""")
+    return data
+
+
+def apply(unit, data, plan, *, planned_sd=False):
     if unit.name != "native.c":
         return data
     # Use the same packet keys for cold destinations, warm sources and
@@ -158,6 +205,8 @@ def apply(unit, data, plan):
                     for w in waves for lba, source, size, *_ in w.packets)
         keys.append("};")
     data = edit(data, "static int rh_address(", "\n".join(keys)+"\nstatic int rh_address(")
+    if planned_sd:
+        data = bind_sd_checks(data)
     data = edit(data, "*source=RH_CART+(lba-RH_LBA)*512;",
                 "*source=jvt_head_keys[rh.visited].source;")
     data = edit(data, "(0x10800800u + i * 65536u)", "jvt_head_keys[i].source")

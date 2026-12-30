@@ -54,13 +54,13 @@ class Precision:
         return self.landing[0]-self.arena[0]
 
 
-def load(path, source, attention):
-    return bind_plan(json.loads(path.read_text()),source,attention)
+def load(path, source, attention, *, image=PACKED_HASH):
+    return bind_plan(json.loads(path.read_text()),source,attention,image=image)
 
 
-def bind_plan(doc, source, attention):
+def bind_plan(doc, source, attention, *, image=PACKED_HASH):
     identity = doc.get("schema"),doc.get("model"),doc.get("image"),doc.get("status")
-    if identity!=("tick-precision-v1","V6",PACKED_HASH,"link_candidate") or doc.get("revision")!=REVISION:
+    if identity!=("tick-precision-v1","V6",image,"link_candidate") or doc.get("revision")!=REVISION:
         raise ValueError("precision candidate must bind the V6 release and deployed packed image")
     homes = doc["homes"]
     if set(homes)!={ARENA,LANDING}:

@@ -11,6 +11,38 @@ import planner_build as entry
 
 
 class WholeTokenEntryTest(unittest.TestCase):
+    def test_dense_sd_binding_reaches_all_matrix_schedules(self):
+        import dense_sd
+        import subprocess
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            path = Path(root)
+            moves = path / "moves.json"
+            out = path / "relocated"
+            dense_sd.main(["sd-plan", "--bundle", str(entry.DEFAULT), "--output", str(moves)])
+            digest = subprocess.check_output(["zhash", str(moves)], text=True).split()[0]
+            # A synthetic image identity exercises the build path without reading any weights.
+            image = "a" * 64
+            dense_sd.main(["sd-bind", "--bundle", str(entry.DEFAULT), "--output", str(out),
+                           "--moves", str(moves), "--manifest-digest", digest, "--packed-digest", image])
+            bundle = out / "bundle.json"
+            self.assertNotIn("reference_rom", dense_sd.read(bundle))
+            summary, flags = entry.options(bundle)
+            self.assertEqual(summary["image"], image)
+            self.assertEqual(flags[flags.index("--dense-backing") + 1], str(bundle.resolve()))
+            _, by_key = dense_sd.binding(bundle)
+            files = dense_sd.inputs(bundle)
+            model = dense_sd.read(files["model-description"])
+            self.assertEqual(by_key, {k: start for _, rows in dense_sd.matrices(model)
+                                      for k, start, _ in rows})
+            waves = dense_sd.read(files["token-waves"])["waves"]
+            cold = dense_sd.read(files["cold-schedule"])["groups"]
+            self.assertCountEqual(by_key.values(), [p["lba"] for w in waves for p in w["packets"]])
+            self.assertCountEqual(by_key.values(), [p["lba"] for g in cold for p in g["requests"]
+                                                    if p["lba"] in by_key.values()])
+            moves.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "SD manifest"):
+                entry.options(bundle)
+
     def test_dense_cart_placement_spans_banks_and_preserves_logical_order(self):
         import dense_cart
         # A long first transfer crosses a bank boundary. Only it is exposed.
@@ -218,7 +250,7 @@ class DevelopmentTest(unittest.TestCase):
 
     def test_workload_follows_sizing_and_final_link(self):
         workload = entry.DEFAULT.with_name("b10-workload.json")
-        scratch = TemporaryDirectory()
+        scratch = TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(scratch.cleanup)
         binding = Path(scratch.name) / "binding.json"
         binding.write_text(json.dumps({"workload_info": entry.workload_info(workload)}))

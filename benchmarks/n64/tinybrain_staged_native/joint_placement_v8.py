@@ -39,7 +39,8 @@ def _model(description):
     # sized transfers within a 2 KiB aligned expert lease.
     for layer in layers:
         layer.update(alignment=2048, guard_before=4, guard_after=4)
-    return dict(schema="tick-model-v1", architecture="v8", image=PACKED_HASH,
+    return dict(schema="tick-model-v1", architecture="v8",
+                image=PACKED_HASH if description is None else description["image"],
                 layers=description["layers"] if description is not None else LAYERS,
                 experts=description["experts"] if description is not None else EXPERTS,
                 top_k=description["top_k"] if description is not None else 4,

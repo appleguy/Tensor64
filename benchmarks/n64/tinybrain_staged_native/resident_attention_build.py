@@ -1,26 +1,25 @@
 """TBRQ: keep the full demand-filled Q6 head and add all 384 Q/K/V/O bands."""
-import re
 import sys
 import build
 from resident_usb_build import usb_only, configure, check_lookup, edit
 
 
 def attention_map():
-    entries=re.findall(r"^\{(\d+)u,(\d+)u,(\d+)u,(\d+)u,768u,64u,(\d+)u\},",
-                       build.EXTRA["v8_lookup_generated.h"],re.M)
-    by_key={int(key):tuple(map(int,fields)) for key,*fields in entries}
+    from planned_resident_build import PACKED_LBA, PACKED_SECTORS, manifest_entries
+    by_key = manifest_entries(build.EXTRA["v8_lookup_generated.h"])
     lbas=[]
     last=0
     for layer in range(12):
         for role,bands in enumerate((12,4,4,12),1):
             for j in range(bands):
-                sector,valid,padded,fmt=by_key[layer<<24 | role<<20 | j*64]
+                sector,valid,padded,cols,rows,fmt=by_key[layer<<24 | role<<20 | j*64]
                 shape=(52224,52224,3) if role==3 else (28416,28672,1)
-                if ((valid,padded,fmt)!=shape or sector<40890 or sector+padded//512>480042
-                        or (j and sector!=last)):
-                    raise ValueError("attention map")
+                if (cols,rows)!=(768,64) or (valid,padded,fmt)!=shape:
+                    raise ValueError("attention packet differs from V8 kernel shape")
+                if (not 0<=sector<=PACKED_SECTORS-padded//512 or (j and sector!=last)):
+                    raise ValueError("attention packet differs from packed matrix extent")
                 last=sector+padded//512
-                lbas.append(sector+16136448)
+                lbas.append(sector+PACKED_LBA)
     if len(set(lbas))!=384:
         raise ValueError("duplicate attention LBA")
     return lbas

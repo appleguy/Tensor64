@@ -17,6 +17,9 @@ TARGET = "tinybrain_joint_guest"
 
 
 def variant(unit, data, *, abi, actions, grants, placement=None, selector=None, replay_phases=4, description=None, **cfg):
+    if description is not None:
+        cfg["head_policy"] = edit(cfg["head_policy"], "16137953u",
+                                  f"{description['head'][0]['lba']}u")
     data = head.variant(unit, data, **cfg)
     if unit.name == "tinybrain.c":
         data = edit(data, "extern void da_begin(unsigned,unsigned,unsigned,unsigned,const void *);\n"
@@ -81,7 +84,7 @@ static bool aa_release(void *,const struct v8x_op *);
     return data
 
 
-def configuration(args):
+def configuration(args, *, dense_lbas=None):
     args.head_mode = "active"
     cfg = dict(head.configuration(args), abi=args.abi.read_text(), actions=args.actions.read_text(),
                grants=args.head_grants)
@@ -90,12 +93,24 @@ def configuration(args):
     if getattr(args, "checked_lookup", False):
         from mixed_build import deployed_lookup
         build.EXTRA["v8_lookup_generated.h"] = deployed_lookup(checked=True)
+    from planned_resident_build import PACKED_HASH
+    image = PACKED_HASH
+    if getattr(args, "dense_backing", None):
+        from dense_sd import binding
+        image, dense_lbas = binding(args.dense_backing)
+    if dense_lbas is not None:
+        if not (args.checked_lookup and args.model_description and args.token_waves
+                and args.cold_schedule):
+            raise ValueError("dense LBA binding requires the checked lookup, model, cold and warm schedules")
+        from description_v8 import bind_dense_lbas
+        key = "v8_lookup_generated.h"
+        build.EXTRA[key] = bind_dense_lbas(build.EXTRA[key], dense_lbas)
     description = None
     if getattr(args, "model_description", None):
         if not args.placement:
             raise ValueError("model-described resident layout needs checked placement")
         from joint_description_v8 import load as load_description
-        description = load_description(args.model_description, build.EXTRA["v8_lookup_generated.h"])
+        description = load_description(args.model_description, build.EXTRA["v8_lookup_generated.h"], image=image)
     if getattr(args, "placement_grant", None) and not args.placement:
         raise ValueError("placement grant requires checked placement")
     if args.placement:
@@ -109,6 +124,7 @@ def configuration(args):
 
 
 def options(parser):
+    parser.add_argument("--dense-backing", type=Path)
     parser.add_argument("--operator-costs", action="store_true")
     parser.add_argument("--route-cpu", choices=("paired",),
                         help="select an unmeasured ordered CPU router implementation")
@@ -180,12 +196,13 @@ def options(parser):
                         help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
-def main(*, source_passes=(), link_checks=()):
+def main(*, source_passes=(), link_checks=(), dense_lbas=None):
     """Apply caller-supplied passes after joint lowering, in caller order.
 
     A source pass receives the translation unit Path and source text and
     returns the next source text. Untargeted units should pass through.
     A link check receives the final sized nm text and raises on mismatch.
+    Dense LBA overrides require matching prepared SD backing and plan inputs.
     """
     source_passes = tuple(source_passes)
     link_checks = tuple(link_checks)
@@ -224,7 +241,7 @@ def main(*, source_passes=(), link_checks=()):
         if args.planned_split_cache and not (args.split_schedule and
                 args.rolling_cache_strip and args.mixed_issue_plan):
             parser.error("planned split cache requires a bound mixed split reader with rolling cache")
-        cfg = configuration(args)
+        cfg = configuration(args, dense_lbas=dense_lbas)
         target = TARGET
         precision_mode = args.precision_plan or args.precision_scout
         if precision_mode:
@@ -233,7 +250,8 @@ def main(*, source_passes=(), link_checks=()):
             import joint_precision_v8 as precision
             attention_source = (args.attention_actions.read_text()
                                 if args.attention_arm=="early" and args.attention_actions else None)
-            position = (precision.load(args.precision_plan,cfg["actions"],attention_source)
+            position = (precision.load(args.precision_plan,cfg["actions"],attention_source,
+                                       image=(cfg.get("description") or {}).get("image", precision.PACKED_HASH))
                         if args.precision_plan else None)
             if position:
                 cfg["actions"] = precision.action_source(cfg["actions"],position.actions)
@@ -325,7 +343,8 @@ def main(*, source_passes=(), link_checks=()):
         if args.token_waves:
             base_token = adapt
             def adapt(unit, data):
-                return token.apply(unit, base_token(unit, data), token_plan)
+                return token.apply(unit, base_token(unit, data), token_plan,
+                                   planned_sd=args.dense_backing is not None or dense_lbas is not None)
             target += "_token"
         page_args = (args.pages_arm, args.pages_actions, args.pages_controller, args.pages_witness)
         if args.timed_pages and not all(page_args):

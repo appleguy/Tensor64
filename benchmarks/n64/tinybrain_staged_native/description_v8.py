@@ -3,6 +3,7 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 import json
+import re
 import sys
 
 from mixed_build import deployed_lookup
@@ -71,9 +72,44 @@ def project(entries, *, split=False):
                 top_k=PRIMARY_TOP_K, expert_layers=expert_layers, attention=attention, head=head)
 
 
-def validate(doc, entries=None):
-    """The only variable on this image is a complete sector-aligned slot layout."""
+def bind_dense_lbas(lookup, lbas):
+    """Rebind absolute dense LBAs inside the sector cover of a checked lookup."""
+    entries = manifest_entries(lookup)
+    dense = {key: fields for key, fields in entries.items() if band_fields(key)[1] <= 4}
+    check(all(type(key) is int and key in dense and type(lba) is int
+              for key, lba in lbas.items()), "expected dense lookup keys and integer LBAs")
+
+    def cover(rows):
+        spans = []
+        for first, end in sorted((sector, sector + padded // SECTOR)
+                                 for sector, _, padded, *_ in rows):
+            check(0 <= first < end <= PACKED_SECTORS, "dense LBA outside packed image")
+            check(not spans or spans[-1][1] <= first, "overlapping dense LBAs")
+            if spans and spans[-1][1] == first:
+                spans[-1] = (spans[-1][0], end)
+            else:
+                spans.append((first, end))
+        return spans
+
+    bound = {key: (lbas[key] - PACKED_LBA, *fields[1:]) if key in lbas else fields
+             for key, fields in dense.items()}
+    check(cover(bound.values()) == cover(dense.values()), "dense LBA cover changed")
+
+    def row(match):
+        key = int(match[1])
+        return f"{{{key}u,{bound[key][0]}u," if key in lbas else match[0]
+
+    marker = "static const struct v8_entry v8_entries[] = {"
+    start = lookup.index(marker) + len(marker)
+    end = lookup.index("};", start)
+    rows = re.sub(r"^\{(\d+)u,\d+u,", row, lookup[start:end], flags=re.M)
+    return lookup[:start] + rows + lookup[end:]
+
+
+def validate(doc, entries=None, *, image=PACKED_HASH):
+    """Check every LBA against its bound lookup and admit complete slot layouts."""
     expected = project(manifest_entries(deployed_lookup()) if entries is None else entries)
+    expected['image'] = image
     try:
         for actual, ref in zip(doc["expert_layers"], expected["expert_layers"], strict=True):
             spans = []
@@ -89,14 +125,14 @@ def validate(doc, entries=None):
                 cursor = hi
             check(cursor == ref["payload_bytes"], "incorrect slot extent")
         check(json.dumps(doc, sort_keys=True) == json.dumps(expected, sort_keys=True),
-              "description does not match deployed lookup")
+              "description does not match bound lookup")
     except (TypeError, KeyError, IndexError) as exc:
         raise ValueError("incomplete V8 description") from exc
     return doc
 
 
-def load_description(path, entries=None):
-    return validate(json.loads(Path(path).read_text()), entries)
+def load_description(path, entries=None, *, image=PACKED_HASH):
+    return validate(json.loads(Path(path).read_text()), entries, image=image)
 
 
 @lru_cache(maxsize=1)
