@@ -11,7 +11,84 @@ from token_inputs import TokenInputs
 from token_mixed import calibrated, price
 
 
-def _payload(t, plan, tx, visits, catalog):
+def _score_slices(wave, span):
+    """The linked score array resets at each ordered maximum, not each PI join."""
+    base, limit = span
+    cursor, first = base, 0
+    slices, pending = {}, []
+    final = None
+    for index, request in enumerate(wave.requests):
+        use, = request.consumers
+        meta = wave.model.bindings[use]
+        rows = meta["rows"]
+        end = cursor + rows * 4
+        if (type(rows) is not int or rows <= 0 or meta["first"] != first or
+                request.band.row != first or end > limit or use in slices):
+            raise ValueError("invalid linked head score extent")
+        pending.append((use, cursor, end))
+        cursor, first = end, first + rows
+        last = index + 1 == len(wave.requests)
+        if meta["ordered_reduce"] != (cursor == limit or last):
+            raise ValueError("score reduction differs from the linked head")
+        if not meta["ordered_reduce"]:
+            continue
+        if cursor < limit:
+            # tb_pk_head_finish consumes the partial block after packet release.
+            final = "head.final_scan"
+        for writer, lo, hi in pending:
+            slices[writer] = (lo, hi, final or use)
+        pending.clear()
+        cursor = base
+    return slices, final
+
+
+def _matrix_slices(wave, output, description):
+    """Bind the admitted rank's own destination, independent of expert issue order."""
+    reader, = output.users
+    results = {}
+    end = output.lo
+    for request in wave.requests:
+        b = request.band
+        if b.role in ("gate", "up"):
+            continue
+        use, = request.consumers
+        spec = (description["expert_layers"][b.layer]["roles"][b.role] if b.role == "down"
+                else description["attention"][b.layer][b.role])
+        start = output.lo + b.row * 4
+        if start != end or use in results:
+            raise ValueError("missing or overlapping matrix result slice")
+        end = start + spec["rows"] * 4
+        results[use] = (start, end, reader)
+    if end != output.hi:
+        raise ValueError("matrix results disagree with linked output extent")
+    return results
+
+
+def _expert_inputs(wave, base, description, activate):
+    """The gate and up matrices interleave packets but occupy separate float arrays."""
+    layer = wave.requests[0].band.layer
+    shapes = description["expert_layers"][layer]["roles"]
+    width = shapes["down"]["cols"] * 4
+    starts = {"gate": base, "up": base + width}
+    filled = dict.fromkeys(starts, 0)
+    results = {}
+    for request in wave.requests:
+        band = request.band
+        role = band.role
+        if role == "down":
+            break
+        if role not in starts or band.row * 4 != filled[role]:
+            raise ValueError("invalid expert input slice order")
+        use, = request.consumers
+        lo = starts[role] + filled[role]
+        filled[role] += shapes[role]["rows"] * 4
+        results[use] = (lo, starts[role] + filled[role], activate)
+    if any(n != width for n in filled.values()):
+        raise ValueError("incomplete expert activation inputs")
+    return results
+
+
+def _payload(t, plan, tx, visits, catalog, abi):
     """Addresses are CPU KSEG0, SP offsets include the IMEM bit."""
     b = tx.band
     role = b.role
@@ -21,6 +98,7 @@ def _payload(t, plan, tx, visits, catalog):
     shape, = (x for x in t.shapes.values()
               if (x["valid"], x["backing"]) == (b.valid_bytes, b.pi_bytes))
     rows = []
+    scratch = None
     for v in visits:
         k = v["id"]
         if v["role"] != role or t.back[k] != v["backing"]:
@@ -33,15 +111,23 @@ def _payload(t, plan, tx, visits, catalog):
         if v["constants"]:
             symbol = "q4_constants" if k in ("q4", "q4s") else "q6_constants"
             const = (t.nm[symbol][0], spans["constants"][0], v["constants"])
+        destination = None
         if v["op"] == "project":
+            from return_scratch_v6 import returns
+            if scratch is not None:
+                raise ValueError("multiple projects in one packed use")
+            destination = returns(t.nm, k, width, shape, abi)
+            scratch = destination["maintained"]
             n = spans["weight"][1] - spans["weight"][0]
             tiles = tuple((ram + i * shape["stride"], n) for i in range(shape["tiles"]))
             if any(src + size != ram + offset for (src, size), (offset, _) in
                    zip(tiles, shape["cpu_reads"], strict=True)):
                 raise ValueError("weight tile reaches CPU trailer")
         rows.append(dict(page=k, op=v["op"], dmem=spans, code=code, constants=const,
-                         weight_tiles=tiles, activation_source=None, return_destination=None))
-    return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive")
+                         weight_tiles=tiles, activation_source=None, return_destination=destination))
+    if scratch is None:
+        raise ValueError("missing packed project")
+    return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive", fixed_scratch=scratch)
 
 
 def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
@@ -59,6 +145,9 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
     if session["image"] != decision["image"] or session["selected"]["switch"] != "drained":
         raise ValueError("unknown controller transition")
     strip = program.get("strip_backing", "stock")
+    from joint_payload_v8 import geometry
+    from joint_imem_v8 import Binding
+    abi = geometry(Binding((), None, strip_backing=strip))
     catalog = {p["id"]: p for p in program["pages"]}
     visits = iter((k, tuple(rows)) for k, rows in groupby(program["visits"], lambda v: v["request"]))
     sp_dma = {}
@@ -123,12 +212,35 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                 if rolling is not None:
                     w = bind_wave(w, windows)
                 first += len(w.requests)
+        results, final = {}, None
+        if b.role == "head":
+            results, final = _score_slices(w, t.nm["head_scores"])
+        elif not native and (b.role in ("q", "k", "v", "o", "down") or w.ring):
+            output, = step.publish
+            results = _matrix_slices(w, output, t.doc)
+        if b.role == "gate":
+            if w.ring:
+                # The rolling trace has no individually timed activation. Keep
+                # both inputs through the first downstream use as a safe bound.
+                first_down = next(r for r in w.requests if r.band.role == "down")
+                activate, = first_down.consumers
+                base = t.out["q"]
+            else:
+                pair, = step.publish
+                activate, = pair.users
+                base = pair.lo
+            results.update(_expert_inputs(w, base, t.doc, activate))
         if on_wave is not None:
             on_wave(name, w)
         def collect(plan):
             if native:
                 output = w.model.bindings[use]["fixed_output"]
                 bindings = {**plan.bindings, use:{**plan.bindings.get(use,{}), "fixed_output":output}}
+                plan = replace(plan, bindings=bindings)
+            if results:
+                bindings = dict(plan.bindings)
+                for writer, result in results.items():
+                    bindings[writer] = {**bindings.get(writer, {}), "fixed_result": result}
                 plan = replace(plan, bindings=bindings)
             streams.append((name, plan, owner))
         mask = joint_ring.advanced_ordinals(group["actions"]) if w.ring else None
@@ -148,7 +260,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                     raise ValueError("incomplete visit stream")
                 use, = tx.consumers
                 key = f"{len(streams)-1}/{use}"
-                sp_dma[key] = _payload(t, selected, tx, calls, catalog)
+                sp_dma[key] = _payload(t, selected, tx, calls, catalog, abi)
         # Keep horizon output handoffs distinct from packet RELEASE.
         pending = joint_horizon._carry(step, w, selected, pending, ())
         for f in step.after:
@@ -159,6 +271,9 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
             pending = (*live.values(), *f.publish)
         after[name] = [(f.name, Quantity(f.duration, "cp0_tick", "aggregate_proration",
                         "native after-copy operator") if native else None) for f in step.after]
+        if final:
+            # Inclusive operator timing already contains the scan. No separate price yet.
+            after[name].insert(0, (final, None))
     if pending or next(native_rows, None) is not None:
         raise ValueError("missing final user or native chunk")
     if next(visits, None) is not None:

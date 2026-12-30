@@ -66,16 +66,17 @@ def _order(reservations, clock, posts):
     return edges
 
 
-def _output_leases(outputs, after_events, events):
-    """Bind fixed CPU-copy destinations through their complete object consumer."""
+def _output_leases(outputs, after_events, events, *, kind="output"):
+    """Keep linked copies and computed slices live through their actual last read."""
     reads, writes = defaultdict(list), defaultdict(list)
     reservations, leases = [], []
-    for writer, band, (lo, hi, consumer) in outputs:
-        targets = after_events[consumer]
-        if len(targets) != 1 or not 0 <= lo < hi or hi-lo != band.valid_bytes:
-            raise ValueError("invalid fixed copy output")
+    for writer, band, (lo, hi, consumer), local_reader, copy in outputs:
+        targets = (local_reader,) if local_reader else after_events[consumer]
+        if (len(targets) != 1 or type(lo) is not int or type(hi) is not int or
+                not 0 <= lo < hi or (copy and hi-lo != band.valid_bytes)):
+            raise ValueError("invalid fixed copy output" if copy else "invalid fixed result slice")
         reader, = targets
-        region = f"{writer}.output"
+        region = f"{writer}.{kind}"
         key = region + "@0"
         reservations.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo,hi), None, None,
                                              writer, writer, reader, False, False))
@@ -104,7 +105,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     clock = {start: Interval(0, 0)}
     prices, bindings, cuts, posts = {}, {}, {}, {}
     reservations, leases, markers = [], [], []
-    outputs, after_events = [], defaultdict(list)
+    outputs, scratch, after_events = [], [], defaultdict(list)
     previous = ticket = start
     resident = False
     at = 0
@@ -125,20 +126,50 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         used = set()
         consumers = {k for t in p.transfers for k in t.consumers}
         ids = {e.id for e in p.graph.events}
+        sources = defaultdict(list)
+        by_request = {t.id: t for t in p.transfers}
         for t in p.transfers:
             for reader in t.consumers:
-                binding = p.bindings.get(reader)
-                output = binding.get("fixed_output") if isinstance(binding, dict) else None
-                if output is not None:
-                    outputs.append((local(reader), t.band, output))
+                sources[reader].append(t)
             if t.id + ".post" in ids:
                 posts[local(t.ram)] = local(t.id + ".post")
         for e in p.graph.events:
+            # A single compute event can reduce several transport fragments.
+            # Attribute one output lease to the writer, never one per input.
+            key = local(e.id)
+            binding = p.bindings.get(e.id)
+            binding = binding if isinstance(binding, dict) else {}
+            output, result = binding.get("fixed_output"), binding.get("fixed_result")
+            payload = sp_dma.get(key)
+            span = payload.get("fixed_scratch") if isinstance(payload, dict) else None
+            if output is not None or result is not None or span is not None:
+                if output is not None and result is not None:
+                    raise ValueError("ambiguous fixed output")
+                owners = sources[e.id]
+                source = binding.get("result_source")
+                if source is None and len(owners) == 1:
+                    tx = owners[0]
+                else:
+                    tx = by_request.get(source)
+                    if tx is None or (owners and tx not in owners):
+                        raise ValueError("missing or unrelated result source")
+                    if not owners:
+                        # The caller keeps all other inputs in the workload DAG.
+                        e = replace(e, prerequisites=tuple(dict.fromkeys((*e.prerequisites, *tx.consumers))))
+                if span is not None:
+                    lo, hi = span
+                    scratch.append((key, tx.band, (lo, hi, e.id), key, False))
+                if output is not None:
+                    outputs.append((key, tx.band, output, None, True))
+                if result is not None:
+                    # A reduction may run inside the closing writer's USE,
+                    # or after the packet has already been handed back.
+                    target = local(result[2]) if result[2] in ids else None
+                    outputs.append((key, tx.band, result, target, False))
             used.update(e.prerequisites)
             deps = tuple(map(local, e.prerequisites)) or roots
             if opened and (e.id in consumers or e.id == p.transfers[0].events["pi_join"]):
                 deps += (previous,)
-            key = local(e.id)
             if key in sp_dma:
                 if "rsp" not in e.resources or "sp_dma" in e.resources:
                     raise ValueError("SP bundle requires an inclusive RSP event")
@@ -180,6 +211,10 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     fixed, output_leases, events = _output_leases(outputs, after_events, events)
     reservations.extend(fixed)
     leases.extend(output_leases)
+    if scratch:
+        fixed, local_leases, events = _output_leases(scratch, after_events, events, kind="scratch")
+        reservations.extend(fixed)
+        leases.extend(local_leases)
     edges = _order(reservations, clock, posts)
     graph = Graph(tuple(replace(e, prerequisites=tuple(dict.fromkeys((*e.prerequisites, *edges[e.id]))))
                         if e.id in edges else e for e in events), tuple(leases), complete=True)
