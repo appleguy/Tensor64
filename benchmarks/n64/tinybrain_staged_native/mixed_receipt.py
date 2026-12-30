@@ -79,7 +79,7 @@ def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, 
         if ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000:
             raise ValueError("TBMG token dependency")
     else:
-        cap = 11 if prompt == 25 else 3
+        cap = {24: 2, 25: 11}.get(prompt, 3)
         names = [f"t{n+1}" for n in range(cap)]
         ids = record("IDS","prefill steps stop "+" ".join(names)+" setup finish total")
         outputs = [ids["prefill"]]+[ids[k] for k in names]

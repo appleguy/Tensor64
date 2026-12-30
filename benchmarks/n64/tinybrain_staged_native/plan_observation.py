@@ -479,7 +479,7 @@ Q6D_FULL_QUEUE = {
 }
 
 
-def _queue_witness(lines, active, t5=None, t4=None, value=None):
+def _queue_witness(lines, active, t5=None, t4=None, value=None, *, serial=False):
     rows = lines.splitlines() if isinstance(lines, str) else lines
     lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
     i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
@@ -499,7 +499,7 @@ def _queue_witness(lines, active, t5=None, t4=None, value=None):
     if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
         raise ValueError("queue witness missing before first session edge")
     queue = _parse(lines.pop(i-1), "QUEUE", "active mask peak")
-    if queue != dict(active=active, mask=(1 << active)-1, peak=active):
+    if not serial and queue != dict(active=active, mask=(1 << active)-1, peak=active):
         raise ValueError("unexpected rolling depth or page use")
     return lines, queue
 
@@ -596,15 +596,17 @@ ROUTER_VIEW = {
 }
 
 
-def _native_views(lines, direct, *, b10=False):
+def _native_views(lines, direct, *, b10=False, b42=False):
     """Preserve actual copy counters. The older transport decoder counts all native joins."""
     pattern = r"TBDS,END,prompt=25,steps=([0-9]|1[01])," if b10 else r"TBDS,END,prompt=23,steps=([0-3]),"
+    if b42:
+        pattern = r"TBDS,END,prompt=24,steps=([0-2]),"
     terminal = re.match(pattern, lines[-1])
     if not terminal or not lines[-3].startswith("TBDS,IDS,"):
         raise ValueError("missing router view terminal")
     steps = int(terminal[1])
     start = len(lines)-3-12*steps
-    marker = "TBDS,RID,l=11," if b10 else "TBDS,AP,"
+    marker = "TBDS,RID,l=11," if b10 or b42 else "TBDS,AP,"
     if start <= 0 or not lines[start-1].startswith(marker):
         raise ValueError("incomplete native router rows")
     result = []
@@ -769,8 +771,39 @@ def _check_router(result, rows):
     result["router_prefill"] = rows
 
 
+FIRST_COLLECTION = "tinybrain-joint-whole-v6-q6d-b42"
+FIRST_ROM = "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"
+
+
+def _first_collection(lines, physical, rom_zhash):
+    lines, queue = _queue_witness(lines, 4, serial=True)
+    lines, views = _native_views(lines, 0, b42=True)
+    ranks = _router_rows(lines, 0, (24,))
+    split = _split_decoder()
+    result = _join(lines, 17, lambda raw: split(
+        raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=24,
+        q6_down=True, dense_early=False, serial=True), (0, 0), {})
+    _check_router(result, ranks)
+    warm = [w for w in result["waves"] if w["phase"] >= 2]
+    for w, row in zip(warm, views, strict=True):
+        if ((w["phase"], w["layer"]) != (row["i"], row["l"]) or
+                w["fanout"] != [int(e in row["ids"]) for e in range(24)]):
+            raise ValueError("warm ranks disagree with actual demand")
+    # The four-page table rotates only on bypass. Every cold retained
+    # transfer is compound. One outstanding descriptor is the maximum.
+    used = any(p["ring"]["posted"] for p in result["phases"][1:])
+    if queue != dict(active=4, mask=15 if used else 0, peak=int(used)):
+        raise ValueError("unexpected serial rolling depth or page use")
+    result.update(queue=queue, router_view=views)
+    return result
+
+
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == FIRST_COLLECTION or rom_zhash == FIRST_ROM:
+        if fixture != FIRST_COLLECTION or rom_zhash != FIRST_ROM:
+            raise ValueError("first collection fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash)
     if fixture in Q6D_TILES or any(pin == rom_zhash for pin, _ in Q6D_TILES.values()):
         if fixture not in Q6D_TILES or Q6D_TILES[fixture][0] != rom_zhash:
             raise ValueError("33-token tile order and linked ROM disagree")

@@ -146,6 +146,8 @@ def options(parser):
     parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--observe-ranks", action="store_true",
+                        help="record ordered CPU routes during first collection")
     parser.add_argument("--sdk-selection", type=json.loads, help=argparse.SUPPRESS)
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--section-slot", type=json.loads)
@@ -262,6 +264,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.observe_ranks and (not args.workload or not args.observe or
+                               args.route_cpu != "paired" or args.router_prefill):
+        parser.error("rank observation needs an ordinary paired CPU workload")
     if args.data_slot is not None:
         from whole_run_link import data_slot, data_link, verify_data_slot
         if args.reference_rom or args.whole_run_symbols or args.text_placement:
@@ -793,6 +798,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                            nm=None if args.mixed_link_scout else args.router_linked.read_text())
             source_passes += (warm.apply,)
             link_checks += (warm.verify,)
+        if args.observe_ranks:
+            if workload.position > 32 or target != "tinybrain_joint_whole_v6_q6d":
+                parser.error("ordinary rank observation requires one Q6D prompt tile")
+            import joint_observe_ranks
+            source_passes += (partial(joint_observe_ranks.apply, workload=workload),)
         if tile_observer is not None:
             if not (args.tile_cut_word and args.observe and args.planned_split_cache and
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):
