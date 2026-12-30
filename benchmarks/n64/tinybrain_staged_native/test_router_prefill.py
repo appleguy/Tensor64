@@ -138,6 +138,24 @@ class TestRouter(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "native view link mismatch"):
                 observe.validate(wire, fixture=other, rom_zhash=pin)
 
+    def test_b18_dense_issue_controls(self):
+        from joint_ring_receipt import _validate
+        from test_joint_ring_receipt import pi_sample
+        early = pi_sample(active=True)
+        for name, (pin, active, offset) in observe.B18_DENSE.items():
+            result = observe.validate(prep_wire("tinybrain-router-prep-selected"),
+                                      fixture=name, rom_zhash=pin)
+            self.assertEqual(result["offset"], offset)
+            def decode(raw):
+                return _validate(raw, True, "TBR1", "54425250", True, True, dense_early=active)
+            serial = early.replace("overlap=307,", "overlap=0,").replace("overlap=336,", "overlap=0,")
+            for phase in decode(early if active else serial)["phases"][2:]:
+                self.assertEqual(phase["joint"]["slot1"], 154)
+                self.assertEqual(phase["atpi"]["slot1"], 192)
+            for n in (307, 336):
+                with self.assertRaises(ValueError):
+                    decode(early.replace(f"overlap={n},", "overlap=0,"))
+
     def test_native_view_witness(self):
         for _, mode in observe.ROUTER_VIEW.values():
             header = f"TBDS,PHASE,i=2,ticks=10,calls=2086,sectors=133943,copies={50-24*mode},bytes={962166-884736*mode}"

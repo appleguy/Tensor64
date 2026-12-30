@@ -563,7 +563,15 @@ DOWN_PREP = {
     "tinybrain-router-prep-view-down-cpu": ("7046bf3f25f5ff3143c6ca397d5d33c76bf9ccb9e80dfd1eb51b9d67e6a44cda", 0),
 }
 
+# Warm resident Q/K/V/O and head issue order. Expert and cold schedules are fixed.
+B18_DENSE = {
+    "tinybrain-router-b18-early0": ("cdc516728fda414da1ebea3c806150bbae8b72cf3596a3cef8448c17445e91e9", True, 0),
+    "tinybrain-router-b18-serial700": ("dbd30bd2e426fb7c853dc491fbcc0d679c568325be76ce82ac8ede53eab6bf54", False, 0x700),
+    "tinybrain-router-b18-serial0": ("86c3a100655f3ca5cf862d7e11cba6f86328c258fb2e093863f6ae94b0b1a389", False, 0),
+}
+
 ROUTER_VIEW = {
+    **{name: (pin, 1) for name, (pin, _, _) in B18_DENSE.items()},
     **{name: (pin, 1) for name, (pin, _) in DOWN_PREP.items()},
     **B10_VIEW,
     "tinybrain-router-b18-conflict": ("7ce85e9af02c55dcdbda65dc597d546ed9b35c9f5878ae7da03bbeff875afd85", 1),
@@ -830,6 +838,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
         early_pi, offset = True, 0x700
+        if fixture in B18_DENSE:
+            offset = B18_DENSE[fixture][2]
     elif fixture in ROUTER_PREFILL or any(pin == rom_zhash for pin, _ in ROUTER_PREFILL.values()):
         if fixture not in ROUTER_PREFILL or ROUTER_PREFILL[fixture][0] != rom_zhash:
             raise ValueError("router fixture and linked ROM disagree")
@@ -903,6 +913,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
+            dense_early=fixture not in B18_DENSE or B18_DENSE[fixture][1],
             attention_handoffs=attention_handoffs, prompt=prompt,
             tiles=choice[1] if choice and len(choice[1])>1 else (),
             q6_down=(router is not None or fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE
