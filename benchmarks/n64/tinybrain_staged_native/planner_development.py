@@ -426,12 +426,16 @@ def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reu
         return result
 
 
-def unpriced(workload, root, *, output=None, final_map=None):
+def unpriced(workload, root, *, output=None, final_map=None, dense=None):
     from planner_unpriced import produce
     from planner_workload_binding import calibration_probe
     workload = workload.resolve()
     probe = calibration_probe(workload)
     probe_args = {"probe": probe} if probe is not None else {}
+    if dense is not None:
+        if probe is not None:
+            raise ValueError("cannot combine dense retention and calibration")
+        probe_args["dense_spec"] = dense
     transition_env = {"T64_OBSERVE_TRANSITION": "1"} if probe is not None else {}
     seed = produce(workload, root / "seed", **probe_args)
     scout = root / "link.nm"
@@ -488,7 +492,13 @@ def main(argv=None):
     parser.add_argument("--finish", action="store_true", help="reuse a prior solve and any SDK outcomes")
     parser.add_argument("--reuse-offers", type=Path, help="verify prior offer links against the same solve")
     parser.add_argument("--bss-prelink", type=Path, help="explicit unpriced JV proposal for one fresh experimental link")
+    parser.add_argument("--dense-plan", type=Path)
+    parser.add_argument("--dense-mode", choices=("view", "keep"))
     args = parser.parse_args(argv)
+    if args.dense_plan or args.dense_mode:
+        if (not args.dense_plan or not args.dense_mode or not args.workload or
+                args.finish or args.reuse_offers or args.bss_prelink):
+            parser.error("dense comparison requires a fresh workload, plan and mode")
     if args.reuse_offers and not args.finish:
         parser.error("--reuse-offers requires --finish")
     if args.bss_prelink:
@@ -502,6 +512,10 @@ def main(argv=None):
                       reuse=args.reuse_offers.resolve() if args.reuse_offers else None)
     root = (args.plan_out or driver.CORE/"build"/datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")).resolve()
     root.mkdir(parents=True)
+    if args.dense_plan:
+        from joint_rdram_dense import spec_from_ledger
+        spec = spec_from_ledger(read(args.dense_plan), args.dense_mode)
+        return unpriced(args.workload, root, output=args.output, final_map=args.final_map, dense=spec)
     try:
         prompt, binding = resolve(args.workload, root)
     except MissingCalibration:

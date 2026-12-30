@@ -342,7 +342,7 @@ def _groups(doc, layout, memory, pages):
     return groups, waves, cold, split, transfer
 
 
-def produce(workload, out, *, link=None, probe=None):
+def produce(workload, out, *, link=None, probe=None, dense_spec=None):
     """Create a new scout or a fresh production bundle at the supplied link."""
     from cart_pages_v6 import page_spans
     from joint_session_v8 import FAST_SD
@@ -445,6 +445,11 @@ def produce(workload, out, *, link=None, probe=None):
         if w["role"] != "head":
             pos[w["role"]+"_actions"] = w["actions"]
     choices = dict(v_kernel=images.V_STOCK, router_masks=None, ap=None, queue_envelope=relative(full))
+    if dense_spec is not None:
+        import joint_rdram_dense as jd
+        choices = jd.offer(dict(choices, rdram_dense=dense_spec), {}, link, link is None)
+        jd.bind(choices["rdram_dense"], description=doc, whole=whole,
+                sizing=link is None, nm=text)
     for key, data in (("precision-plan",pos),("whole-schedule",whole),("mixed-issue-plan",mixed),
                       ("token-waves",dense),("cold-schedule",cold),("split-schedule",split),
                       ("kernel-choices",choices)):

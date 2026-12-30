@@ -860,6 +860,16 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if tile_observer_name not in ("ready", "totals"):
                 parser.error("unknown prompt33 observer")
             target = "tinybrain_prompt33_" + tile_observer_name
+        if choices and "rdram_dense" in choices:
+            if (warm or args.route_cpu != "paired" or not args.strict_tickets or
+                    not args.whole_schedule or not args.observe or args.head_grants != 2):
+                parser.error("dense views require the paired two-landing strict reader without warm_router")
+            import joint_rdram_dense as wr
+            warm = wr.bind(choices["rdram_dense"], description=cfg["description"], whole=schedule,
+                           sizing=args.mixed_link_scout, nm=None if args.mixed_link_scout else
+                           (args.mixed_issue_plan.parent/mixed_doc["linked"]).read_text())
+            source_passes += (warm.apply,)
+            link_checks += (warm.verify,)
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
