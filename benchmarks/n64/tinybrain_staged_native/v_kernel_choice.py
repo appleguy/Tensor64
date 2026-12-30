@@ -88,6 +88,10 @@ def select(program, description, prices, incumbent, evidence, *,
     result = dict(program)
     if "v_kernel" in result or selected[0] != STOCK:
         result["v_kernel"] = selected[0]
+    if selected[0] == FOLD:
+        result["v_fold_table"] = list(fold_table)
+    else:
+        result.pop("v_fold_table", None)
     return result, selected, audit
 
 

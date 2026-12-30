@@ -1,5 +1,6 @@
 """Host-only coverage of V selection; no kernel build or device action."""
 import json
+from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
@@ -37,7 +38,9 @@ class VKernelChoiceTest(unittest.TestCase):
         result, selected, audit = self.choose(fold_table=self.table, rdram_grant=self.grant, occupied=())
         self.assertEqual(selected, self.fold)
         self.assertEqual(result["v_kernel"], v.FOLD)
-        self.assertEqual({k: val for k, val in result.items() if k != "v_kernel"}, self.plan)
+        self.assertEqual(result["v_fold_table"], list(self.table))
+        self.assertEqual({k: val for k, val in result.items()
+                          if k not in ("v_kernel", "v_fold_table")}, self.plan)
         self.assertEqual(audit[selected]["total_ticks"], 60)
 
     def test_prices_and_resources_change_selection(self):
@@ -73,17 +76,49 @@ class VKernelChoiceTest(unittest.TestCase):
             self.choose(prices={self.paired: self.row(1)})
 
     def test_inadmissible_incumbent_uses_only_linked_stock(self):
-        program = dict(self.plan, v_kernel=v.FOLD)
+        program = dict(self.plan, v_kernel=v.FOLD, v_fold_table=list(self.table))
         incumbent = (v.FOLD, "base")
         prices = {incumbent: self.row(1), self.base: self.row(10)}
         result, selected, audit = v.select(program, self.description, prices, incumbent,
                                             self.evidence)
         self.assertEqual(selected, self.base)
         self.assertEqual(result["v_kernel"], v.STOCK)
+        self.assertNotIn("v_fold_table", result)
         self.assertIn("linked stock fallback", audit["incumbent_status"])
         with self.assertRaises(ValueError):
             v.select(program, self.description, {incumbent:self.row(1)}, incumbent,
                      self.evidence)
+
+    def test_prior_bound_program_replans_through_actual_imem_loader(self):
+        import joint_imem_v8 as imem
+
+        class Source:
+            def __init__(self, value): self.value = value
+            def read_text(self): return json.dumps(self.value)
+
+        fixtures = Path(__file__).parent / "development/v6"
+        description = json.loads((fixtures / "description_v8.json").read_text())
+        program = json.loads((fixtures / "linked-program.json").read_text())
+        program.update(v_kernel=v.FOLD, v_fold_table=list(self.table))
+        self.assertEqual(imem.load(Source(program), description).v_fold_table, self.table)
+        incumbent = (v.FOLD, "base")
+        stock = (v.STOCK, "base")
+        paired = (v.PAIRED, "base")
+        result, choice, _ = v.select(program, description,
+            {incumbent:self.row(1), stock:self.row(10)}, incumbent, self.evidence)
+        self.assertEqual(choice, stock)
+        self.assertIsNone(imem.load(Source(result), description).v_fold_table)
+        result, choice, _ = v.select(program, description,
+            {incumbent:self.row(10), paired:self.row(1)}, incumbent, self.evidence,
+            fold_table=self.table, rdram_grant=self.grant, occupied=())
+        self.assertEqual(choice, paired)
+        self.assertIsNone(imem.load(Source(result), description).v_fold_table)
+        new_table = (0x80711000, 0x80711400)
+        proof = dict(self.evidence, **{v.FOLD:dict(self.evidence[v.FOLD], fold_symbol=new_table[0])})
+        result, choice, _ = v.select(program, description, {incumbent:self.row(1)},
+            incumbent, proof, fold_table=new_table, rdram_grant=self.grant, occupied=())
+        self.assertEqual(choice, incumbent)
+        self.assertEqual(imem.load(Source(result), description).v_fold_table, new_table)
 
     def test_actual_split_lowering_uses_selected_schedule(self):
         class Source:
