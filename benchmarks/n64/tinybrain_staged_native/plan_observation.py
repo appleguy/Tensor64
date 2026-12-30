@@ -247,9 +247,34 @@ BANK_ROMS = {
     "tinybrain-joint-whole-v6-bank3": "a616d5e8caa8aabd4efb69bd4b2ce3440d3ce8254629a163364178519e4bf048",
 }
 
+DENSE_BACKING_ROMS = {
+    "tinybrain-joint-whole-v6-token-sdctl": "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133",
+    "tinybrain-joint-whole-v6-token-sdplan": "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654",
+}
+
+
+def decode_dense_backing(lines, *, physical, rom_zhash):
+    """Decode the shared strict split schedule used by the dense backing pair."""
+    try:
+        from tinybrain_joint_whole_v6_log import _split
+    except ModuleNotFoundError:
+        from pathlib import Path
+        from runpy import run_path
+        _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
+    return _join(
+        lines, 17,
+        lambda raw: _split(raw, physical, rom_zhash, early_pi=True, offset=0x300,
+                           attention_handoffs=TOKEN_VO_HANDOFFS),
+        (692, 641), dict.fromkeys(range(12), (28, 26)),
+    )
+
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture in DENSE_BACKING_ROMS or rom_zhash in DENSE_BACKING_ROMS.values():
+        if DENSE_BACKING_ROMS.get(fixture) != rom_zhash:
+            raise ValueError("dense SD fixture and linked ROM disagree")
+        return decode_dense_backing(lines, physical=physical, rom_zhash=rom_zhash)
     attention_handoffs = ()
     if fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
