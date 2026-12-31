@@ -727,7 +727,32 @@ STAGED_SERIES_TAGS = {
 }
 
 
+# Guests checked by the token IDs and END line alone: tag, END line, expected
+# IDS prefix. Their authors read the rest of the retained log.
+_V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
+            "TBDS,IDS,prefill=2027,steps=7,stop=1,t1=329,t2=272,t3=3339,t4=1590,t5=31920,t6=25,t7=7,")
+PLAIN_GUESTS = {
+    "tinybrain-full-wide-c": _V8_FULL,
+    "tinybrain-full-early-a": _V8_FULL,
+    # Full check: gateware/sd100/receipt.py on the retained usb.log.
+    "tinybrain-sd100": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
+}
+
+
+def verify_plain(fixture, lines):
+    tag, end, ids = PLAIN_GUESTS[fixture]
+    rows = [line.lstrip("\0") for line in lines]
+    if rows.count(end) != 1 or any(row.startswith(tag + ",FAIL,") for row in rows):
+        raise ValueError("missing or unsuccessful plain guest END")
+    found = [row for row in rows if row.startswith(tag + ",IDS,")]
+    if ids and (len(found) != 1 or not found[0].startswith(ids)):
+        raise ValueError(f"unexpected token IDs: {found}")
+    return {"terminal": end, "ids": found[0] if found else None, "mode": "plain"}
+
+
 def terminals(fixture):
+    if fixture in PLAIN_GUESTS:
+        return (PLAIN_GUESTS[fixture][1],)
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
         long_prompt = (fixture in (JOINT_WHOLE_V6_VO_B10_FIXTURE, JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE,
@@ -951,6 +976,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if not text.endswith("\n"):
         raise ValueError("incomplete final line")
     lines = text.splitlines()
+    if fixture in PLAIN_GUESTS:
+        return verify_plain(fixture, lines)
     relevant_prefixes = (
         PREFIXES + ("TBZP,", "TBZC,", "TBZS,", "TBZE,", "TBZF,", "TBZN,", "TBZB,", "TBZG,", "TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
                     "TBW4,", "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")

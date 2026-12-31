@@ -135,6 +135,9 @@ IMAGES = {
     "tinybrain-router-b18-jv000": (786432, "253615ae4980fb8aadd7273a5e359ec0831d755d7f4c256a153c4aa260374b0b"),
     "tinybrain-joint-whole-v6-q6d-b42": (753664, "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"),
     "tinybrain-joint-whole-v6-q6d-b50": (753664, "e1fb9be512d4ec9d35947cf0bd3f020e7e543b4bdf8a0f498867b9dbff138cd0"),
+    "tinybrain-full-wide-c": (770048, "956a179f7aeaacc47fede1f1350d653c63e7178ef9404d45ba3151a88cce9bde"),
+    "tinybrain-full-early-a": (770048, "ceef3164f633e882e719460c417825b71f1017883d958dd45e4444f4c33b09d9"),
+    "tinybrain-sd100": (294912, "bc98f97add9f93f6f919cf490971fbeceebf4fdebc8620ba3e781e89a5ab3bef"),
     "tinybrain-joint-whole-v6-q6d-b50-serial-head": (753664, "08de7a95aec68ddea8a36b51fd645ac60b740b614b3dd5e136bb19186078f9c0"),
     "tinybrain-joint-whole-v6-q6d-b50-dense-view": (753664, "6a5298dee9c2b8e4540645610ae5baf1a60497abf6345f87d9077d3ec6f58513"),
     "tinybrain-joint-whole-v6-q6d-b50-dense-keep": (753664, "ed4368cecac72b85300f2e91ba401944ad7aaa325f3ad17430d27856787010a3"),
@@ -547,6 +550,8 @@ def load_image(fixture, path):
 
 DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-controller-cost", "tinybrain-joint-whole-v6-controller-pair", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3", "tinybrain-joint-whole-v6-q6sched", "tinybrain-joint-whole-v6-phase800", "tinybrain-joint-whole-v6-sdwait", "tinybrain-joint-whole-v6-q6equal", "tinybrain-joint-whole-v6-imem-dma", "tinybrain-joint-whole-v6-imem-pair", "tinybrain-joint-whole-v6-full-pair", "tinybrain-joint-whole-v6-token-control", "tinybrain-joint-whole-v6-token-rebind", "tinybrain-joint-whole-v6-token-matrixctl", "tinybrain-joint-whole-v6-token-matrix", "tinybrain-joint-whole-v6-token-voctl", "tinybrain-joint-whole-v6-token-vo", "tinybrain-joint-whole-v6-token-bankctl", "tinybrain-joint-whole-v6-token-bank", "tinybrain-joint-whole-v6-token-fourctl", "tinybrain-joint-whole-v6-token-four", "tinybrain-joint-whole-v6-token-vo-b10", "tinybrain-joint-whole-v6-token-vo-b10-off", "tinybrain-joint-whole-v6-token-vo-off", "tinybrain-joint-whole-v6-token-sdctl", "tinybrain-joint-whole-v6-token-sdplan", "tinybrain-joint-whole-v6-token-partial", "tinybrain-joint-whole-v6-token-costctl", "tinybrain-joint-whole-v6-token-costpartial", "tinybrain-joint-whole-v6-q4w", "tinybrain-joint-whole-v6-qi-pair", "tinybrain-joint-whole-v6-events", "tinybrain-joint-whole-v6-events-wide", "tinybrain-joint-whole-v6-q6d", "tinybrain-joint-whole-v6-q6d-control", "tinybrain-joint-whole-v6-q6d-events", "tinybrain-joint-whole-v6-q6d-control-events", "tinybrain-joint-whole-v6-queue4", "tinybrain-joint-whole-v6-queue8", "tinybrain-joint-whole-v6-queuepair4", "tinybrain-joint-whole-v6-queuepair8", "tinybrain-joint-whole-v6-q6dqueue4", "tinybrain-joint-whole-v6-q6dqueue8", "tinybrain-joint-whole-v6-b10-retain32", "tinybrain-joint-whole-v6-b10-retain48", "tinybrain-joint-whole-v6-b10-common32", "tinybrain-joint-whole-v6-b10-common48", "tinybrain-joint-whole-v6-q6dt4-base", "tinybrain-joint-whole-v6-q6dt4-attn", "tinybrain-joint-whole-v6-q6dt4-expert", "tinybrain-joint-whole-v6-q6dt4-both", "tinybrain-joint-whole-v6-q6dv-a", "tinybrain-joint-whole-v6-q6dv-b", "tinybrain-joint-whole-v6-q6dv-c", "tinybrain-joint-whole-v6-q6dvc-base", "tinybrain-joint-whole-v6-q6dvc-both", "tinybrain-joint-whole-v6-choosev-full", "tinybrain-joint-whole-v6-choosev-limited", "tinybrain-joint-whole-v6-choosev-arenaf", "tinybrain-joint-whole-v6-choosev-arenap", "tinybrain-joint-whole-v6-b18-common32", "tinybrain-joint-whole-v6-b18-common48", "tinybrain-joint-whole-v6-q6dt5x8", "tinybrain-joint-whole-v6-q6dt5x16", "tinybrain-joint-whole-v6-q6dshift0", "tinybrain-joint-whole-v6-q6dshift128", "tinybrain-router-choice-b10-cpu", "tinybrain-router-choice-b10-selected", "tinybrain-q6d-apcpu", "tinybrain-q6d-aprsp", "tinybrain-router-choice-fold-cpu", "tinybrain-router-choice-fold-selected", "tinybrain-router-prep-profile", "tinybrain-router-prep-make", "tinybrain-router-prep-dual", "tinybrain-router-prep-attn6", "tinybrain-router-prep-pack6", "tinybrain-sw-placement-conflict2", "tinybrain-sw-placement-clear2", "tinybrain-router-prep-copy", "tinybrain-router-prep-view", "tinybrain-router-prep-view-dual", "tinybrain-router-ordinary-view", "tinybrain-router-ordinary-copy", "tinybrain-router-b18-conflict", "tinybrain-router-b18-clear", "tinybrain-router-b18-hold460", "tinybrain-router-b18-loop340", "tinybrain-router-b18-loop440", "tinybrain-router-b18-empty540", "tinybrain-router-b18-early0", "tinybrain-router-b18-early800", "tinybrain-router-b18-rh048", "tinybrain-router-b18-rh108", "tinybrain-router-prep-cross-off", "tinybrain-router-prep-cross", "tinybrain-router-prep-op6", "tinybrain-router-q6h-ordinary", "tinybrain-router-q6h-resident", "tinybrain-router-b18-jv000", "tinybrain-joint-whole-v6-q6d-b42-head", "tinybrain-joint-whole-v6-q6d-b42-clock", "tinybrain-joint-whole-v6-q6d-b42", "tinybrain-joint-whole-v6-q6d-b50", "tinybrain-joint-whole-v6-q6d-b50-serial-head", "tinybrain-joint-whole-v6-q6d-b50-dense-view", "tinybrain-joint-whole-v6-q6d-b50-dense-keep", "tinybrain-joint-whole-v6-q6d-b42-probe", "tinybrain-router-b18-serial700", "tinybrain-router-b18-serial0", "tinybrain-router-prep-view-down", "tinybrain-router-prep-view-down-cpu", "tinybrain-router-first-down", "tinybrain-router-first-down-cpu", "tinybrain-router-gate-shadow", "tinybrain-router-gate-cpu", "tinybrain-router-gate-rsp", "tinybrain-router-prep-pi6", "tinybrain-router-prep-cpu", "tinybrain-router-prep-selected", "tinybrain-router-choice-b18-cpu", "tinybrain-router-choice-b18-selected", "tinybrain-qw-handoff-700", "tinybrain-qw-handoff-zero", "tinybrain-router-choice-b10-auto", "tinybrain-router-b10-view", "tinybrain-router-b10-copy", "tinybrain-router-b10-conflict", "tinybrain-router-b10-clear", "tinybrain-router-b10-prior32", "tinybrain-router-b10-prior33", "tinybrain-router-prefill-control", "tinybrain-router-prefill-active", "tinybrain-joint-whole-v6-q6dfull4", "tinybrain-joint-whole-v6-q6dfull8", "tinybrain-joint-whole-v6-q6dqueue4-events", "tinybrain-joint-whole-v6-q6dqueue8-events", "tinybrain-joint-whole-v6-q6dfold27-four", "tinybrain-joint-whole-v6-q6dfold27-eight", "tinybrain-joint-whole-v6-prompt33-first1", "tinybrain-joint-whole-v6-prompt33-first32", "tinybrain-joint-whole-v6-prompt33-word1", "tinybrain-prompt33-ready16", "tinybrain-prompt33-ready32", "tinybrain-prompt33-totals16", "tinybrain-prompt33-totals32", "tinybrain-joint-whole-v6-prompt33-word16", "tinybrain-joint-whole-v6-prompt33-word32", "tinybrain-joint-whole-v6-q4wqueue4-events", "tinybrain-joint-whole-v6-q4wqueue8-events"))
 
+DECISION_FIXTURES |= logs.PLAIN_GUESTS.keys()
+
 
 def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
     if fixture in DECISION_FIXTURES:
@@ -670,7 +675,11 @@ class Wire:
     def result(self, fixture, deadline, *, rom_zhash=None):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
         joint_tag = logs.JOINT_FRESH_AUX_TAGS.get(fixture)
-        if fixture == "tinybrain-sd-gap":
+        plain = logs.PLAIN_GUESTS.get(fixture)
+        if plain:
+            ready = f"{plain[0]},READY,aux={plain[0].encode().hex()}".encode()
+            aux = int.from_bytes(plain[0].encode(), "big")
+        elif fixture == "tinybrain-sd-gap":
             ready = b"TBZG,READY,aux=54425a47"
             aux = 0x54425a47
         elif fixture == "tinybrain-sd-bands":
@@ -718,6 +727,9 @@ class Wire:
                     aux_sent = True
                     self.exchange(b"X", aux)
                     continue
+                if plain and row not in terminals and row.startswith(
+                        (plain[0].encode() + b",END,", plain[0].encode() + b",FAIL,")):
+                    raise ValueError("unsuccessful guest terminal: " + row.decode(errors="replace"))
                 if row in terminals:
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
                 if fixture in DECISION_FIXTURES and row.startswith(b"TBDL,END,"):
@@ -1366,7 +1378,7 @@ def main(argv=None, *, source_revision=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     replay = sub.add_parser("replay", help="offline only, no device or lock")
-    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_FRESH_AUX_TAGS.keys())
+    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_FRESH_AUX_TAGS.keys() | logs.PLAIN_GUESTS.keys())
     replay.add_argument("log", help="recorded USB text, or - for a local stream")
     replay.add_argument("--rom", type=Path, help="also check the local operator image")
     replay.add_argument("--diagnose-splits", action="store_true",
