@@ -6,10 +6,22 @@ from mixed_direct_build import edit
 
 
 def option():
+    if "--first-cpu-inline" in sys.argv:
+        sys.argv.remove("--first-cpu-inline")
+        return inline_router
     if "--first-cpu" not in sys.argv:
         return lambda unit, data: data
     sys.argv.remove("--first-cpu")
     return apply
+
+
+def inline_router(unit, data):
+    """Combine router preparation with inlining the RSP page selection."""
+    data = apply(unit, data)
+    if unit.name != "packed_kernels.c":
+        return data
+    return edit(data, "static bool rt_code(",
+                "static inline __attribute__((always_inline)) bool rt_code(")
 
 
 def apply(unit, data):
@@ -97,3 +109,4 @@ def apply(unit, data):
 
 
 # Author — Codex GPT-6.2 Sol · 01a2cd0c-fa26-7232-9af5-dc53c40c7162
+# Inline mode · t64-kernels-astra Codex GPT-6 · 01a2cdb4-f4e2-7dc1-a290-b1e2b71aa418
