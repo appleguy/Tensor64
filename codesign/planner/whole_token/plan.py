@@ -14,6 +14,13 @@ T = 3
 SEC = 512
 RAM = RDRAM
 
+def consecutive_card_packets(left, right):
+    first, second = left.get("sd_sector"), right.get("sd_sector")
+    if first is None or second is None:
+        return first is None and second is None
+    return first + up(left["bytes"], SEC)//SEC == second
+
+
 def up(z, align):
     return -(-z // align) * align
 
@@ -293,15 +300,16 @@ def _run(a,emit=False,layout=None):
                         page_at, capacity = g.pages[page]
                         grp=1
                         if layout is None:
-                            while 'sd_sector' not in b and grp<join and base+grp<len(far) and 'sd_sector' not in B[far[base+grp]] and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
+                            while grp<join and base+grp<len(far) and consecutive_card_packets(B[far[base+grp-1]], B[far[base+grp]]) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and B[far[base+grp]].get('known_at')==b.get('known_at') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
                         else:
                             grp = layout['groups'][i]
                         for j in range(grp): read_done.add(base+j)
                         z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
                         if 'sd_sector' in b:
-                            if grp != 1:
-                                raise PlacementError('explicit SD command needs one packet')
                             row = reads[-1]
+                            members = [B[j] for j in far[base:base+grp]]
+                            if any(not consecutive_card_packets(a,b) for a,b in zip(members,members[1:])):
+                                raise PlacementError('explicit SD command has nonconsecutive sectors')
                             sector = b['sd_sector']
                             sectors = row['bytes'] // SEC
                             # Posting itself needs the route and the page lease.
