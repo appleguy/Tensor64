@@ -1034,6 +1034,7 @@ PLAIN_GUESTS = {
     "tinybrain-full-flow-g": _V8_RSP,
     "tinybrain-full-flow-h": _V8_RSP,
     "tinybrain-full-flow-o": _V8_RSP,
+    "tinybrain-full-flow-p": _V8_RSP,
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100-pi2": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
     "tinybrain-sd100-pi": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
