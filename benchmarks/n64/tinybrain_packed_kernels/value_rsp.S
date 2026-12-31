@@ -146,18 +146,30 @@ whole:
     vge $v09, $v02, $v03
     vge $v10, $v29, $v06
     vge $v11, $v08, $v04
-    vmulf $v12, $v05, $v00.e0
-    vmulf $v07, $v09, $v00.e1
-    vmulf $v01, $v10, $v00.e2
-    vmulf $v02, $v11, $v00.e3
+    vmudl $v12, $v05, $v00.e0
+    vmudl $v07, $v09, $v00.e1
+    vmudl $v01, $v10, $v00.e2
+    vmudl $v02, $v11, $v00.e3
+    vmudn $v03, $v05, $v00.e0
+    vmudn $v29, $v09, $v00.e1
+    vmudn $v06, $v10, $v00.e2
+    vmudn $v08, $v11, $v00.e3
     vmudn $v30, $v22, $v12
     vmadh $v30, $v21, $v12
+    vmadn $v30, $v03, $v21
+    vmadl $v30, $v22, $v03
     vmadn $v30, $v24, $v07
     vmadh $v30, $v23, $v07
+    vmadn $v30, $v29, $v23
+    vmadl $v30, $v24, $v29
     vmadn $v30, $v26, $v01
     vmadh $v30, $v25, $v01
+    vmadn $v30, $v06, $v25
+    vmadl $v30, $v26, $v06
     vmadn $v30, $v28, $v02
     vmadh $v30, $v27, $v02
+    vmadn $v30, $v08, $v27
+    vmadl $v30, $v28, $v08
     vsar $v21, COP2_ACC_HI
     vsar $v22, COP2_ACC_MD
     lqv $v00, 0, 0, a0
@@ -229,33 +241,45 @@ whole:
     vge $v23, $v07, $v04
     vge $v25, $v03, $v24
     vge $v06, $v08, $v29
-    vmulf $v26, $v27, $v00.e4
-    vmulf $v28, $v23, $v00.e5
-    vmulf $v02, $v25, $v00.e6
-    vmulf $v09, $v06, $v00.e7
+    vmudl $v26, $v27, $v00.e4
+    vmudl $v28, $v23, $v00.e5
+    vmudl $v02, $v25, $v00.e6
+    vmudl $v09, $v06, $v00.e7
+    vmudn $v10, $v27, $v00.e4
+    vmudn $v11, $v23, $v00.e5
+    vmudn $v12, $v25, $v00.e6
+    vmudn $v05, $v06, $v00.e7
     vmudn $v30, $v14, $v26
-    lqv $v10, 0, 0, s3
     vmadh $v30, $v13, $v26
+    vmadn $v30, $v10, $v13
+    vmadl $v30, $v14, $v10
     vmadn $v30, $v16, $v28
-    lqv $v11, 0, 16, s3
     vmadh $v30, $v15, $v28
+    vmadn $v30, $v11, $v15
+    vmadl $v30, $v16, $v11
     vmadn $v30, $v18, $v02
+    lqv $v01, 0, 0, s3
     vmadh $v30, $v17, $v02
+    vmadn $v30, $v12, $v17
+    lqv $v07, 0, 16, s3
+    vmadl $v30, $v18, $v12
     vmadn $v30, $v20, $v09
     vmadh $v30, $v19, $v09
-    vsar $v12, COP2_ACC_HI
-    vsar $v05, COP2_ACC_MD
-    vaddc $v01, $v22, $v11
-    vadd $v07, $v21, $v10
+    vmadn $v30, $v05, $v19
+    vmadl $v30, $v20, $v05
+    vsar $v04, COP2_ACC_HI
+    vsar $v03, COP2_ACC_MD
+    vaddc $v24, $v22, $v07
+    vadd $v08, $v21, $v01
     nop
     nop
-    vaddc $v04, $v01, $v05
-    vadd $v03, $v07, $v12
+    vaddc $v29, $v24, $v03
+    vadd $v27, $v08, $v04
     nop
     nop
     nop
-    sqv $v03, 0, 0, s3
-    sqv $v04, 0, 16, s3
+    sqv $v27, 0, 0, s3
+    sqv $v29, 0, 16, s3
     andi t0, s5, 7
     addiu s3, s3, 32
     beqz s5, words

@@ -21,6 +21,8 @@ leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 rea
 first attention bands while the preview is scored; 2 also guesses its first experts;
 3 makes every layer's guess one expert earlier (start_ahead.py).
 --stream N:ADDRESS reads part of that preview from cartridge memory during its scan (stream_head.py).
+--check-value compares each V sum of --value-rsp with a double-precision one (with --states: TBDS,V per token).
+--states prints eight numbers of each input of the output layer at the end (TBDS,X).
 --batch N posts N card reads per stop of the bus where it can (VQ_BATCH).
 --sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
@@ -110,6 +112,32 @@ def count_hits(unit, data, control):
     return data.replace(at, "static unsigned jpk_hits;\n"+at)
 
 
+VALUES = """        extern struct { double error,size,worst; unsigned rows,off,band; } vf_check;
+        keep->rms=(float)__builtin_sqrt(vf_check.error/vf_check.size);
+        keep->worst=(float)__builtin_sqrt(vf_check.worst);
+        keep->band=vf_check.band;
+        keep->off=vf_check.off;
+        memset(&vf_check,0,sizeof vf_check);
+"""
+STATES = """struct tb_keep { float x[8],rms,worst; unsigned band,off; } tb_keep[128];
+unsigned tb_kept;
+static int output_head(const float *x)
+{
+    if (tb_kept<128u) {
+        struct tb_keep *keep=tb_keep+tb_kept++;
+        for (unsigned i=0;i<8;++i) keep->x[i]=x[96*i+5];
+/*V*/    }
+"""
+PRINT = """    {
+        extern struct tb_keep { float x[8],rms,worst; unsigned band,off; } tb_keep[];
+        extern unsigned tb_kept;
+        for (unsigned i=0;i<tb_kept;++i) {
+            const struct tb_keep *k=tb_keep+i;
+            debugf("TBDS,X,i=%u,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g\\n",i,k->x[0],k->x[1],k->x[2],k->x[3],k->x[4],k->x[5],k->x[6],k->x[7]);
+            debugf("TBDS,V,i=%u,rms=%.3g,worst=%.3g,band=%u,off=%u\\n",i,k->rms,k->worst,k->band,k->off);
+        }
+    }
+    debugf(TAG ",MEDIA,build=" BUILD """
 FREE = """    debugf("TBDS,FREE,rdram=%%u,sdram=%d\\n",(unsigned)(__heap_top-__heap_end));
 """
 
@@ -210,6 +238,12 @@ def main():
         del sys.argv[at:at + 2]
         if batch not in (2, 3, 4):
             raise ValueError("--batch takes 2, 3 or 4")
+    check = "--check-value" in sys.argv
+    if check:
+        sys.argv.remove("--check-value")
+    show = "--states" in sys.argv
+    if show:
+        sys.argv.remove("--states")
     spare = None
     if "--sdram-free" in sys.argv:
         at = sys.argv.index("--sdram-free")
@@ -279,7 +313,7 @@ def main():
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
             data = late_bands.apply(unit, data) if late else data
-            data = value_rsp.apply(unit, data) if value else data
+            data = value_rsp.apply(unit, data, check) if value else data
             data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
@@ -290,6 +324,10 @@ def main():
                 data = edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ', FREE % spare + '    debugf(TAG ",MEDIA,build=" BUILD ')
             if bands != 4 and unit.name == "native.c":
                 data = f"#define VS_JOIN {bands}\n" + data
+            if show and unit.name == "native.c":
+                data = edit(data, "    debugf(TAG \",MEDIA,build=\" BUILD ", PRINT)
+            if show and unit.name == "tinybrain.c":
+                data = edit(data, "static int output_head(const float *x)\n{\n", STATES.replace("/*V*/", VALUES if check else ""))
             if batch != 1 and unit.name == "native.c":
                 data = f"#define VQ_BATCH {batch}u\n" + data
             if join and unit.name == "native.c":

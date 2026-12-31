@@ -3,7 +3,7 @@
 joint_wave_build.py --value-rsp applies this after overlap.py. Program: value_rsp.S (IMEM page 4).
 The band in RDRAM and the 12-bit input codes stay as they are. The half-float scales of these
 weights lie between 2^-12 and 2^-7, so 2^22 times a scale is an exact 16-bit integer. The input's 24
-group scales become 15-bit integers with one common exponent (relative error 2^-15 at the largest). The sums return
+group scales become 16-bit integers with one common exponent; the product of both scales is used whole. The sums return
 in the slots of the Q4 bands, so tb_pk_q4f_join, tb_pk_q4f_convert and the ov_ code of overlap.py
 serve both formats.
 """
@@ -29,17 +29,17 @@ static int vf_begin(struct tb_pk_sp *sp,const struct tb_pk_input *input,const vo
             memcpy(&bits,input->act.q8.scale+g,sizeof bits);
             if (bits>peak) peak=bits;
         }
-        const int e=peak ? 141-(int)(peak>>23) : 0;
+        const int e=peak ? 142-(int)(peak>>23) : 0;
         const uint32_t half_bits=(uint32_t)(127+e/2)<<23, rest_bits=(uint32_t)(127+e-e/2)<<23;
         float half, rest;
         memcpy(&half,&half_bits,sizeof half);
         memcpy(&rest,&rest_bits,sizeof rest);
         for (unsigned g=0;g<24;g+=2) {
             const int a=(int)(input->act.q8.scale[g]*half*rest+0.5f), b=(int)(input->act.q8.scale[g+1]*half*rest+0.5f);
-            alpha[g/2]=(uint32_t)(a<32767 ? a : 32767)<<16|(uint32_t)(b<32767 ? b : 32767);
+            alpha[g/2]=(uint32_t)(a<65535 ? a : 65535)<<16|(uint32_t)(b<65535 ? b : 65535);
         }
-        /* sum = value * 2^(e - 1), and tb_pk_q4f_convert takes off exponent - 29 */
-        q4o.exponent=28+e;
+        /* sum = value * 2^(e - 2), and tb_pk_q4f_convert takes off exponent - 29 */
+        q4o.exponent=27+e;
         data_cache_hit_writeback(input->act.q8.code,sizeof input->act.q8.code);
         q4o.input=input;
     }
@@ -55,6 +55,7 @@ static int vf_begin(struct tb_pk_sp *sp,const struct tb_pk_input *input,const vo
     MEMORY_BARRIER();
     start_tile(0);
     q4o.slot=slot;
+    VF_START
     return (int)slot;
 }
 
@@ -62,7 +63,42 @@ static int vf_begin(struct tb_pk_sp *sp,const struct tb_pk_input *input,const vo
 int tb_pk_q4o_start("""
 
 
-def kernels(data):
+CHECK = """
+/* --check-value: each band summed again in double precision, for the difference. Emulator only, slow. */
+static double vf_want[2][64];
+static bool vf_on[2];
+struct { double error,size,worst; unsigned rows,off,band; } vf_check;
+static void vf_reference(const int16_t *x,const float *alpha,const uint8_t *band,double *out)
+{
+    for (unsigned r=0;r<64;++r) out[r]=0;
+    for (unsigned t=0;t<24;++t,band+=2176)
+        for (unsigned g=0;g<8;++g)
+            for (unsigned r=0;r<8;++r) {
+                const uint8_t *s=band+2048+2*(8*g+r);
+                const unsigned h=s[0]|(unsigned)s[1]<<8, at=t/8*256+32*g;
+                int sum=0;
+                for (unsigned c=0;c<32;++c) sum+=(int8_t)band[256*g+8*c+r]*x[at+c];
+                out[t%8*8+r]+=(double)sum*alpha[t/8*8+g]*((h&1023u)|1024u)*(double)(1u<<(h>>10))*0x1p-25;
+            }
+}
+static void vf_compare(unsigned slot,const float *out)
+{
+    double error=0,size=0;
+    if (!vf_on[slot]) return;
+    vf_on[slot]=false;
+    for (unsigned r=0;r<64;++r) {
+        const double d=out[r]-vf_want[slot][r];
+        error+=d*d;
+        size+=vf_want[slot][r]*vf_want[slot][r];
+    }
+    vf_check.error+=error; vf_check.size+=size; vf_check.rows+=64;
+    if (error>1e-6*size) ++vf_check.off;
+    if (error>vf_check.worst*size) { vf_check.worst=error/size; vf_check.band=vf_check.rows/64; }
+}
+"""
+
+
+def kernels(data, check):
     page = "enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };"
     data = edit(data, page, page + "\n" + (KERNEL / "value_rsp_words.inc").read_text() +
                 "static const _Alignas(16) int16_t vf_constants[8]={0xff,0x100,-6144,-5120,-4096,-3072,-2048,0};")
@@ -71,7 +107,12 @@ def kernels(data):
                 "           (const void *)vf_constants,16u,0xfe0u},")
     data = edit(data, "        if (project_q8(sp, input, packet, out))\n",
                 "        if (false && project_q8(sp, input, packet, out)) /* page 4 holds value_rsp.S */\n")
-    data = edit(data, "\n/* Joins the running job, if any, and starts this one. Returns its slot, or -1. */\nint tb_pk_q4o_start(", START)
+    if check:
+        data = edit(data, "void tb_pk_q4f_convert(unsigned slot, float *out)\n{\n", CHECK +
+                    "static void vf_convert(unsigned slot,float *out);\nvoid tb_pk_q4f_convert(unsigned slot, float *out)\n{\n"
+                    "    vf_convert(slot,out);\n    vf_compare(slot,out);\n}\nstatic void vf_convert(unsigned slot,float *out)\n{\n")
+    data = edit(data, "\n/* Joins the running job, if any, and starts this one. Returns its slot, or -1. */\nint tb_pk_q4o_start(",
+                START.replace("    VF_START\n", "    vf_reference(input->act.q8.code[0],input->act.q8.scale,packet,vf_want[slot]);\n    vf_on[slot]=true;\n" if check else ""))
     return edit(data, "    if (!sp || sp->failed || !input || !packet || (((uintptr_t)input|(uintptr_t)packet)&15) ||\n"
                 "        input->format!=TB_PK_Q4 || (input->cols!=512 && input->cols!=768) ||\n",
                 "    if (!sp || sp->failed || !input || !packet || (((uintptr_t)input|(uintptr_t)packet)&15)) return -1;\n"
@@ -79,10 +120,10 @@ def kernels(data):
                 "    if (input->format!=TB_PK_Q4 || (input->cols!=512 && input->cols!=768) ||\n")
 
 
-def apply(unit, data):
+def apply(unit, data, check=False):
     if unit.name == "native.c":
         return edit(data, "page==8u ? ov_project(sp,input,packet,bytes,out) :",
                     "page==8u || page==4u ? ov_project(sp,input,packet,bytes,out) :")
-    return kernels(data) if unit.name == "packed_kernels.c" else data
+    return kernels(data, check) if unit.name == "packed_kernels.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c
