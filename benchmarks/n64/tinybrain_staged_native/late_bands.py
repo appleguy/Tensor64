@@ -7,13 +7,16 @@ whose bands start_ahead.py reads when the bus is idle. So is the second half of 
 a band there; later tokens find it there. The memory is taken for good: a program that runs a
 second prompt must not use this. What the layout leaves free of the heap goes the same way.
 
-With --pack-dense the norms (3 KB each) move into the ends of the prompt's arrays, too short
-for a band, and the packed routers move together: their store then has room for 19 bands in
-one piece instead of 12 in the routers' second halves. The heap is used to its end.
+With --pack-dense the store holds the routers first and the norms last. Each router is packed
+into its final place during the prompt, so the store's free part is one piece with nothing to
+move. After the prompt the norms (3 KB each) go into the ends of the prompt's arrays, too short
+for a band, and the heap is used to its end: six to eight more bands, 6 ms once (emulator).
 """
+import re
+
 from mixed_direct_build import edit
 
-DENSE = False  # --pack-dense: gather the store of norms and routers, which frees six more bands' room
+DENSE = False  # --pack-dense
 
 BANDS = """
 /* Homes for more attention bands, free since the prompt ended (late_bands.py). */
@@ -113,7 +116,7 @@ static const uint8_t *hint_norm[LAYERS];
 extern const unsigned vl_band;
 struct vl_heap { int total,used; };              /* libdragon's heap_stats_t */
 extern void sys_get_heap_stats(struct vl_heap *stats);
-extern bool jd_pack(uint8_t *(*room)[2],unsigned rooms,uint32_t whole,uint32_t kept,uint8_t **rest,unsigned *bytes);
+extern bool jd_pack(uint8_t *(*room)[2],unsigned rooms,uint32_t kept,uint8_t **rest,unsigned *bytes);
 extern const uint8_t *jd_moved(const uint8_t *view);
 void *vl_memory(unsigned i,unsigned *bytes)
 {
@@ -141,11 +144,8 @@ void *vl_memory(unsigned i,unsigned *bytes)
         }
         bool all=true;
         for (int l=0;l<LAYERS;l++) all=all && rt_packed[l] && hint_router[l] && hint_norm[l];
-        if (all && jd_pack(room,PLACES-1,EXPERTS*D*4u,sizeof(struct tb_pk_router),&ram[4],&length[4]))
-            for (int l=0;l<LAYERS;l++) {
-                hint_router[l]=jd_moved(hint_router[l]);
-                hint_norm[l]=jd_moved(hint_norm[l]);
-            }
+        if (all && jd_pack(room,PLACES-1,sizeof(struct tb_pk_router),&ram[4],&length[4]))
+            for (int l=0;l<LAYERS;l++) hint_norm[l]=jd_moved(hint_norm[l]);
     }
     if (i>=PLACES) return NULL;
     *bytes=ram[i] ? length[i] : 0u;
@@ -154,56 +154,79 @@ void *vl_memory(unsigned i,unsigned *bytes)
 """
 
 STORE = """
-/* Once every record is loaded: records of `whole` bytes, of which `kept` count, move together
- * at the front of the store; the others go into the rooms while those last. The rest of the
- * store is the caller's. No record is read from the card again. */
-extern void data_cache_hit_writeback(const volatile void *,unsigned long);
+/* reorder() puts the routers first in the store, in the order of their layers, and the norms last.
+ * A router's packed form, half as long, goes behind the packed ones before it, where only routers
+ * already packed have stood: nothing moves later. */
 static uint8_t *jd_home[sizeof jd_extents/sizeof *jd_extents];
-bool jd_pack(uint8_t *(*room)[2],unsigned rooms,uint32_t whole,uint32_t kept,uint8_t **rest,unsigned *bytes)
+static unsigned jd_packed;
+enum { JD_ALL=sizeof jd_extents/sizeof *jd_extents, JD_ROUTERS=@ROUTERS@ };
+static const uint8_t *jd_view(unsigned i) { return jd_store+jd_extents[i].start+jd_extents[i].offset%SECTOR; }
+uint8_t *jd_router_home(const uint8_t *view,uint32_t kept)
 {
-    enum { N=sizeof jd_extents/sizeof *jd_extents };
-    if (jd_active || jd_home[0]) return false;
-    for (unsigned i=0;i<N;++i)
-        if (!jd_ready[i] || !jd_guard(jd_extents+i,false) || (i && jd_extents[i].start<=jd_extents[i-1].start)) return false;
-    for (unsigned i=0;i<N;++i) {
+    const unsigned i=jd_packed,n=(kept+15u)&~15u;
+    uint8_t *at=jd_store+jd_extents[0].start+i*n;
+    if (i>=JD_ROUTERS || view!=jd_view(i) || !jd_ready[i] || jd_active ||
+        (i+1u<JD_ALL && at+n>jd_store+jd_extents[i+1u].start-4)) return NULL;
+    ++jd_packed;
+    return jd_home[i]=at;
+}
+/* After the prompt: norms go into the rooms while those last, and the store between the packed
+ * routers and the first norm that stays is the caller's. No record is read from the card again. */
+extern void data_cache_hit_writeback(const volatile void *,unsigned long);
+bool jd_pack(uint8_t *(*room)[2],unsigned rooms,uint32_t kept,uint8_t **rest,unsigned *bytes)
+{
+    unsigned i=JD_ROUTERS;
+    if (jd_active || jd_packed!=JD_ROUTERS) return false;
+    for (;i<JD_ALL && jd_ready[i];++i) {
         const struct jd_extent *e=jd_extents+i;
-        if (e->useful==whole) continue;
         const unsigned n=(e->useful+15u)&~15u;
+        if (!jd_guard(e,false)) return false;
         for (unsigned r=0;r<rooms && !jd_home[i];++r) {
             uint8_t *at=(uint8_t *)(((uintptr_t)room[r][0]+15u)&~(uintptr_t)15u);
             if (at+n>room[r][1]) continue;
-            memcpy(at,jd_store+e->start+e->offset%SECTOR,e->useful);
+            memcpy(at,jd_view(i),e->useful);
             data_cache_hit_writeback(at,n);
             jd_home[i]=at;
             room[r][0]=at+n;
         }
+        if (!jd_home[i]) break;
     }
-    uint8_t *at=jd_store;
-    for (unsigned i=0;i<N;++i) {
-        const struct jd_extent *e=jd_extents+i;
-        if (jd_home[i]) continue;
-        const unsigned size=e->useful==whole ? kept : e->useful,n=(size+15u)&~15u;
-        memmove(at,jd_store+e->start+e->offset%SECTOR,size);
-        jd_home[i]=at;
-        at+=n;
-    }
-    data_cache_hit_writeback(jd_store,(unsigned)(at-jd_store));
-    *rest=at;
-    *bytes=(unsigned)(jd_store+sizeof jd_store-at);
+    *rest=jd_store+jd_extents[0].start+JD_ROUTERS*((kept+15u)&~15u);
+    *bytes=(unsigned)((i<JD_ALL ? jd_store+jd_extents[i].start-16 : jd_store+sizeof jd_store)-*rest);
     return true;
 }
 const uint8_t *jd_moved(const uint8_t *view)
 {
-    for (unsigned i=0;i<sizeof jd_extents/sizeof *jd_extents;++i)
-        if (view==jd_store+jd_extents[i].start+jd_extents[i].offset%SECTOR) return jd_home[i];
-    return NULL;
+    for (unsigned i=0;i<JD_ALL;++i) if (view==jd_view(i) && jd_home[i]) return jd_home[i];
+    return view;
 }
 """
 
 
+def reorder(data):
+    """The dense store's records again, routers first in the order of their layers; and their number."""
+    row = re.compile(r"    \{(\d+)u,(\d+)u,(\d+)u,(\d+)u\}, /\* (.*?) \*/\n")
+    begin = data.index("jd_extents[]={\n") + len("jd_extents[]={\n")
+    end = data.index("};", begin)
+    rows = [(*map(int, r[:4]), r[4]) for r in row.findall(data[begin:end])]
+    size = int(re.search(r"jd_store\[(\d+)\];", data)[1])
+    routers = [r for r in rows if r[1] == 73728]
+    numbers = lambda r: [int(n) for n in re.findall(r"\d+", r[4])]
+    routers.sort(key=numbers)
+    out, at = "", min(r[2] for r in rows)
+    for offset, useful, _, padded, name in routers + [r for r in rows if r[1] != 73728]:
+        out += f"    {{{offset}u,{useful}u,{at}u,{padded}u}}, /* {name} */\n"
+        last, at = at + padded + 4, (at + padded + 8 + 15) // 16 * 16
+    if len(rows) != data[begin:end].count("{") or last > size:
+        raise ValueError(f"dense store: {len(rows)} records end at {last} of {size}")
+    return data[:begin] + out + data[end:], len(routers)
+
+
 def dense(data):
+    data, routers = reorder(data)
     data = edit(data, "const uint8_t *jd_fetch(uint32_t offset,uint32_t bytes,uint8_t *fallback)\n{\n",
-                STORE + "\nconst uint8_t *jd_fetch(uint32_t offset,uint32_t bytes,uint8_t *fallback)\n{\n")
+                STORE.replace("@ROUTERS@", str(routers)) +
+                "\nconst uint8_t *jd_fetch(uint32_t offset,uint32_t bytes,uint8_t *fallback)\n{\n")
     data = edit(data, "        uint8_t *view=jd_store+e->start+offset%SECTOR;\n",
                 "        if (jd_home[i]) {\n            jd_account(0,0,bytes);\n            return jd_home[i];\n        }\n"
                 "        uint8_t *view=jd_store+e->start+offset%SECTOR;\n")
@@ -212,6 +235,10 @@ def dense(data):
 
 def core(data):
     if DENSE:
+        data = edit(data, "    memcpy((void *)jd_router, p, sizeof *p);\n",
+                    "    extern uint8_t *jd_router_home(const uint8_t *,uint32_t);\n"
+                    "    jd_router = jd_router_home(jd_router, sizeof *p);\n    if (!jd_router) return false;\n"
+                    "    memcpy((void *)jd_router, p, sizeof *p);\n")
         memory = MEMORY[:MEMORY.index("/* What only the prompt uses")] + PACKED.lstrip("\n")
         return edit(data, "static int output_head(const float *x)\n", memory + "static int output_head(const float *x)\n")
     return edit(data, "static int output_head(const float *x)\n", MEMORY + "static int output_head(const float *x)\n")
