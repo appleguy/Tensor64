@@ -28,6 +28,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parent / "tinybrain_packed_kernels"
 ROWS, COLUMNS, KEEP = 32000, 256, 1536
+LAST = 64      # rows of the third step
 ROW, ROW_SECTORS = 630, 39385
 BLOCK = 5 * COLUMNS + 48
 SCAN = ROWS // 16 * BLOCK
@@ -343,11 +344,21 @@ def native(data, lba, skip=0, store=SECTORS - ROW_SECTORS, before="", after=""):
     debugf(TAG ",MEDIA,build=" BUILD """)
 
 
+def code():
+    if KEEP % 32 or LAST % 32 or not 0 < LAST <= KEEP <= 2560:
+        raise ValueError("list lengths are multiples of 32, the first at most 2,560")
+    data = (HERE / "preview_head.inc").read_text()
+    was = "PV_KEEP=1536, PV_LAST=64,"
+    if data.count(was) != 1:
+        raise ValueError("list lengths in preview_head.inc")
+    return data.replace(was, f"PV_KEEP={KEEP}, PV_LAST={LAST},")
+
+
 def core(data):
     begin, end = "extern bool hp_open(void);\nextern const void *hp_read(unsigned);\n", '    return fail("packed output head");\n}\n'
     if data.count(begin) != 1 or data.count(end) != 1 or data.index(begin) > data.index(end):
         raise ValueError("the output layer moved")
-    return data[:data.index(begin)] + (HERE / "preview_head.inc").read_text() + data[data.index(end) + len(end):]
+    return data[:data.index(begin)] + code() + data[data.index(end) + len(end):]
 
 
 def apply(unit, data, lba, stream=None):
