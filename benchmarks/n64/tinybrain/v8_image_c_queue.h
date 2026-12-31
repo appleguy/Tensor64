@@ -126,10 +126,17 @@ static inline void vq_settle(void) { while (*PI_STATUS&3u) {} }
 static inline void vq_word(uint32_t a,uint32_t v) { v8c_write(a,v); vq_settle(); }
 static inline void vq_look(struct v8_image_c *c)
 {
-    uint32_t raw=v8c_read(V8C_LIST),head=v8c_roll.head+(((raw>>16)-v8c_roll.head)&63u);
-    vq_settle();
-    if ((raw&~0x0f3f8000u)!=(V8R_ECHO|(v8c_roll.posted&63u)) || head>v8c_roll.posted) v8c_retain(c,252);
-    v8c_roll.head=head;
+    for (unsigned again=0;;again=1) {
+        uint32_t raw=v8c_read(V8C_LIST),head=v8c_roll.head+(((raw>>16)-v8c_roll.head)&63u);
+        vq_settle();
+        if (__builtin_expect((raw&~0x0f3f8000u)==(V8R_ECHO|(v8c_roll.posted&63u)) && head<=v8c_roll.posted,1)) {
+            v8c_roll.head=head;
+            return;
+        }
+        /* A word misread on the bus reads right the second time. */
+        c->last_sd=raw;
+        if (again) v8c_retain(c,252);
+    }
 }
 static inline void vq_post(struct v8_image_c *c,const struct vq_sd_item *s)
 {
@@ -264,7 +271,10 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
 static void vq_irq(void)
 {
     struct v8_image_c *c=vq.owner;
-    if (!c || !vq.busy || (*PI_STATUS&3u)) return;
+    if (!c || !vq.busy) return;
+    const uint32_t pi=*PI_STATUS;
+    if (pi&3u) return;
+    if (pi&4u) v8c_retain(c,291);       /* the read ended with an error: its landing is not to be used */
     uint32_t t=v8c_clock();
     VQ_EVENT(VR_PI_END);
     vq.busy_ticks+=t-vq.since;

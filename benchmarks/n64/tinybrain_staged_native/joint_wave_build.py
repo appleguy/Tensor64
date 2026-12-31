@@ -34,8 +34,16 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --flow multiplies the output matrix one position at a time, the attention's arithmetic behind it (with --beside).
 --direct-experts runs the live experts in a plain loop instead of building and checking a plan per layer.
 --quick-folds sums the Q6 parts and the attention results two at a time (with --flow).
---spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py).
+--value-inline runs the V bands with both sums of a tile inlined (value_rsp2.S, same sums).
+--spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py). --count-joins says how many joined, and why others did not.
+--alternate-experts runs the prompt's experts by turns, most positions then fewest (with --direct-experts).
+--down-rsp lets the RSP fetch the activations of the Q6 down blocks (q6_down_rsp.py).
+--claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
+--opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
+--say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
+--say-halt prints where a stopped guest failed.
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
+--pair-q4 shares tight Q4 bands across adjacent prompt positions (requires --beside --direct-experts --band-loop).
 --band-loop [8|5|2] runs a packed Q4 band as one software pipeline of whole tiles (q4_band*.S, same sums);
 the number is how many of a tile's eight groups mask each weight vector by itself.
 --quick-exp gives the attention's softmax a short e^z.
@@ -62,6 +70,7 @@ import re
 import sys
 
 import activation_table
+import cache_claims
 import fast_loops
 import queue_events
 import queue_fold
@@ -71,6 +80,7 @@ import hot_text
 import late_bands
 import overlap
 import early_rows
+import fixed_opening
 import preview_head
 import attention_flow
 import prompt_attention
@@ -79,6 +89,8 @@ import short_index
 import start_ahead
 import stream_head
 import tight_bands
+import q4_pair
+import q6_down_rsp
 import trim_reads
 import value_rsp
 import joint_guest_build as guest
@@ -261,10 +273,16 @@ def main():
     if "--fit-landings" in sys.argv:
         sys.argv.remove("--fit-landings")
         joint_wave_v8.FIT = 55296
+    if "--value-inline" in sys.argv:
+        sys.argv.remove("--value-inline")
+        value_rsp.WORDS = "value_rsp2_words.inc"
     if "--spans" in sys.argv:
         at = sys.argv.index("--spans")
         joint_wave_v8.SPAN = int(sys.argv[at + 1])
         del sys.argv[at:at + 2]
+    if "--count-joins" in sys.argv:
+        sys.argv.remove("--count-joins")
+        joint_wave_v8.COUNT_JOINS = True
     if "--shift-data" in sys.argv:
         at = sys.argv.index("--shift-data")
         late_bands.SHIFT = int(sys.argv[at + 1])
@@ -316,11 +334,36 @@ def main():
     beside = "--beside" in sys.argv
     if beside:
         sys.argv.remove("--beside")
+    say_opening = "--say-opening" in sys.argv
+    if say_opening:
+        sys.argv.remove("--say-opening")
+    opening = None
+    if "--opening" in sys.argv:
+        at = sys.argv.index("--opening")
+        opening = json.loads(Path(sys.argv[at+1]).read_text())
+        del sys.argv[at:at+2]
+    latency = None
+    if "--latency" in sys.argv:
+        at = sys.argv.index("--latency")
+        latency = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
     band_loop = 0
+    pair_q4 = "--pair-q4" in sys.argv
+    if pair_q4:
+        sys.argv.remove("--pair-q4")
     if "--band-loop" in sys.argv:
         at = sys.argv.index("--band-loop")
         band_loop = int(sys.argv[at+1]) if sys.argv[at+1:at+2] and sys.argv[at+1].isdigit() else 8
         del sys.argv[at:at+1+(sys.argv[at+1:at+2] == [str(band_loop)])]
+    alternate = "--alternate-experts" in sys.argv
+    if alternate:
+        sys.argv.remove("--alternate-experts")
+    down_rsp = "--down-rsp" in sys.argv
+    if down_rsp:
+        sys.argv.remove("--down-rsp")
+    claim = "--claim-lines" in sys.argv
+    if claim:
+        sys.argv.remove("--claim-lines")
     short = "--short-chores" in sys.argv
     if short:
         sys.argv.remove("--short-chores")
@@ -393,13 +436,19 @@ def main():
     if rsp:
         sys.argv.remove("--rsp")
 
+    first = long_reply.FIRST + (len(opening["ids"]) if opening else 0)
     fold = queue_fold.folded(order)
     tight = tight_bands.tight(order)
+    if pair_q4 and not (band_loop and beside and direct):
+        raise ValueError("--pair-q4 needs --band-loop, --beside and --direct-experts")
     if band_loop and not tight:
         raise ValueError("--band-loop needs a --tight card area")
     if tight and not (trim and lag):
         raise ValueError("a --tight card area needs --trim and --overlap")
     packed = json.loads(DESCRIPTION.read_text()) if fold else None
+    v12 = bool(order and order["read_area"].get("v12"))
+    if v12 and not (tight and value and prompt_queue and not control):
+        raise ValueError("a --v12 card needs --value-rsp --prompt-queue and the wave queue")
 
     def build(*, adapt, **kwargs):
         def source(unit, data):
@@ -422,17 +471,22 @@ def main():
             data = prompt_attention.beside(unit, data) if beside else data
             data = attention_flow.apply(unit, data) if flow else data
             data = attention_flow.direct_experts(unit, data) if direct else data
+            data = attention_flow.alternate_experts(unit, data) if alternate else data
             data = attention_flow.quick_folds(unit, data) if folds else data
             data = attention_flow.short_chores(unit, data) if short else data
+            data = cache_claims.apply(unit, data) if claim else data
+            data = q6_down_rsp.apply(unit, data) if down_rsp else data
             data = prompt_attention.quick_exp(data) if quick_exp and unit.name == "tinybrain.c" else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
             data = late_bands.apply(unit, data) if late else data
-            data = value_rsp.apply(unit, data, check) if value else data
+            data = value_rsp.apply(unit, data, check, v12) if value else data
             data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
             data = tight_bands.apply(unit, data, band_loop) if tight else data
+            data = q4_pair.apply(unit, data) if pair_q4 else data
+            data = cache_claims.inputs(unit, data) if claim else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if spare is not None and unit.name == "native.c":
@@ -463,10 +517,20 @@ def main():
             if gap and unit.name == "native.c":
                 data = f"#define VQ_LOOK_GAP {gap}u\n" + data
             if prompt and unit.name == "native.c":
-                data = set_prompt(data, prompt[:long_reply.FIRST] if long else prompt)
+                data = set_prompt(data, prompt[:first] if long else prompt)
             if long and unit.name == "native.c":
-                data = long_reply.apply(data, len(prompt[:long_reply.FIRST]), hint=bool(early),
-                                        rest=prompt[long_reply.FIRST:])
+                data = long_reply.apply(data, len(prompt[:first]), hint=bool(early),
+                                        rest=prompt[first:])
+            data = fixed_opening.apply(unit, data, opening) if opening else data
+            data = fixed_opening.say(unit, data) if say_opening else data
+            if say_halt and unit.name == "tinybrain.c":
+                data = prompt_attention.say_places(data)
+            if joint_wave_v8.SPAN > 1 and unit.name == "native.c":
+                data = edit(data, "        if (first<0 || first>=TB_VOCAB) bad=4;\n",
+                            "        if (first<0 || first>=TB_VOCAB) bad=4;\n        vq_spans=VQ_SPAN;\n")
+                data = joint_wave_v8.pi_spans.report(data) if joint_wave_v8.COUNT_JOINS else data
+            if latency is not None:
+                data = data.replace("V8C_PWD0=0x000f0028u", f"V8C_PWD0=0x000f{latency:04x}u")
             return queue_events.apply(unit, data) if events else data
         before = kwargs.pop("prepare_embed")
 

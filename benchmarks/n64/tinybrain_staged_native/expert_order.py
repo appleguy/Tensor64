@@ -7,11 +7,11 @@ an expert is one run. The packed image is not touched. Attention stays in the
 packed image: it is read once, before the first token.
 
 With --fold, attention q k v o comes first in each layer and Q4 bands get the multiplier trailers of
-tinybrain_packed_kernels/q4_fold.py and format 4. Q6 and Q8 bands keep their
+tinybrain_packed_kernels/q4_fold.py and format 4. Q6 and (unless --v12) Q8 bands keep their
 bytes. Without it no band's bytes change. --tight is --fold with those bands packed further by
-q4_tight.py; "card_bytes" is then what a band takes on the card.
+q4_tight.py. --v12 also packs V in the same 102-sector slots. "card_bytes" is then what a band takes on the card.
 
-Usage: expert_order.py [--fold|--tight] DESCRIPTION.json IMAGE AREA_LBA NEW.json [AREA.bin]
+Usage: expert_order.py [--fold|--tight [--v12]] DESCRIPTION.json IMAGE AREA_LBA NEW.json [AREA.bin]
 Without AREA.bin only the description is written.
 """
 import copy
@@ -47,7 +47,7 @@ def bands(desc):
                        role["first_lba"] + expert * stride + packet["index"] * step, sectors, role)
 
 
-def reorder(desc, area, fold=False, tight=False):
+def reorder(desc, area, fold=False, tight=False, v12=False):
     """The same description with every expert band in the area at `area`, folded attention too."""
     new = copy.deepcopy(desc)
     size = desc["sector_bytes"]
@@ -82,6 +82,10 @@ def reorder(desc, area, fold=False, tight=False):
             if fold and matrix["format"] == Q4:
                 matrix["format"] = Q4_FOLD
     new["read_area"] = dict(first_lba=area, sectors=first - area, fold=fold, **({"tight": True} if tight else {}))
+    if v12:
+        if not (tight and fold):
+            raise ValueError("--v12 needs --tight")
+        new["read_area"]["v12"] = True
     return new
 
 
@@ -101,6 +105,9 @@ def moved(desc, new, image):
             valid = matrix["valid_bytes"]
             band = q4_fold.fold_band(data[:valid])[0]
             data = q4_tight.pack(band) if "card_bytes" in matrix else band + data[valid:]
+        elif key[1] is None and key[2] == "v" and new["read_area"].get("v12"):
+            from v12 import pack
+            data = pack(data).ljust(sectors * size, b"\0")
         yield key, to, data
 
 
@@ -124,15 +131,16 @@ def check(desc, new, image, area):
 
 
 def main(argv):
+    v12 = "--v12" in argv
     tight = "--tight" in argv
     fold = tight or "--fold" in argv
-    argv = [a for a in argv if a not in ("--fold", "--tight")]
+    argv = [a for a in argv if a not in ("--fold", "--tight", "--v12")]
     if len(argv) not in (4, 5):
         raise SystemExit(__doc__)
     desc = json.loads(Path(argv[0]).read_text())
     if "read_area" in desc:
         raise SystemExit("this description is already in read order")
-    new = reorder(desc, int(argv[2], 0), fold, tight)
+    new = reorder(desc, int(argv[2], 0), fold, tight, v12)
     if len(argv) == 5:
         with open(argv[1], "rb") as image:
             with open(argv[4], "xb") as out:

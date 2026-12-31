@@ -257,6 +257,27 @@ def direct_experts(unit, data):
                 "        enum v8x_result rc = exec_trace ? V8X_INVALID : V8X_OK;\n")
 
 
+def alternate_experts(unit, data):
+    """--alternate-experts: in the prompt pass an expert many positions chose is followed by one few chose.
+
+    The card reads ahead during the long ones. A position's sum waits for its four experts, so its order stays.
+    """
+    if unit.name != "tinybrain.c":
+        return data
+    key = "        enum v8x_result rc = exec_trace ? V8X_INVALID : V8X_OK;\n"
+    return edit(data, key, """        if (count > 1) {
+            struct v8x_batch by[EXPERTS];
+            unsigned n = plan.count;
+            for (unsigned i = 0; i < n; ++i) {
+                unsigned k = i;
+                for (; k && by[k - 1].count < batches[i].count; --k) by[k] = by[k - 1];
+                by[k] = batches[i];
+            }
+            for (unsigned i = 0; i < n; ++i) batches[i] = by[i & 1 ? n - 1 - i / 2 : i / 2];
+        }
+""" + key)
+
+
 FOLD = """
 /* q6d_fold() with two lanes per load; each value has the same operations in the same order. */
 static void q6d_fold(const struct tb_pk_input *input, unsigned slab,

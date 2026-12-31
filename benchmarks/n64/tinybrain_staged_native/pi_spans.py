@@ -13,6 +13,7 @@ def apply(s,span=4):
 #define VQ_SPAN {span}u
 #endif
 #define VQ_PAST 128u
+static uint32_t vq_spans=1;             /* main() raises it after the first token, whose waits a longer transfer lengthens */
 /* An event build (queue_events.inc) defines these hooks. */
 """)
     s=one(s,"    volatile bool busy;\n","    volatile bool busy;\n    volatile uint32_t run,run_next;     /* items in the running and in the armed transfer */\n")
@@ -21,7 +22,7 @@ static inline uint32_t vq_span(uint32_t i,uint32_t *bytes)
 {
     const struct vq_pi_item *p=&vq.pi[VQ_AT(i)];
     uint32_t n=1,sum=p->bytes,put=vq.pi_put,sd=vq.sd_done,released=vq.released;
-    while (n<VQ_SPAN && i+n!=put) {
+    while (n<vq_spans && i+n!=put) {
         const struct vq_pi_item *q=&vq.pi[VQ_AT(i+n)];
         if (!q->bytes || q->source!=p->source+sum || (uint8_t *)q->ram!=(uint8_t *)p->ram+sum ||
             q->sd>sd || q->need>released || vq_due(i+n)) break;
@@ -72,5 +73,27 @@ static inline void vq_early(void)
     s=one(s,"    if (vq.pi_done>i) return;\n    struct v8_image_c *c=vq.owner;\n    if (i>=vq.pi_put)","    if (vq.pi_done<=i) vq_early();\n    if (vq.pi_done>i) return;\n    struct v8_image_c *c=vq.owner;\n    if (i>=vq.pi_put)")
     s=one(s,"    while (vq.pi_done<=i) {\n        vq_poll();\n","    while (vq.pi_done<=i) {\n        vq_early();\n        if (vq.pi_done>i) break;\n        vq_poll();\n")
     return s
+
+def count(s):
+    """--count-joins, after apply(): how many reads joined the one before them, and why the next one did not."""
+    s=one(s,"static uint32_t vq_spans=1;","/* joined; next one: none queued, other source, other place, not off the card, place in use, due, limit */\n"
+          "static uint32_t vq_joins[8],vq_why,vq_why_next;\n"
+          "static inline void vq_joined(uint32_t n,uint32_t why) { if (n && why) { vq_joins[0]+=n-1u; ++vq_joins[why]; } }\nstatic uint32_t vq_spans=1;")
+    s=one(s,"        if (!q->bytes || q->source!=p->source+sum || (uint8_t *)q->ram!=(uint8_t *)p->ram+sum ||\n"
+          "            q->sd>sd || q->need>released || vq_due(i+n)) break;\n",
+          "        vq_why=!q->bytes || q->source!=p->source+sum ? 2u : (uint8_t *)q->ram!=(uint8_t *)p->ram+sum ? 3u :\n"
+          "               q->sd>sd ? 4u : q->need>released ? 5u : vq_due(i+n) ? 6u : 0u;\n        if (vq_why) break;\n")
+    s=one(s,"    *bytes=sum;\n    return n;\n","    if (vq_spans<2u) vq_why=0;\n    else if (n==vq_spans) vq_why=7u;\n    else if (i+n==put) vq_why=1u;\n    *bytes=sum;\n    return n;\n")
+    s=one(s,"    vq.run_next=vq_span(i,&bytes);\n","    vq.run_next=vq_span(i,&bytes);\n    vq_why_next=vq_why;\n")
+    s=one(s,"    vq.run=vq_span(vq.pi_done,&bytes);\n","    vq.run=vq_span(vq.pi_done,&bytes);\n    vq_joined(vq.run,vq_why);\n")
+    return one(s,"    vq.run=vq.run_next;\n","    vq.run=vq.run_next;\n    vq_joined(vq.run,vq_why_next);\n")
+
+def report(data):
+    """native.c: the counts over all later tokens."""
+    key="static void vs_report(unsigned phases)\n{\n"
+    return one(data,key,key+"""    debugf(TAG ",JOINS,joined=%u,none=%u,source=%u,place=%u,card=%u,used=%u,due=%u,limit=%u\\n",
+           (unsigned)vq_joins[0],(unsigned)vq_joins[1],(unsigned)vq_joins[2],(unsigned)vq_joins[3],
+           (unsigned)vq_joins[4],(unsigned)vq_joins[5],(unsigned)vq_joins[6],(unsigned)vq_joins[7]);
+""")
 
 # Author · t64-sim · Claude Opus 5.6 · 2a9e64f1-3045-4107-9a93-fa38059a35d3; build option by t64-kernels

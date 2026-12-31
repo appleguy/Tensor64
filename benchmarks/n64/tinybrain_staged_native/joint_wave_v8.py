@@ -72,6 +72,7 @@ FIT = 65536     # --fit-landings: 55,296, two Q4 bands, three of an expert's sho
 
 
 SPAN = 1        # --spans N: neighbouring reads that may go in one transfer (pi_spans.py)
+COUNT_JOINS = False     # --count-joins
 
 
 def more_landings(data, count, heads):
@@ -201,7 +202,8 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
 
 def queue_header():
     text = (TB / "v8_image_c_queue.h").read_text()
-    return pi_spans.apply(text, SPAN) if SPAN > 1 else text
+    text = pi_spans.apply(text, SPAN) if SPAN > 1 else text
+    return pi_spans.count(text) if SPAN > 1 and COUNT_JOINS else text
 
 
 def apply(unit, data, order=None, landings=2, heads=0, pages=4):

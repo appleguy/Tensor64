@@ -13,6 +13,8 @@ from mixed_direct_build import edit
 
 KERNEL = Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels"
 
+WORDS = "value_rsp_words.inc"       # --value-inline: value_rsp2, both sums of a tile inlined
+
 START = """
 enum { VF_ALPHA=0xf90 };
 /* tb_pk_q4o_start for a Q8 band: 768 input codes, 24 tiles, 64 sums. */
@@ -100,7 +102,7 @@ static void vf_compare(unsigned slot,const float *out)
 
 def kernels(data, check):
     page = "enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };"
-    data = edit(data, page, page + "\n" + (KERNEL / "value_rsp_words.inc").read_text() +
+    data = edit(data, page, page + "\n" + (KERNEL / WORDS).read_text() +
                 "static const _Alignas(16) int16_t vf_constants[8]={0xff,0x100,-6144,-5120,-4096,-3072,-2048,0};")
     data = edit(data, "[4] = {tb_pk_q8_start,tb_pk_q8_end,0x1000u,352u,NULL,0,0},",
                 "[4] = {(const uint8_t *)vf_code,(const uint8_t *)vf_code+sizeof vf_code,0x1000u,sizeof vf_code,\n"
@@ -120,10 +122,43 @@ def kernels(data, check):
                 "    if (input->format!=TB_PK_Q4 || (input->cols!=512 && input->cols!=768) ||\n")
 
 
-def apply(unit, data, check=False):
+def apply(unit, data, check=False, v12=False):
     if unit.name == "native.c":
+        if v12:
+            # Change only the queued PI item, after placement. Covers the prompt,
+            # retained fills and later tokens. Card, cache and launch sizes stay logical.
+            post = "    vq.pi[VQ_AT(vq.pi_put)]=(struct vq_pi_item)"
+            data = edit(data, post, "    if (bytes==52224u) bytes=51472u;\n" + post)
+            loop = "    for (unsigned tile=0;s->offset!=1152u && tile<s->tiles;tile++)"
+            # The production V reader never touches weights on the CPU. The optional
+            # double reference reads the whole packet, including the code planes.
+            if check:
+                debug = "    if (bytes==52224u) {\n        for (unsigned j=0;j<51472u;j+=16) SC_LINE(ram+j);\n    } else "
+                data = edit(data, loop, debug + loop.strip())
+            else:
+                data = edit(data, loop, loop.replace("tile<s->tiles", "s->offset!=2048u && tile<s->tiles"))
         return edit(data, "page==8u ? ov_project(sp,input,packet,bytes,out) :",
                     "page==8u || page==4u ? ov_project(sp,input,packet,bytes,out) :")
-    return kernels(data, check) if unit.name == "packed_kernels.c" else data
+    if unit.name != "packed_kernels.c":
+        return data
+    data = kernels(data, check)
+    if not v12:
+        return data
+    words = globals().get("WORDS", "value_rsp_words.inc")
+    # Main before --value-inline has no WORDS selector. Prefer the faster page there.
+    inline = "WORDS" not in globals() or words == "value_rsp2_words.inc"
+    short = "value12i_words.inc" if inline else "value12_words.inc"
+    data = edit(data, (KERNEL / words).read_text(), (KERNEL / short).read_text())
+    data = edit(data, "static const _Alignas(16) int16_t vf_constants[8]={0xff,0x100,-6144,-5120,-4096,-3072,-2048,0};", "")
+    data = edit(data, "(const void *)vf_constants,16u,0xfe0u", "NULL,0,0")
+    if check:
+        data = edit(data, "    for (unsigned t=0;t<24;++t,band+=2176)", """    const unsigned base=(int16_t)(((unsigned)band[2148]<<8)|band[2149])+6144;
+    for (unsigned t=0;t<24;++t,band+=2144+(t==1 ? 16 : 0))""")
+        data = edit(data, """                const uint8_t *s=band+2048+2*(8*g+r);
+                const unsigned h=s[0]|(unsigned)s[1]<<8, at=t/8*256+32*g;""",
+                    """                const uint8_t *s=band+2048+(g/4)*48+r+8*((g/2)&1);
+                const unsigned h=base+16u*s[16+16*(g&1)]+((s[0]>>(g&1 ? 0 : 4))&15u);
+                const unsigned at=t/8*256+32*g;""")
+    return data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

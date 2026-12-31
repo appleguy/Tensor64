@@ -559,21 +559,25 @@ static void say_word(uint32_t word)
     enable_interrupts();
 }
 static unsigned said;
-static void say_sum(uint32_t tag,const void *from,unsigned bytes,bool ram)
+static uint32_t say_add(const void *from,unsigned bytes)
 {
     uint32_t sum=0;
-    if (said++>=200u) return;
-    for (unsigned i=0;i<bytes/4u;i++) sum+=((const uint32_t *)((uintptr_t)from|(ram ? 0x20000000u : 0u)))[i];
-    say_word(tag<<24|(sum&0xffffffu));
+    for (unsigned i=0;i<bytes/4u;i++) sum=(sum<<1|sum>>31)+((const uint32_t *)from)[i];
+    return sum;
 }
 static int project_matrix(unsigned layer,""")
     data = edit(data, "        if (!packet) goto fault;\n        for (unsigned i=first;i<count;i++) {\n            jip_role=down",
-                "        if (!packet) goto fault;\n        if (!down) say_sum(role,packet,bytes,true);\n"
+                "        if (!packet) goto fault;\n        if (!down && !layer && count==1 && said++<90u) {\n"
+                "            say_word((uint32_t)packet); say_word(say_add((const void *)((uint32_t)packet|0x20000000u),bytes<27648u ? bytes : 27648u));\n        }\n"
                 "        for (unsigned i=first;i<count;i++) {\n            jip_role=down")
-    data = edit(data, "    if (attention) jva_close();\n",
-                "    if (attention) jva_close();\n    if (!down) for (unsigned i=first;i<count;i++) say_sum(0x80u|role,jobs[i].out,rows*4u,false);\n")
     return edit(data, "    if (!error) error = message;\n", "    if (!error) error = message;\n    say_word((uint32_t)message);\n") \
         .replace("static int fail(const char *message) {", "static void say_word(uint32_t);\nstatic int fail(const char *message) {", 1)
+
+
+def say_places(data):
+    """Each place that can spoil the history says its number."""
+    parts = data.split("kv_failed = true;")
+    return parts[0] + "".join(f"{{ say_word(0xfa110000u|{i}u); kv_failed = true; }}" + part for i, part in enumerate(parts[1:]))
 
 
 def say_halt(data):
@@ -581,6 +585,8 @@ def say_halt(data):
     data = edit(data, "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{",
                 "static uint32_t v8c_peek(struct v8_image_c *,uint32_t);\nstatic inline uint32_t v8c_tuple(void);\n"
                 "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{")
+    data = edit(data, "\nstatic void sc_report(unsigned end)\n", "\nvoid say_state(uint32_t *v)\n{\n    v[0]=vq.pi_done; v[1]=vq.pi_put; v[2]=vq.released;\n"
+                "    v[3]=(uint32_t)vq.busy|(uint32_t)(uintptr_t)vq_next.ram<<4; v[4]=vq.pi[VQ_AT(vq.pi_done)].source;\n}\nstatic void sc_report(unsigned end)\n")
     return edit(data, "    c->failure=reason;\n    c->quiesced=false;\n",
                 "    const uint32_t before=c->failure;\n    c->failure=reason;\n    c->quiesced=false;\n"
                 "    const uint32_t say[]={reason,before,(uint32_t)__builtin_return_address(0),v8c_tuple(),c->calls,c->armed,\n"
@@ -596,5 +602,6 @@ def say_halt(data):
 
 def apply(unit, data):
     return native(data) if unit.name == "native.c" else data
+
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

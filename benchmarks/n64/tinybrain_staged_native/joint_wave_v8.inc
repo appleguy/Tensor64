@@ -158,6 +158,8 @@ static bool vs_pi(uint32_t source,uint32_t bytes,uint32_t ready)
     vs_unwind();
     uint32_t at=vq.pi_put,from=vs.ring;
     if (at-vq.released>=VQ_SLOTS) return false;     /* vs.from serves used packets too */
+    /* A returned packet's place is free. Past VQ_SLOTS packets its start is no longer in the table. */
+    if ((int32_t)(vq.released-vs.tail)>0) vs.tail=vq.released;
     bytes=VS_BYTES(bytes);
     if (from%VS_BLOCK+bytes>VS_FIT) from+=VS_BLOCK-from%VS_BLOCK;
     /* Every packet that starts below from+bytes-VS_RING must be released first. */

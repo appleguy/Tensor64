@@ -53,7 +53,8 @@ def moves(old, new):
         pairs = [(a[r], b[r], 1) for r in ATTENTION]
         pairs += [(g["roles"][r], h["roles"][r], old["experts"]) for r in g["roles"]]
         for was, now, groups in pairs:
-            if now["format"] != Q4_FOLD:
+            # V keeps its original geometry. Redirect its four LBAs per layer too.
+            if now["format"] != Q4_FOLD and not (new["read_area"].get("v12") and now is b["v"]):
                 continue
             n, bands = was["padded_bytes"] // size, was["bands"]
             if was.get("band_step", n) != n or was.get("expert_step", bands * n) != bands * n:
