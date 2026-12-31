@@ -32,6 +32,8 @@ Q4_FILES = {
             "/Volumes/NVM/T64-build/t64-q4-top-bits-20261230.bin"),
     "st": ("/T64/TB28ST.BIN", 23328256, "1d95720ad1c8ba96c73aaa52ac52b5f62274f68cf0f89ad9106829abd01bd9bd",
            "/Volumes/NVM/T64-build/t64-card-st-20261230.bin"),
+    "p2": ("/T64/TB28P2.BIN", 22923776, "53296ec6307d8873e398e109c8b055a33ff874c7c9a4d70efd276baef02f3db7",
+           "/Volumes/NVM/T64-build/t64-card-p2-20261231.bin"),
     "pv": ("/T64/TB28PV.BIN", 22923776, "029f9bf0c1603416558daee32ba9572bcaeef4d780035cbb56bf97bb1157a170",
            "/Volumes/NVM/T64-build/t64-q4-preview-20261230.bin"),
 }
