@@ -50,7 +50,7 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"]):
+if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--st"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
@@ -60,6 +60,7 @@ if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"],
              "--order": ("/T64/TB28ORD.BIN", 211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4"),
              "--fold": ("/T64/TB28FLD.BIN", 223887360, "483c9c512c527110135700ac50a90667be81e5d6b8fdf0ad1ba9678312c827ab"),
              "--top": ("/T64/TB28TOP.BIN", 20165120, "b9be1ed41b79c8ae2542c2c6b3348b94b49e0ead5bea9e07da4f8fd15e907d43"),
+             "--st": ("/T64/TB28ST.BIN", 23328256, "1d95720ad1c8ba96c73aaa52ac52b5f62274f68cf0f89ad9106829abd01bd9bd"),
              "--pv": ("/T64/TB28PV.BIN", 22923776, "029f9bf0c1603416558daee32ba9572bcaeef4d780035cbb56bf97bb1157a170")}
     if sys.argv[1] in later:
         name, size, pin = later[sys.argv[1]]
@@ -76,7 +77,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --up or no arguments")
+    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
