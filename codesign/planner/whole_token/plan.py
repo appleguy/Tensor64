@@ -133,7 +133,7 @@ def run(a,emit=False):
             stage_end[s['op']]=max(cpuf,rspf)
         e=max(cpuf,rspf); mark.append(e)
         if sp: x=max(cardf,e); smallat=cardf=x+card(sp['bytes']); stat['card']+=card(sp['bytes'])
-    ms=(mark[-1]-mark[-2])/1e3; st={k:round(v/T/1e3,1) for k,v in stat.items()}; st['wait_bus']=round(wait['bus']/T/1e3,1)
+    ms=(mark[-1]-mark[-2])/1e3; stat['cpu']+=(len(tr)+len(reads))*MC.get('cpu_us_per_start',0.); st={k:round(v/T/1e3,1) for k,v in stat.items()}; st['wait_bus']=round(wait['bus']/T/1e3,1)
     # addresses and the independent check: each unique block name packed once, repeats share its home
     first={}
     for i in range(N):
@@ -174,6 +174,7 @@ def run(a,emit=False):
     if bad: return a,f'refused: {len(bad)} {bad[:2]}'
     r=(round(ms,1),st,len(rs),len(far))
     return (a,r,hm,tr,reads,ra,ca,far,uses) if emit else (a,r)
+EQUAL_MS=.1                                                                               # the console repeats a token to about this; plans this close are equal, and the one with least CPU work wins
 if __name__=='__main__':
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
     print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {sum(bus(b['bytes']) for b in B)/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
@@ -184,7 +185,7 @@ if __name__=='__main__':
         g=[o for o in good if o[0][4]==ov]
         for o in g[:3]: print('beside' if ov else 'in turns',o)
     if not good: sys.exit(1)
-    best=good[0][0]; print('one choice changed from the best (slots, blocks a read, pages, RDRAM rule, overlap):')
+    level=[o for o in good if o[1][0]<=good[0][1][0]+EQUAL_MS]; best=min(level,key=lambda o:(o[1][1]['cpu'],o[1][0])); print(f"chosen: {best}; least CPU of {len(level)} plans within {EQUAL_MS} ms"); best=best[0]; print('one choice changed from the best (slots, blocks a read, pages, RDRAM rule, overlap):')
     for o in good:
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:

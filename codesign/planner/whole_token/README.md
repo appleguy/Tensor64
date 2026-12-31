@@ -19,5 +19,6 @@ This tests the order, card, bus and landing model. It does not test block times:
 - `known_at`: a block guessed that many us after the token starts. With `HOMES`, a read at the next address of the same run pays `fixed_us` only, any other also `jump_us`.
 - With `HOMES`, always-resident blocks get stand-in RDRAM addresses in the check; the build owns the real ones.
 - On V6 the older rule (most used first, whole experts) is 5.3% slower than the V6-only planner when reads are not joined, 2.6% when they are. `runs.py` is level with it.
+- **CPU is the second goal.** Plans within 0.1 ms of the best count as equal, and the one with least CPU work wins. `cpu_us_per_start` in the machine file charges each cartridge and card read. A recorded description's own CPU times may already hold some of that, so use the sum to compare plans, not as the token's CPU time.
 
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3
