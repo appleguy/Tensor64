@@ -2,7 +2,8 @@
 
 Same arguments as packed_retention_build.py, which does everything else, plus
 --control to leave the reader out and --read-order DESCRIPTION.json (written by
-expert_order.py) to read experts from that card area, and --events to log one
+expert_order.py) to read experts from that card area (all Q4 bands, summed on the RSP,
+if it was written with --fold: queue_fold.py), and --events to log one
 decode token (queue_events.py), and --rsp to route and attend on the RSP
 (queue_rsp.py). --sd100 clocks the card at 100 MHz and falls back
 to 66.7 after read errors; --sd-phase 4 picks a phase that fails, to test that. --look-gap N leaves N Count
@@ -22,12 +23,17 @@ import sys
 
 import activation_table
 import queue_events
+import queue_fold
 import queue_rsp
 import joint_guest_build as guest
+import joint_imem_v8
 import joint_wave_v8
 import packed_retention_build
 import sd_retry
 from mixed_direct_build import edit
+
+
+DESCRIPTION = Path(__file__).resolve().parent / "development/v6/description_v8.json"
 
 
 def bind_scratch(unit, data):
@@ -120,11 +126,15 @@ def main():
     if rsp:
         sys.argv.remove("--rsp")
 
+    fold = queue_fold.folded(order)
+    packed = json.loads(DESCRIPTION.read_text()) if fold else None
+
     def build(*, adapt, **kwargs):
         def source(unit, data):
             data = count_hits(unit, bind_scratch(unit, adapt(unit, data)), control)
             data = data if control else joint_wave_v8.apply(unit, data, order, landings, heads)
             data = queue_rsp.apply(unit, data) if rsp else data
+            data = queue_fold.apply(unit, data, packed, order) if fold else data
             data = activation_table.apply(unit, data) if chords else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
@@ -133,20 +143,26 @@ def main():
             if prompt and unit.name == "native.c":
                 data = set_prompt(data, prompt)
             return queue_events.apply(unit, data) if events else data
-        if rsp:
-            before = kwargs.pop("prepare_embed")
+        before = kwargs.pop("prepare_embed")
 
-            def prepare(*args):
-                before(*args)
+        def prepare(*args):
+            before(*args)
+            if rsp:
                 queue_rsp.prepare(*args)
-            kwargs["prepare_embed"] = prepare
+            if fold:
+                queue_fold.prepare(*args)
+        kwargs["prepare_embed"] = prepare
         return original(adapt=source, **kwargs)
 
     guest.build.build = build
+    linked = joint_imem_v8.verify_backing
+    if fold:
+        joint_imem_v8.verify_backing = queue_fold.verify(linked)
     try:
         packed_retention_build.main()
     finally:
         guest.build.build = original
+        joint_imem_v8.verify_backing = linked
 
 
 if __name__ == "__main__":
