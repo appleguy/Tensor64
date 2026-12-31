@@ -20,6 +20,10 @@ if FULL:
     MAPPER = Path("/Users/tech/T64-build/sc64-map-full-20261228/sc64-map-band")
     MAPPER_HASH = "6ae1afb898e4e30e457bcf6e1c10f0d67b057bfb5241637d26d2a67304b72ac1"
 
+# Save baseline HW accepted after the Dec 30 power cut
+# (router-rh048-postcut-preserve-20261230/capture.json).
+SRAM = "1cc15cd4435378a50f4f2a97021bb4fc7cb14a94f4d50b94be738ead03dbc969"
+
 
 def run(out, hold_timeout=3600):
     import sc64_hold
@@ -67,10 +71,10 @@ def run(out, hold_timeout=3600):
                 if capture.digest(wire.read_range(0, size)) != expected:
                     raise ValueError("resident idle image mismatch")
                 mapping = capture.overlap_admission(wire)
-                if wire.state() != hw.SRAM:
+                if wire.state() != SRAM:
                     raise ValueError("configuration or SRAM mismatch")
                 return {"firmware": firmware, "idle_zhash": expected,
-                        "sram_zhash": hw.SRAM, "mapping": mapping}
+                        "sram_zhash": SRAM, "mapping": mapping}
 
     checkpoint()
     try:
