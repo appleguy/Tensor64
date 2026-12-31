@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Offload command. All dependencies install in the disposable run directory.
+set -euo pipefail
+test ! -e build
+mkdir deps
+trap 'rm -rf -- deps build' EXIT
+touch build.log tests.txt
+curl -fLsS --retry 2 https://codeload.github.com/accellera-official/systemc/tar.gz/refs/tags/3.0.3 | tar -xz -C deps
+curl -fLsS --retry 2 https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0 | tar -xz -C deps
+cmake -S deps/systemc-3.0.3 -B deps/systemc-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$PWD/deps/prefix" > build.log
+cmake --build deps/systemc-build --parallel 4 >> build.log
+cmake --install deps/systemc-build >> build.log
+cmake -S deps/json-3.12.0 -B deps/json-build -DJSON_BuildTests=OFF -DCMAKE_INSTALL_PREFIX="$PWD/deps/prefix" >> build.log
+cmake --install deps/json-build >> build.log
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/deps/prefix" >> build.log
+cmake --build build --parallel 3 >> build.log 2>&1
+ctest --test-dir build --output-on-failure > tests.txt
+if [ "$#" -gt 0 ]; then
+    cases=$1
+    shift
+    python3 r7.py score build/detail_run "$cases" scores.json "$@"
+fi

@@ -1,0 +1,177 @@
+{
+  "model": "serialized RDRAM grants with requester-private progress",
+  "rdram": {
+    "bank_shift": {
+      "value": 20,
+      "low": 19,
+      "high": 21,
+      "source": "sco154 v3 uncached row-pair probe; candidate bank selector, not a complete decode"
+    },
+    "bank_mask": {
+      "value": 7,
+      "low": 1,
+      "high": 7,
+      "source": "Three selector bits are a model assumption; r7 does not identify full bank mapping"
+    },
+    "row_shift": {
+      "value": 11,
+      "low": 10,
+      "high": 12,
+      "source": "sco154 v3 detects an uncached access transition at 2 KiB"
+    },
+    "cycle_ps": {
+      "value": 16000,
+      "low": 16000,
+      "high": 16000,
+      "source": "Nintendo nominal 62.5 MHz RCP; one cycle aggregates multiple physical RDRAM edges"
+    },
+    "phase_ps": {
+      "value": 0,
+      "low": 0,
+      "high": 15999,
+      "source": "Unknown at release, nominal RCP clock period"
+    },
+    "bytes_per_cycle": {
+      "value": 8,
+      "low": 8,
+      "high": 8,
+      "source": "Nintendo Intro to the N64, Rambus DRAM: 500 MB/s nominal peak; SGI RSP Programmer's Guide: up to eight bytes per RCP cycle"
+    },
+    "read_hit_cycles": {
+      "value": 1,
+      "low": 0,
+      "high": 4,
+      "source": "Unmeasured open-row grant overhead; scenario range, not hardware bounds"
+    },
+    "write_hit_cycles": {
+      "value": 1,
+      "low": 0,
+      "high": 4,
+      "source": "Unmeasured open-row grant overhead; scenario range, not hardware bounds"
+    },
+    "read_miss_cycles": {
+      "value": 6,
+      "low": 1,
+      "high": 12,
+      "source": "sco154 v3: +3.83 Count for uncached loads, about 5.1 RCP cycles over hit; applying to DMA is a hypothesis"
+    },
+    "write_miss_cycles": {
+      "value": 8,
+      "low": 1,
+      "high": 12,
+      "source": "sco154 v3: +5.30 Count for uncached stores, about 7.1 RCP cycles over hit; applying to DMA is a hypothesis"
+    },
+    "command_bytes": {
+      "value": 128,
+      "low": 128,
+      "high": 128,
+      "source": "N64brew RDRAM Interface Count field describes a 128-byte maximum per RCP bus command"
+    }
+  },
+  "sp_burst_bytes": {
+    "low": 8,
+    "high": 4096,
+    "source": "SGI RSP Programmer's Guide: 8-byte alignment; named arbitration reservation may group multiple 128 B commands, up to the programmed 4 KiB r7 descriptor. Actual SP preemption point unmeasured."
+  },
+  "pi_burst_bytes": {
+    "value": 128,
+    "low": 8,
+    "high": 128,
+    "source": "N64brew Peripheral Interface and ares n64/pi/dma.cpp document up-to-128-byte PI blocks"
+  },
+  "pi_fifo_bytes": {
+    "low": 128,
+    "high": 256,
+    "source": "One 128-byte staging block or two such blocks as an overlap hypothesis; physical capacity not identified"
+  },
+  "rules": [
+    {
+      "id": "fifo-128",
+      "arbitration": "fifo",
+      "sp_burst_bytes": 128,
+      "pi_fifo_bytes": 128
+    },
+    {
+      "id": "fifo-256",
+      "arbitration": "fifo",
+      "sp_burst_bytes": 256,
+      "pi_fifo_bytes": 128
+    },
+    {
+      "id": "fifo-512",
+      "arbitration": "fifo",
+      "sp_burst_bytes": 512,
+      "pi_fifo_bytes": 128
+    },
+    {
+      "id": "pi-first-256",
+      "arbitration": "pi_first",
+      "sp_burst_bytes": 256,
+      "pi_fifo_bytes": 128
+    },
+    {
+      "id": "row-hit-256",
+      "arbitration": "row_hit",
+      "sp_burst_bytes": 256,
+      "pi_fifo_bytes": 128
+    },
+    {
+      "id": "fifo-256-double",
+      "arbitration": "fifo",
+      "sp_burst_bytes": 256,
+      "pi_fifo_bytes": 256
+    }
+  ],
+  "launch_offsets_ps": {
+    "cpu": {
+      "value": 0,
+      "low": 0,
+      "high": 3000000,
+      "source": "Guest starts PI then SP then CPU; actual offsets absent in r7, simultaneous start approximation"
+    },
+    "rsp": {
+      "value": 0,
+      "low": 0,
+      "high": 3000000,
+      "source": "Guest starts PI then SP then CPU; actual offsets absent in r7, simultaneous start approximation"
+    },
+    "pi": {
+      "value": 0,
+      "low": 0,
+      "high": 3000000,
+      "source": "Guest origin is the PI issue edge when present"
+    }
+  },
+  "phase_ps": {
+    "cpu": {
+      "value": 0,
+      "low": 0,
+      "high": 10666,
+      "source": "Unknown phase at bracket, one nominal CPU period"
+    },
+    "rsp": {
+      "value": 0,
+      "low": 0,
+      "high": 15999,
+      "source": "Unknown phase at bracket, one nominal RCP period"
+    },
+    "pi": {
+      "value": 0,
+      "low": 0,
+      "high": 15999,
+      "source": "Unknown phase at bracket, one nominal RCP period"
+    },
+    "vi": {
+      "value": 0,
+      "low": 0,
+      "high": 15999,
+      "source": "Unknown phase at bracket; VI blanked in r7"
+    },
+    "cartridge": {
+      "value": 0,
+      "low": 0,
+      "high": 9999,
+      "source": "100 MHz SC64 recorder clock used to quantize effective cartridge service; PI external bus is not 100 MHz"
+    }
+  }
+}
