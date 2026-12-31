@@ -3,8 +3,11 @@
 Input waves name packet releases and read dependencies. CPU jobs name machine
 costs. Nothing in the assembler depends on the model or prompt dimensions.
 """
+from bisect import bisect_left
 from collections import defaultdict
 from graphlib import TopologicalSorter
+
+from prices import priced_banks
 
 
 class Program:
@@ -25,7 +28,7 @@ class Program:
         order = TopologicalSorter()
         previous = {b:a for lane in self.lanes.values() for a,b in zip(lane,lane[1:])}
         for name,row in self.rows.items():
-            edges = [*row["after"], *row["after_start"]]
+            edges = [*row["after"], *row["after_start"], *row.get("bank_pi_from", ())]
             if name in previous:
                 edges.append(previous[name])
             order.add(name,*edges)
@@ -68,6 +71,7 @@ def stage(name, phase, program, pre_cpu=0):
 def wave_program(wave, previous_sector, lead):
     prog = Program()
     packets = wave["packets"]
+    bank_class = wave.get("bank_class")
     pre = []
     for i,rows in enumerate(wave.get("prefix_jobs", ())):
         pre = [prog.insert(f"prefix{i}", rows, pre)]
@@ -75,6 +79,12 @@ def wave_program(wave, previous_sector, lead):
         ready = prog.add("pre_host","CPU",pre,work_us=wave["pre_cpu"])
         pre = [prog.add("pre_signal","RSP",[ready],work_us=wave["pre_rsp"])]
 
+    prefix_read = []
+    if bank_class:
+        latest = 0
+        for packet in packets:
+            latest = max(latest, packet["read"])
+            prefix_read.append(latest)
     for i,read in enumerate(wave["reads"],1):
         addr,sectors,release = (read[k] for k in ("sector","sectors","after_pi"))
         deps = [f"arrival{release-1}"] if release else []
@@ -84,6 +94,15 @@ def wave_program(wave, previous_sector, lead):
                       jumps=int(gap is None or gap!=0))
         if i>1 and gap==0 and min(sectors,wave["reads"][i-2]["sectors"])>1:
             device.update(join_after=f"sd{i-1}", posted=gate, join_lead_us=lead)
+        if bank_class:
+            if sectors <= 0:
+                raise ValueError("bank-priced SD reads require a positive sector count")
+            # A read may overlap only the earlier PI commands it does not
+            # feed. These are graph evaluation dependencies, not start gates.
+            limit = bisect_left(prefix_read, i)
+            overlaps = [f"pi{j}" for j in range(release, limit) if packets[j]["transfer"]]
+            device.update(cart_address=read["cart_address"], bank_pi_from=overlaps,
+                          bank_class=bank_class)
         prog.add(f"sd{i}","SD",[gate],**device)
         previous_sector = addr+sectors
 
@@ -96,8 +115,9 @@ def wave_program(wave, previous_sector, lead):
         if packet["release"]:
             deps.append(f"release{packet['release']-1}")
         if packet["transfer"]:
+            bank_fields = {"cart_address":packet["cart_address"]} if bank_class else {}
             last = prog.add(f"pi{i}","PI",deps,bytes=packet["bytes"],starts=1,
-                            pi_class="default")
+                            pi_class="default",**bank_fields)
             deps = [last]
         prog.add(f"arrival{i}","fence",deps,produces=[f"weights{i}"])
 
@@ -172,6 +192,8 @@ def expand_prompt(workload, machine):
     sector = None
     for wave in workload["prompt_waves"]:
         part,sector = wave_program(wave,sector,machine["sd"]["join_lead_us"])
+        part["program"] = [priced_banks(job,machine) if "bank_class" in job else job
+                           for job in part["program"]]
         stages.append(part)
     result = dict(workload,stages=stages,layout_basis="fixed-program")
     del result["prompt_waves"]

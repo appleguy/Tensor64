@@ -3,6 +3,7 @@ from copy import deepcopy
 
 from geometry import PlacementError
 from io_program import run_program
+from prices import priced_banks
 from workload import expand
 
 
@@ -304,19 +305,3 @@ def priced_copying(jobs, machine):
             raise PlacementError(f"invalid PI contention price {key}")
         result.append(dict(job, overlap_samples=sorted(samples)))
     return result
-
-def priced_banks(job, machine):
-    import math
-
-    key = job["bank_class"]
-    row = machine.get("sd_bank_overlap", {}).get(key)
-    if job["resource"] != "SD" or not row or not row.get("source"):
-        raise PlacementError(f"missing sourced SD bank price {key}")
-    periods = [row[key] for key in ("idle_us_sector", "same_us_sector", "other_us_sector")]
-    mask = row.get("bank_mask")
-    if (type(mask) is not int or mask <= 0 or
-            any(not math.isfinite(period) or period <= 0 for period in periods) or
-            not job.get("bank_pi_from") or not job.get("bytes") or job["bytes"] % 512 or
-            type(job.get("cart_address")) is not int or job["cart_address"] < 0):
-        raise PlacementError(f"invalid SD bank payload for {job['id']}")
-    return dict(job, bank_samples=periods, bank_mask=mask)

@@ -95,3 +95,28 @@ def phase_errors(predicted, measured):
     return {phase: (predicted[phase] - measured[phase]
                     if phase in predicted and phase in measured else None)
             for phase in PHASES}
+
+
+def priced_banks(job, machine):
+    """Resolve an SD job's profile from the shared cartridge bank table."""
+    from geometry import PlacementError
+
+    key = job["bank_class"]
+    row = machine.get("sd_bank_overlap", {}).get(key)
+    if job["resource"] != "SD" or not row or not row.get("source"):
+        raise PlacementError(f"missing sourced SD bank price {key}")
+    periods = [row[k] for k in ("idle_us_sector", "same_us_sector", "other_us_sector")]
+    mask = row.get("bank_mask")
+    if (type(mask) is not int or mask <= 0 or
+            any(not isfinite(period) or period <= 0 for period in periods) or
+            "bank_pi_from" not in job or not job.get("bytes") or job["bytes"] % 512 or
+            type(job.get("cart_address")) is not int or job["cart_address"] < 0):
+        raise PlacementError(f"invalid SD bank payload for {job['id']}")
+    result = dict(job, bank_samples=periods, bank_mask=mask)
+    if "small_same_bank" in row:
+        small = row["small_same_bank"]
+        number(small, "us_per_sector", positive=True)
+        if type(small.get("max_pi_bytes")) is not int or small["max_pi_bytes"] <= 0:
+            raise PlacementError(f"invalid small PI bank price for {key}")
+        result["bank_small"] = small
+    return result

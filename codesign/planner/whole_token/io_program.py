@@ -124,36 +124,54 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
     return max(end.values(), default=origin), work, transfers
 
 
+def bank_chunks(address, size, mask):
+    """Yield byte extents split at the boundaries selected by the bank bits."""
+    stride = mask & -mask
+    if not stride:
+        raise ValueError("cartridge bank mask cannot be zero")
+    while size:
+        length = min(size, stride - address % stride)
+        yield address & mask, length
+        address += length
+        size -= length
+
+
 def complete_payload(job, start, pi_windows):
-    """Use the paired sector periods during PI payloads, excluding SD setup."""
+    """Integrate sector service across concurrent PI payload and bank changes."""
     idle, same, other = job["bank_samples"]
     mask = job["bank_mask"]
-    address = job["cart_address"]
-    bank = address & mask
-    if bank != ((address + job["bytes"] - 1) & mask):
-        raise ValueError("split SD payloads at cartridge bank boundaries")
+    small = job.get("bank_small")
     spans = []
     for name in job["bank_pi_from"]:
         source, size, transfers = pi_windows[name]
-        if (source & mask) != ((source + size - 1) & mask):
-            raise ValueError("split PI payloads at cartridge bank boundaries")
         if len(transfers) != 1:
             raise ValueError("bank contention needs an address per PI command")
-        spans.extend((lo, hi, same if (source & mask) == bank else other)
-                     for lo, hi, _ in transfers)
-    remaining = job["bytes"] / 512
+        lo, hi, _ = transfers[0]
+        cursor = lo
+        same_period = small["us_per_sector"] if small and size <= small["max_pi_bytes"] else same
+        for bank, count in bank_chunks(source, size, mask):
+            stop = cursor + (hi-lo) * count / size
+            spans.append((cursor, stop, bank, same_period))
+            cursor = stop
+    spans.sort()
     cursor = start
-    for lo, hi, period in sorted(spans):
-        if hi <= cursor:
-            continue
-        gap = max(0., lo - cursor)
-        if gap / idle >= remaining:
-            return cursor + remaining * idle
-        remaining -= gap / idle
-        cursor += gap
-        active = hi - cursor
-        if active / period >= remaining:
-            return cursor + remaining * period
-        remaining -= active / period
-        cursor = hi
-    return cursor + remaining * idle
+    for bank, count in bank_chunks(job["cart_address"], job["bytes"], mask):
+        remaining = count / 512
+        for lo, hi, source, same_period in spans:
+            if hi <= cursor:
+                continue
+            gap = max(0., lo - cursor)
+            if gap / idle >= remaining:
+                break
+            remaining -= gap / idle
+            cursor += gap
+            period = same_period if source == bank else other
+            active = hi - cursor
+            if active / period >= remaining:
+                cursor += remaining * period
+                remaining = 0
+                break
+            remaining -= active / period
+            cursor = hi
+        cursor += remaining * idle
+    return cursor
