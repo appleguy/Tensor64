@@ -3,16 +3,17 @@
 RSP and CPU time of a block: its BLOCK event. CPU work between two blocks goes to the first of them, less the time the CPU waited for the bus. Guessed experts: blocks queued before the router finished.
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import json,sys,collections; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/benchmarks/n64/tinybrain_staged_native'); import queue_events as q
+from v6_phases import phase, elapsed_ms
 h,E=q.decode(open(sys.argv[1],errors='replace').read()); m=1/46.875; F=[(t*m,n,v) for t,n,v in E]
 app=[(t,v) for t,n,v in F if n=='PI_APPEND']; routed=[t for t,n,_ in F if n=='ROUTED']
-S=[dict(op='0 start',pre_cpu=0.,pre_rsp=0.,blocks=[])]; start=[0.]; k=0; last=0.; idle=0.; wait=None; src=None; chosen=None; layer=0; cur=None
+S=[dict(op='0 start',phase='dense',pre_cpu=0.,pre_rsp=0.,blocks=[])]; start=[0.]; k=0; last=0.; idle=0.; wait=None; src=None; chosen=None; layer=0; cur=None
 def cpu(x):
     s=S[-1]
     if s['blocks']: s['blocks'][-1]['cpu']+=x
     else: s['pre_cpu']+=x
 def stage(name,t):
     global last,idle
-    cpu(max(0.,t-last-idle)); last=t; idle=0.; S.append(dict(op=f'{len(S)} {name}',pre_cpu=0.,pre_rsp=0.,blocks=[])); start.append(t)
+    cpu(max(0.,t-last-idle)); last=t; idle=0.; S.append(dict(op=f'{len(S)} {name}',phase=phase(name),pre_cpu=0.,pre_rsp=0.,blocks=[])); start.append(t)
     if chosen and name in('op 5','op 6','op 7','chosen'): S[-1]['known_after']=chosen
 for t,n,v in F:
     if n=='WAIT': wait=t
@@ -36,5 +37,5 @@ for t,n,v in F:
 cpu(max(0.,F[-1][0]-last-idle))
 B=[b for s in S for b in s['blocks']]; c=collections.Counter(b['home'] for b in B)
 kept=sum(b['bytes'] for b in B if b['home']=='ram'); fixed=8376304-8*65536-kept             # layouts/first-8x42: bytes in use, less its 8 landings and the blocks above
-json.dump(dict(model='V6 top-d, recorded console token',measured_ms=F[-1][0]/1e3,stages=S,ram_fixed=[dict(name='program, heap, stack, blocks this token does not read',bytes=fixed)],cart_fixed=[]),open(sys.argv[2],'w'),indent=0)
+json.dump(dict(model='V6 top-d, recorded console token',measured_ms=F[-1][0]/1e3,measured_phase_ms=elapsed_ms(E,h['hz']),stages=S,ram_fixed=[dict(name='program, heap, stack, blocks this token does not read',bytes=fixed)],cart_fixed=[]),open(sys.argv[2],'w'),indent=0)
 print(len(S),'stages',len(B),'blocks',dict(c),'guessed',sum('guess' in b for b in B),'MB from card',round(sum(b['bytes'] for b in B if b['home']=='card')/1e6,1),'over the bus',round(sum(b['bytes'] for b in B if b['home']!='ram')/1e6,1),'RSP',round(sum(b['rsp'] for b in B)/1e3),'CPU',round((sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S))/1e3),'measured',round(F[-1][0]/1e3,1))

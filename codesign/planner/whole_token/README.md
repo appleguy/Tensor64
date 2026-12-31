@@ -49,3 +49,25 @@ Packed candidates are checked against the address windows and identified
 as layout_basis: packed on emit. A linked ROM can have different addresses.
 Emit and score use the same geometry and schedule checks. Existing fixed-home
 adapters must pass the actual build map before they can obtain a checked score.
+
+### Build-bound prices and phase results
+
+A description can name its ROM/layout/timing configuration as a build key.
+Machine build_prices maps that key to a source description, pi classes and
+sd classes. A PI class has rate_MBps, fixed_us, handover_us and irq_us, with
+an explicit null when IRQ service is unpriced. SD classes have rate_MBps,
+fixed_us, and jump_us. Blocks name their pi_class and stages name their
+sd_class, or use the build profile's default class. An unknown build or
+class is an error. A description without a build uses the previous machine
+and descriptor prices. The CLI and comparison label that path legacy-machine.
+
+A stage can supply phase: dense, expert, head, or other. Untyped stage wall
+time is reported under other. V6 reports the operator comparison directly
+when the description has recorded phase times or compare.py is called with
+the optional matching V6 event log as its fourth argument. The old N1 plain
+receipt only has a comparable elapsed total.
+
+Phase results, PI busy, handover occupancy, PI starts and IRQ CPU are all
+clipped to the scored token. IRQ CPU is separate because recorded compute
+can contain IRQ work. The cpu, rsp, card and wait_bus fields still average
+the three-token replay.

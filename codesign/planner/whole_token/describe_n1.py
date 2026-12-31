@@ -5,7 +5,7 @@ A load may start after the launch at which the build had queued it and freed its
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import json,sys; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/codesign/planner'); import timing as T
 ops,needs,ticks,setup=T.program(); C=T.calibration(); CH=T.speed.CHUNK
-L=[dict(rsp=0.,cpu=0.,items=[])]; size={}; ready={}; pending=[]; used=[None]
+L=[dict(phase='other',rsp=0.,cpu=0.,items=[])]; size={}; ready={}; pending=[]; used=[None]
 class M(T.speed.Machine):
     def until(s,t,why):
         if t>s.now and why not in('load','spin_load','read'): L[-1]['rsp']+=(t-s.now)*1e3
@@ -20,7 +20,9 @@ class M(T.speed.Machine):
             n=needs[used[0][0]][used[0][1]]; used[0][1]+=1
             for i in sorted(size):
                 if i<n and not size[i][1]: size[i][1]=True; pending.append(i)
-        L.append(dict(rsp=0.,cpu=0.,items=pending[:])); pending.clear()
+        # Attribute launch-led stages. The untraced plain receipt only has a total.
+        phase = 'expert' if kind == T.speed.PAIR else 'dense' if kind == T.speed.W8 else 'other'
+        L.append(dict(phase=phase,rsp=0.,cpu=0.,items=pending[:])); pending.clear()
 def note(m):
     for i,v in size.items():
         if i not in ready and v[2]<=m.freed and v[3]<=m.tick: ready[i]=len(L)-1
@@ -42,8 +44,8 @@ for k,x in enumerate(L):
     for i in x['items']:
         n=size[i][0]; g=ready.get(i,0); late+=g>=k
         while n>0: z=min(n,CH); bl.append(dict(name=f'load {i}.{len(bl)}',bytes=z,rsp=0.,cpu=0.,home='cart',**({'known_after':f'launch {min(g,k)-1}'} if min(g,k)>0 else {}))); n-=z
-    if not bl: S.append(dict(op=f'launch {k}',pre_cpu=x['cpu'],pre_rsp=x['rsp'],blocks=[])); continue
-    bl[-1]['rsp']=x['rsp']; bl[-1]['cpu']=x['cpu']; S.append(dict(op=f'launch {k}',pre_cpu=0.,pre_rsp=0.,blocks=bl))
+    if not bl: S.append(dict(op=f'launch {k}',phase=x['phase'],pre_cpu=x['cpu'],pre_rsp=x['rsp'],blocks=[])); continue
+    bl[-1]['rsp']=x['rsp']; bl[-1]['cpu']=x['cpu']; S.append(dict(op=f'launch {k}',phase=x['phase'],pre_cpu=0.,pre_rsp=0.,blocks=bl))
 B=[b for s in S for b in s['blocks']]
 json.dump(dict(model='N1, recorded token at position 55',measured_ms=456.3,bus_MBps=C['mbs'],bus_start_us=C['per']+C['gap'],stages=S,ram_fixed=[dict(name='all but the 82 places',bytes=8388608-82*41312)],cart_fixed=[]),open(sys.argv[1],'w'),indent=0)
 print(len(S),'stages',len(B),'blocks; MB over the bus',round(sum(b['bytes'] for b in B if b['home']=='cart')/1e6,2),'(replay moved',round(m.moved/1e6,2),') RSP',round(sum(b['rsp'] for b in B)/1e3,1),'CPU',round(sum(b['cpu'] for b in B)/1e3,1),'replay',round(m.now,1),'stalls',{k:round(v,1) for k,v in m.stall.items()},'freed late',late)

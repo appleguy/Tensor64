@@ -1,0 +1,93 @@
+"""Explicit whole-token device prices and elapsed phase types (microseconds)."""
+from dataclasses import dataclass
+from math import isfinite
+
+
+PHASES = ("dense", "expert", "head", "other")
+
+
+def number(record, name, *, positive=False):
+    value = record.get(name)
+    if (type(value) not in (int, float) or not isfinite(value) or value < 0
+            or positive and value == 0):
+        raise ValueError(f"invalid or missing price: {name}")
+    return value
+
+
+@dataclass(frozen=True)
+class TransferPrice:
+    rate_MBps: float
+    fixed_us: float
+    handover_us: float
+    irq_us: float | None
+
+    def occupancy(self, size):
+        return self.fixed_us + size / self.rate_MBps
+
+
+@dataclass(frozen=True)
+class CardPrice:
+    rate_MBps: float
+    fixed_us: float
+    jump_us: float
+
+    def occupancy(self, size, jump):
+        return self.fixed_us + (self.jump_us if jump else 0) + size / self.rate_MBps
+
+
+class BuildPrices:
+    def __init__(self, description, machine):
+        build = description.get("build")
+        offers = machine.get("build_prices", {})
+        if build is None:
+            self.profile = "legacy-machine"
+            self.source = "legacy machine/descriptor price (unbound to build)"
+            self.pi = {"default": TransferPrice(
+                description.get("bus_MBps", machine.get("bus_MBps",49.75)),
+                description.get("bus_start_us", machine["pi"]["min_start_us"]), 0., None)}
+            row = {**machine["sd"], **machine["sd"]["clocks"]["100"]}
+            self.sd = {"default": CardPrice(row["rate_MBps"],row["fixed_us"],row["jump_us"])}
+            return
+
+        if build not in offers:
+            raise ValueError(f"no price profile for build {build!r}")
+        profile = offers[build]
+        self.profile, self.source = build, profile["source"]
+        self.pi = {}
+        for name, row in profile["pi"].items():
+            if "irq_us" not in row:
+                raise ValueError(f"price profile {build} must explicitly price or mark IRQ unknown")
+            irq = None if row["irq_us"] is None else number(row, "irq_us")
+            self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
+                                           number(row, "fixed_us"), number(row, "handover_us"), irq)
+        self.sd = {}
+        for name, row in profile["sd"].items():
+            self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
+                                      number(row, "fixed_us"), number(row, "jump_us"))
+        stages = description["stages"]
+        for stage in stages:
+            if "phase" in stage and stage["phase"] not in PHASES:
+                raise ValueError(f"stage {stage['op']} needs a typed elapsed phase from {PHASES}")
+            for block in stage["blocks"]:
+                self.transfer(block)
+            if "sd_class" in stage and stage.get("sd_class","default") not in self.sd:
+                raise ValueError(f"missing SD price for {stage['sd_class']!r}")
+
+    def transfer(self, block):
+        try:
+            return self.pi[block.get("pi_class","default")]
+        except KeyError as problem:
+            raise ValueError(f"block {block['name']} has no matching PI price ({problem})") from problem
+
+    def read(self, stage):
+        try:
+            return self.sd[stage.get("sd_class","default")]
+        except KeyError as problem:
+            raise ValueError(f"stage {stage['op']} has no matching SD price ({problem})") from problem
+
+
+def phase_errors(predicted, measured):
+    """Compare identical elapsed partitions. Unobserved phases stay missing."""
+    return {phase: (predicted[phase] - measured[phase]
+                    if phase in predicted and phase in measured else None)
+            for phase in PHASES}

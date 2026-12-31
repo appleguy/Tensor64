@@ -6,12 +6,12 @@ t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/codesign/planner'); import homes
 from concurrent.futures import ProcessPoolExecutor
 from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
+from prices import BuildPrices, PHASES
 with open(sys.argv[1]) as f: D = json.load(f)
 with open(sys.argv[2]) as f: MC = json.load(f)
-sd={**MC['sd'],**MC['sd']['clocks']['100']}; RATE=D.get('bus_MBps',MC.get('bus_MBps',49.75)); STEP=D.get('bus_start_us',MC['pi']['min_start_us'])   # a recorded build may carry its own measured bus price
+PRICE = BuildPrices(D, MC)
 RAM=RDRAM; CART=[tuple(w) for w in D.get('cart_windows',[(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]; T=3; SEC=512
 S=D['stages']; B=[dict(b,stage=k) for k,s in enumerate(S) for b in s['blocks']]; N=len(B); up=lambda z,a:-(-z//a)*a; SLOT=up(max(b['bytes'] for b in B),16)
-bus=lambda z:STEP+z/RATE; card=lambda z,j=True:sd['fixed_us']+(sd['jump_us'] if j else 0)+z/sd['rate_MBps']
 ramfix=sum(up(x['bytes'],16) for x in D['ram_fixed']); cartfix=sum(up(x['bytes'],SEC) for x in D['cart_fixed'])
 def spread(ids,k):
     ids=list(ids); return [ids[int((j+.5)*len(ids)/k)] for j in range(k)] if k else []
@@ -209,16 +209,18 @@ def _run(a,emit=False):
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
     g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez)
     ring = g.landing
-    sp=D.get('small_read'); need=next((k for k,s in enumerate(S) if sp and s['op']==sp['needed_before']),None)
-    if sp:
+    if D.get('small_read'):
         raise PlacementError('small_read needs address, page lease and use events')
-    busf=cardf=rspf=cpuf=0.; ptr=0; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; smallat=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
+    cardf=rspf=cpuf=0.; ptr=0; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
     n=-1; stage_end={}; queued=[]
+    phases = []
+    pi_busy, handovers, irqs = [], [], []
+    pi_free = 0.0
     for t in range(T):
         read_done=set(); group_done=set(); read_idx={}
         for k,s in enumerate(S):
-            start=max(cpuf,rspf); born=mark[-1] if mark else 0.                                                            # a stage needs all of the stage before
-            if k==need and t: start=max(start,smallat)
+            phase_start = max(cpuf,rspf)
+            start=phase_start; born=mark[-1] if mark else 0.                                                            # a stage needs all of the stage before
             stage_gate=stage_end.get(s.get('known_after'),0.) if s.get('known_after') else 0.
             cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']
             i0=sum(len(x['blocks']) for x in S[:k])
@@ -235,13 +237,20 @@ def _run(a,emit=False):
                         grp=1
                         while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
                         for j in range(grp): read_done.add(base+j)
-                        z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+card(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
+                        z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
                     ptr, f, z = ring.reserve(ptr, b['bytes'])
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
                     if ring.queue_depth is not None and len(queued) >= ring.queue_depth:
                         freed = max(freed, queued.pop(0))
-                    x=max(busf,freed,r['end'] if r else 0.,gate_end); y=x+bus(b['bytes']); busf=y; at=y; stat['bus']+=y-x
+                    price = PRICE.transfer(b)
+                    x = max(pi_free, freed, r['end'] if r else 0., gate_end)
+                    y = x + price.occupancy(b['bytes'])
+                    at = y
+                    pi_free = y + price.handover_us
+                    pi_busy.append((x, y))
+                    handovers.append((y, pi_free))
+                    irqs.append((y, price.irq_us))
                     if i in fs:
                         group_done.add(i)
                         if r and all(x[1] in group_done for x in r['names']):
@@ -262,11 +271,27 @@ def _run(a,emit=False):
                         member = r['names'].index(('b',i))
                         source = r['to'] + sum(up(n,SEC) for n in r['sizes'][:member])
                     tr.append(dict(name=('b',first[b['name']] if r is None else i),use=n,i=i,bytes=b['bytes'],to=f,
-                                   source=source,start=busf-bus(b['bytes']),end=busf,released=y))
+                                   source=source,start=pi_busy[-1][0],end=pi_busy[-1][1],released=y))
             stage_end[s['op']]=max(cpuf,rspf)
+            if t == T-1:
+                phases.append((s.get('phase','other'),stage_end[s['op']]-phase_start))
         e=max(cpuf,rspf); mark.append(e)
-        if sp: x=max(cardf,e); smallat=cardf=x+card(sp['bytes']); stat['card']+=card(sp['bytes'])
-    ms=(mark[-1]-mark[-2])/1e3; stat['cpu']+=(len(tr)+len(reads))*MC.get('cpu_us_per_start',0.); st={k:round(v/T/1e3,1) for k,v in stat.items()}; st['wait_bus']=round(wait['bus']/T/1e3,1)
+    begin, end = mark[-2:]
+    ms = (end-begin)/1e3
+    def clipped(rows):
+        return sum(max(0.,min(end,b)-max(begin,a)) for a,b in rows)/1e3
+    st = {k:round(v/T/1e3,1) for k,v in stat.items() if k != 'bus'}
+    if PRICE.profile == 'legacy-machine':
+        st['cpu'] = round((stat['cpu'] + (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.))/T/1e3,1)
+    st['wait_bus'] = round(wait['bus']/T/1e3,1)
+    st['pi_busy_ms'] = round(clipped(pi_busy),3)
+    st['pi_handover_ms'] = round(clipped(handovers),3)
+    st['bus'] = round(st['pi_busy_ms'] + st['pi_handover_ms'],3)
+    st['pi_starts'] = sum(begin <= a < end for a,_ in pi_busy)
+    st['irq_cpu_ms'] = round(clipped((a,a+irq) for a,irq in irqs if irq is not None),3)
+    st['irq_unpriced_jobs'] = sum(begin <= a < end and irq is None for a,irq in irqs)
+    st.update({phase + '_ms': round(sum(us for label,us in phases if label == phase)/1e3,3)
+               for phase in PHASES})
     if os.environ.get('BREAK'): tr[5]['start']-=2000
     g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads))
     result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
@@ -274,8 +299,9 @@ def _run(a,emit=False):
 
 EQUAL_MS=.1                                                                               # the console repeats a token to about this; plans this close are equal, and the one with least CPU work wins
 if __name__=='__main__':
+    print(f'prices: {PRICE.profile} ({PRICE.source})')
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
-    print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {sum(bus(b['bytes']) for b in B)/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
+    print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B)/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
     J=list(itertools.product((2,4,8,12,16,20,24),(1,2,3),(2,4,6,8),('spread','last stage','first'),(0,1)))
     with ProcessPoolExecutor(8) as x: out=list(x.map(run,J,chunksize=4))
     good=sorted((o for o in out if isinstance(o[1],tuple)),key=lambda o:o[1][0]); print('plans',len(J),'pass',len(good),'refused',[o for o in out if isinstance(o[1],str)][:2])
@@ -288,6 +314,6 @@ if __name__=='__main__':
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
-        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
+        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])
