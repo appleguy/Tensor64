@@ -258,10 +258,14 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             model.add(work_start >= rsp)
             model.add(work_start >= pi_end[i]).only_enforce_if(home["ram"].Not())
             model.add(use_end[i] == work_start + math.ceil(b["rsp"]))
-            model.add(use_end[i] >= cpu)
-            next_cpu = clock(f"cpu.end.{i}")
-            model.add_max_equality(next_cpu, [cpu, work_start])
-            cpu = next_cpu + math.ceil(b["cpu"])
+            if "parallel_cpu_us" in b:
+                model.add(work_start >= cpu)
+                cpu = use_end[i] + math.ceil(b["cpu"])
+            else:
+                model.add(use_end[i] >= cpu)
+                next_cpu = clock(f"cpu.end.{i}")
+                model.add_max_equality(next_cpu, [cpu, work_start])
+                cpu = next_cpu + math.ceil(b["cpu"])
             rsp = use_end[i]
             duration = clock(f"landing.duration.{i}")
             landing_live.append(model.new_optional_interval_var(pi_start, duration, rsp,
@@ -348,8 +352,11 @@ def upper_schedule(planner, seconds, seed, seed_choice):
                 rsp = ready + math.ceil(b["rsp"])
                 hint(f"work.start.{i}", ready)
                 hint(f"use.end.{i}", rsp)
-                hint(f"cpu.end.{i}", ready)
-                cpu = ready + math.ceil(b["cpu"])
+                if "parallel_cpu_us" in b:
+                    cpu = rsp + math.ceil(b["cpu"])
+                else:
+                    hint(f"cpu.end.{i}", ready)
+                    cpu = ready + math.ceil(b["cpu"])
                 hint(f"pi.free.{i}", pi_tail)
                 hint(f"sd.free.{i + 1}", card_tail)
                 if stream:
