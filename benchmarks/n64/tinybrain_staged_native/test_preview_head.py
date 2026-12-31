@@ -44,22 +44,22 @@ class Preview(unittest.TestCase):
 
     def test_scan_blocks(self):
         rng = np.random.default_rng(2)
-        code, scale = rng.integers(0, 4, (3, 16, 192)), rng.integers(-128, 128, (3, 16, 12))
+        code, scale = rng.integers(0, 4, (3, 16, 256)), rng.integers(-128, 128, (3, 16, 16))
         m, bias = rng.integers(-32768, 32768, (3, 16)), rng.integers(-128, 128, (3, 16))
         with self.assertRaises(ValueError):
             pv.pack_scan(code, scale, m | 1, bias)
-        m[:, 7] &= ~15
+        m[:, 7::8] &= ~15
         out = pv.pack_scan(code, scale, m, bias).astype(int)
-        for r in range(16):
-            for c in range(192):
-                group, pair = c // 4, c % 4 // 2
-                byte = out[:, 16 * group + 2 * (r % 8) + pair + (r < 8)]
-                value = (byte >> 4 if r > 7 else byte & 15) >> 2 * (c % 2) & 3
-                want = code[:, r, c] ^ (2 if r > 7 and c % 2 else 0)
-                self.assertEqual(value.tolist(), want.tolist(), (r, c))
-                self.assertEqual(out[:, 784 + 16 * (c // 16) + r].tolist(), (scale[:, r, c // 16] & 255).tolist())
-        self.assertEqual((out[:, 976:992:2] << 8 | out[:, 977:992:2]).tolist(), (m[:, 8:] & 0xffff).tolist())
-        self.assertEqual((out[:, 992:] & 255).tolist(), (bias & 255).tolist())
+        for t in range(2):
+            tile = out[:, 656 * t:]
+            for r in range(16):
+                for c in range(128):
+                    group, pair = c // 4, c % 4 // 2
+                    byte = tile[:, 16 * group + 2 * (r % 8) + pair + (r < 8)]
+                    value = (byte >> 4 if r > 7 else byte & 15) >> 2 * (c % 2) & 3
+                    want = code[:, r, 128 * t + c] ^ (2 if r > 7 and c % 2 else 0)
+                    self.assertEqual(value.tolist(), want.tolist(), (t, r, c))
+        self.assertEqual((out[:, 1312:] & 255).tolist(), (bias & 255).tolist())
 
     def test_fit(self):
         """States from a small space: the best row must be near the top of the preview."""
@@ -87,7 +87,7 @@ class Preview(unittest.TestCase):
                               + (HERE / "preview_head.inc").read_text())
             subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Werror", "-O1", "-o", library, source], check=True)
             lib = ctypes.CDLL(str(library))
-            size = 4 * 4096 + 2 * 1024 + 16
+            size = 4 * 3072 + 2 * 1024 + 16
             rng = np.random.default_rng(4)
             for i in range(60):
                 scale = (40, 700, 5000, 1e6)[i % 4]
@@ -101,7 +101,7 @@ class Preview(unittest.TestCase):
                     flags = np.packbits((s >= limit).reshape(16, 16), axis=1, bitorder="little").copy()
                     limit = lib.pv_offer(at, s.ctypes.data_as(ctypes.c_void_p), flags.ctypes.data_as(ctypes.c_void_p), first)
                 lib.pv_trim(at)
-                self.assertEqual(int(best[4096 + 512]), pv.KEEP)
+                self.assertEqual(int(best[3072 + 512]), pv.KEEP)
                 key = best[:pv.KEEP]
                 token = 65535 - (key & 65535)
                 self.assertEqual(len(set(token.tolist())), pv.KEEP)

@@ -1,6 +1,6 @@
 /* The output layer in two steps: all rows by a small preview that stays in RDRAM, the best
  * PV_KEEP rows by the top two bits of their weights, the best PV_LAST of those as shipped. preview_head.py explains it and makes both. */
-enum { PV_ROWS=32000, PV_COLUMNS=192, PV_KEEP=2048, PV_LAST=64, PV_LIST=4096, PV_PACKET=16*(5*PV_COLUMNS+48), PV_PACKETS=PV_ROWS/256,
+enum { PV_ROWS=32000, PV_COLUMNS=256, PV_KEEP=1536, PV_LAST=64, PV_LIST=3072, PV_PACKET=16*(5*PV_COLUMNS+48), PV_PACKETS=PV_ROWS/256,
        PV_TURN=PV_PACKETS*PV_PACKET, PV_TABLES=PV_TURN+PV_COLUMNS*384, PV_ROW=632, PV_SHORT=248, PV_CHUNK=32, PV_PEAK=80 };
 
 /* The best rows so far. A count of the scores by their top ten bits gives the limit after every
