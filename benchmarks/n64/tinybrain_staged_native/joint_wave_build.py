@@ -14,7 +14,7 @@ activation from a table (activation_table.py), --fast-loops shortens the CPU's f
 loops (fast_loops.py), --early N reads up to N packets of guessed experts during
 attention (router_hint.py), --pages N takes N pairs of resident slots as card pages of
 112 KB (4). --prompt ID,ID,... replaces the
-compiled prompt. The scratch buffer is the only linked address
+compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
 and save window alone, which packed_retention_build.py checks.
@@ -33,6 +33,7 @@ import router_hint
 import joint_guest_build as guest
 import joint_imem_v8
 import joint_wave_v8
+import long_reply
 import packed_retention_build
 import sd_retry
 from mixed_direct_build import edit
@@ -142,6 +143,11 @@ def main():
         at = sys.argv.index("--prompt")
         prompt = [int(i) for i in sys.argv[at+1].split(",")]
         del sys.argv[at:at+2]
+    long = "--long" in sys.argv
+    if long:
+        sys.argv.remove("--long")
+        if not prompt:
+            raise ValueError("--long needs --prompt")
     rsp = "--rsp" in sys.argv
     if rsp:
         sys.argv.remove("--rsp")
@@ -163,7 +169,10 @@ def main():
             if gap and unit.name == "native.c":
                 data = f"#define VQ_LOOK_GAP {gap}u\n" + data
             if prompt and unit.name == "native.c":
-                data = set_prompt(data, prompt)
+                data = set_prompt(data, prompt[:long_reply.FIRST] if long else prompt)
+            if long and unit.name == "native.c":
+                data = long_reply.apply(data, len(prompt[:long_reply.FIRST]), hint=bool(early),
+                                        rest=prompt[long_reply.FIRST:])
             return queue_events.apply(unit, data) if events else data
         before = kwargs.pop("prepare_embed")
 
