@@ -243,6 +243,7 @@ def _run(a,emit=False,layout=None):
     n=-1; stage_end={}; queued=[]
     phases = []
     pi_busy, handovers, irqs = [], [], []
+    pi_idle = []
     pi_free = 0.0
     previous_sd = None
     repeats = 1 if D.get('score_once') else T
@@ -274,6 +275,8 @@ def _run(a,emit=False,layout=None):
                 stat['cpu'] += work['CPU']
                 stat['rsp'] += work['RSP']
                 for lo, hi, release in transfers:
+                    if lo > pi_free:
+                        pi_idle.append(("program dependency", pi_free, lo))
                     pi_busy.append((lo, hi))
                     handovers.append((hi, release))
                     pi_free = release
@@ -330,7 +333,12 @@ def _run(a,emit=False,layout=None):
                     if ring.queue_depth is not None and len(queued) >= ring.queue_depth:
                         freed = max(freed, queued.pop(0))
                     price = PRICE.transfer(b)
-                    x = max(pi_free, freed, r['end'] if r else 0., gate_end)
+                    ready, cause = max(((freed, "landing or queue release"),
+                                        (r["end"] if r else 0., "SD completion"),
+                                        (gate_end, "route release")), key=lambda item: item[0])
+                    x = max(pi_free, ready)
+                    if x > pi_free:
+                        pi_idle.append((cause, pi_free, x))
                     y = x + price.occupancy(b['bytes'])
                     at = y
                     pi_free = y + price.handover_us
@@ -392,6 +400,12 @@ def _run(a,emit=False,layout=None):
     ra['geometry'] = g
     ra['elapsed_ms'] = ms
     ra['stage_times_ms'] = stage_times
+    if emit:
+        pi_idle.append(("final consumer", min(pi_free, end), end))
+        ra["pi_idle_ms"] = {
+            cause: clipped((lo, hi) for label, lo, hi in pi_idle if label == cause)
+            for cause in sorted({label for label, _, _ in pi_idle})
+        }
     result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
     return (a,result,hm,tr,reads,ra,ca,far,uses) if emit else (a,result)
 
