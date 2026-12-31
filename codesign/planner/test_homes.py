@@ -49,6 +49,36 @@ def test_seeded_error_is_caught(name, f):
     assert h.check(change(f)), name
 
 
+def prepared():
+    """the same plan with its preparation on one processor: free where no chain entry lies; each transfer takes a 1 us step to start"""
+    p = plan(); w = lambda n, job, us, gate, *pieces: dict(name=n, job=job, us=us, gate_time=gate, pieces=list(pieces))
+    for t in p["transfers"][1:]: t["step"] = 1.
+    p["transfers"][1].update(start=19.); p["uses"][2].update(first=28.)
+    p["cpu"] = dict(chain=[(1., 5.), (10., 14.), (28., 32.), (37., 40.), (45., 50.)], work=[
+        w("e read", ("reads", 0), 1., -1e18, (0., 1.)), w("c", ("transfers", 1), 5., -1e18, (5., 8.), (14., 16.)),
+        w("d read", ("reads", 1), 1., 20., (20., 21.)), w("e", ("transfers", 2), 3., 20., (22., 25.)), w("d", ("transfers", 3), 2., 20., (32., 34.))])
+    p["reads"][1].update(start=21.); return p
+
+
+def test_preparation_passes():
+    p = prepared(); assert h.check(p) == []
+    assert verify_schedule(*h.graph(p)) > 0
+
+
+@pytest.mark.parametrize("name,f", [
+    ("during the token's own work", lambda w: w[1].update(pieces=[(5., 8.), (13., 15.)])),
+    ("two at once", lambda w: w[3].update(pieces=[(20.5, 23.5)])),
+    ("ends after its transfer starts", lambda w: w[4].update(pieces=[(40., 42.)])),
+    ("cut short", lambda w: w[3].update(pieces=[(22., 24.)])),
+    ("before its gate", lambda w: w[2].update(pieces=[(17., 18.)])),
+    ("claims an earlier gate", lambda w: w[3].update(gate_time=5.)),
+    ("read without preparation", lambda w: w.pop(2)),
+    ("during the step that starts a transfer", lambda w: w[3].update(pieces=[(24., 25.), (30.5, 32.5)])),
+])
+def test_seeded_preparation_error_is_caught(name, f):
+    p = prepared(); f(p["cpu"]["work"]); assert h.check(p), name
+
+
 def test_shared_graph_refuses_early_reuse():
     p = change(lambda p: p["transfers"][2].update(start=30., end=35.))
     with pytest.raises(ValueError):

@@ -114,6 +114,8 @@ def _disjoint(rows, what, eps=1e-6):
 def check(plan, eps=1e-6):
     """plan: dict(memory={space: [(from, to, name)]} usable windows, homes=[(space, address, bytes, name)], uses=[dict(name, first, last, gate_time, home)],
     transfers=[dict(name, use, source, bytes, to, start, end, released)], reads=[dict(names, uses, to, bytes, start, end, released, guess)]).
+    Optional cpu=dict(chain=[(from, to)] processor taken by the token itself, work=[dict(name, job=("transfers" or "reads", index), us, gate_time, pieces=[(from, to)])]); a transfer's `step` is the
+    processor time that starts it. Preparation must fit in free time and end before its job starts.
     released: when the landing bytes may be written again. gate_time: when the need for this use is known. Every violation is returned as text."""
     bad = []; inside = lambda space, a, b: any(x <= a and b <= y for x, y, _ in plan["memory"][space]); big = 1e18
     for s, a, z, n in plan["homes"]:
@@ -158,6 +160,23 @@ def check(plan, eps=1e-6):
         if n != u["name"] or t["source"] != at or t["bytes"] != z: bad.append(f"transfer {k} takes its bytes from the wrong place")
         if r["end"] > t["start"] + eps: bad.append(f"transfer {k} starts before its read has landed")
         if r["released"] < t["end"] - eps: bad.append(f"space of read {n} is given away before its transfer ends")
+    c = plan.get("cpu")
+    if c:                                                       # preparation of reads and transfers: one processor, shared with the chain and with the step that starts each transfer
+        rows = sorted([(a, b, "chain") for a, b in c["chain"]]); mine = sorted((a, b, w["name"]) for w in c["work"] for a, b in w["pieces"]); steps = sorted((t["start"] - t.get("step", 0.), t["start"], "start step") for t in plan["transfers"])
+        bad += [f"processor: {x[2]} and {y[2]} at {y[0]:.1f}" for x, y in zip(mine, mine[1:]) if y[0] < x[1] - eps]
+        for other in (rows, steps):
+            j = 0
+            for a, b, n in mine:
+                while j < len(other) and other[j][1] <= a + eps: j += 1
+                if j < len(other) and other[j][0] < b - eps: bad.append(f"processor: {n} during {other[j][2]} at {a:.1f}")
+        for w in c["work"]:
+            kind, k = w["job"]; job = plan[kind][k]; got = sum(b - a for a, b in w["pieces"])
+            if abs(got - w["us"]) > 1e-3: bad.append(f"preparation {w['name']} has {got:.1f} of {w['us']:.1f} us")
+            if w["pieces"] and min(a for a, _ in w["pieces"]) < w["gate_time"] - eps: bad.append(f"preparation {w['name']} before its gate")
+            if w["pieces"] and max(b for _, b in w["pieces"]) > job["start"] - job.get("step", 0.) + eps: bad.append(f"preparation {w['name']} ends after its job starts")
+            u = [job["use"]] if kind == "transfers" else () if job["guess"] else job["uses"]
+            if any(plan["uses"][x]["gate_time"] > w["gate_time"] + eps for x in u if x is not None): bad.append(f"preparation {w['name']} claims too early a gate")
+        done = {w["job"] for w in c["work"]}; bad += [f"read {k} has no preparation" for k in range(len(plan["reads"])) if ("reads", k) not in done]
     return bad
 
 
@@ -184,6 +203,9 @@ def graph(plan, ticks=46.875):
             t = came[k]; w = ({f"pi{last}"} if last is not None else set()) | ({f"sd{read[k]}"} if k in read else set()) | ({f"gate{u['gate']}"} if u["gate"] is not None else set())
             add(f"pi{k}", "bus transfer", w, ("pi",), t["start"], t["end"]); need.add(f"pi{k}"); last = k
         add(f"use{k}", "compute", need, ("compute",), u["first"], u["last"])
+    for k, w in enumerate(plan.get("cpu", {}).get("work", ())):
+        kind, j = w["job"]; job = plan[kind][j]; u = [job["use"]] if kind == "transfers" else () if job["guess"] else job["uses"]; name = f"sd{j}" if kind == "reads" else f"pi{job['use']}"
+        add(f"cpu{k}", "preparation", ({f"cpu{k-1}"} if k else set()) | {f"gate{plan['uses'][x]['gate']}" for x in u if x is not None and plan["uses"][x]["gate"] is not None}, ("preparation",), w["pieces"][0][0], w["pieces"][-1][1]); ev[name][1].add(f"cpu{k}")
     # reuse of bytes: next writer waits for every earlier reader of the bytes it overwrites
     land = [(t["to"], t["to"] + t["bytes"], t["start"], f"pi{t['use']}", {f"use{t['use']}"}) for t in plan["transfers"]]
     page = [(r["to"], r["to"] + r["bytes"], r["start"], f"sd{k}", {f"pi{u}" for u in r["uses"] if u is not None} | {f"sd{k}"}) for k, r in enumerate(plan["reads"])]
