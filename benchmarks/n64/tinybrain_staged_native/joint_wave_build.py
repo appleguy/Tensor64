@@ -558,6 +558,7 @@ def main():
                 data = trim_reads.last_word(trim_reads.native(data))
                 data = data if brief_test == 2 else trim_reads.brief(data)
                 data = trim_reads.late(data) if brief_test else data
+                data = trim_reads.alone(data) if brief_test == 2 else data
             data = tight_bands.apply(unit, data, band_loop) if tight else data
             data = q4_pair.apply(unit, data, q4_fast) if pair_q4 else data
             data = cache_claims.inputs(unit, data) if claim else data

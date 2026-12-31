@@ -117,6 +117,12 @@ def late(data):
     return edit(data, key, key.replace("\n        c->", "\n        for (uint32_t t=v8c_clock();v8c_clock()-t<TICKS_FROM_US(100);) MEMORY_BARRIER();\n        c->"))
 
 
+def alone(data):
+    """--brief-test 2 starts without the host's word: a stop to try a soft reset on, not a run."""
+    key = "    uint32_t seen=sc64aux_irq_count();\n    for (;;) {\n        uint32_t now=sc64aux_irq_count();\n"
+    return edit(data, key, key.replace("for (;;)", "for (;false;)"))
+
+
 def last_word(data):
     """Why the guest stopped, in cartridge memory that outlives it (the console runner reads it):
     the reason, the card list's status, the last card and PI status, the PI status after the last request,
