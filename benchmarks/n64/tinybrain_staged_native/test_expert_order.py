@@ -19,6 +19,14 @@ class TestExpertOrder(unittest.TestCase):
             self.assertEqual(lba, cursor)          # one unbroken run over the whole area
             cursor += sectors
         self.assertEqual(cursor - area, new["read_area"]["sectors"])
+        experts = eo.reorder(desc, area)                          # attention stays where it is
+        self.assertEqual(experts["read_area"]["sectors"], 413_568)
+        self.assertEqual(experts["attention"], desc["attention"])
+        cursor = area
+        for (_, expert, *_), lba, sectors, _ in eo.bands(experts):
+            if expert is not None:
+                self.assertEqual(lba, cursor)
+                cursor += sectors
         # The traced token read layer 0 expert 12 at these sectors.
         old = [b[1] for b in eo.bands(desc) if b[0][:2] == (0, 12)][:4]
         self.assertEqual(old, [16199960, 16210862, 16200016, 16210918])
@@ -45,12 +53,15 @@ class TestExpertOrder(unittest.TestCase):
         for fold in (False, True):
             area, new = io.BytesIO(), eo.reorder(desc, 1000, fold)
             eo.write(desc, new, image, area)
-            self.assertEqual(eo.check(desc, new, image, area), 5 + 21)
+            self.assertEqual(eo.check(desc, new, image, area), (5 if fold else 0) + 21)
             data = area.getvalue()
             self.assertEqual(len(data), 512 * new["read_area"]["sectors"])
+            if not fold:
+                self.assertEqual(data[0], 10)                     # expert 0, gate 0
+                continue
             source = image.getvalue()[40 * 512:43 * 512]          # q band 0
             self.assertEqual(data[:1152], source[:1152])
-            self.assertEqual(data[1152:1184] != source[1152:1184], fold)
+            self.assertNotEqual(data[1152:1184], source[1152:1184])
             self.assertEqual(data[1184:1536], source[1184:])
             self.assertEqual(data[9 * 512], 10)                   # expert 0, gate 0
             area.seek(512 * 7)

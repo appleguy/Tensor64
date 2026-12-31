@@ -2,10 +2,11 @@
 
 The packed image keeps attention, gate, up and down in separate areas, so every
 gate or up read jumps. This writes a second area beside it. For each layer:
-attention q k v o, then every expert as g0 u0 g1 u1 ... then down, so a 56 KB
-page is one card read and an expert is one run. The packed image is not touched.
+every expert as g0 u0 g1 u1 ... then down, so a 56 KB page is one card read and
+an expert is one run. The packed image is not touched. Attention stays in the
+packed image: it is read once, before the first token.
 
-With --fold, Q4 bands also get the multiplier trailers of
+With --fold, attention q k v o comes first in each layer and Q4 bands get the multiplier trailers of
 tinybrain_packed_kernels/q4_fold.py and format 4. Q6 and Q8 bands keep their
 bytes. Without it no band's bytes change.
 
@@ -45,12 +46,12 @@ def bands(desc):
 
 
 def reorder(desc, area, fold=False):
-    """The same description with every attention and expert band in the area at `area`."""
+    """The same description with every expert band in the area at `area`, folded attention too."""
     new = copy.deepcopy(desc)
     size = desc["sector_bytes"]
     first = area
     for attention, group in zip(new["attention"], new["expert_layers"], strict=True):
-        for role in ATTENTION:
+        for role in ATTENTION if fold else ():
             attention[role]["first_lba"] = first
             first += attention[role]["bands"] * attention[role]["padded_bytes"] // size
         seen, cursor = {}, 0
@@ -80,6 +81,8 @@ def moved(desc, new, image):
     for (key, lba, sectors, _), (key2, to, sectors2, matrix) in zip(bands(desc), bands(new), strict=True):
         if key != key2 or sectors != sectors2:
             raise ValueError(f"band order differs at {key}")
+        if to == lba:
+            continue
         image.seek((lba - desc["image_lba"]) * size)
         data = image.read(sectors * size)
         if len(data) != sectors * size:
