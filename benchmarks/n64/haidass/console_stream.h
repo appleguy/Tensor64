@@ -128,10 +128,8 @@ static void rows_kick(void)
     enable_interrupts();
 }
 
-#ifdef HD_LAYOUT
 /* Before a prompt pass. Posting is only a few slots ahead, so the end of the last pass sees it. */
 static void stream_pass(bool output) { stream_output = output; }
-#endif
 
 static unsigned xfer_after(unsigned t)
 {

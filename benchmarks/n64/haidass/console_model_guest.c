@@ -43,10 +43,9 @@ static void stream_resume(void);
 static void stream_forget(const void *data, size_t bytes);
 #define HD_DONE_READING(data, bytes) stream_forget(data, bytes)
 #define HD_SMALL_STAYS 1
-#ifdef HD_LAYOUT                        /* the prompt takes several passes: output packets after the last */
+/* A prompt of several passes asks for output packets after the last. */
 static void stream_pass(bool output);
 #define HD_PASS(output) stream_pass(output)
-#endif
 #if USE_TOP
 #define HD_EMBED_ROW 1                 /* embed() reads one row, not its whole block */
 #endif
@@ -372,6 +371,23 @@ static void fill_ram(unsigned first, unsigned end)
 }
 
 /* One token; notes its time and where it went. */
+#ifdef HD_PCPROF
+/* A measurement build: where the CPU is while the RSP stands still. A timer takes the interrupted
+ * address every 199 us of the prompt; tools symbolise the printed buckets of 32 bytes. */
+enum { PC_BUCKETS = 16384 };
+static uint16_t pc_idle[PC_BUCKETS];
+static uint32_t pc_samples, pc_stopped;
+static void pc_sample(int overflow)
+{
+    uint32_t pc;
+    __asm__ volatile("mfc0 %0, $14" : "=r"(pc));
+    pc_samples++;
+    if (!(*SP_STATUS & SP_STATUS_HALTED) || (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_IO_BUSY))) return;
+    pc_stopped++;
+    pc_idle[(pc - 0x80000000u) / 32 % PC_BUCKETS]++;
+}
+#endif
+
 /* One answer token, or the whole prompt (n tokens). */
 static int step(const char *kind, int index, const int *tokens, int n, bool output)
 {
@@ -390,6 +406,10 @@ static int step(const char *kind, int index, const int *tokens, int n, bool outp
 #ifdef HD_STREAM
     stream_output = output;
 #endif
+#ifdef HD_PCPROF
+    timer_link_t *sampler = NULL;
+    if (n > 1) { timer_init(); sampler = new_timer(TICKS_FROM_US(199), TF_CONTINUOUS, pc_sample); }
+#endif
     const uint64_t t0 = get_ticks();
 #ifdef HD_STREAM
     const int next = n == 1 ? hd_step(&state, *tokens, output ? NULL : HD_NO_OUTPUT)
@@ -400,6 +420,14 @@ static int step(const char *kind, int index, const int *tokens, int n, bool outp
 #endif
     const uint32_t out_ticks = output ? TICKS_READ() - output_start : 0;
     const uint64_t total = get_ticks() - t0;
+#ifdef HD_PCPROF
+    if (sampler) {
+        delete_timer(sampler);
+        say("TBHD,PCSUM,samples=%lu,idle=%lu\n", (unsigned long)pc_samples, (unsigned long)pc_stopped);
+        for (int i = 0; i < PC_BUCKETS; i++)
+            if (pc_idle[i]) say("TBHD,PC,%08lx,%u\n", (unsigned long)(0x80000000u + 32u * i), pc_idle[i]);
+    }
+#endif
     if (next < 0) hd_die("hd_step", index);
     cost[0].rsp = rsp_wait_ticks;    /* the CPU's waits, not the RSP's work */
     const uint64_t whole[2] = {total - out_ticks, out_ticks};
