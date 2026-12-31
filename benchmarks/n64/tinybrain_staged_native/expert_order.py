@@ -1,11 +1,15 @@
-"""Store each expert's card bands in the order the console reads them.
+"""Write each layer's bands to the card in the order the console reads them.
 
-The packed image keeps gate, up and down in separate areas, so every gate or up
-read jumps. This writes a second expert area: for each layer and expert, bands
-follow the description's packet order (g0 u0 g1 u1 ... then down), so a 56 KB
-page is one card read and a whole expert is one run. Band bytes do not change.
+The packed image keeps attention, gate, up and down in separate areas, so every
+gate or up read jumps. This writes a second area beside it. For each layer:
+attention q k v o, then every expert as g0 u0 g1 u1 ... then down, so a 56 KB
+page is one card read and an expert is one run. The packed image is not touched.
 
-Usage: expert_order.py DESCRIPTION.json IMAGE AREA_LBA NEW_DESCRIPTION.json [AREA.bin]
+With --fold, Q4 bands also get the multiplier trailers of
+tinybrain_packed_kernels/q4_fold.py and format 4. Q6 and Q8 bands keep their
+bytes. Without it no band's bytes change.
+
+Usage: expert_order.py [--fold] DESCRIPTION.json IMAGE AREA_LBA NEW.json [AREA.bin]
 Without AREA.bin only the description is written.
 """
 import copy
@@ -13,29 +17,43 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels"))
+import q4_fold  # noqa: E402
+
+ATTENTION = "qkvo"
+Q4, Q4_FOLD = 1, 4
+
 
 def bands(desc):
-    """Every expert band in new order: (layer, expert, role, index, old lba, sectors)."""
+    """Every band in new order: (layer, expert or None, role, index), LBA, sectors, matrix."""
     size = desc["sector_bytes"]
-    for group in desc["expert_layers"]:
+    for attention, group in zip(desc["attention"], desc["expert_layers"], strict=True):
+        layer = group["layer"]
+        for role in ATTENTION:
+            matrix = attention[role]
+            sectors = matrix["padded_bytes"] // size
+            for index in range(matrix["bands"]):
+                yield (layer, None, role, index), matrix["first_lba"] + index * sectors, sectors, matrix
         for expert in range(desc["experts"]):
             for packet in group["packets"]:
                 role = group["roles"][packet["role"]]
                 sectors = role["padded_bytes"] // size
                 step = role.get("band_step", sectors)
                 stride = role.get("expert_step", role["bands"] * sectors)
-                yield (group["layer"], expert, packet["role"], packet["index"],
-                       role["first_lba"] + expert * stride + packet["index"] * step, sectors)
+                yield ((layer, expert, packet["role"], packet["index"]),
+                       role["first_lba"] + expert * stride + packet["index"] * step, sectors, role)
 
 
-def reorder(desc, area):
-    """The same description with every expert band moved into the area at `area`."""
+def reorder(desc, area, fold=False):
+    """The same description with every attention and expert band in the area at `area`."""
     new = copy.deepcopy(desc)
     size = desc["sector_bytes"]
     first = area
-    for group in new["expert_layers"]:
-        at, seen = {}, {}
-        cursor = 0
+    for attention, group in zip(new["attention"], new["expert_layers"], strict=True):
+        for role in ATTENTION:
+            attention[role]["first_lba"] = first
+            first += attention[role]["bands"] * attention[role]["padded_bytes"] // size
+        seen, cursor = {}, 0
         for packet in group["packets"]:
             seen.setdefault(packet["role"], []).append((packet["index"], cursor))
             cursor += group["roles"][packet["role"]]["padded_bytes"] // size
@@ -46,56 +64,68 @@ def reorder(desc, area):
             steps = {b - a for (_, a), (_, b) in zip(places, places[1:])}
             if len(steps) > 1:
                 raise ValueError(f"layer {group['layer']} {name}: bands are not evenly spaced")
-            at[name] = dict(first_lba=first + places[0][1], expert_step=cursor,
-                            band_step=steps.pop() if steps else cursor)
-        for name, fields in at.items():
-            group["roles"][name].update(fields)
+            role.update(first_lba=first + places[0][1], expert_step=cursor,
+                        band_step=steps.pop() if steps else cursor)
         first += cursor * desc["experts"]
-    new["expert_area"] = dict(first_lba=area, sectors=first - area)
+        for matrix in [attention[r] for r in ATTENTION] + list(group["roles"].values()):
+            if fold and matrix["format"] == Q4:
+                matrix["format"] = Q4_FOLD
+    new["read_area"] = dict(first_lba=area, sectors=first - area, fold=fold)
     return new
 
 
-def write(desc, image, out):
-    """Copy the bands from the packed image to `out` in the new order."""
+def moved(desc, new, image):
+    """Each band's new LBA and new bytes, from the packed image."""
     size = desc["sector_bytes"]
-    for *_, lba, sectors in bands(desc):
+    for (key, lba, sectors, _), (key2, to, sectors2, matrix) in zip(bands(desc), bands(new), strict=True):
+        if key != key2 or sectors != sectors2:
+            raise ValueError(f"band order differs at {key}")
         image.seek((lba - desc["image_lba"]) * size)
         data = image.read(sectors * size)
         if len(data) != sectors * size:
             raise ValueError(f"image ends inside card sector {lba}")
+        if matrix["format"] == Q4_FOLD:
+            valid = matrix["valid_bytes"]
+            data = q4_fold.fold_band(data[:valid])[0] + data[valid:]
+        yield key, to, data
+
+
+def write(desc, new, image, out):
+    size, base = desc["sector_bytes"], new["read_area"]["first_lba"]
+    for key, to, data in moved(desc, new, image):
+        if out.tell() != (to - base) * size:
+            raise ValueError(f"gap in the new area at {key}")
         out.write(data)
 
 
 def check(desc, new, image, area):
-    """Compare every band at its new address with the packed image."""
-    size, count = desc["sector_bytes"], 0
-    base = new["expert_area"]["first_lba"]
-    for old, moved in zip(bands(desc), bands(new), strict=True):
-        if old[:4] != moved[:4] or old[5] != moved[5]:
-            raise ValueError(f"band order differs at {old[:4]}")
-        image.seek((old[4] - desc["image_lba"]) * size)
-        area.seek((moved[4] - base) * size)
-        if image.read(old[5] * size) != area.read(old[5] * size):
-            raise ValueError(f"bytes differ at {old[:4]}")
+    """Read the area back and compare every band with the packed image."""
+    size, base, count = desc["sector_bytes"], new["read_area"]["first_lba"], 0
+    for key, to, data in moved(desc, new, image):
+        area.seek((to - base) * size)
+        if area.read(len(data)) != data:
+            raise ValueError(f"bytes differ at {key}")
         count += 1
     return count
 
 
 def main(argv):
+    fold = "--fold" in argv
+    argv = [a for a in argv if a != "--fold"]
     if len(argv) not in (4, 5):
         raise SystemExit(__doc__)
     desc = json.loads(Path(argv[0]).read_text())
-    if "expert_area" in desc:
+    if "read_area" in desc:
         raise SystemExit("this description is already in read order")
-    new = reorder(desc, int(argv[2], 0))
+    new = reorder(desc, int(argv[2], 0), fold)
     if len(argv) == 5:
         with open(argv[1], "rb") as image:
             with open(argv[4], "xb") as out:
-                write(desc, image, out)
+                write(desc, new, image, out)
             with open(argv[4], "rb") as area:
                 print(f"{check(desc, new, image, area)} bands match the packed image")
     Path(argv[3]).write_text(json.dumps(new) + "\n")
-    print("card area", new["expert_area"])
+    print("card area", new["read_area"])
 
 
 if __name__ == "__main__":
