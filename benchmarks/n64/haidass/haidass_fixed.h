@@ -1,0 +1,60 @@
+/* Haidass-2.0-146M in the N64's number formats. No malloc, double or stdio. */
+#ifndef HAIDASS_FIXED_H
+#define HAIDASS_FIXED_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifndef HD_MAX_TOKENS
+#define HD_MAX_TOKENS 128
+#endif
+
+enum { HD_LAYERS = 31, HD_HIDDEN = 512, HD_HEADS = 8, HD_HEAD = 64, HD_QKV = 1536,
+       HD_INTER = 1664, HD_VOCAB = 36864, HD_RANK = 64, HD_ROWS_PER_CHUNK = 256,
+       HD_KEYS_PER_PAGE = 512, HD_BIGRAMS = 210938, HD_TRIGRAMS = 23437 };
+
+/* The four 4-bit matrices always use the kernel. These switch the other tensors
+ * from float32 to 8-bit. Float paths exist only in PC builds (HD_PC). */
+enum { HD_OUT8 = 1, HD_KV8 = 2, HD_NG8 = 4, HD_ALL8 = 7 };
+
+/* Block ids. export_fixed.py uses the same numbering. */
+enum {
+    HD_B_NGIDX, HD_B_NORM, HD_B_PROJF, HD_B_PROJ8,
+    HD_EMB_CHUNKS = 144, HD_BI_PAGES = 412, HD_TRI_PAGES = 46, HD_TAB_CHUNKS = 916,
+    HD_B_EMBF = 4,
+    HD_B_EMB8 = HD_B_EMBF + HD_EMB_CHUNKS,
+    HD_B_BI = HD_B_EMB8 + HD_EMB_CHUNKS,
+    HD_B_TRI = HD_B_BI + HD_BI_PAGES,
+    HD_B_TABF = HD_B_TRI + HD_TRI_PAGES,
+    HD_B_TAB8 = HD_B_TABF + HD_TAB_CHUNKS,
+    HD_B_LAYER = HD_B_TAB8 + HD_TAB_CHUNKS,
+    /* Inside a layer. */
+    HD_L_SMALL = 0, HD_L_QKV = 1, HD_L_O = HD_L_QKV + 24, HD_L_GATE = HD_L_O + 8,
+    HD_L_DOWN = HD_L_GATE + 52, HD_L_COUNT = HD_L_DOWN + 24,
+    HD_BLOCKS = HD_B_LAYER + HD_LAYERS * HD_L_COUNT
+};
+
+/* Supplied by the platform: the first `bytes` of a block, 16-byte aligned,
+ * valid until the next call. The console version waits for a card read. */
+const void *hd_need(unsigned block, size_t bytes);
+
+typedef struct {
+    int flags, pos, prev, prev2, failed;
+    float canon1[HD_LAYERS][HD_QKV], canon2[HD_LAYERS][HD_QKV];
+    int8_t k8[HD_LAYERS][HD_MAX_TOKENS][HD_HIDDEN], v8[HD_LAYERS][HD_MAX_TOKENS][HD_HIDDEN];
+    float ks[HD_LAYERS][HD_MAX_TOKENS][HD_HEADS], vs[HD_LAYERS][HD_MAX_TOKENS][HD_HEADS];
+} HdState;
+
+#ifdef HD_PC
+/* float32 K/V for the checks of the other formats; not part of the console state. */
+void hd_set_float_kv(float *k, float *v); /* each HD_LAYERS*HD_MAX_TOKENS*HD_HIDDEN */
+#endif
+#ifdef HD_TRACE
+void hd_trace(int kind, int layer, const float *in, const float *out);
+#endif
+
+void hd_init(HdState *st, int flags);
+/* Runs one token and returns the greedy next token, or -1 on failure.
+ * logits (HD_VOCAB floats) may be NULL. Token 0 ends a document. */
+int hd_step(HdState *st, int token, float *logits);
+size_t hd_scratch_bytes(void);
+#endif
