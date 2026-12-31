@@ -732,6 +732,9 @@ STAGED_SERIES_TAGS = {
 _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
             "TBDS,IDS,prefill=2027,steps=7,stop=1,t1=329,t2=272,t3=3339,t4=1590,t5=31920,t6=25,t7=7,")
 PLAIN_GUESTS = {
+    "tinybrain-full-sd100-a": _V8_FULL,
+    "tinybrain-full-area-b": _V8_FULL,
+    "tinybrain-full-gap-a": _V8_FULL,
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
     "tinybrain-full-events": _V8_FULL,
