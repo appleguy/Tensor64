@@ -738,6 +738,9 @@ PLAIN_GUESTS = {
     "tinybrain-full-sd100-a": _V8_FULL,
     "tinybrain-full-area-b": _V8_FULL,
     "tinybrain-full-gap-a": _V8_FULL,
+    # The frozen baseline's prompt, for a matched comparison.
+    "tinybrain-full-match-a": ("TBDS", "TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1",
+        "TBDS,IDS,prefill=31928,steps=3,stop=1,t1=21661,t2=25,t3=7,"),
     "tinybrain-full-all-a": _V8_RSP,
     "tinybrain-full-ev-rsp-a": _V8_RSP,
     "tinybrain-full-land-4b": _V8_RSP,
