@@ -63,6 +63,8 @@ def place(slots,join,pages,where):
     need=sum(up(B[i]['bytes'],SEC) for i in rest)-free
     full=[i for i in rest if up(B[i]['bytes'],SEC)==up(SLOT,SEC) or forced.get(i)=='card']
     k=up(max(0,-(-need//up(SLOT,SEC))),join)
+    if k>len(full):                                                                         # too few blocks of the largest size: any size may go to the card, by the mean size
+        full=[i for i in rest if forced.get(i)!='cart']; k=min(len(full)//join*join,up(-(-need*len(full)//sum(up(B[i]['bytes'],SEC) for i in full))+join,join))
     if k:
         g=[full[j:j+join] for j in range(0,len(full)-join+1,join)]; far_u=[i for q in spread(g,min(len(g),k//join)) for i in q]
     # forced card blocks that are not full-size are still card-resident
