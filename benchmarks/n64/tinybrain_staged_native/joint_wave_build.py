@@ -10,7 +10,8 @@ to 66.7 after read errors; --sd-phase 4 picks a phase that fails, to test that. 
 ticks between two looks at a late card read. --landings N gives the queue N RDRAM
 buffers of 64 KB (2 or 4 tested; 4 needs the memory --rsp frees) that small blocks
 share, --heads N keeps N output blocks of 64 KB in RDRAM, --act-table takes the
-activation from a table (activation_table.py). --prompt ID,ID,... replaces the
+activation from a table (activation_table.py), --fast-loops shortens the CPU's float
+loops (fast_loops.py). --prompt ID,ID,... replaces the
 compiled prompt. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -22,6 +23,7 @@ import re
 import sys
 
 import activation_table
+import fast_loops
 import queue_events
 import queue_fold
 import queue_rsp
@@ -112,6 +114,9 @@ def main():
     chords = "--act-table" in sys.argv
     if chords:
         sys.argv.remove("--act-table")
+    loops = "--fast-loops" in sys.argv
+    if loops:
+        sys.argv.remove("--fast-loops")
     heads = 0
     if "--heads" in sys.argv:
         at = sys.argv.index("--heads")
@@ -136,6 +141,7 @@ def main():
             data = queue_rsp.apply(unit, data) if rsp else data
             data = queue_fold.apply(unit, data, packed, order) if fold else data
             data = activation_table.apply(unit, data) if chords else data
+            data = fast_loops.apply(unit, data) if loops else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":
