@@ -4,10 +4,12 @@ joint_wave_build.py applies this when the --read-order description was written b
 expert_order.py --tight. The guest keeps the old sizes wherever a size names a band: its
 plans, places in RDRAM and checks do not change. What shrinks is what moves: card reads and
 bus transfers. An expert's bands stand together on the card, so in cartridge memory they
-stand together too, from the start of the expert's place.
+stand together too, from the start of the expert's place. A layout may also cut the places
+to the new sizes (its placement says "tight"); the reader finds that in the places' sizes.
 """
 from pathlib import Path
 
+from joint_wave_v8 import table
 from mixed_direct_build import edit
 
 KERNEL = Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels"
@@ -33,11 +35,19 @@ def tight(order):
 
 
 def native(data):
-    home = "/* The packet's place in cartridge memory, or zero if it always comes from SD. */\n"
-    data = edit(data, home, PLACE + home)
-    data = edit(data, "        if (!mr_slot_source(slot,p,&source)) v8c_retain(&controller,240);\n",
-                "        if (!mr_slot_source(slot,p,&source)) v8c_retain(&controller,240);\n"
-                "        source-=p->offset-vt_offset(p);\n")
+    where = "static bool mr_slot_source(unsigned slot,const struct mrd_transfer *packet,unsigned *address)\n"
+    data = edit(data, where, PLACE + where)
+    if max(table(data, "mr_size")[1]) == 16 * CARD[28672]:
+        data = edit(data, "mrp_source(slot,packet->offset,packet->padded,address)",
+                    "mrp_source(slot,vt_offset(packet),vt_bytes(packet->padded),address)")
+        data = edit(data, "!mrp_source(s,packet.offset,packet.padded,&expected)",
+                    "!mrp_source(s,vt_offset(&packet),vt_bytes(packet.padded),&expected)")
+        data = edit(data, "|| p->padded!=mf_down[slot].size)", "|| vt_bytes(p->padded)!=mf_down[slot].size)")
+        data = edit(data, "if (p->padded!=mf_down[slot].size)", "if (vt_bytes(p->padded)!=mf_down[slot].size)")
+    else:
+        data = edit(data, "        if (!mr_slot_source(slot,p,&source)) v8c_retain(&controller,240);\n",
+                    "        if (!mr_slot_source(slot,p,&source)) v8c_retain(&controller,240);\n"
+                    "        source-=p->offset-vt_offset(p);\n")
     data = edit(data, "expert*vo_step[vs.layer]+p->offset/512u;", "expert*vo_step[vs.layer]+vt_offset(p)/512u;")
     data = edit(data, "source=home,bytes=p[0].padded,ready=0;", "source=home,bytes=vt_bytes(p[0].padded),ready=0;")
     data = edit(data, "bytes+p[n].padded>room ||", "bytes+vt_bytes(p[n].padded)>room ||")

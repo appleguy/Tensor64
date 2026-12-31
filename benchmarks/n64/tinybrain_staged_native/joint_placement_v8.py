@@ -59,9 +59,30 @@ ROM_APERTURE = (CART, CART+WINDOWS[0][0])
 USB_FLANKS = ((0x13800000, USB_WINDOW[0]), (USB_WINDOW[1], 0x14000000))
 
 
+TIGHT = {28672: 27648, 18944: 18432}
+
+
+def tighten(description):
+    """The description with an expert's bands as they stand in packed cartridge places (tight_bands.py)."""
+    result = dict(description, expert_layers=[])
+    for layer in description["expert_layers"]:
+        roles = {}
+        for name, role in layer["roles"].items():
+            padded = TIGHT.get(role["padded_bytes"], role["padded_bytes"])
+            roles[name] = dict(role, padded_bytes=padded, valid_bytes=min(role["valid_bytes"], padded))
+        packets, offset = [], 0
+        for packet in layer["packets"]:
+            packets.append(dict(packet, offset=offset))
+            offset += roles[packet["role"]]["padded_bytes"]
+        result["expert_layers"].append(dict(layer, roles=roles, packets=packets, payload_bytes=offset))
+    return result
+
+
 def front_placement(cart, description, *, bounded_tx=None):
     """Lower the conditional geometry only. The guest binds all ranks at the router."""
     p = cart["expert_front_policy"]
+    if cart.get("tight"):
+        description = tighten(description)
     if (p["schema"] != FRONT or p["address_space"] != "pi_bus" or p["status"] != "conditional"
             or p["geometry"] != description["expert_layers"]
             or p["expert_layers"] != description["layers"] or p["experts_per_layer"] != description["experts"]
@@ -99,6 +120,8 @@ def front_placement(cart, description, *, bounded_tx=None):
                windows=[[w["start"], w["end"]] for w in p["cart_windows"]],
                exclusions=cart["exclusions"] + p["cart_exclusions"],
                released=cart["exclusive_rdram_cart_released"], down_sidecar=sidecars)
+    if cart.get("tight"):
+        doc["tight"] = True
     if bounded_tx is not None:
         bounds = cart["modeled_runtime_reserved_ranges"]
         if (span(bounded_tx) != USB_WINDOW or cart.get("conditional_usb_reclaim") != list(USB_WINDOW)
@@ -113,6 +136,8 @@ def _front(doc, description, grant_path=None, *, bounded_tx=None):
     if (not description or doc["front"] != FRONT or description["sector_bytes"] != 512
             or (description["layers"],description["experts"]) != (LAYERS,EXPERTS)):
         raise ValueError("unsupported V6 front")
+    if doc.get("tight"):
+        description = tighten(description)
     model = _model(description)
     for layer in model["expert_layers"]:
         layer["alignment"] = 512

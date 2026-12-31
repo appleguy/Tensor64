@@ -10,7 +10,7 @@ from mixed_direct_build import edit
 
 HERE = Path(__file__).resolve().parent
 TB = HERE.parent / "tinybrain"
-PAGE = 57344
+PAGES = 57344, 55296      # two bands, as they were and packed (tight_bands.py)
 
 
 def table(data, name):
@@ -22,7 +22,7 @@ def table(data, name):
 
 
 def page_slots(data, count=4):
-    """Slots that become 112 KB pages: the lowest rank of a layer, joined with the
+    """Bytes of two bands, and the slots that become pages of four: the lowest rank of a layer, joined with the
     one before it, which lies right behind it in cartridge memory."""
     _, size = table(data, "mr_size")
     _, base = table(data, "mr_base")
@@ -31,11 +31,12 @@ def page_slots(data, count=4):
     down = re.search(r"mf_down\[MRP_STORAGE\]=\{(.*?)\};", data).group(1)
     with_down = {int(v) for v in re.findall(r"\[(\d+)\]=", down)}
     last = [end - 1 for end in starts[1:]]
-    slots = [s for s in last if size[s] == size[s - 1] == PAGE and base[s - 1] == base[s] + PAGE + 512
-             and not with_down & {s, s - 1}][:count]
-    if len(slots) != count:
-        raise ValueError("no resident pairs to use as pages")
-    return slots
+    for page in PAGES:
+        slots = [s for s in last if size[s] == size[s - 1] == page and base[s - 1] == base[s] + page + 512
+                 and not with_down & {s, s - 1}][:count]
+        if len(slots) == count:
+            return page, slots
+    raise ValueError("no resident pairs to use as pages")
 
 
 def read_order(order):
@@ -91,7 +92,7 @@ static bool v8c_xp_landing(void *ram)
 
 def patch(data, order=None, landings=2, heads=0, pages=4):
     data = more_landings(data, landings, heads)
-    slots = page_slots(data, pages)
+    page, slots = page_slots(data, pages)
     text, length = table(data, "mf_length")
     bases, base = table(data, "mr_base")
     sizes, size = table(data, "mr_size")
@@ -99,8 +100,8 @@ def patch(data, order=None, landings=2, heads=0, pages=4):
         if length[slot] != 2 or length[slot - 1] != 2:
             raise ValueError("a page slot must hold exactly one pair")
         length[slot] = length[slot - 1] = 0
-        size[slot] = 2 * PAGE
-        base[slot - 1] = base[slot] + 2 * PAGE + 256        # keeps an empty span with its own guards
+        size[slot] = 2 * page
+        base[slot - 1] = base[slot] + 2 * page + 256        # keeps an empty span with its own guards
         size[slot - 1] = 0
     for name, old, new in (("mr_base", bases, base), ("mr_size", sizes, size)):
         data = edit(data, f"{name}[MRP_STORAGE]={{{old}}}",
@@ -185,7 +186,7 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
                 "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
     return edit(data, "static void sc_report(unsigned end)\n",
-                (read_order(order) if order else "") + (TB / "v8_image_c_queue.h").read_text() + (HERE / "joint_wave_v8.inc").read_text()
+                (read_order(order) if order else "") + (TB / "v8_image_c_queue.h").read_text() + edit((HERE / "joint_wave_v8.inc").read_text(), "VS_PAGE=57344,", f"VS_PAGE={page},")
                 + "\nstatic void sc_report(unsigned end)\n")
 
 
