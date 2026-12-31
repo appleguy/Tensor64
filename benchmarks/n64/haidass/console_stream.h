@@ -18,7 +18,7 @@
 #define HD_SLOTS 20u
 #endif
 #ifndef HD_SLOT_BYTES
-#define HD_SLOT_BYTES 42624u           /* two blocks of 21,312 B or 18,944 B */
+#define HD_SLOT_BYTES 43008u           /* a first-pass block; or two of 21,312 B or 18,944 B */
 #endif
 #define NO_XFER 0xffffu
 #define PROMPT_SLOTS 4u                /* while the prompt's tokens use the rest of the ring */

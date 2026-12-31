@@ -36,7 +36,7 @@ def pack4(top, scale, m):
 
 
 def quantize(codes, scales):
-    """int8 rows (R,512) with one float scale a row -> top, group scales, factors."""
+    """int8 rows (R,512) with one float scale a row -> top, group scales, factors, the two factors' units."""
     rows = len(codes)
     top = np.zeros((rows, 32, 16), np.uint8)
     step = np.zeros((rows, 32))
@@ -63,12 +63,12 @@ def quantize(codes, scales):
     m = np.rint(value * (32000 / value.max())).astype(np.int64)
     # The low four bits of every eighth row's factor are weight bits in the packet.
     m[7::8] &= ~15
-    return top.reshape(rows, WIDTH), s8, m
+    return top.reshape(rows, WIDTH), s8, m, unit
 
 
 def pack(codes, scales):
     """-> (144, 41984) bytes, one block for 256 rows."""
-    top, s8, m = quantize(codes, scales)
+    top, s8, m, _ = quantize(codes, scales)
     return pack4(top.reshape(-1, 16, WIDTH), s8.reshape(-1, 16, 32),
                  m.reshape(-1, 16, 2)).reshape(-1, PACKET)
 

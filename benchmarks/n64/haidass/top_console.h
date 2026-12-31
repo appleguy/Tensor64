@@ -2,6 +2,7 @@
  * the RSP scores 256 rows a packet from the top two bits while the next packet
  * is read, and the best HD_TOPN rows' 8-bit values are then fetched. */
 #include "top_query.h"
+_Static_assert(HD_TOP_BYTES == 41984 + TOP4_TAIL && HD_TOP_BYTES <= HD_SLOT_BYTES, "first-pass block");
 
 extern const uint8_t top4_code[], top4_end[];
 enum { CODE_TOP4 = 99, TOP_PACKETS = HD_EMB_CHUNKS, TOP_OUT = 544, TOP_JOBS = 32 };
@@ -20,6 +21,11 @@ static float top_scales[HD_VOCAB], top_row_scales[HD_TOPN];
 static int top_ids[HD_TOPN];
 static uint32_t top_heap[HD_TOPN];
 static unsigned top_count;
+static uint32_t top_column[TOP4_COLS];          /* from the card file's header */
+static float top_factor[TOP4_COLS];
+static int32_t top_weight[TOP4_COLS];
+/* A packet's tail, kept after its slot is given up. */
+static _Alignas(16) int8_t top_tail[2][TOP4_TAIL];
 
 #ifdef HD_TOPCHECK
 /* The same kernel in C, run on every packet the RSP scores. */
@@ -115,14 +121,22 @@ static bool row_ask(unsigned id)
     return true;
 }
 
+static void top_keep_tail(const uint8_t *packet, int8_t *tail)
+{
+    const uint8_t *from = packet + HD_TOP_BYTES - TOP4_TAIL;
+    data_cache_hit_invalidate((void *)from, TOP4_TAIL);
+    memcpy(tail, from, TOP4_TAIL);
+}
+
 static void top_consume(unsigned c, uint8_t *out)
 {
     data_cache_hit_invalidate(out, TOP_OUT);
     const int16_t *score = (const int16_t *)out;
     int least = top_count < HD_TOPN ? -32768 : (int)(top_heap[0] >> 16) - 32768;
     for (unsigned r = 0; r < 256; r++) {
-        if (score[r] < least) continue;
-        const uint32_t key = (uint32_t)(score[r] + 32768) << 16 | (0xffffu - (256 * c + r));
+        const int value = top4_correct(score[r], top_tail[c & 1], r, top_weight);
+        if (value < least) continue;
+        const uint32_t key = (uint32_t)(value + 32768) << 16 | (0xffffu - (256 * c + r));
         if (top_count == HD_TOPN && key <= top_heap[0]) continue;
         top_offer(key);
         if (top_count == HD_TOPN) least = (int)(top_heap[0] >> 16) - 32768;
@@ -145,7 +159,8 @@ static const uint8_t *hd_need_top(unsigned c)
 
 static void top_first_pass(const float *x)
 {
-    top4_query(x, 32767, top_image);
+    const unsigned halved = top4_query(x, 32767, top_image);
+    top4_column_weights(x, halved, top_column, top_factor, top_weight);
     data_cache_hit_writeback(top_image, sizeof top_image);
     if (!wait_sp(SP_STATUS_HALTED | DMA_MASK, SP_STATUS_HALTED) ||
         !transfer(0x1000, top4_code, top4_end - top4_code, false) ||
@@ -167,6 +182,7 @@ static void top_first_pass(const float *x)
 #endif
         packet = hd_need_top(c);    /* frees the last packet's slot */
         top_start(packet, top_out[c & 1]);
+        top_keep_tail(packet, top_tail[c & 1]);
         if (c) top_consume(c - 1, top_out[(c - 1) & 1]);
     }
     top_wait();

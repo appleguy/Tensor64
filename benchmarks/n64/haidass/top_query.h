@@ -14,7 +14,8 @@ static void top4_put(uint8_t *image, unsigned at, int value)
     image[at + 1] = (uint8_t)value;
 }
 
-static void top4_query(const float *x, int threshold, uint8_t image[TOP4_INPUT])
+/* -> the halves bits: nonzero means the scores are at half size. */
+static unsigned top4_query(const float *x, int threshold, uint8_t image[TOP4_INPUT])
 {
     static const uint16_t constants[8] = {0x3003, 0xc00c, 2048, 1, 0x8000, 32, 0, 0};
     float alpha[2], peak = 0.0f;
@@ -66,5 +67,37 @@ static void top4_query(const float *x, int threshold, uint8_t image[TOP4_INPUT])
     }
     for (unsigned i = 0; i < 8; i++) top4_put(image, 0x6c0 + 2 * i, constants[i]);
     top4_put(image, 0x6d6, threshold);
+    return halved;
+}
+
+/* The two bits' error for TOP4_COLS columns of x, kept in int8 behind each
+ * first-pass block (column by column, 256 rows each) and added to its scores.
+ * The same integers on PC and console. factor comes with the card file and is
+ * in score units times 256. */
+#define TOP4_COLS 4
+#define TOP4_TAIL (TOP4_COLS * 256)
+
+static void top4_column_weights(const float *x, unsigned halved, const uint32_t column[TOP4_COLS],
+                                const float factor[TOP4_COLS], int32_t weight[TOP4_COLS])
+{
+    float peak = 0.0f;
+    for (unsigned j = 0; j < 512; j++) {
+        const float a = x[j] < 0 ? -x[j] : x[j];
+        if (a > peak) peak = a;
+    }
+    const float g = peak > 0.0f ? (halved ? 0.5f : 1.0f) / peak : 0.0f;
+    for (unsigned k = 0; k < TOP4_COLS; k++) {
+        const float v = g * factor[k] * x[column[k]];
+        weight[k] = (int32_t)(v < 0 ? v - 0.5f : v + 0.5f);
+    }
+}
+
+/* Row r's corrected score, halved so that the sum stays an int16. */
+static inline int top4_correct(int score, const int8_t *tail, unsigned r, const int32_t weight[TOP4_COLS])
+{
+    int32_t sum = 0;
+    for (unsigned k = 0; k < TOP4_COLS; k++) sum += weight[k] * tail[256 * k + r];
+    const int v = (score + (sum >> 8)) >> 1;
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 #endif

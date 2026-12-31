@@ -1,6 +1,8 @@
 /* How often the winner of the full 8-bit scan is not among the first pass's
  * best rows. top_model is top_bits.S instruction by instruction (gen_top.py).
- * Usage: top_miss fixed.bin top.bin states.bin */
+ * Usage: top_miss fixed.bin top.bin states.bin [console.bin]
+ * With the console's card file (big-endian, columns in its header) the scores
+ * are corrected as the console corrects them. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,10 +36,29 @@ static void put32(uint8_t *p, uint32_t v)
 
 int main(int argc, char **argv)
 {
-    if (argc != 4) return 2;
-    size_t nf, nt, ns;
+    if (argc != 4 && argc != 5) return 2;
+    size_t nf, nt, ns, nc = 0;
     const uint8_t *fixed = slurp(argv[1], &nf), *top = slurp(argv[2], &nt), *states = slurp(argv[3], &ns);
     const size_t record = 8 + 512 * 4;
+    static const int8_t *tail[BLOCKS];
+    uint32_t column[TOP4_COLS] = {0};
+    float factor[TOP4_COLS] = {0};
+    if (argc == 5) {
+        const uint8_t *console = slurp(argv[4], &nc);
+        if (memcmp(console + 8, "COLS", 4)) return 1;
+        for (int k = 0; k < TOP4_COLS; k++) {
+            column[k] = be32(console + 12 + 4 * k);
+            const uint32_t bits = be32(console + 12 + 4 * TOP4_COLS + 4 * k);
+            memcpy(&factor[k], &bits, 4);
+        }
+        const uint32_t blocks = be32(console + 4);
+        for (int b = 0; b < BLOCKS; b++) {
+            const uint8_t *entry = console + 512 + 32 * (size_t)(blocks - BLOCKS + b);
+            const uint8_t *data = console + (size_t)be32(entry + 20) * 512;
+            if (be32(entry + 24) != PACKET + TOP4_TAIL || memcmp(data, top + (size_t)b * PACKET, PACKET)) return 1;
+            tail[b] = (const int8_t *)data + PACKET;
+        }
+    }
     const int count = (int)(ns / record);
     if (nt != (size_t)BLOCKS * PACKET) return 1;
     static float exact_first[ROWS];
@@ -54,7 +75,9 @@ int main(int argc, char **argv)
         uint8_t out[OUT];
         int16_t *score = malloc(ROWS * sizeof *score);
         memset(dmem, 0, sizeof dmem);
-        top4_query(x, -32768, dmem);
+        const unsigned halved = top4_query(x, -32768, dmem);
+        int32_t weight[TOP4_COLS];
+        top4_column_weights(x, halved, column, factor, weight);
         for (int b = 0; b < BLOCKS; b++) {
             put32(dmem + 0xfc0, 0);
             put32(dmem + 0xfc4, 0);
@@ -63,6 +86,7 @@ int main(int argc, char **argv)
             for (int r = 0; r < 256; r++) {
                 score[b * 256 + r] = (int16_t)(out[2 * r] << 8 | out[2 * r + 1]);
                 saturated += score[b * 256 + r] == 32767 || score[b * 256 + r] == -32768;
+                if (argc == 5) score[b * 256 + r] = (int16_t)top4_correct(score[b * 256 + r], tail[b], r, weight);
             }
         }
         /* Rows ahead of the winner: higher score, or equal score and lower id. */

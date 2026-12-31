@@ -299,6 +299,13 @@ static void load_table(void)
     /* A file with the first-pass blocks also serves the plain scan. */
     if (memcmp(block_buffer, "HDF1", 4) || (count != HD_TOP_BLOCKS && (count != HD_BLOCKS || USE_TOP)))
         hd_die("header", count);
+#ifdef HD_TOP2
+    if (USE_TOP) {
+        if (memcmp(block_buffer + 8, "COLS", 4)) hd_die("columns", 0);
+        memcpy(top_column, block_buffer + 12, sizeof top_column);
+        memcpy(top_factor, block_buffer + 12 + sizeof top_column, sizeof top_factor);
+    }
+#endif
     for (unsigned i = 0; i < count; i += 1024) {
         const unsigned n = count - i < 1024 ? count - i : 1024;
         card_to_cart(1 + i / 16, (n + 15) / 16, LANDING);

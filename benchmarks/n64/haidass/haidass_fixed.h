@@ -41,7 +41,7 @@ const void *hd_need(unsigned block, size_t bytes);
 /* The two-step output scan. The first-pass blocks follow the plain file's blocks,
  * one for each 256 rows; HD_TOP in the state's flags selects the path. */
 enum { HD_TOP = 8, HD_TOPN = 128, HD_B_TOP = HD_BLOCKS, HD_TOP_BLOCKS = HD_BLOCKS + HD_EMB_CHUNKS,
-       HD_TOP_BYTES = 41984 };
+       HD_TOP_BYTES = 41984 + 4 * 256 };   /* the kernel's packet, then TOP4_TAIL */
 #ifdef HD_TOP2
 /* Supplied by the platform: the first pass over every row, then the best HD_TOPN
  * rows' 8-bit values (HD_HIDDEN bytes each), scales and ids, ids ascending. */
