@@ -1,0 +1,51 @@
+"""Replay a fixed program whose callers supply resource and data dependencies."""
+
+
+def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None):
+    """Run an already ordered graph in microseconds, with one lane per resource.
+
+    Consecutive polled PI commands may be counted in a single job when no
+    downstream consumer can observe their intermediate completions.
+    Their byte counts and command starts remain distinct in the ledger.
+    """
+    end, begun = {}, {}
+    free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=origin, fence=origin)
+    work = dict(CPU=0., RSP=0., PI=0., SD=0.)
+    transfers = []
+    for job in jobs:
+        name, lane = job["id"], job["resource"]
+        if name in end:
+            raise ValueError(f"duplicate program job {name}")
+        ready = max((end[key] for key in job.get("after", ())), default=origin)
+        issued = max((begun[key] for key in job.get("after_start", ())), default=origin)
+        start = begun[name] = max(free[lane], ready, issued)
+        if lane == "PI":
+            count, size = job["starts"], job["bytes"]
+            if type(count) is not int or count < 1 or size <= 0 or size % count:
+                raise ValueError(f"invalid PI command counts for {name}")
+            price = pi_price(job["pi_class"])
+            duration = size / price.rate_MBps + count * price.fixed_us
+            work[lane] += duration
+            finish = start + duration + (count - 1) * price.handover_us
+            free[lane] = finish + price.handover_us
+            occupancy = duration / count
+            for command in range(count):
+                lo = start + command * (occupancy + price.handover_us)
+                hi = lo + occupancy
+                transfers.append((lo, hi, hi + price.handover_us))
+        elif lane == "SD":
+            price = sd_price(job["sd_class"])
+            duration = job["bytes"] / price.rate_MBps + job["starts"] * price.fixed_us
+            duration += job.get("jumps", 0) * price.jump_us
+            work[lane] += duration
+            finish = free[lane] = start + duration
+        elif lane == "fence":
+            finish = ready
+        else:
+            duration = job["work_us"]
+            if duration < 0:
+                raise ValueError(f"negative program work for {name}")
+            work[lane] += duration
+            finish = free[lane] = start + duration
+        end[name] = finish
+    return max(end.values(), default=origin), work, transfers

@@ -1,5 +1,7 @@
 """Turn optional workload descriptions into the planner's packet stages."""
 
+from route_workload import expand_routes
+
 
 def expand(description):
     """Append an always-read scan and a causally selected row batch.
@@ -9,10 +11,18 @@ def expand(description):
     with physical rows per packet. Pool entries and linked homes use the
     existing description fields.
     """
+    description = expand_routes(description)
     if "output" not in description:
         return description
     result = dict(description)
     output = result.pop("output")
+    if "program" in output:
+        name = output["op"]
+        if any(stage["op"] == name for stage in result["stages"]):
+            raise ValueError("output stage names must be unique")
+        stage = dict(op=name, phase="head", pre_cpu=0, pre_rsp=0, blocks=[],
+                     program=output["program"])
+        return dict(result, stages=[*result["stages"], stage])
     scan = dict(output["scan"], phase="head")
     selection = dict(output["selection"], phase="head")
     names = {stage["op"] for stage in result["stages"]}
@@ -57,7 +67,7 @@ def expand_packets(description, machine):
             count = packet.pop("count", 1)
             if type(count) is not int or count <= 0:
                 raise ValueError("packet count must be a positive integer")
-            if {"bytes", "cpu", "rsp", "parallel_cpu_us"}.intersection(packet):
+            if {"bytes", "cpu", "rsp", "parallel_cpu_us", "handover"}.intersection(packet):
                 raise ValueError("packet kind already specifies bytes and work")
             size, cpu, cycles = (kind[key] for key in ("bytes", "cpu_us", "rsp_cycles"))
             parallel = kind.get("parallel_cpu_us", 0)
@@ -65,7 +75,15 @@ def expand_packets(description, machine):
                     or min(size, cpu, cycles, parallel) < 0):
                 raise ValueError("packet kind requires nonnegative work and integral bytes and cycles")
             packet.update(bytes=count * size, cpu=count * cpu, rsp=count * cycles / clock)
-            if parallel:
+            if "handover" in kind:
+                if cpu or parallel:
+                    raise ValueError("handover prices replace inline packet CPU work")
+                from prices import number
+                stopped = number(kind["handover"], "stopped_us")
+                beside = number(kind["handover"], "beside_us")
+                packet["handover"] = (count * stopped, count * beside)
+                packet["cpu"] = count * (stopped + beside)
+            elif parallel:
                 packet["parallel_cpu_us"] = count * parallel
             blocks.append(packet)
         stages.append(dict(stage, blocks=blocks))

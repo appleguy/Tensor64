@@ -370,7 +370,13 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             model.add(work_start >= rsp)
             model.add(work_start >= pi_end[i]).only_enforce_if(home["ram"].Not())
             model.add(use_end[i] == work_start + math.ceil(b["rsp"]))
-            if "parallel_cpu_us" in b:
+            if "handover" in b:
+                stopped, beside = map(math.ceil, b["handover"])
+                model.add(work_start >= cpu + stopped)
+                model.add(work_start >= rsp + stopped)
+                model.add(work_start >= pi_end[i] + stopped).only_enforce_if(home["ram"].Not())
+                cpu = work_start + beside
+            elif "parallel_cpu_us" in b:
                 model.add(work_start >= cpu)
                 cpu = use_end[i] + math.ceil(b["cpu"])
             else:
@@ -461,10 +467,14 @@ def upper_schedule(planner, seconds, seed, seed_choice):
                         first, read_start = last_read[i]
                         hint(f"page.duration.{first}.{i}", pi_end_at - read_start)
                     ready = pi_end_at
+                if "handover" in b:
+                    ready += math.ceil(b["handover"][0])
                 rsp = ready + math.ceil(b["rsp"])
                 hint(f"work.start.{i}", ready)
                 hint(f"use.end.{i}", rsp)
-                if "parallel_cpu_us" in b:
+                if "handover" in b:
+                    cpu = ready + math.ceil(b["handover"][1])
+                elif "parallel_cpu_us" in b:
                     cpu = rsp + math.ceil(b["cpu"])
                 else:
                     hint(f"cpu.end.{i}", ready)
@@ -491,6 +501,9 @@ def upper_schedule(planner, seconds, seed, seed_choice):
 
 def solve(planner, description, machine, args):
     planner.configure(description, machine)
+    if (any('program' in stage for stage in planner.S)
+            or any('sd_sector' in packet for packet in planner.B)):
+        raise ValueError("joint search has no placement model for fixed I/O programs")
     nominal = certificate(planner, [planner.S])
     low = certificate(planner, [planner.S], conservative=True)
     linked = certificate(planner, [planner.S] * args.repeat)

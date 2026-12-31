@@ -7,6 +7,8 @@ import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor
 from concurrent.futures import ProcessPoolExecutor
 from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
 from prices import BuildPrices, PHASES
+from io_program import run_program
+from stream import joins
 from workload import expand, expand_packets
 T = 3
 SEC = 512
@@ -244,13 +246,30 @@ def _run(a,emit=False,layout=None):
     phases = []
     pi_busy, handovers, irqs = [], [], []
     pi_free = 0.0
-    for t in range(T):
+    previous_sd = None
+    repeats = 1 if D.get('score_once') else T
+    stage_times = {}
+    for t in range(repeats):
         read_done=set(); group_done=set(); read_idx={}
         for k,s in enumerate(S):
             phase_start = max(cpuf,rspf)
             start=phase_start; born=mark[-1] if mark else 0.                                                            # a stage needs all of the stage before
             stage_gate=stage_end.get(s.get('known_after'),0.) if s.get('known_after') else 0.
             cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']+s.get('parallel_cpu_us',0.)
+            if 'program' in s:
+                cursor = max(cpuf, rspf)
+                prices = lambda key: PRICE.transfer({'name': s['op'], 'pi_class': key})
+                sd_prices = lambda key: PRICE.read(dict(sd_class=key))
+                end, work, transfers = run_program(s['program'], prices, origin=cursor,
+                                                   pi_free=pi_free, sd_price=sd_prices)
+                stat['card'] += work['SD']
+                cpuf = rspf = end
+                stat['cpu'] += work['CPU']
+                stat['rsp'] += work['RSP']
+                for lo, hi, release in transfers:
+                    pi_busy.append((lo, hi))
+                    handovers.append((hi, release))
+                    pi_free = release
             i0=sum(len(x['blocks']) for x in S[:k])
             for i in range(i0,i0+len(s['blocks'])):
                 b=B[i]; n+=1; at=0.; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
@@ -269,6 +288,35 @@ def _run(a,emit=False,layout=None):
                             grp = layout['groups'][i]
                         for j in range(grp): read_done.add(base+j)
                         z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
+                        if 'sd_sector' in b:
+                            if grp != 1:
+                                raise PlacementError('explicit SD command needs one packet')
+                            row = reads[-1]
+                            sector = b['sd_sector']
+                            sectors = row['bytes'] // SEC
+                            # Posting itself needs the route and the page lease.
+                            posted = max(gate_end, pg[page])
+                            policy = MC['sd']
+                            if type(sector) is not int or sector < 0:
+                                raise PlacementError('invalid SD sector address')
+                            lead = policy['join_lead_us']
+                            merged = previous_sd is not None and joins(
+                                previous_sd[0], previous_sd[1], sector, sectors,
+                                posted, x, lead)
+                            price = PRICE.read(s)
+                            old_y = y
+                            gap = 0 if previous_sd is None else abs(sector - previous_sd[0])
+                            skip = (policy['short_skip_us'] if gap <= policy['short_skip_sectors']
+                                    else price.jump_us) if gap else 0
+                            y = x + row['bytes'] / price.rate_MBps
+                            if not merged:
+                                y += price.fixed_us + skip
+                            row.update(end=y, posted=posted, joined=merged, sector=sector)
+                            cardf = y
+                            stat['card'] += y - old_y
+                            previous_sd = (sector + sectors, sectors)
+                        else:
+                            previous_sd = None
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
                     ptr, f, z = ring.reserve(ptr, b['bytes'])
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
@@ -287,7 +335,15 @@ def _run(a,emit=False,layout=None):
                         if r and all(x[1] in group_done for x in r['names']):
                             r['released']=y
                             pg[r['page']]=y
-                if overlap and 'parallel_cpu_us' not in b: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
+                if 'handover' in b:
+                    stopped, beside = b['handover']
+                    ready = max(rspf, cpuf)
+                    wait['bus'] += max(0, at - ready)
+                    x = max(at, ready) + stopped
+                    y = x + b['rsp']
+                    rspf = y
+                    cpuf = x + beside
+                elif overlap and 'parallel_cpu_us' not in b: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
                 else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
@@ -304,17 +360,18 @@ def _run(a,emit=False,layout=None):
                     tr.append(dict(name=('b',first[b['name']] if r is None else i),use=n,i=i,bytes=b['bytes'],to=f,
                                    source=source,start=pi_busy[-1][0],end=pi_busy[-1][1],released=y))
             stage_end[s['op']]=max(cpuf,rspf)
-            if t == T-1:
+            if t == repeats-1:
+                stage_times[s['op']] = (phase_start / 1000, stage_end[s['op']] / 1000)
                 phases.append((s.get('phase','other'),stage_end[s['op']]-phase_start))
         e=max(cpuf,rspf); mark.append(e)
-    begin, end = mark[-2:]
+    begin, end = (0., mark[0]) if repeats == 1 else mark[-2:]
     ms = (end-begin)/1e3
     def clipped(rows):
         return sum(max(0.,min(end,b)-max(begin,a)) for a,b in rows)/1e3
-    st = {k:round(v/T/1e3,1) for k,v in stat.items() if k != 'bus'}
+    st = {k:round(v/repeats/1e3,1) for k,v in stat.items() if k != 'bus'}
     if PRICE.profile == 'legacy-machine' and not D.get('work_source'):
-        st['cpu'] = round((stat['cpu'] + (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.))/T/1e3,1)
-    st['wait_bus'] = round(wait['bus']/T/1e3,1)
+        st['cpu'] = round((stat['cpu'] + (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.))/repeats/1e3,1)
+    st['wait_bus'] = round(wait['bus']/repeats/1e3,1)
     st['pi_busy_ms'] = round(clipped(pi_busy),3)
     st['pi_handover_ms'] = round(clipped(handovers),3)
     st['bus'] = round(st['pi_busy_ms'] + st['pi_handover_ms'],3)
@@ -327,6 +384,7 @@ def _run(a,emit=False,layout=None):
     g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads))
     ra['geometry'] = g
     ra['elapsed_ms'] = ms
+    ra['stage_times_ms'] = stage_times
     result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
     return (a,result,hm,tr,reads,ra,ca,far,uses) if emit else (a,result)
 
