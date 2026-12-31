@@ -42,14 +42,15 @@ def read_order(order):
     """The card area of expert_order.py as C: where each layer's experts start."""
     first, step = [], []
     for group in order["expert_layers"]:
-        roles, sectors = group["roles"], 0
+        roles, sectors, offset = group["roles"], 0, 0
         base = roles[group["packets"][0]["role"]]["first_lba"]
         for packet in group["packets"]:
             role = roles[packet["role"]]
-            if (packet["offset"] != sectors * order["sector_bytes"]
+            if (packet["offset"] != offset
                     or role["first_lba"] + packet["index"] * role["band_step"] != base + sectors):
                 raise ValueError(f"layer {group['layer']}: the card area is not in read order")
-            sectors += role["padded_bytes"] // order["sector_bytes"]
+            offset += role["padded_bytes"]
+            sectors += role.get("card_bytes", role["padded_bytes"]) // order["sector_bytes"]
         if {role["expert_step"] for role in roles.values()} != {sectors}:
             raise ValueError(f"layer {group['layer']}: experts are not one run each")
         first.append(base)

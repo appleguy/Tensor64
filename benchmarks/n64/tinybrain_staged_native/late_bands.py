@@ -5,14 +5,14 @@ prompt's other positions (tile, and their input codes) are free from its end on.
 attention bands that the layout does not keep in RDRAM, spread over the layers but the first,
 whose bands start_ahead.py reads when the bus is idle. The first decode token's PI read puts
 a band there; later tokens find it there. The memory is taken for good: a program that runs a
-second prompt must not use this.
+second prompt must not use this. What the layout leaves free of the heap goes the same way.
 """
 from mixed_direct_build import edit
 
 BANDS = """
 /* Homes for more attention bands, free since the prompt ended (late_bands.py). */
 extern void *vl_memory(unsigned i,unsigned *bytes);
-enum { VL_MOST=32, VL_BAND=28416, VL_CLEAR=RQ_BANDS/MRP_LAYERS };
+enum { VL_MOST=128, VL_BAND=28416, VL_CLEAR=RQ_BANDS/MRP_LAYERS };
 static struct { uint8_t *home[RQ_BANDS]; bool ready[RQ_BANDS],open; } vl;
 static void vl_open(void)
 {
@@ -43,6 +43,8 @@ static bool vl_landing(const void *ram,unsigned bytes)
 """
 
 MEMORY = """
+extern void *malloc(size_t);
+extern void free(void *);
 /* What only the prompt uses: late_bands.py. */
 void *vl_memory(unsigned i,unsigned *bytes)
 {
@@ -50,8 +52,19 @@ void *vl_memory(unsigned i,unsigned *bytes)
     case 0: *bytes=sizeof tile-2*sizeof tile[0]; return tile+2;     /* hint() uses the second */
     case 1: *bytes=sizeof packed_gate_input-sizeof packed_gate_input[0]; return packed_gate_input+1;
     case 2: *bytes=sizeof projection_input-sizeof projection_input[0]; return projection_input+1;
+    case 3: break;
+    default: return NULL;
     }
-    return NULL;
+    /* The rest of the heap, less some for the C library. */
+    static void *rest;
+    static unsigned size;
+    if (!rest) {
+        void *keep=malloc(8192);
+        for (size=100u*28416u+64u;size>28416u && !(rest=malloc(size));size-=28416u);
+        free(keep);
+    }
+    *bytes=size;
+    return rest;
 }
 """
 

@@ -46,6 +46,7 @@ import overlap
 import preview_head
 import top_bits_head
 import start_ahead
+import tight_bands
 import trim_reads
 import value_rsp
 import joint_guest_build as guest
@@ -211,6 +212,9 @@ def main():
         sys.argv.remove("--rsp")
 
     fold = queue_fold.folded(order)
+    tight = tight_bands.tight(order)
+    if tight and not (trim and lag):
+        raise ValueError("a --tight card area needs --trim and --overlap")
     packed = json.loads(DESCRIPTION.read_text()) if fold else None
 
     def build(*, adapt, **kwargs):
@@ -231,6 +235,7 @@ def main():
             data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
+            data = tight_bands.apply(unit, data) if tight else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":
