@@ -22,9 +22,17 @@ if os.environ.get("T64_FULL_PACKED") == "1":
     TARGET = "/T64/TB28PACK.BIN"
     BAND = stream.Image(245781504, "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b", b"")
 
-if os.environ.get("T64_Q4_ORDER") == "1":
-    TARGET = "/T64/TB28ORD.BIN"
-    BAND = stream.Image(211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4", b"")
+# T64_Q4_ORDER picks a whole card file: name on the card, size, zhash and its source on mac.local.
+Q4_FILES = {
+    "1": ("/T64/TB28ORD.BIN", 211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4",
+          "/Volumes/NVM/T64-build/t64-q4-read-order-20261230.bin"),
+    "fold": ("/T64/TB28FLD.BIN", 223887360, "483c9c512c527110135700ac50a90667be81e5d6b8fdf0ad1ba9678312c827ab",
+             "/Volumes/NVM/T64-build/t64-q4-fold-order-20261230.bin"),
+}
+Q4_ORDER = os.environ.get("T64_Q4_ORDER")
+if Q4_ORDER:
+    TARGET, _size, _hash, Q4_SOURCE = Q4_FILES[Q4_ORDER]
+    BAND = stream.Image(_size, _hash, b"")
 
 
 def receive(argv_prefix, *, source=None, ready=None, deadline=None):

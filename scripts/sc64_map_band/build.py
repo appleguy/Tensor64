@@ -50,14 +50,15 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] in (["--full"], ["--dense"], ["--order"]):
+if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
         raise ValueError("full mapper requires full.rs")
     # Bind name, size and content of the later images.
     later = {"--dense": ("/T64/V6PLAN01.BIN", 245781504, "520bef72ace29c41f789b6d6162937681ee0d73a458801ff6844b6b7e8c3189f"),
-             "--order": ("/T64/TB28ORD.BIN", 211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4")}
+             "--order": ("/T64/TB28ORD.BIN", 211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4"),
+             "--fold": ("/T64/TB28FLD.BIN", 223887360, "483c9c512c527110135700ac50a90667be81e5d6b8fdf0ad1ba9678312c827ab")}
     if sys.argv[1] in later:
         name, size, pin = later[sys.argv[1]]
         selector = "!matches!((bytes,start),(239386336,0)|(245781504,0))"
@@ -73,7 +74,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --dense, --order, --up or no arguments")
+    raise ValueError("expected --full, --dense, --order, --fold, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
