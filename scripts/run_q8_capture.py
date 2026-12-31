@@ -138,6 +138,7 @@ IMAGES = {
     "tinybrain-full-wide-c": (770048, "956a179f7aeaacc47fede1f1350d653c63e7178ef9404d45ba3151a88cce9bde"),
     "tinybrain-full-early-a": (770048, "ceef3164f633e882e719460c417825b71f1017883d958dd45e4444f4c33b09d9"),
     "tinybrain-full-events": (770048, "0dddd86a1362d44861abcdd21cfb6356718259c49449f9c0f0f11c1020b9004c"),
+    "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-sd100": (294912, "bc98f97add9f93f6f919cf490971fbeceebf4fdebc8620ba3e781e89a5ab3bef"),
     "tinybrain-joint-whole-v6-q6d-b50-serial-head": (753664, "08de7a95aec68ddea8a36b51fd645ac60b740b614b3dd5e136bb19186078f9c0"),
@@ -1110,10 +1111,18 @@ def run(args, *, session, serial, revision, physical=False,
             wanted = SCATTER_FAILED_LOG
             suffix = [b"PROJ,END,mode=image_c,cases=1,errors=1", b"Q8PIPE,END,pass=0,errors=1",
                       b"Q8,END,pass=0,errors=1"]
+        elif start in logs.PLAIN_GUESTS:
+            # Plain guests print FAIL, then keep answering AUX. This identifies the
+            # resident for idle only; transition still checks image, SRAM and AUX.
+            raw = rejected_guest.with_name("usb.log").read_bytes()
+            wanted, suffix = digest(raw), [raw.splitlines()[-1]]
+            if not suffix[0].startswith(logs.PLAIN_GUESTS[start][0].encode() + b",FAIL,"):
+                raise ValueError("plain guest did not end with FAIL")
+            failure = "ValueError: unsuccessful guest terminal: " + suffix[0].decode()
         else:
             raise ValueError("unreviewed rejected guest")
         if (target != "idle" or args.action != "restore" or previous.get("action") != "capture"
-                or previous.get("start") != "idle" or previous.get("target") != start
+                or (previous.get("start") != "idle" and start not in logs.PLAIN_GUESTS) or previous.get("target") != start
                 or previous.get("status") != "failed" or previous.get("state") != "unresolved"
                 or previous.get("phase") != "capture" or previous.get("evidence") != mode+"-attempt"
                 or previous.get("error") != failure
