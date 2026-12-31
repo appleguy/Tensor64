@@ -47,6 +47,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
 --say-halt prints where a stopped guest failed.
+--rows-gaps 1|2 reads them, and the preview's cartridge part, while the prompt's matrices leave the card idle (early_rows.py).
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
 --pair-q4 shares tight Q4 bands across adjacent prompt positions (requires --beside --direct-experts --band-loop).
 --q4-fast takes the 79-row pair and the newer single loop (Tensor64/work/q4-deep), same sums.
@@ -407,6 +408,9 @@ def main():
     down_rsp = "--down-rsp" in sys.argv
     if down_rsp:
         sys.argv.remove("--down-rsp")
+    down_guard = "--down-guard" in sys.argv
+    if down_guard:
+        sys.argv.remove("--down-guard")
     claim = "--claim-lines" in sys.argv
     if claim:
         sys.argv.remove("--claim-lines")
@@ -428,6 +432,11 @@ def main():
     prompt_queue = "--prompt-queue" in sys.argv
     if prompt_queue:
         sys.argv.remove("--prompt-queue")
+    rows_gaps = 0
+    if "--rows-gaps" in sys.argv:
+        at = sys.argv.index("--rows-gaps")
+        rows_gaps = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
     rows_early = "--rows-early" in sys.argv
     if rows_early:
         sys.argv.remove("--rows-early")
@@ -522,10 +531,11 @@ def main():
             data = attention_flow.quick_folds(unit, data) if folds else data
             data = attention_flow.short_chores(unit, data) if short else data
             data = cache_claims.apply(unit, data) if claim else data
-            data = q6_down_rsp.apply(unit, data, down_fast) if down_rsp or down_fast else data
+            data = q6_down_rsp.apply(unit, data, down_fast, down_guard) if down_rsp or down_fast else data
             data = prompt_attention.quick_exp(data) if quick_exp and unit.name == "tinybrain.c" else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
+            data = early_rows.gaps(data, preview, rows_gaps == 2, stream) if rows_gaps and unit.name == "native.c" else data
             data = late_bands.apply(unit, data) if late else data
             data = value_rsp.apply(unit, data, check, v12) if value else data
             data = hot_text.apply(unit, data) if lean else data
