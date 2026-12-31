@@ -55,7 +55,13 @@ class Binding:
                 actions = wave["actions"]
                 visited = [i for i, action in enumerate(actions) if action[0]==request]
                 expected = ["PI_ISSUE","PI_JOIN_RESTORE","USE","RELEASE"]
-                if (len(visited)!=len(expected) or visited!=list(range(visited[0],visited[0]+4)) or
+                # The visit is in place, so the only action allowed inside it is
+                # the issue of the next band, once this one is joined.
+                early = (len(visited)==len(expected) and visited[2]==visited[1]+2 and
+                         actions[visited[1]+1][:2]==[request+1,"PI_ISSUE"] and
+                         wave["packets"][request+1]["lba"] not in by_lba)
+                steps = [0,1,2+early,3+early]
+                if (len(visited)!=len(expected) or visited!=[visited[0]+i for i in steps] or
                         [actions[i][1] for i in visited]!=expected or
                         len({tuple(actions[i][2:]) for i in visited})!=1 or
                         (packet["source"],packet["bytes"])!=(band.cart,band.padded) or
@@ -100,6 +106,45 @@ class Binding:
         rows = "\n".join(f"    {{{b.lba}u,{b.cart}u,{b.offset}u,{b.padded}u}}, /* {b.key} */"
                          for b in self.bands)
         return controller(data, rows, indices, self.capacity)
+
+
+def early_groups(groups, waves):
+    """Give the placement's dense groups the same action order and landings."""
+    dense = iter(waves["waves"])
+    result = []
+    for group in groups:
+        if group["kind"]=="dense":
+            actions = next(dense)["actions"]
+            slot = {i:ram for i,op,_,ram in actions if op=="PI_ISSUE"}
+            group = dict(group,actions=actions,requests=[
+                dict(q,ram=waves["layout"][slot[i]][0]) for i,q in enumerate(group["requests"])])
+        result.append(group)
+    return result
+
+
+def early_waves(waves, retained):
+    """Issue each transferred attention band while the band before it is folded.
+
+    Retained bands are used in place, so their own issue stays next to the join.
+    """
+    result = dict(waves, waves=[])
+    for wave in waves["waves"]:
+        if wave["role"] not in ("q","k","v","o"):
+            result["waves"].append(wave)
+            continue
+        actions = []
+        packets = wave["packets"]
+        issued = False
+        for i in range(len(packets)):
+            if not issued:
+                actions.append([i,"PI_ISSUE",0,i%2])
+            actions.append([i,"PI_JOIN_RESTORE",0,i%2])
+            issued = i+1<len(packets) and packets[i+1]["lba"] not in retained
+            if issued:
+                actions.append([i+1,"PI_ISSUE",0,(i+1)%2])
+            actions += [[i,"USE",0,i%2],[i,"RELEASE",0,i%2]]
+        result["waves"].append(dict(wave,actions=actions))
+    return result
 
 
 def bind_floorplan(plan, placement, *, scout):
@@ -227,7 +272,8 @@ static inline void jd_sample(void);
         if (!MR_SP_JOINED || v8c_hp_pending() || head""")
     data = edit(data, "        ++counts->release;\n        break;\n    default:\n        return JG_BAD;\n    }\n    return rc ? JG_FAULT : JG_DONE;",
                 """        if (attention && jpk_active) {
-            if (jv.payload!=jpk_addr(jpk_active) || v8c_hp_pending()) return JG_BAD;
+            /* The next band's PI may be running into the other landing. */
+            if (jv.payload!=jpk_addr(jpk_active)) return JG_BAD;
             jpk_release();
         }
         ++counts->release;

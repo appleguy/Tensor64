@@ -2,7 +2,7 @@
 from copy import deepcopy
 import unittest
 
-from joint_rdram_packed import bind_floorplan
+from joint_rdram_packed import bind_floorplan, early_waves
 
 
 def inputs():
@@ -56,7 +56,7 @@ class PackedBindingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             arm.verify_cold(cold,{"chunks":[chunk]})
 
-    def test_selected_join_and_release_must_stay_serial(self):
+    def test_only_the_next_issue_may_enter_a_retained_visit(self):
         plan, placement = inputs()
         arm = bind_floorplan(plan,placement,scout=True)
         packets = [dict(lba=16136448+i,source=0x12200800+i*512,bytes=28672)
@@ -64,9 +64,15 @@ class PackedBindingTest(unittest.TestCase):
         actions = [[0,op,0,0] for op in ("PI_ISSUE","PI_JOIN_RESTORE","USE","RELEASE")]
         waves = {"waves":[dict(role="k",packets=packets,actions=actions)]}
         self.assertEqual(arm.verify_schedule(waves),(1,)+(0,)*383)
-        actions.insert(2,[1,"PI_ISSUE",0,1])
-        with self.assertRaises(ValueError):
-            arm.verify_schedule(waves)
+        early = early_waves(waves,{packets[0]["lba"]})
+        self.assertEqual(early["waves"][0]["actions"][:6],
+                         [[0,"PI_ISSUE",0,0],[0,"PI_JOIN_RESTORE",0,0],[1,"PI_ISSUE",0,1],
+                          [0,"USE",0,0],[0,"RELEASE",0,0],[1,"PI_JOIN_RESTORE",0,1]])
+        self.assertEqual(arm.verify_schedule(early),(1,)+(0,)*383)
+        for at,row in ((1,[1,"PI_ISSUE",0,1]),(2,[2,"PI_ISSUE",0,1]),(3,[1,"PI_ISSUE",0,1])):
+            changed = actions[:at]+[row]+actions[at:]
+            with self.assertRaises(ValueError):
+                arm.verify_schedule({"waves":[dict(waves["waves"][0],actions=changed)]})
 
 
 if __name__ == "__main__":
