@@ -42,16 +42,21 @@ def service(model, total, volume, rate, fixed, largest, name):
     return rate_cost * total, math.floor(fixed * NS_PER_US) * starts
 
 
-def certificate(planner, workloads, conservative=False, linked=True):
+def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=None):
     """Relax layouts, retaining cold-volume accounting across window cuts.
 
     A window may start with a fractional subset. Moving bytes into it is
     charged, even when they are prefetched for future windows.
+    ram_bytes: RDRAM that may hold weights; default all of it (any program).
     """
     model = cp_model.CpModel()
     budgets = planner.MC
-    ram = budgets["memory"]["rdram_total"]
+    total = budgets["memory"]["rdram_total"]
+    ram = total if ram_bytes is None else ram_bytes
     cart = budgets["cart"]["total"]
+    # Work with a RAM home in the pool carries no bytes, also when the stage
+    # copy of the block lost that mark.
+    work_only = {n for n, p in planner.POOL.items() if p.get("home") == "ram"}
     machine_limits = budgets.get("certificate", {})
     speed = machine_limits.get("low_cost", {}) if conservative else {}
     pi_rate = speed.get("pi_rate_MBps") if conservative else max(p.rate_MBps for p in planner.PRICE.pi.values())
@@ -61,7 +66,7 @@ def certificate(planner, workloads, conservative=False, linked=True):
     # maximum started-run size, zero is the only safe minimum per descriptor.
     sd_largest = machine_limits.get("sd_max_started_run_bytes")
     sd_fixed = speed.get("sd_start_us", 0) if conservative else min(p.fixed_us for p in planner.PRICE.sd.values())
-    pi_largest = machine_limits.get("pi_max_transfer_bytes", ram)
+    pi_largest = machine_limits.get("pi_max_transfer_bytes", total)
     compute_scale = speed.get("inline_compute_scale", 0) if conservative else 1
     if compute_scale < 0 or compute_scale > 1:
         raise ValueError("inline compute scale must be in [0, 1]")
@@ -70,7 +75,8 @@ def certificate(planner, workloads, conservative=False, linked=True):
     for step in workloads:
         # An explicit legacy RAM home may be computed data, with no PI
         # obligation. Omit these payloads even if some could be weights.
-        use = {b["name"]: b["bytes"] for s in step for b in s["blocks"] if b.get("home") != "ram"}
+        use = {b["name"]: b["bytes"] for s in step for b in s["blocks"]
+               if b.get("home") != "ram" and b.get("pool", b["name"]) not in work_only}
         rows.append(use)
         for name, size in use.items():
             if name in candidates and candidates[name] != size:
