@@ -11,7 +11,7 @@
 | V6 top-d, 12-30 (`describe_v6.py LOG OUT`) | 1,227.0 ms | 1,192.6 | +2.9% |
 | N1, position 55 (`describe_n1.py OUT`) | 444.7 ms | 456.3 | -2.5% |
 
-This tests the order, card, bus and landing model. It does not test block times: those come from the same recordings. Both descriptions carry the true sizes of the blocks the builds keep in RDRAM.
+This tests the order, card, bus and landing model. It does not test block times: those come from the same recordings. Both descriptions carry the true sizes of the blocks the builds keep in RDRAM. The V6 plan uses 6 card pages of 4 blocks; the build also has separate pages for its down blocks (about 28 blocks held at most in the log). Contention for RDRAM is only what the recorded block times already contain.
 
 **Letting it place a whole model.** Give the description a `pool`: every block of the model with `name`, `bytes` and `uses` (mean reads a token). A stage block names its entry in `pool`; `joins: false` marks a block that cannot share a card read with the one before. Homes then come from sizes and use rates only, never from the token being scored.
 
