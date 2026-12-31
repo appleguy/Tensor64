@@ -6,6 +6,10 @@
  * Blocks left on the card (left_on_card) are read ahead into a few cartridge
  * slots while the bus carries other blocks, then streamed like the rest.
  *
+ * The CPU must not leave slot data in its cache: only the RSP reads bands, and
+ * stream_forget() follows the one block a layer that the CPU copies. Flushing
+ * in the handler instead cost 85 us of idle bus at each of 1,800 transfers.
+ *
  * While the stream runs, the bus stays at PWD0 and nothing else may touch the
  * cartridge: call stream_pause() first (card reads, register reads, printing). */
 
@@ -79,7 +83,9 @@ static void stream_post(void)
         offset = ahead_base + card_sent++ % AHEAD * AHEAD_SECTORS * 512;
     }
     uint8_t *slot = ring + posted % HD_SLOTS * HD_SLOT_BYTES;
-    data_cache_writeback_invalidate_all();     /* 8 KB cache: cheaper than walking 42 KB */
+#ifdef HD_CHECK
+    data_cache_writeback_invalidate_all();     /* the check reads every block */
+#endif
     stream_busy = true;
     posted++;
     dma_read_raw_async(slot, CART_BASE + offset, xfer[t].bytes);
@@ -99,6 +105,7 @@ static void stream_done(void)
 static void stream_resume(void)
 {
     if (!xfers || stream_run) return;
+    if (!posted) data_cache_writeback_invalidate_all();
     v8c_idle(&card);
     v8c_tune(V8C_PWD0);
     *PI_STATUS = 2;
@@ -189,6 +196,13 @@ static const void *stream_need(unsigned block)
         stream_wait_ticks += v8c_clock() - start;
     }
     return ring + current % HD_SLOTS * HD_SLOT_BYTES + inner[block] * 512u;
+}
+
+/* The CPU has read `bytes` of a streamed block and is done with them. */
+static void stream_forget(const void *data, size_t bytes)
+{
+    if ((const uint8_t *)data >= ring && (const uint8_t *)data < ring + HD_SLOTS * HD_SLOT_BYTES)
+        data_cache_hit_invalidate((void *)data, (bytes + 15) & ~(size_t)15);
 }
 
 /* t64-gateware (Claude Opus 5.6), session f146a6ae-666e-4c2f-916f-4e250e36756a */

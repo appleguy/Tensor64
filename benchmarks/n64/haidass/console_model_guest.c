@@ -34,6 +34,10 @@ static int in_output;
 static uint32_t output_start, card_sectors;
 
 #define HD_TICKS() TICKS_READ()
+#ifdef HD_STREAM
+static void stream_forget(const void *data, size_t bytes);
+#define HD_DONE_READING(data, bytes) stream_forget(data, bytes)
+#endif
 #include "haidass_fixed.c"
 
 static const int prompt[] = {28, 1498, 314, 63, 17750, 92, 30, 11231, 199, 1584, 308, 263, 3532,

@@ -52,6 +52,9 @@ static void rmsnorm(const float *x, const float *weight, float *out, int dim)
  * every few dozen microseconds, which starts the next band as soon as the last
  * one ends and then converts the finished one; jobs_wait(n) returns once the
  * first n bands' results are in place. */
+#ifndef HD_DONE_READING
+#define HD_DONE_READING(data, bytes) ((void)0)
+#endif
 #ifndef HD_TICKS
 #define HD_TICKS() 0u
 #endif
@@ -474,7 +477,9 @@ int hd_step(HdState *st, int token, float *logits)
     for (int layer = 0; layer < HD_LAYERS; layer++) {
         const unsigned base = HD_B_LAYER + layer * HD_L_COUNT;
         if (layer == HD_NGRAM_LAYER) ngram_add(st, token, s.h);
-        memcpy(s.small, hd_need(base + HD_L_SMALL, sizeof s.small), sizeof s.small);
+        const void *small = hd_need(base + HD_L_SMALL, sizeof s.small);
+        memcpy(s.small, small, sizeof s.small);
+        HD_DONE_READING(small, sizeof s.small);
         rmsnorm(s.h, s.small + S_INORM, s.xn, HD_HIDDEN);
 
         if (!q4_start(base + HD_L_QKV, 24, s.xn, s.qkv)) goto fail;
