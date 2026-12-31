@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Score finished serial receipts against forecasts frozen before capture."""
+import argparse
+from collections import defaultdict
+import csv
+from datetime import datetime, timezone
+import fcntl
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import re
+from statistics import mean
+import tempfile
+
+GROUNDING = Path(__file__).resolve().parents[4] / "work" / "grounding"
+QUEUE_RESULTS = Path("/Volumes/sNVM/Runtime/t64-console-queue/results.tsv")
+QUEUE_RUNS = Path("/Volumes/NVM/T64-build")
+COUNT_PER_MS = 46_875
+COUNTERS = ("busy", "gap", "card", "landing", "wait", "step")
+LABELS = dict(wall="token", busy="PI busy", gap="PI gap", card="card wait",
+              landing="landing wait", wait="CPU wait", step="queue step",
+              cpu="CPU", dense="dense", experts="experts", output="output")
+PHASES = dict(dense=range(1, 5), experts=range(5, 9), output=range(9, 11))
+# Match the exact counter semantics used by grounding/ledger/adapters.py.
+CAUSES = {
+    ("pi", "service", "guest_queue_busy"): "busy",
+    ("pi", "wait", "guest_queue_gap"): "gap",
+    ("sd", "wait", "guest_card_wait"): "card",
+    ("rdram", "wait", "guest_landing_wait"): "landing",
+    ("cpu", "wait", "guest_queue_empty"): "wait",
+    ("cpu", "work", "guest_queue_step"): "step",
+    ("cpu", "work", "cpu_busy"): "cpu",
+}
+SUMMARY = re.compile(r"\b(TB[A-Z0-9]{2}),(PHASE|OP|WAVEQ|WAVE|CPU|IDS|END),([^\s]+)")
+DECODE = re.compile(r"^T \d+ (\d+) \d+ [0-9a-fA-F]+ ([\d.]+)$", re.M)
+COLUMNS = ("run", "build", "started_utc", "prompt", "status", "first_ms", "later_mean_ms",
+           "later_count", "steady_ms", "reply_ms", "cpu_ms", "tokens_json", "forecast", "errors_ms_json")
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def clock(text):
+    stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("capture and forecast timestamps need a timezone")
+    return stamp.astimezone(timezone.utc)
+
+
+def ms(value):
+    return int(value) / COUNT_PER_MS
+
+
+def receipt(text):
+    tokens = defaultdict(dict)
+    ops = defaultdict(dict)
+    fans = {}
+    end, ids = {}, {}
+    for _, kind, fields in SUMMARY.findall(text):
+        row = dict(re.findall(r"(\w+)=([^,]+)", fields))
+        if kind == "END":
+            end = row
+        elif kind == "IDS":
+            ids = row
+        elif "i" in row:
+            i = int(row["i"])
+            if kind == "WAVE":
+                if i == 1 and "fan" in row:
+                    fans[int(row["l"])] = row["fan"]
+            elif kind == "OP" and "wall" in row:
+                ops[i][int(row["op"])] = ms(row["wall"])
+            elif kind == "PHASE" and "ticks" in row:
+                tokens[i]["wall"] = ms(row["ticks"])
+                if "cpu_ticks" in row:
+                    tokens[i]["cpu"] = ms(row["cpu_ticks"])
+            elif kind == "WAVEQ":
+                tokens[i].update({key: ms(row[key]) for key in COUNTERS if key in row})
+            elif kind == "CPU" and "op" not in row:
+                # A token CPU total is distinct from the per-operator
+                # controller clocks and from the queue step counter.
+                if "cpu_ms" in row:
+                    tokens[i]["cpu"] = float(row["cpu_ms"])
+                elif "cpu_ticks" in row or "ticks" in row:
+                    tokens[i]["cpu"] = ms(row.get("cpu_ticks", row.get("ticks")))
+    for i, stage in ops.items():
+        tokens[i]["operators"] = stage
+        for name, numbers in PHASES.items():
+            if all(op in stage for op in numbers):
+                tokens[i][name] = sum(stage[op] for op in numbers)
+
+    if not tokens:
+        # Decoder summaries have per-position milliseconds and no WAVEQ.
+        for i, (_, duration) in enumerate(DECODE.findall(text), 1):
+            tokens[i]["wall"] = float(duration)
+    for token in tokens.values():
+        if "wall" in token and "wait" in token and token["wall"] >= token["wait"]:
+            token["cpu_upper"] = token["wall"] - token["wait"]
+
+    complete = (end.get("bad") == "0" and end.get("drain") != "0" and end.get("release") != "0"
+                if end else bool(re.search(r"^S,err=none\b", text, re.M)))
+    route = tuple(fans[i] for i in sorted(fans)) if fans and sorted(fans) == list(range(len(fans))) else ()
+    prompt = (int(end["prompt"]), route) if route and "prompt" in end else None
+    reply = ms(ids["total"]) if "total" in ids else None
+    return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply)
+
+
+def load_run(directory):
+    config = read_json(directory / "ground.json") if (directory / "ground.json").is_file() else {}
+    capture = read_json(directory / "capture.json") if (directory / "capture.json").is_file() else {}
+    log = directory / "usb.log"
+    run = receipt(log.read_text(errors="replace"))
+    start = capture.get("started_utc")
+    if start:
+        run["started"] = clock(start)
+    else:
+        # Useful for ordering old measurements. A log time alone cannot
+        # establish that a prediction was published before capture started.
+        stat = log.stat()
+        run["started"] = datetime.fromtimestamp(getattr(stat, "st_birthtime", stat.st_mtime), timezone.utc)
+    run.update(id=config.get("run", directory.name),
+               build=config.get("build", capture.get("target", directory.name)),
+               prompt_id=config.get("prompt_id"), known_start=bool(start), config=config)
+    if "status" in capture:
+        # Older probe receipts can be complete without a token summary.
+        run["complete"] = capture["status"] == "complete" and (
+            run["complete"] or not run["tokens"])
+    return run
+
+
+def prompt_key(run):
+    if run["prompt_id"]:
+        return json.dumps(["id", run["prompt_id"]], separators=(",", ":"))
+    if run["prompt"]:
+        return json.dumps(["route", *run["prompt"]], separators=(",", ":"))
+    return ""
+
+
+def forecast_identity(doc, run):
+    if "build" in doc and doc["build"] != run["build"]:
+        return False
+    if "prompt_id" in doc and doc["prompt_id"] != run["prompt_id"]:
+        return False
+    if "prompt" in doc:
+        expected = doc["prompt"]
+        if run["prompt"] != (expected["tokens"], tuple(expected["fans"])):
+            return False
+    if doc.get("run") == run["id"]:
+        return True
+    return doc.get("build") == run["build"] and ("prompt" in doc or bool(doc.get("prompt_id")))
+
+
+def span_metric(span, mapping):
+    if span["resource"] == "wall" and span["cause"] == "elapsed":
+        phase = span["phase"]
+        if phase == "all":
+            return "wall"
+        if mapping:
+            return "phase:" + phase
+        return {"dense": "dense", "expert": "experts", "experts": "experts",
+                "output": "output", "head": "op:9"}.get(phase)
+    if span["phase"] == "all":
+        return CAUSES.get((span["resource"], span["kind"], span["cause"]))
+
+
+def stage_mapping(doc):
+    if "phase_by_op" in doc:
+        return doc["phase_by_op"]
+    phases = {span["phase"] for span in doc["prediction"]["spans"]
+              if span["resource"] == "wall" and span["cause"] == "elapsed"}
+    if "head" in phases:
+        # Legacy ledger/corpus.json assigns operator 10 and the small
+        # operator 0 to dense, and scores head as operator 9 alone.
+        return {str(op): phase for phase, ops in
+                (("dense", (0,1,2,3,4,10)), ("expert", (5,6,7,8)), ("head", (9,)))
+                for op in ops}
+    return {}
+
+
+def forecast_metrics(doc):
+    """Sum only like-for-like spans in each token window."""
+    result = {}
+    mapping = stage_mapping(doc)
+    for span in doc["prediction"]["spans"]:
+        window = span["window"]
+        if window == "first":
+            i = 1
+        elif window.startswith("token:") and window[6:].isdigit():
+            i = int(window[6:])
+        else:
+            continue
+        name = span_metric(span, mapping)
+        if name is None:
+            continue
+        value = span.get("duration_ns")
+        if value is None:
+            value = span["end_ns"] - span["start_ns"]
+        bounds = span.get("range_ns") or dict(low=value, high=value)
+        if not all(isfinite(v) and v >= 0 for v in (value, bounds["low"], bounds["high"])) or not (
+            bounds["low"] <= value <= bounds["high"]
+        ):
+            raise ValueError("invalid forecast duration")
+        previous_low, previous_high = result.get((i, name), (0., 0.))
+        result[i, name] = (previous_low + bounds["low"]/1e6, previous_high + bounds["high"]/1e6)
+    return result
+
+
+def find_forecast(directory, grounding, run):
+    if not run["known_start"] or not run["complete"]:
+        return None
+    paths = [directory / "forecast.json"]
+    if run["config"].get("forecast"):
+        paths.append(directory / run["config"]["forecast"])
+    for key in (run["id"], run["build"]):
+        if Path(key).name == key:
+            paths.extend((grounding / "forecasts" / (key + ".json"),
+                          grounding / "events" / (key + "-forecast.json")))
+    eligible = []
+    for path in dict.fromkeys(paths):
+        if not path.is_file() or path.stat().st_mtime >= run["started"].timestamp():
+            continue
+        try:
+            doc = read_json(path)
+            if doc.get("schema") != "ground.forecast.v1" or doc.get("mode") != "prospective":
+                continue
+            made = clock(doc["made_at"])
+            if made < run["started"] and forecast_identity(doc, run):
+                forecast_metrics(doc)
+                eligible.append((made, str(path), doc))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            # A malformed forecast cannot suppress the console measurement.
+            continue
+    if eligible:
+        _, path, doc = max(eligible, key=lambda row: row[:2])
+        return path, doc
+    return None
+
+
+def errors(run, doc):
+    result = {}
+    mapping = stage_mapping(doc)
+    for (i, metric), (lo, hi) in forecast_metrics(doc).items():
+        token = run["tokens"].get(i, {})
+        if metric.startswith("op:"):
+            actual = token.get("operators", {}).get(int(metric[3:]))
+        elif metric.startswith("phase:"):
+            operators = token.get("operators", {})
+            expected = [int(op) for op, name in mapping.items() if name == metric[6:]]
+            actual = sum(operators[op] for op in expected) if expected and all(op in operators for op in expected) else None
+        else:
+            actual = token.get(metric)
+        if actual is not None:
+            result[i, metric] = (lo-actual, hi-actual)
+    return result
+
+
+def later_mean(tokens, metric, *, steady=False):
+    samples = [row[metric] for i, row in tokens.items()
+               if (3 <= int(i) <= 10 if steady else int(i) > 1) and metric in row]
+    return mean(samples) if samples else None
+
+
+def table_row(run, forecast, delta):
+    tokens = run["tokens"]
+    later = [row["wall"] for i, row in tokens.items() if i > 1 and "wall" in row]
+    first = tokens.get(1, {}).get("wall")
+    reply = run["reply"]
+    if reply is None and first is not None:
+        reply = first + sum(later)
+    return dict(run=run["id"], build=run["build"], started_utc=run["started"].isoformat(),
+                prompt=prompt_key(run), status="complete" if run["complete"] else "incomplete",
+                first_ms=first, later_mean_ms=mean(later) if later else None, later_count=len(later),
+                steady_ms=later_mean(tokens, "wall", steady=True), reply_ms=reply,
+                cpu_ms=tokens.get(1, {}).get("cpu"),
+                tokens_json=json.dumps(tokens, separators=(",", ":")), forecast=forecast,
+                errors_ms_json=json.dumps({f"{i}:{metric}": value for (i, metric), value in delta.items()}))
+
+
+def register(path, current):
+    """Serialize concurrent writers and publish a complete TSV or leave the old one."""
+    with path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rows = []
+        if path.exists():
+            with path.open(newline="") as stream:
+                reader = csv.DictReader(stream, delimiter="\t")
+                if tuple(reader.fieldnames or ()) != COLUMNS:
+                    raise ValueError("unexpected score table columns")
+                rows = list(reader)
+        if not any(row["run"] == current["run"] for row in rows):
+            pending = None
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", newline="", dir=path.parent,
+                                                 prefix="score-write-", delete=False) as stream:
+                    pending = Path(stream.name)
+                    writer = csv.DictWriter(stream, COLUMNS, delimiter="\t")
+                    writer.writeheader()
+                    writer.writerows((*rows, current))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                pending.replace(path)
+            finally:
+                if pending is not None:
+                    pending.unlink(missing_ok=True)
+    return rows
+
+
+def prior_row(rows, current, directory, queue_results):
+    if not current["prompt"]:
+        return None
+    started = clock(current["started_utc"])
+    matching = (row for row in rows if row["prompt"] == current["prompt"]
+                and row["status"] == "complete" and row["run"] != current["run"]
+                and clock(row["started_utc"]) < started)
+    best = max(matching, key=lambda row: clock(row["started_utc"]), default=None)
+    if queue_results is None or not queue_results.is_file():
+        return best
+
+    # The runner already indexes archived captures. Read candidate receipts
+    # between the nearest stored match and this capture without backfilling them.
+    with queue_results.open(newline="") as stream:
+        candidates = [
+            (clock(row["time"]), row["run"]) for row in csv.DictReader(stream, delimiter="\t")
+            if row["status"] == "complete" and row["run"] != current["run"]
+        ]
+    seen = {row["run"] for row in rows}
+    for finished, name in sorted(candidates, reverse=True):
+        if best and finished <= clock(best["started_utc"]):
+            break
+        if finished >= started or name in seen or Path(name).name != name:
+            continue
+        seen.add(name)
+        try:
+            run = load_run(directory.parent / name)
+        except (FileNotFoundError, ValueError):
+            continue
+        if not (run["complete"] and run["known_start"] and run["started"] < started
+                and prompt_key(run) == current["prompt"]):
+            continue
+        if best is None or run["started"] > clock(best["started_utc"]):
+            best = table_row(run, "", {})
+    return best
+
+
+def label(metric):
+    if metric.startswith("phase:"):
+        return metric[6:]
+    if metric.startswith("op:"):
+        return "operator " + metric[3:]
+    return LABELS.get(metric, metric)
+
+
+def format_ms(value):
+    return f"{value:,.2f} ms" if value is not None else "unavailable"
+
+
+def report(run, row, prior, delta):
+    status = "" if run["complete"] else " (incomplete)"
+    lines = [f"{row['run']}{status} — total {format_ms(row['reply_ms'])}, "
+             f"first {format_ms(row['first_ms'])}, later mean {format_ms(row['later_mean_ms'])} "
+             f"over {row['later_count']} tokens"]
+    first = run["tokens"].get(1, {})
+    measured = []
+    if row["steady_ms"] is not None:
+        measured.append(f"tokens 3–10 mean {format_ms(row['steady_ms'])}")
+    if row["cpu_ms"] is not None:
+        measured.append(f"first CPU work {format_ms(row['cpu_ms'])}")
+    elif "cpu_upper" in first:
+        measured.append(f"first CPU at most {format_ms(first['cpu_upper'])}")
+    later_cpu = later_mean(run["tokens"], "cpu")
+    if later_cpu is not None:
+        measured.append(f"later CPU work mean {format_ms(later_cpu)}")
+    else:
+        later_cap = later_mean(run["tokens"], "cpu_upper", steady=True)
+        if later_cap is not None:
+            measured.append(f"tokens 3–10 CPU at most {format_ms(later_cap)} on average")
+    if measured:
+        lines.append(", ".join(measured))
+    for title, fields in (("First-token stages", tuple(PHASES)), ("First-token queue", COUNTERS)):
+        values = [f"{label(metric)} {first[metric]:,.2f}" for metric in fields if metric in first]
+        if values:
+            lines.append(title + " in ms — " + ", ".join(values))
+    if row["forecast"]:
+        lines.append("Forecast error in ms, prediction minus console")
+        grouped = defaultdict(list)
+        for (i, metric), bounds in delta.items():
+            grouped["First" if i == 1 else "Later mean", metric].append(bounds)
+        ranked = []
+        for (window, metric), values in grouped.items():
+            lo, hi = map(mean, zip(*values))
+            difference = f"{lo:+.2f}" if lo == hi else f"{lo:+.2f} to {hi:+.2f}"
+            ranked.append((max(abs(lo), abs(hi)), f"{window} {label(metric)} {difference}"))
+        ranked.sort(reverse=True)
+        if ranked:
+            # Keep all metrics while bounding the number of output lines.
+            width = (len(ranked)+4)//5
+            for i in range(0, len(ranked), width):
+                lines.append(", ".join(cell for _, cell in ranked[i:i+width]))
+        else:
+            lines.append("No comparable forecast fields")
+    else:
+        lines.append("No forecast")
+    if prior:
+        old = json.loads(prior["tokens_json"])
+        new = run["tokens"]
+        changes = []
+        for i, name in ((1, "First"), (2, "Later mean")):
+            values = []
+            for metric in ("wall", *COUNTERS, "cpu"):
+                a, b = ((new.get(1, {}).get(metric), old.get("1", {}).get(metric)) if i == 1 else
+                        (later_mean(new, metric), later_mean(old, metric)))
+                if a is not None and b is not None:
+                    values.append(f"{label(metric)} {a-b:+.2f}")
+            if i == 1 and row["reply_ms"] is not None and prior["reply_ms"] not in ("", None):
+                values.insert(0, f"reply {row['reply_ms']-float(prior['reply_ms']):+.2f}")
+            if values:
+                changes.append(f"{name} vs {prior['run']} in ms — " + ", ".join(values))
+        lines.extend(changes)
+    else:
+        lines.append("No earlier matching run in the score table or queue archive")
+    return lines
+
+
+def score(directory, grounding=GROUNDING, table=None, queue_results=None):
+    run = load_run(directory)
+    match = find_forecast(directory, grounding, run)
+    forecast, doc = match if match else ("", None)
+    delta = errors(run, doc) if doc else {}
+    row = table_row(run, forecast, delta)
+    rows = register(grounding / "run-scores.tsv" if table is None else table, row)
+    if queue_results is None and directory.parent.resolve() == QUEUE_RUNS:
+        queue_results = QUEUE_RESULTS
+    return report(run, row, prior_row(rows, row, directory, queue_results), delta)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", type=Path)
+    parser.add_argument("--table", type=Path, help="write to a separate TSV for checking")
+    args = parser.parse_args()
+    for line in score(args.run_dir, table=args.table):
+        print(line)
+
+
+if __name__ == "__main__":
+    main()
