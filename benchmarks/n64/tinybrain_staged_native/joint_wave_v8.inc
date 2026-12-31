@@ -1,7 +1,9 @@
-/* One reader for a whole routed wave: every packet of every expert, in the
- * order the RSP uses them. Right after routing, the CPU appends the card reads
- * and PI reads to the PI queue (v8_image_c_queue.h), which starts them from the
- * PI interrupt. A read joins neighbours on the card while they fit one page, so
+/* One reader for a whole decode token, in the order the RSP uses the packets:
+ * each layer's attention bands, then every packet of its routed wave, at last
+ * the output head. The CPU appends PI reads and card reads to the PI queue
+ * (v8_image_c_queue.h), which starts them from the PI interrupt. Attention and
+ * head need no routing, so they are appended right behind the wave before them.
+ * In the prompt only the waves come through here. A card read joins neighbours on the card while they fit one page, so
  * the original layout and the read-order layout both work.
  *
  * Two 56 KB pages lie in the drained scratch window. The other two take the
@@ -16,7 +18,8 @@ _Static_assert(MRD_PACKETS%2==0,"landings alternate through a whole expert");
 static struct {
     unsigned batch,band,page,used,count;    /* append position */
     uint32_t first,prior,last[VS_PAGES],source[VS_PAGES],guard[4];
-    bool open,live,held;
+    unsigned dense,dense_end;               /* attention, then head: append position */
+    bool open,token,live,held;
     struct mrd_transfer packet;
 } vs;
 static struct vs_total {
@@ -64,9 +67,28 @@ static uint32_t vs_lba(unsigned expert,const struct mrd_transfer *p)
 #endif
 }
 
-/* Append as much of the wave as the queue has room for. */
+/* Every PI read takes the other landing than the one before it. */
+static void *vs_side(uint32_t at) { return at&1u ? (void *)hp_second : tbmd_packet(); }
+
+/* Attention and head bands lie in cartridge memory; a few attention bands stay
+ * in RDRAM and need no read. False: the queue is full. */
+static bool vs_fill_dense(void)
+{
+    for (;vs.dense<vs.dense_end;++vs.dense) {
+        if (vs.dense<RQ_BANDS && jpk_by_index[vs.dense]) continue;
+        const struct jvt_packet *p=vs.dense<RQ_BANDS ? jvt_attn_keys+vs.dense :
+                                   jvt_head_keys+(vs.dense-RQ_BANDS);
+        uint32_t at=vq.pi_put;
+        if (!vq_pi(vs_side(at),p->source,p->bytes,0,at ? at-1u : 0)) return false;
+        vq_poll();
+    }
+    return true;
+}
+
+/* Append as much as is known and the queue has room for. */
 static void vs_fill(void)
 {
+    if (!vs_fill_dense()) return;
     while (vs.batch<vs.count) {
         if (vq.pi_put-vq.pi_done>VQ_SLOTS-3 || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
         unsigned expert=mr_wave.batch[vs.batch],slot=vs_slot(expert);
@@ -100,23 +122,25 @@ static void vs_fill(void)
         }
         for (unsigned i=0;i<n;i++) {
             uint32_t at=vq.pi_put;
-            if (!vq_pi(at&1u ? (void *)hp_second : tbmd_packet(),source,p[i].padded,
-                       ready,at ? at-1u : 0)) v8c_retain(&controller,241);
+            if (!vq_pi(vs_side(at),source,p[i].padded,ready,at ? at-1u : 0)) v8c_retain(&controller,241);
             source+=p[i].padded;
         }
         if ((vs.band+=n)==MRD_PACKETS) { vs.band=0; ++vs.batch; }
         vq_poll();
+        if (vs.token && vs.batch==vs.count) {
+            vs.dense_end+=vs.dense_end<RQ_BANDS ? RQ_BANDS/MRP_LAYERS : HP_COUNT;
+            vs_fill_dense();
+        }
     }
 }
 
 static const uint32_t vs_guards[4]={VS_LOW-4u,VS_LOW+VS_PAGE,VS_HIGH-4u,VS_HIGH+VS_PAGE};
 
-/* Routing is done and no other reader holds a ticket. */
-static void vs_begin(void)
+/* No other reader holds a ticket. */
+static void vs_start(void)
 {
     struct v8_image_c *c=&controller;
-    if (!mr_wave.active || mr_wave.next || vs.live || vs.held || (vq.pi_put&1u) ||
-        !MR_SP_JOINED) v8c_retain(c,242);
+    if (vs.live || vs.held || vs.token || !MR_SP_JOINED) v8c_retain(c,242);
     jvs_boundary();
     if (!vs.open) {
         static const unsigned slots[2]={VS_SLOT_A,VS_SLOT_B};
@@ -131,66 +155,17 @@ static void vs_begin(void)
         vs.page=VS_PAGES-1;
     }
     for (unsigned i=0;i<4;i++) vs.guard[i]=v8c_peek(c,vs_guards[i]);
-    vs.count=mr_wave.limit/MRD_PACKETS;
-    for (unsigned i=0;i<vs.count;i++) mr_guard(c,vs_slot(mr_wave.batch[i]),true);
     /* From here on the reader keeps both landings free of cached lines. */
     data_cache_writeback_invalidate_all();
     sc_previous[0]=sc_previous[1]=0;
     if (vs.open) vq_resume(); else vq_open(c);
-    vs.open=vs.live=true;
+    vs.open=true;
     vs_mark=vs_sample();
-    vs.first=vq.pi_put;
-    vs.batch=vs.band=0;
-    mr_wave.started=true;
-    vs_fill();
 }
 
-static const void *vs_read(unsigned expert,unsigned ordinal)
-{
-    unsigned at=mr_wave.next;
-    if (!vs.live || vs.held || at>=mr_wave.limit || at%MRD_PACKETS!=ordinal ||
-        mr_wave.batch[at/MRD_PACKETS]!=expert || !MR_SP_JOINED ||
-        !mrd_lookup(mr_wave.layer,expert,ordinal,&vs.packet) ||
-        owner!=(vs.packet.role==MRD_DOWN ? 7u : 5u)) v8c_retain(&controller,243);
-    tbmt_read_begin();
-    vq_wait(vs.first+at);
-    tbmt_read_end();
-    unsigned slot=vs_slot(expert);
-    void *ram=at&1u ? (void *)hp_second : tbmd_packet();
-    bool home=vs_home(slot,ordinal,&vs.packet)!=0;
-    mr_join(home ? 4 : 3,home && mr_ready[slot]==expert,vs.packet.padded);
-    packet_ready(&controller,ram,vs.packet.padded);
-    if (owner==5) ++current.reads;
-    vs.held=true;
-    return ram;
-}
-
-/* The CPU reads only the scales that end each tile. Drop those lines, then let
- * the next PI read have the landing. */
-static void vs_release(void)
-{
-    unsigned at=mr_wave.next-1u,ordinal=at%MRD_PACKETS;
-    if (!vs.held || !MR_SP_JOINED) v8c_retain(&controller,244);
-    unsigned id=mr_wave.slot_by_expert[mr_wave.batch[at/MRD_PACKETS]];
-    if (mr_wave.released[id]&(1u<<ordinal)) v8c_retain(&controller,244);
-    uint8_t *ram=at&1u ? hp_second : (uint8_t *)tbmd_packet();
-    unsigned next=1;
-    while (next<4 && sc_shapes[next].bytes!=vs.packet.padded) next++;
-    if (next==4) v8c_retain(&controller,244);
-    const struct sc_shape *s=&sc_shapes[next];
-    for (unsigned tile=0;tile<s->tiles;tile++)
-        for (unsigned j=s->offset;j<s->stride;j+=16) SC_LINE(ram+tile*s->stride+j);
-    mr_wave.released[id]|=1u<<ordinal;
-    vs.held=false;
-    vq_release();
-    vs_fill();
-}
-
-static void vs_end(void)
+static void vs_stop(void)
 {
     struct v8_image_c *c=&controller;
-    if (!vs.live || vs.held || vs.batch!=vs.count || mr_wave.next!=mr_wave.limit)
-        v8c_retain(c,245);
     vq_drain();
     for (unsigned i=0;i<4;i++)
         if (v8c_peek(c,vs_guards[i])!=vs.guard[i]) v8c_retain(c,245);
@@ -209,13 +184,179 @@ static void vs_end(void)
     t->busy+=now.busy-vs_mark.busy;
     t->wait+=now.wait-vs_mark.wait;
     t->step+=now.step-vs_mark.step;
+}
+
+/* Between the waves of a token the queue keeps PI, so the slots' guard words
+ * wait for the session's end. */
+static bool vs_running(void) { return vs.token; }
+
+/* Packets are used in queue order, one at a time. */
+static void *vs_take(void)
+{
+    if (vs.held || !MR_SP_JOINED) v8c_retain(&controller,243);
+    vq_wait(vq.released);
+    vs.held=true;
+    return vs_side(vq.released);
+}
+
+/* The CPU reads only the scales that end each tile. Drop those lines, then let
+ * the next PI read have the landing. */
+static void vs_give(unsigned bytes)
+{
+    if (!vs.held || !MR_SP_JOINED) v8c_retain(&controller,244);
+    uint8_t *ram=vs_side(vq.released);
+    unsigned next=1;
+    while (next<JV_LEN(sc_shapes) && sc_shapes[next].bytes!=bytes) next++;
+    if (next==JV_LEN(sc_shapes)) v8c_retain(&controller,244);
+    const struct sc_shape *s=&sc_shapes[next];
+    for (unsigned tile=0;tile<s->tiles;tile++)
+        for (unsigned j=s->offset;j<s->stride;j+=16) SC_LINE(ram+tile*s->stride+j);
+    vs.held=false;
+    vq_release();
+    vs_fill();
+}
+
+/* Routing is done. */
+static void vs_begin(void)
+{
+    struct v8_image_c *c=&controller;
+    if (!mr_wave.active || mr_wave.next || vs.live || vs.held || !MR_SP_JOINED)
+        v8c_retain(c,242);
+    vs.count=mr_wave.limit/MRD_PACKETS;
+    if (!vs.token) {
+        vs_start();
+        for (unsigned i=0;i<vs.count;i++) mr_guard(c,vs_slot(mr_wave.batch[i]),true);
+    }
+    if (vq.released!=vq.pi_put || vs.dense!=vs.dense_end) v8c_retain(c,242);
+    vs.live=true;
+    vs.first=vq.pi_put;
+    vs.batch=vs.band=0;
+    mr_wave.started=true;
+    vs_fill();
+}
+
+static unsigned vs_ram(unsigned ordinal) { return (vs.first+ordinal)&1u; }
+
+static const void *vs_read(unsigned expert,unsigned ordinal)
+{
+    unsigned at=mr_wave.next;
+    if (!vs.live || at>=mr_wave.limit || at%MRD_PACKETS!=ordinal || vs.first+at!=vq.released ||
+        mr_wave.batch[at/MRD_PACKETS]!=expert ||
+        !mrd_lookup(mr_wave.layer,expert,ordinal,&vs.packet) ||
+        owner!=(vs.packet.role==MRD_DOWN ? 7u : 5u)) v8c_retain(&controller,243);
+    tbmt_read_begin();
+    void *ram=vs_take();
+    tbmt_read_end();
+    unsigned slot=vs_slot(expert);
+    bool home=vs_home(slot,ordinal,&vs.packet)!=0;
+    mr_join(home ? 4 : 3,home && mr_ready[slot]==expert,vs.packet.padded);
+    packet_ready(&controller,ram,vs.packet.padded);
+    if (owner==5) ++current.reads;
+    return ram;
+}
+
+static void vs_release(void)
+{
+    unsigned at=mr_wave.next-1u,ordinal=at%MRD_PACKETS;
+    unsigned id=mr_wave.slot_by_expert[mr_wave.batch[at/MRD_PACKETS]];
+    if (!vs.live || (mr_wave.released[id]&(1u<<ordinal))) v8c_retain(&controller,244);
+    mr_wave.released[id]|=1u<<ordinal;
+    vs_give(vs.packet.padded);
+}
+
+static void vs_end(void)
+{
+    if (!vs.live || vs.held || vs.batch!=vs.count || mr_wave.next!=mr_wave.limit)
+        v8c_retain(&controller,245);
     vs.live=false;
+    if (!vs.token) vs_stop();
+}
+
+/* Attention and head of a decode token. */
+static bool vs_attention(unsigned layer,unsigned role,unsigned requests)
+{
+    if (rh.phase<2) return false;
+    if (owner!=3 || layer>=MRP_LAYERS || role>=4 || rq.filled!=RQ_BANDS || vs.live || vs.held ||
+        !requests || requests>RQ_BANDS-rq.visited) v8c_retain(&controller,243);
+    if (!rq.visited) {
+        vs_start();
+        vs.dense=0;
+        vs.dense_end=RQ_BANDS/MRP_LAYERS;
+        vs.batch=vs.count=0;
+        vs.token=true;
+        vs_fill();
+    }
+    if (!vs.token || rq.visited+requests>vs.dense_end) v8c_retain(&controller,243);
+    return true;
+}
+
+static const void *vs_dense(const struct jvt_packet *p)
+{
+    if (!vs.token || vs.live) v8c_retain(&controller,243);
+    tbmt_read_begin();
+    void *ram=vs_take();
+    tbmt_read_end();
+    /* The close check counts one controller call for each of these. */
+    ++controller.calls;
+    ++controller.armed;
+    ++controller.restored;
+    packet_ready(&controller,ram,p->bytes);
+    return ram;
+}
+
+static const void *vs_attention_read(void)
+{
+    const struct jvt_packet *p=jvt_attn_keys+rq.visited;
+    struct jv_counts *counts=&jva_counts[rh.phase].traffic;
+    if (rq.visited>=RQ_BANDS || owner!=3) v8c_retain(&controller,243);
+    const struct jpk_band *band=jpk_find(p->lba,p->source,p->bytes);
+    ++rq.visited;
+    ++rq.hits;
+    rq.hit_bytes+=p->bytes;
+    if (band) {
+        if (jpk_active || !jpk_ready[band-jpk_bands] || !jpk_guard(band,false))
+            v8c_retain(&controller,243);
+        jpk_active=band;
+        jpk_kind=JPK_HIT;
+        return jpk_addr(band);
+    }
+    jva_counts[rh.phase].bytes+=p->bytes;
+    ++counts->pi;
+    ++counts->join;
+    ++counts->use;
+    if (vq.released&1u) ++counts->slot1; else ++counts->slot0;
+    return vs_dense(p);
+}
+
+static void vs_attention_release(void)
+{
+    if (jpk_active) { jpk_release(); return; }
+    ++jva_counts[rh.phase].traffic.release;
+    vs_give(jvt_attn_keys[rq.visited-1u].bytes);
+}
+
+static const void *vs_head_read(unsigned i)
+{
+    if (i!=rh.visited || i>=HP_COUNT || owner!=9) v8c_retain(&controller,243);
+    rh_publish(true,jvt_head_keys[i].bytes);
+    return vs_dense(jvt_head_keys+i);
+}
+
+static void vs_head_release(void) { vs_give(jvt_head_keys[rh.visited-1u].bytes); }
+
+/* The token's last packet is used. */
+static void vs_head_end(void)
+{
+    if (!vs.token || vs.live || vs.held || vs.dense!=RQ_BANDS+HP_COUNT ||
+        rq.visited!=RQ_BANDS || rh.visited!=HP_COUNT) v8c_retain(&controller,245);
+    vs.token=false;
+    vs_stop();
 }
 
 static void vs_close(void)
 {
     if (!vs.open) return;
-    if (vs.live) v8c_retain(&controller,245);
+    if (vs.live || vs.token) v8c_retain(&controller,245);
     vq_resume();
     vq_close();
     vs.open=false;

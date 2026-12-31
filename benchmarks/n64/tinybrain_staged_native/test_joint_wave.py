@@ -1,5 +1,6 @@
-"""Whole-wave reader on the timed card and PI model: the bytes of every packet,
-today's card layout and the read-order layout, first token and later ones."""
+"""Whole-token reader on the timed card and PI model: the bytes of every packet,
+today's card layout and the read-order layout, the prompt's waves and later tokens
+with attention and head."""
 import os
 from pathlib import Path
 import unittest
@@ -24,19 +25,37 @@ static struct { unsigned active,layer,slot,count,next,limit,started; unsigned ch
 static unsigned mr_ready[MR_COUNT],mr_base[MR_COUNT],mr_size[MR_COUNT];
 static unsigned char mf_length[MR_COUNT];
 static struct { unsigned base,size; } mf_down[MR_COUNT];
-static struct { unsigned phase; } rh;
+static struct { unsigned phase,visited; } rh;
+enum { MRP_LAYERS=2, RQ_BANDS=8, HP_COUNT=9, JPK_HIT=1 };
+#define JV_LEN(a) (sizeof(a)/sizeof *(a))
+struct jvt_packet { uint32_t lba,source,bytes; };
+static struct jvt_packet jvt_attn_keys[RQ_BANDS],jvt_head_keys[HP_COUNT];
+struct jpk_band { unsigned index; };
+static const struct jpk_band jpk_bands[1]={{5}},*jpk_active,*jpk_by_index[RQ_BANDS]={[5]=jpk_bands};
+static unsigned jpk_ready[1]={1},jpk_kind;
+static struct { unsigned filled,visited,hits; uint64_t hit_bytes; } rq={.filled=RQ_BANDS};
+struct jv_counts { unsigned pi,join,use,release,slot0,slot1; };
+static struct { struct jv_counts traffic; uint64_t bytes; } jva_counts[16];
+static const struct jpk_band *jpk_find(uint32_t lba,uint32_t source,uint32_t bytes) {
+    (void)lba; (void)bytes; return source==jvt_attn_keys[5].source ? jpk_bands : 0;
+}
+static bool jpk_guard(const struct jpk_band *b,bool open) { (void)b; (void)open; return true; }
+static const void *jpk_addr(const struct jpk_band *b) { return b; }
+static void jpk_release(void) { assert(jpk_active); jpk_active=0; }
+static void rh_publish(bool ok,uint32_t bytes) { (void)ok; (void)bytes; ++rh.visited; }
 static struct { unsigned reads; } current;
 static unsigned owner,readies,hits,fills,misses,layout;
 static uint64_t jvs_bytes;
 static unsigned sc_previous[2];
 static const struct sc_shape { unsigned bytes,stride,offset,tiles; } sc_shapes[]={
-    {0,0,0,0},{28672,1184,1152,24},{18944,1184,1152,16},{27136,1680,1664,16}};
+    {0,0,0,0},{28672,1184,1152,24},{18944,1184,1152,16},{27136,1680,1664,16},{65536,32768,32752,2}};
 static unsigned lines;
 #define SC_LINE(p) (++lines,(void)(p))
 #define MR_SP_JOINED 1
 static void tbmt_read_begin(void) {}
 static void tbmt_read_end(void) {}
-static void jvs_boundary(void) { v8c_roll_boundary(&controller); }
+static bool vs_running(void);
+static void jvs_boundary(void) { if (!vs_running()) v8c_roll_boundary(&controller); }
 static void packet_ready(void *c,void *ram,unsigned n) { (void)c; (void)ram; (void)n; ++readies; }
 static void mr_guard(struct v8_image_c *c,unsigned slot,bool check) { (void)c; (void)slot; (void)check; }
 static unsigned down_sectors(unsigned layer) { return layer ? 37 : 53; }
@@ -86,19 +105,31 @@ static void card(void) {
 """
 
 DRIVE = r"""
-static void want(unsigned at,struct mrd_transfer *p) {
-    assert(mrd_lookup(mr_wave.layer,mr_wave.batch[at/28],at%28,p));
+/* The packets in the order of use: first sector's content, bytes. */
+static struct { unsigned tag,bytes; } due[4096];
+static unsigned dues,used;
+static void add(unsigned tag,unsigned bytes) { assert(dues<4096); due[dues].tag=tag; due[dues++].bytes=bytes; }
+static void add_dense(unsigned from,unsigned to) {
+    for (unsigned i=from;i<to;i++) if (i>=RQ_BANDS || !jpk_by_index[i]) {
+        const struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+i-RQ_BANDS;
+        add(p->lba,p->bytes);
+    }
 }
 static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
-    struct mrd_transfer p;
     unsigned at=started++,l=at&1;
-    want(at,&p);
-    assert(tuple==V8C_PWD0 && !pi_status && ram==(l ? (void *)hp_second : (void *)landing0) && n==p.padded && !held[l]);
+    assert(at<dues && tuple==V8C_PWD0 && !pi_status && ram==(l ? (void *)hp_second : (void *)landing0) &&
+           n==due[at].bytes && !held[l]);
     card();
     dma_from=a&0x3ffffffu; dma_to=dma_from+n;
-    for (unsigned i=0;i<p.sectors;i++) assert(cart[dma_from/512+i]==p.lba+i);
+    for (unsigned i=0;i<n/512;i++) assert(cart[dma_from/512+i]==due[at].tag+i);
     held[l]=1; expect[l]=at;
     pi_status=1; pi_end=tick+n*46875/50000;
+}
+static void use(const void *p,unsigned work) {
+    unsigned at=used++;
+    assert(p==(at&1 ? hp_second : landing0) && held[at&1] && expect[at&1]==at);
+    for (unsigned t=0;t<work;t+=50) v8c_clock();
+    held[at&1]=0;
 }
 static unsigned rnd(unsigned n) { static unsigned s=7; s=s*1103515245u+12345u; return (s>>16)%n; }
 static void wave(unsigned layer,unsigned experts,unsigned work) {
@@ -107,20 +138,23 @@ static void wave(unsigned layer,unsigned experts,unsigned work) {
     mr_wave.limit=experts*28;
     for (unsigned i=0;i<24;i++) mr_wave.slot_by_expert[i]=mr_wave.batch[i]=(i*7+layer)%24;
     for (unsigned i=0;i<24;i++) { unsigned j=rnd(24),t=mr_wave.batch[i]; mr_wave.batch[i]=mr_wave.batch[j]; mr_wave.batch[j]=t; }
-    started=0;
+    for (unsigned at=0;at<mr_wave.limit;at++) {
+        struct mrd_transfer p;
+        assert(mrd_lookup(layer,mr_wave.batch[at/28],at%28,&p));
+        add(p.lba,p.padded);
+    }
+    if (vs_running()) add_dense(layer ? RQ_BANDS : 4,layer ? RQ_BANDS+HP_COUNT : RQ_BANDS);
     unsigned puts=vq.pi_put,reads=current.reads;
     vs_begin();
     assert(puts==0 || vs.first==puts);
     for (unsigned at=0;at<mr_wave.limit;at++) {
         owner=at%28<16 ? 5 : 7;
-        const void *p=vs_read(mr_wave.batch[at/28],at%28);
-        assert(p==(at&1 ? hp_second : landing0) && held[at&1] && expect[at&1]==at);
-        for (unsigned t=0;t<work;t+=50) v8c_clock();
-        held[at&1]=0;
+        use(vs_read(mr_wave.batch[at/28],at%28),work);
         vs_release();
     }
     vs_end();
-    assert(!pi_irq && started==mr_wave.limit && current.reads-reads==16*experts);
+    if (!vs_running()) assert(!pi_irq && started==dues);
+    assert(current.reads-reads==16*experts);
     for (unsigned i=0;i<experts;i++) {
         unsigned e=mr_wave.batch[i],id=mr_wave.slot_by_expert[e],s=mr_wave.slot+id;
         assert(mr_wave.released[id]==(1u<<28)-1);
@@ -128,6 +162,28 @@ static void wave(unsigned layer,unsigned experts,unsigned work) {
         mr_ready[s]=e;
     }
     mr_wave.active=0;
+    jvs_boundary();
+}
+static void attention(unsigned layer,unsigned work) {
+    owner=3;
+    if (rh.phase>1 && !layer) { rq.visited=0; add_dense(0,4); }
+    for (unsigned role=0;role<2;role++) {
+        if (rh.phase<2) { assert(!vs_attention(layer,role,2)); continue; }
+        assert(vs_attention(layer,role,2) && vs_running());
+        for (unsigned i=0;i<2;i++) {
+            unsigned at=rq.visited;
+            const void *p=vs_attention_read();
+            if (at==5) assert(p==jpk_bands); else use(p,work);
+            vs_attention_release();
+        }
+    }
+}
+static void output(unsigned work) {
+    if (rh.phase<2) return;
+    owner=9; rh.visited=0;
+    for (unsigned i=0;i<HP_COUNT;i++) { use(vs_head_read(i),work); vs_head_release(); }
+    vs_head_end();
+    assert(!vs_running() && !pi_irq && started==dues && used==dues);
     jvs_boundary();
 }
 int main(void) {
@@ -147,16 +203,28 @@ int main(void) {
                 mf_down[i].base=r<2 ? at : 0; mf_down[i].size=down_sectors(i/24)*512;
                 if (r<2) at+=mf_down[i].size+512;
             }
+            for (unsigned i=0;i<RQ_BANDS+HP_COUNT;i++) {
+                struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+i-RQ_BANDS;
+                p->lba=0x4000000u+i*256; p->source=0x12100000u+i*66048u; p->bytes=i<RQ_BANDS ? i&1 ? 28672 : 18944 : 65536;
+                for (unsigned j=0;j<p->bytes/512;j++) cart[(p->source&0x3ffffffu)/512+j]=p->lba+j;
+            }
+            memset(held,0,sizeof held);
             v8c_roll_begin_pi(&controller,landing0,65536,hp_second,V8R_SIZE);
             hits=fills=misses=0;
-            for (rh.phase=1;rh.phase<=6;rh.phase++) for (unsigned l=0;l<2;l++)
-                wave(l,rh.phase==1 ? 24 : 4+rnd(8),work);
+            for (rh.phase=1;rh.phase<=6;rh.phase++) {
+                dues=used=started=0;
+                for (unsigned l=0;l<2;l++) {
+                    attention(l,work);
+                    wave(l,rh.phase==1 ? 24 : 4+rnd(8),work);
+                }
+                output(work);
+            }
             assert(hits && fills==2*(3*16+20*2+2) && misses);
             vs_close();
             v8c_roll_finish(&controller);
             assert(!controller.failure && !handler);
             printf("order %u sd %u work %u: ",layout,sd_rate,work);
-            vs_report(1);
+            vs_report(2);
         }
     puts("ok");
 }

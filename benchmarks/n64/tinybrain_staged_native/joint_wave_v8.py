@@ -1,4 +1,4 @@
-"""Put the whole-wave expert reader (joint_wave_v8.inc) into the full-memory guest.
+"""Put the whole-token queued reader (joint_wave_v8.inc) into the full-memory guest.
 
 Applied to the finished native.c, after every other edit. Off unless the build
 goes through joint_wave_build.py. The compiler drops the readers it replaces.
@@ -75,6 +75,14 @@ def patch(data, order=None):
                 f"""#define T64_WAVE_QUEUE 1
 enum {{ VS_SLOT_A={slots[0]}, VS_SLOT_B={slots[1]} }};
 static void vs_begin(void);
+static bool vs_running(void);
+static unsigned vs_ram(unsigned);
+static bool vs_attention(unsigned,unsigned,unsigned);
+static const void *vs_attention_read(void);
+static void vs_attention_release(void);
+static const void *vs_head_read(unsigned);
+static void vs_head_release(void);
+static void vs_head_end(void);
 static const void *vs_read(unsigned,unsigned);
 static void vs_release(void);
 static void vs_end(void);
@@ -112,7 +120,32 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     data = edit(data, "void jv_down_release(void) { jc_release(); if (",
                 "void jv_down_release(void) { jc_release(); if (T64_WAVE_QUEUE) vs_release(); else if (")
     data = edit(data, "    return mx_bypass_roll[layer].slots[ordinal];",
-                "    return T64_WAVE_QUEUE ? ordinal&1u : mx_bypass_roll[layer].slots[ordinal];")
+                "    return T64_WAVE_QUEUE ? vs_ram(ordinal) : mx_bypass_roll[layer].slots[ordinal];")
+    # Attention and head of a decode token; the prompt keeps its own readers.
+    data = edit(data, "    const struct jvt_visit *plan=&jvt_attention[layer][role];\n    if (plan->requests!=requests) v8c_retain(&controller,232);\n",
+                "    const struct jvt_visit *plan=&jvt_attention[layer][role];\n    if (plan->requests!=requests) v8c_retain(&controller,232);\n"
+                "    if (vs_attention(layer,role,requests)) return true;\n")
+    data = edit(data, "const void *jva_read(unsigned request) { return",
+                "const void *jva_read(unsigned request) { return vs_running() ? vs_attention_read() :")
+    data = edit(data, "void jva_release(void) { jv_release(NULL); }",
+                "void jva_release(void) { if (vs_running()) vs_attention_release(); else jv_release(NULL); }")
+    data = edit(data, "    jv_begin(JV_HEAD,jg_head_two,JV_LEN(jg_head_two),HP_COUNT,JVD_RAMS);\n",
+                "    if (!vs_running()) v8c_retain(&controller,232);\n")
+    data = edit(data, "const void *hp_read(unsigned i) { return jv_read(NULL,i); }\nvoid hp_release(void) { jv_release(NULL); }\nvoid hp_close(void) {",
+                "const void *hp_read(unsigned i) { return vs_head_read(i); }\nvoid hp_release(void) { vs_head_release(); }\nvoid hp_close(void) { vs_head_end();")
+    data = edit(data, "static void jvs_boundary(void)\n{\n",
+                """static void jvs_boundary(void)
+{
+    if (vs_running()) {                 /* the queue owns PI and LIST until the head is done */
+        if (jv.kind || !MR_SP_JOINED) v8c_retain(&controller,232);
+        return;
+    }
+""")
+    data = edit(data, "        v8c_roll.serial_sectors || v8c_roll.posted!=v8c_roll.joined ||\n        controller.armed",
+                "        v8c_roll.serial_sectors || (vs_running() ? chunks!=0 : v8c_roll.posted!=v8c_roll.joined) ||\n        controller.armed")
+    data = edit(data, "void mr_finish_wave(void)\n", "static bool vs_running(void);\nvoid mr_finish_wave(void)\n")
+    data = edit(data, "            mr_wave.released[i]!=(needed ? MR_COMPLETE : 0)) v8c_retain(&controller,178);\n        mr_guard(",
+                "            mr_wave.released[i]!=(needed ? MR_COMPLETE : 0)) v8c_retain(&controller,178);\n        if (!vs_running()) mr_guard(")
     data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
                 "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
     return edit(data, "static void sc_report(unsigned end)\n",
