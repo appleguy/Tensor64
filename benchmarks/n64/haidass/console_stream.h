@@ -3,6 +3,9 @@
  * transfer raises an interrupt that posts the next one while a slot is free.
  * Included by console_model_guest.c after its card and cache tables.
  *
+ * Blocks left on the card (left_on_card) are read ahead into a few cartridge
+ * slots while the bus carries other blocks, then streamed like the rest.
+ *
  * While the stream runs, the bus stays at PWD0 and nothing else may touch the
  * cartridge: call stream_pause() first (card reads, register reads, printing). */
 
@@ -14,8 +17,18 @@
 #endif
 #define NO_XFER 0xffffu
 
-static struct { uint32_t offset, bytes; } xfer[HD_BLOCKS - HD_B_LAYER];
-static uint16_t xfer_of[HD_BLOCKS];
+#define AHEAD 4u                       /* cartridge slots for blocks coming from the card */
+#define AHEAD_SECTORS 74u              /* two blocks of 18,944 B */
+
+static struct { uint32_t offset, bytes, sector; } xfer[HD_BLOCKS - HD_B_LAYER];   /* offset 0: from the card */
+static uint16_t xfer_of[HD_BLOCKS], card_xfer[HD_BLOCKS - HD_B_LAYER];
+static uint8_t inner[HD_BLOCKS];       /* sectors from the transfer's start */
+static uint32_t ahead_base;
+static unsigned card_xfers;
+static uint32_t card_sent;             /* card transfers started on the bus */
+static uint8_t ahead_job[AHEAD];
+static uint32_t stream_holds;
+static bool sending_card;
 static unsigned xfers;
 static uint8_t *ring;
 static volatile uint32_t posted, landed, stream_fault;
@@ -23,16 +36,53 @@ static volatile bool stream_busy, stream_run;
 static uint32_t current;               /* sequence number of the transfer in use; older slots are free */
 static uint32_t stream_waits, stream_wait_ticks;
 
+/* Queue the next card transfer's read. The bus must be idle. */
+static void ahead_ask(void)
+{
+    const unsigned t = card_xfer[card_asked % card_xfers], n = xfer[t].bytes / 512;
+    const uint32_t slot = V8L_RING_REG + 16 * tail;
+    v8c_tune(V8C_BOOT);
+    v8c_poke(&card, slot, ((n - 1) << 4) | 5);
+    v8c_poke(&card, slot + 4, ahead_base + card_asked % AHEAD * AHEAD_SECTORS * 512);
+    v8c_poke(&card, slot + 8, n * 512);
+    v8c_poke(&card, slot + 12, HD_LBA + xfer[t].sector);
+    ahead_job[card_asked % AHEAD] = tail;
+    tail = (tail + 1) & 63;
+    v8c_poke(&card, V8L_TAIL_REG, tail);
+    v8c_tune(V8C_PWD0);
+    card_asked++;
+    card_sectors += n;
+}
+
+/* Has the next card transfer's read finished? The bus must be idle. */
+static bool ahead_ready(void)
+{
+    if (card_sent == card_asked) return false;
+    if ((int32_t)(card_landed - card_sent) > 0) return true;
+    v8c_tune(V8C_BOOT);
+    const uint32_t status = v8c_peek(&card, V8C_LIST);
+    v8c_tune(V8C_PWD0);
+    if (status & 0x40000000u) stream_fault = 3;
+    const unsigned past = ((status >> 16) - ahead_job[card_sent % AHEAD] - 1) & 63;
+    return past < 32 && (past || !(status & 0x8000u));
+}
+
 /* Interrupts off, or inside the handler. */
 static void stream_post(void)
 {
     if (!stream_run || stream_busy || posted - current >= HD_SLOTS) return;
     const unsigned t = posted % xfers;
+    uint32_t offset = xfer[t].offset;
+    sending_card = !offset;
+    if (sending_card) {
+        if (!ahead_ready()) { stream_holds++; return; }   /* asked again by stream_need */
+        offset = ahead_base + card_sent++ % AHEAD * AHEAD_SECTORS * 512;
+    }
     uint8_t *slot = ring + posted % HD_SLOTS * HD_SLOT_BYTES;
     data_cache_writeback_invalidate_all();     /* 8 KB cache: cheaper than walking 42 KB */
     stream_busy = true;
     posted++;
-    dma_read_raw_async(slot, CART_BASE + xfer[t].offset, xfer[t].bytes);
+    dma_read_raw_async(slot, CART_BASE + offset, xfer[t].bytes);
 }
 
 static void stream_done(void)
@@ -42,6 +92,7 @@ static void stream_done(void)
     if (*PI_STATUS & 3u) return;               /* not ours, or still moving */
     stream_busy = false;
     landed++;
+    if (sending_card) ahead_ask();             /* its cartridge slot is free again */
     stream_post();
 }
 
@@ -54,6 +105,7 @@ static void stream_resume(void)
     MEMORY_BARRIER();
     disable_interrupts();
     stream_run = true;
+    while (card_xfers && card_asked < AHEAD) ahead_ask();
     set_PI_interrupt(1);
     stream_post();
     enable_interrupts();
@@ -74,6 +126,17 @@ static void stream_pause(void)
     v8c_tune(V8C_BOOT);
 }
 
+/* Five evenly spaced pairs of blocks a layer stay on the card, which leaves
+ * cartridge memory for the output layer's first pass. */
+static bool left_on_card(unsigned block)
+{
+    static const uint8_t pair[] = {HD_L_QKV + 6, HD_L_O + 4, HD_L_GATE + 20, HD_L_GATE + 44, HD_L_DOWN + 12};
+    const unsigned at = (block - HD_B_LAYER) % HD_L_COUNT;
+    for (unsigned i = 0; i < sizeof pair; i++)
+        if (at == pair[i] || at == pair[i] + 1u) return true;
+    return false;
+}
+
 /* Group neighbouring cartridge blocks into transfers; blocks kept in RDRAM are skipped. */
 static void stream_plan(void)
 {
@@ -81,17 +144,22 @@ static void stream_plan(void)
     for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++) {
         const uint32_t bytes = (size[b] + 511) / 512 * 512;
         if (!bytes || in_ram[b]) continue;
-        if (!cached[b]) hd_die("not_cached", b);
-        if (bytes > HD_SLOT_BYTES) hd_die("slot", b);
-        if (!xfers || xfer[xfers - 1].offset + xfer[xfers - 1].bytes != cached[b] ||
-            xfer[xfers - 1].bytes + bytes > HD_SLOT_BYTES) {
+        if (bytes > (cached[b] ? HD_SLOT_BYTES : AHEAD_SECTORS * 512)) hd_die("slot", b);
+        const bool joins = xfers && xfer[xfers - 1].bytes + bytes <= HD_SLOT_BYTES &&
+            (cached[b] ? xfer[xfers - 1].offset && xfer[xfers - 1].offset + xfer[xfers - 1].bytes == cached[b]
+                       : !xfer[xfers - 1].offset && xfer[xfers - 1].sector + xfer[xfers - 1].bytes / 512 == where[b] &&
+                         xfer[xfers - 1].bytes + bytes <= AHEAD_SECTORS * 512);
+        if (!joins) {
+            if (!cached[b]) card_xfer[card_xfers++] = xfers;
             xfer[xfers].offset = cached[b];
+            xfer[xfers].sector = where[b];
             xfer[xfers++].bytes = 0;
         }
+        inner[b] = xfer[xfers - 1].bytes / 512;
         xfer[xfers - 1].bytes += bytes;
         xfer_of[b] = xfers - 1;
     }
-    if (xfers <= HD_SLOTS) hd_die("few_transfers", xfers);
+    if (xfers <= HD_SLOTS || (card_xfers && card_xfers <= AHEAD)) hd_die("few_transfers", xfers);
     register_PI_handler(stream_done);
 }
 
@@ -110,11 +178,17 @@ static const void *stream_need(unsigned block)
     if ((int32_t)(landed - current) <= 0) {
         const uint32_t start = v8c_clock();
         while ((int32_t)(landed - current) <= 0)
+        {
             if (stream_fault || v8c_clock() - start > TICKS_FROM_MS(500)) hd_die("stream", block);
+            if (stream_busy) continue;
+            disable_interrupts();
+            stream_post();                     /* it may be held for the card */
+            enable_interrupts();
+        }
         stream_waits++;
         stream_wait_ticks += v8c_clock() - start;
     }
-    return ring + current % HD_SLOTS * HD_SLOT_BYTES + (cached[block] - xfer[t].offset);
+    return ring + current % HD_SLOTS * HD_SLOT_BYTES + inner[block] * 512u;
 }
 
 /* t64-gateware (Claude Opus 5.6), session f146a6ae-666e-4c2f-916f-4e250e36756a */

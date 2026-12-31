@@ -149,6 +149,10 @@ static void card_to_cart(uint32_t sector, uint32_t count, uint32_t offset)
     }
 }
 
+/* Read-ahead jobs queued by console_stream.h, and how many had landed when the
+ * list was last seen empty: other jobs may since have wrapped its 6-bit counter. */
+static uint32_t card_asked, card_landed;
+
 static void list_wait(uint32_t sector)
 {
     const uint32_t start = v8c_clock();
@@ -158,6 +162,7 @@ static void list_wait(uint32_t sector)
         if (((status >> 16) & 63) == tail && !(status & 0x8000u)) break;
         if (v8c_clock() - start > TICKS_FROM_MS(5000)) hd_die("list_timeout", sector);
     }
+    card_landed = card_asked;
 }
 
 /* One queued job at a time, blocking. */
@@ -384,7 +389,14 @@ int main(void)
     const uint64_t load0 = get_ticks();
     keep(HD_B_NORM);               /* read every token and tiny */
     keep(HD_B_PROJ8);
+#ifdef HD_STREAM
+    ahead_base = CACHE + used * 512;
+    used += AHEAD * AHEAD_SECTORS;
+    for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++)
+        if (!left_on_card(b)) keep(b);
+#else
     for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++) keep(b);
+#endif
     const unsigned body_left = left_blocks;
     const uint64_t body_left_bytes = left_bytes;
     if (USE_TOP)
@@ -399,8 +411,8 @@ int main(void)
     ring = memalign(16, HD_SLOTS * HD_SLOT_BYTES);
     if (!ring) hd_die("ring", HD_SLOTS * HD_SLOT_BYTES);
 #endif
-    fill_ram(HD_B_LAYER, HD_BLOCKS);
     if (USE_TOP) fill_ram(HD_B_TOP, HD_TOP_BLOCKS);
+    fill_ram(HD_B_LAYER, HD_BLOCKS);
     fill_ram(HD_B_EMB8, HD_B_EMB8 + HD_EMB_CHUNKS);
 #ifdef HD_STREAM
     stream_plan();
@@ -451,8 +463,9 @@ int main(void)
 #endif
     const int rc = v8_image_c_finish(&card);
 #ifdef HD_STREAM
-    say("TBHD,STREAM,transfers=%u,landed=%lu,waits=%lu,wait_ms=%lu\n", xfers, (unsigned long)landed,
-        (unsigned long)stream_waits, (unsigned long)(stream_wait_ticks / (TICKS_PER_SECOND / 1000)));
+    say("TBHD,STREAM,transfers=%u,landed=%lu,waits=%lu,wait_ms=%lu,from_card=%u,holds=%lu\n", xfers, (unsigned long)landed,
+        (unsigned long)stream_waits, (unsigned long)(stream_wait_ticks / (TICKS_PER_SECOND / 1000)), card_xfers,
+        (unsigned long)stream_holds);
 #endif
     say("TBHD,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
     for (int i = 0; i < count; i++) say("%d%s", answer[i], i + 1 < count ? "," : "\n");
