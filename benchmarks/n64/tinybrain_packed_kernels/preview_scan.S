@@ -11,7 +11,7 @@ entry:
     addiu t0, zero, 0x240
     lqv $v20, 0, 0, t0
     lqv $v21, 0, 16, t0
-    addiu s2, zero, 0x6d0
+    addiu s2, zero, 0x440
     addiu s3, zero, 0xc30
     addiu a0, zero, 0xe30
     vxor $v31, $v31, $v31
@@ -21,7 +21,7 @@ entry:
     vxor $v29, $v29, $v29
     mtc0 s2, COP0_DMA_SPADDR
     mtc0 s0, COP0_DMA_RAMADDR
-    addiu t9, zero, 687
+    addiu t9, zero, 1007
     mtc0 t9, COP0_DMA_READ
 block:
     mfc0 t9, COP0_DMA_BUSY
@@ -30,20 +30,20 @@ block:
     nop
     addiu s4, s4, -1
     beqz s4, 1f
-    xori s8, s2, 3920
-    addiu s0, s0, 688
+    xori s8, s2, 3072
+    addiu s0, s0, 1008
     mtc0 s8, COP0_DMA_SPADDR
     mtc0 s0, COP0_DMA_RAMADDR
-    addiu t9, zero, 687
+    addiu t9, zero, 1007
     mtc0 t9, COP0_DMA_READ
 1:
     move t0, zero
     move t1, s2
     addiu t6, s2, 1
     addiu t5, zero, 0x200
-    addiu t4, s2, 528
-    addiu t3, zero, 7
-    addiu t2, s2, 513
+    addiu t4, s2, 784
+    addiu t3, zero, 11
+    addiu t2, s2, 769
     lqv $v23, 0, 0, t1
     lqv $v11, 0, 48, t1
     ldv $v16, 0, 16, t6
@@ -189,8 +189,8 @@ group_loop:
     addiu a1, zero, 0xe50
     lqv $v00, 0, 0, t2
     lbv $v00, 15, -1, t2
-    addiu a2, s2, 656
-    addiu a3, s2, 672
+    addiu a2, s2, 976
+    addiu a3, s2, 992
     sqv $v00, 0, 0, a1
     move s2, s8
     vmulf $v00, $v28, $v21.e0
@@ -253,5 +253,3 @@ last:
     break
     nop
 .balign 8
-
-# Author: t64-kernels, Claude Opus 5.6, session 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

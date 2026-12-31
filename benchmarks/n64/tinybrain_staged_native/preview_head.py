@@ -9,7 +9,7 @@ STATES is a directory of state-*.f32: inputs of the output layer (n x 768 floats
 same model gave on sample prompts. They say which directions matter; no weight changes, and
 the final scores use the shipped codes only.
 
-The preview is W ~ T P + bias: P takes a state to 128 numbers, T holds 32,000 x 128 two-bit
+The preview is W ~ T P + bias: P takes a state to 192 numbers, T holds 32,000 x 192 two-bit
 codes. The fit minimises the error of the scores over the states (a low-rank shortlist as in
 SVD-softmax, Shim et al., NeurIPS 2017, weighted by the states' covariance); a few rounds
 then refit P to the rounded codes and the codes to P.
@@ -27,9 +27,10 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parent / "tinybrain_packed_kernels"
-ROWS, COLUMNS, KEEP = 32000, 128, 3072
+ROWS, COLUMNS, KEEP = 32000, 192, 2048
 ROW, ROW_SECTORS = 630, 39385
-BLOCK, SCAN = 688, ROWS // 16 * 688
+BLOCK = 5 * COLUMNS + 48
+SCAN = ROWS // 16 * BLOCK
 ROTATION = COLUMNS * 768 // 2
 TABLES = 4 * (COLUMNS + 3 * COLUMNS + 4)
 PREVIEW = SCAN + ROTATION + TABLES
@@ -64,33 +65,34 @@ def pack_rows(low, top, scale, m):
 
 
 def pack_scan(code, scale, m, bias):
-    """code (n, 16, 128) of 0-3, scale (n, 16, 8), m, bias (n, 16) -> (n, 688) bytes.
+    """code (n, 16, 192) of 0-3, scale (n, 16, 12), m, bias (n, 16) -> (n, 1008) bytes.
 
-    512 bytes of codes, 16 of the factors of rows 0-7, 128 of scales, 16 of the factors of
+    768 bytes of codes, 16 of the factors of rows 0-7, 192 of scales, 16 of the factors of
     rows 8-15, then a signed bias byte a row. Four columns of 16 rows are 16 bytes, shifted
     by half a byte: rows 8-15 fill the high halves of bytes 0-15 and rows 0-7 the low halves
     of bytes 1-16. Rows 8-15 have odd columns less 2, as two's complement. The last low half
     shares its byte with the factor of row 7, whose low four bits must be 0."""
-    n = len(code)
+    n, _, k = code.shape
+    e = 4 * k
     if (m[:, 7] & 15).any():
         raise ValueError("the eighth row factor has low bits")
     top = code.astype(np.uint8).copy()
     top[:, 8:, 1::2] ^= 2
-    out = np.zeros((n, BLOCK), np.uint8)
-    w = top.reshape(n, 16, 32, 4)
-    pair, at = w[..., 0::2] | w[..., 1::2] << 2, 16 * np.arange(32)
+    out = np.zeros((n, 5 * k + 48), np.uint8)
+    w = top.reshape(n, 16, k // 4, 4)
+    pair, at = w[..., 0::2] | w[..., 1::2] << 2, 16 * np.arange(k // 4)
     for i in range(8):
         out[:, at + 2 * i] |= pair[:, 8 + i, :, 0] << 4
         out[:, at + 2 * i + 1] |= pair[:, i, :, 0] | pair[:, 8 + i, :, 1] << 4
         out[:, at + 2 * i + 2] |= pair[:, i, :, 1]
     factor = m & 0xffff
-    out[:, 512] |= (factor[:, 7] & 0xf0).astype(np.uint8)
-    out[:, 513:528:2] = factor[:, :8] >> 8
-    out[:, 514:528:2] = factor[:, :7] & 255
-    out[:, 528:656] = (scale.transpose(0, 2, 1).reshape(n, 128) & 255).astype(np.uint8)
-    out[:, 656:672:2] = factor[:, 8:] >> 8
-    out[:, 657:672:2] = factor[:, 8:] & 255
-    out[:, 672:] = (bias & 255).astype(np.uint8)
+    out[:, e] |= (factor[:, 7] & 0xf0).astype(np.uint8)
+    out[:, e + 1:e + 16:2] = factor[:, :8] >> 8
+    out[:, e + 2:e + 16:2] = factor[:, :7] & 255
+    out[:, e + 16:-32] = (scale.transpose(0, 2, 1).reshape(n, k) & 255).astype(np.uint8)
+    out[:, -32:-16:2] = factor[:, 8:] >> 8
+    out[:, -31:-16:2] = factor[:, 8:] & 255
+    out[:, -16:] = (bias & 255).astype(np.uint8)
     return out
 
 
