@@ -115,6 +115,41 @@ static bool rt_pack_wide(struct tb_pk_router *dst, const uint8_t *le)
 #endif
     return true;
 }
+
+/* The same in RT_STEPS short steps: per eight rows their peaks, then 32 columns at a time. dst may
+ * end in the first row of le: the 24 shifts, at its end, are written last. */
+enum { RT_STEPS = 3*(8+24) };
+static int16_t rt_steps[24];
+int tb_pk_router_pack_step(struct tb_pk_router *dst, const uint8_t *le, unsigned step)
+{
+    const unsigned g = step/32, u = step%32;
+    if (step >= RT_STEPS) return -1;
+    le += g*8*3072;
+    if (u < 8) {
+        uint32_t peak = 0, bad = 0;
+        const uint8_t *p = le + u*3072;
+        for (unsigned i = 0; i < 768; ++i, p += 4) {
+            uint32_t m = rt_word_le(p) & 0x7fffffffu;
+            bad |= m-1u < 0x2d7fffffu;
+            if (peak < m) peak = m;
+        }
+        if (bad || peak > 0x477fe000u) return -1;
+        rt_steps[g*8+u] = rt_step(peak);
+        return 0;
+    }
+    float bias[8];
+    for (unsigned r = 0; r < 8; ++r) bias[r] = rt_bias(rt_steps[g*8+r]);
+    int16_t *out = dst->w[g][(u-8)*32];
+    for (const uint8_t *p = le+(u-8)*128, *end = p+128; p != end; p += 4, out += 8)
+        for (unsigned r = 0; r < 8; ++r)
+            out[r] = rt_quant(rt_float(rt_word_le(p + r*3072)), bias[r]);
+    if (step+1 != RT_STEPS) return 0;
+    memcpy(dst->step, rt_steps, sizeof rt_steps);
+#ifndef TB_PK_HOST_TEST
+    data_cache_hit_writeback(dst, sizeof *dst);
+#endif
+    return 1;
+}
 #endif
 
 bool tb_pk_router_pack(struct tb_pk_router *dst, const uint8_t *le)
