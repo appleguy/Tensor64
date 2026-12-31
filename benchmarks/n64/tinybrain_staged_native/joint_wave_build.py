@@ -40,7 +40,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py). --count-joins says how many joined, and why others did not.
 --alternate-experts runs the prompt's experts by turns, most positions then fewest (with --direct-experts).
 --page-order gives the prompt's card pages the turns t64-sim's search found (beside --alternate-experts).
---down-rsp lets the RSP fetch the activations of the Q6 down blocks (q6_down_rsp.py).
+--down-rsp lets the RSP fetch the activations of the Q6 down blocks (q6_down_rsp.py); --down-fast does so with a
+  faster program.
 --claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
@@ -196,6 +197,7 @@ FREE = """    debugf("TBDS,FREE,rdram=%%u,sdram=%d\\n",(unsigned)(__heap_top-__h
 
 
 def main():
+    build_flags = sys.argv[1:].copy()
     original = guest.build.build
     control = "--control" in sys.argv
     if control:
@@ -222,6 +224,10 @@ def main():
         order = json.loads(Path(sys.argv[at+1]).read_text())
         del sys.argv[at:at+2]
 
+    import event_ring
+    ring_plan = event_ring.selection(sys.argv)      # --event-ring TOKEN:FIRST:CAP, work/grounding/recorder/WIRE.md
+    if ring_plan and (control or "--events" in sys.argv or "--overlap" not in sys.argv):
+        raise ValueError("--event-ring requires a wave --overlap build and replaces --events")
     events = "--events" in sys.argv
     if events:
         sys.argv.remove("--events")
@@ -380,6 +386,11 @@ def main():
     page_order = "--page-order" in sys.argv
     if page_order:
         sys.argv.remove("--page-order")
+    down_fast = "--down-fast" in sys.argv
+    if down_fast:
+        sys.argv.remove("--down-fast")
+        if "--down-rsp" in sys.argv:
+            raise ValueError("--down-fast replaces --down-rsp")
     down_rsp = "--down-rsp" in sys.argv
     if down_rsp:
         sys.argv.remove("--down-rsp")
@@ -498,7 +509,7 @@ def main():
             data = attention_flow.quick_folds(unit, data) if folds else data
             data = attention_flow.short_chores(unit, data) if short else data
             data = cache_claims.apply(unit, data) if claim else data
-            data = q6_down_rsp.apply(unit, data) if down_rsp else data
+            data = q6_down_rsp.apply(unit, data, down_fast) if down_rsp or down_fast else data
             data = prompt_attention.quick_exp(data) if quick_exp and unit.name == "tinybrain.c" else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
@@ -554,6 +565,8 @@ def main():
                 data = joint_wave_v8.pi_spans.report(data) if joint_wave_v8.COUNT_JOINS else data
             if latency is not None:
                 data = data.replace("V8C_PWD0=0x000f0028u", f"V8C_PWD0=0x000f{latency:04x}u")
+            if ring_plan:
+                data = event_ring.apply(unit, data, ring_plan)
             data = queue_events.apply(unit, data) if events else data
             data = sd_card_retry.apply(unit, data) if card_retry else data
             return cpu_yield.apply(unit, data, cpu_mode, tight) if cpu_mode else data
@@ -587,6 +600,17 @@ def main():
     finally:
         guest.build.build = original
         joint_imem_v8.verify_backing = linked
+
+    try:        # a memory map beside the ROM; its failure never fails the build
+        import linked_map
+
+        linked_map.write_linked(
+            guest.build, build_flags, control=control, fit=joint_wave_v8.FIT,
+            page_count=pages, stream=stream, output_lba=preview or None,
+            packet_bytes=stream_head.PACKET, row_sectors=preview_head.ROW_SECTORS,
+            rows_bytes=preview_head.ROWS * preview_head.ROW)
+    except Exception as error:
+        print(f"WARNING: linked memory map export failed: {error}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

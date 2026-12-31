@@ -24,4 +24,13 @@ def apply(unit, data):
     quick='uint32_t raw=v8c_read(V8C_LIST),head='
     if data.count(quick)!=1: raise ValueError('missing quick LIST path')
     data=data.replace(quick,'uint32_t raw=v8c_read(V8C_LIST)&~0x00001fc0u,head=')
+    # LIST bits 12:6 count the card's own retries since the list started: add them up at each stop.
+    names = '#define V8R_ECHO v8r.echo\n'
+    stop = '    v8c_poke(c,V8C_LIST,0);\n'
+    said = 'debugf(TAG ",SDRETRY,errors=%u,slow=%u,lba=%u,ticks=%u\\n",\n           '
+    if data.count(names)!=1 or data.count(stop)!=2 or data.count(said)!=1:
+        raise ValueError('unexpected LIST stops')
+    data=data.replace(names,names+'static uint32_t v8r_sd_retries;\n')
+    data=data.replace(stop,'    v8r_sd_retries+=v8c_peek(c,V8C_LIST)>>6&0x7fu;\n'+stop)
+    data=data.replace(said,'debugf(TAG ",SDRETRY,sd_retries=%u,errors=%u,slow=%u,lba=%u,ticks=%u\\n",\n           (unsigned)v8r_sd_retries,')
     return data
