@@ -27,7 +27,7 @@ from mixed_direct_build import edit
 HERE = Path(__file__).resolve().parent
 CODES = re.search(r"enum \{ VR_PAD,(.*?)VR_CODES", (HERE / "queue_events.inc").read_text(), re.S)
 CODES = ["PAD"] + re.findall(r"VR_(\w+)", CODES.group(1))
-VALUES = {"OP": 1, "CARD_APPEND": 1, "PI_APPEND": 1, "CARD_DONE": 1, "STEP": 1, "CUT": 1, "DEAD": 1, "BLOCK": 6}
+VALUES = {"OP": 1, "CARD_APPEND": 1, "PI_APPEND": 1, "CARD_DONE": 1, "STEP": 1, "CUT": 1, "DEAD": 1, "BLOCK": 6, "JOB": 5}
 
 KERNELS = """
 extern unsigned vr_on;
