@@ -1,11 +1,12 @@
-/* Output layer with its first pass in RDRAM: three RSP programs, one after the other.
+/* Output layer with its first pass in RDRAM: four RSP programs, one after the other.
  *   preview_rotate.S  256 sums of 768 input codes times 4-bit codes, in three parts
  *   preview_scan.S    16-bit scores of 256 rows from 2-bit codes, and which reach a limit
  *   preview_rows.S    exact integer sums of single rows of the shipped six-bit weights
+ *   preview_short.S   the same rows by the top two bits of their weights, at half the time
  * Byte formats and exact models: ../tinybrain_staged_native/preview_head.py, which appends
  * this file and preview_words.inc to packed_kernels.c. */
-enum { CODE_PV_ROTATE = 12, CODE_PV_SCAN, CODE_PV_ROWS, PV_COMMAND = 0xfc0, PV_LIMIT = 0x254 };
-static _Alignas(16) union { int16_t half[768]; int8_t byte[1536]; } pv_input;
+enum { CODE_PV_ROTATE = 12, CODE_PV_SCAN, CODE_PV_ROWS, CODE_PV_SHORT, PV_COMMAND = 0xfc0, PV_LIMIT = 0x254 };
+static _Alignas(16) union { int16_t half[832]; int8_t byte[1664]; } pv_input;
 
 static bool pv_begin(struct tb_pk_sp *sp, unsigned code, const uint32_t *words, unsigned size, unsigned input)
 {
@@ -51,7 +52,7 @@ bool tb_pv_rotate(struct tb_pk_sp *sp, const struct tb_pk_input *input, const vo
             pv_input.half[n] = (int16_t)(16 * q[0]);
             pv_input.half[n + 1] = q[1];
         }
-    if (!pv_begin(sp, CODE_PV_ROTATE, pv_rotate_words, sizeof pv_rotate_words, sizeof pv_input)) return false;
+    if (!pv_begin(sp, CODE_PV_ROTATE, pv_rotate_words, sizeof pv_rotate_words, 1536)) return false;
     data_cache_hit_writeback(masks, sizeof masks);
     if (!transfer(0xe80, masks, sizeof masks, false)) return false;
     pv_start(codes, out, 96);
@@ -119,6 +120,38 @@ bool tb_pv_rows_begin(struct tb_pk_sp *sp, const struct tb_pk_input *input)
 bool tb_pv_rows(struct tb_pk_sp *sp, const void *rows, void *out, unsigned n)
 {
     if (sp->failed || sp->loaded != CODE_PV_ROWS || !n || n > 32) return false;
+    pv_start(rows, out, n);
+    return true;
+}
+/* Rows by the top two bits of their weights: 248 bytes, from byte 384 of a row. */
+bool tb_pv_short_begin(struct tb_pk_sp *sp, const struct tb_pk_input *input)
+{
+    static const int16_t constants[8] = {4096, 0x7800, 0x0180, 0x0600, 0x1800, 0x6000, 512, 1};
+    int16_t *out = pv_input.half, *sum = pv_input.half + 0x600 / 2;
+    for (unsigned slab = 0; slab < 3; ++slab) {
+        const int8_t *q = input->act.q6[slab].code;
+        for (unsigned pair = 0; pair < 8; ++pair, q += 32, out += 32) {
+            int first = 0, second = 0;
+            for (unsigned k = 0; k < 8; ++k) {
+                out[k] = (int16_t)(256 * q[k]);
+                out[8 + k] = (int16_t)(64 * q[16 + k]);
+                out[16 + k] = (int16_t)(16 * q[8 + k]);
+                out[24 + k] = (int16_t)(4 * q[24 + k]);
+                first += q[k] + q[8 + k];
+                second += q[16 + k] + q[24 + k];
+            }
+            *sum++ = (int16_t)(-49 * first >> 2);
+            *sum++ = (int16_t)(-49 * second >> 2);
+        }
+    }
+    for (unsigned i = 0; i < 8; ++i) pv_input.half[0x660 / 2 + i] = constants[i];
+    return pv_begin(sp, CODE_PV_SHORT, pv_short_words, sizeof pv_short_words, 0x670);
+}
+
+/* n <= 32 rows, 248 bytes apart; out as in tb_pv_rows. */
+bool tb_pv_short(struct tb_pk_sp *sp, const void *rows, void *out, unsigned n)
+{
+    if (sp->failed || sp->loaded != CODE_PV_SHORT || !n || n > 32) return false;
     pv_start(rows, out, n);
     return true;
 }

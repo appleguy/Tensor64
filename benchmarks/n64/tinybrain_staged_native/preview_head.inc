@@ -1,7 +1,7 @@
-/* The output layer in two steps: all rows by a small preview that stays in RDRAM, then the
- * best PV_KEEP rows by their shipped weights. preview_head.py explains it and makes both. */
-enum { PV_ROWS=32000, PV_KEEP=768, PV_LIST=2048, PV_PACKET=16*1328, PV_PACKETS=PV_ROWS/256,
-       PV_TURN=PV_PACKETS*PV_PACKET, PV_TABLES=PV_TURN+98304, PV_ROW=632, PV_CHUNK=32, PV_PEAK=80 };
+/* The output layer in two steps: all rows by a small preview that stays in RDRAM, the best
+ * PV_KEEP rows by the top two bits of their weights, the best PV_LAST of those as shipped. preview_head.py explains it and makes both. */
+enum { PV_ROWS=32000, PV_KEEP=1536, PV_LAST=64, PV_LIST=3072, PV_PACKET=16*1328, PV_PACKETS=PV_ROWS/256,
+       PV_TURN=PV_PACKETS*PV_PACKET, PV_TABLES=PV_TURN+98304, PV_ROW=632, PV_SHORT=248, PV_CHUNK=32, PV_PEAK=80 };
 
 /* Bring the k greatest of n keys to the front; the least of them. */
 static int32_t pv_select(int32_t *key,unsigned n,unsigned k)
@@ -32,9 +32,10 @@ extern bool tb_pv_rotate(struct tb_pk_sp *,const struct tb_pk_input *,const void
 extern bool tb_pv_scan_begin(struct tb_pk_sp *,const int8_t *,int,int),tb_pv_rows_begin(struct tb_pk_sp *,const struct tb_pk_input *);
 extern bool tb_pv_scan(struct tb_pk_sp *,const void *,int16_t *,int),tb_pv_rows(struct tb_pk_sp *,const void *,void *,unsigned);
 extern bool tb_pv_wait(struct tb_pk_sp *,void *,unsigned);
+extern bool tb_pv_short_begin(struct tb_pk_sp *,const struct tb_pk_input *),tb_pv_short(struct tb_pk_sp *,const void *,void *,unsigned);
 extern bool hp_open(void);
 extern void hp_close(void), hp_abort(void), jc_release(void), pv_fetch(void);
-extern void hp_rows_open(void *,unsigned), hp_pull(void *,unsigned), hp_rows_wait(void), hp_rows_close(void);
+extern void hp_rows_open(void *,unsigned), hp_pull(void *,unsigned),hp_pull_short(void *,unsigned), hp_rows_wait(void), hp_rows_close(void);
 extern uint8_t pv_store[];
 struct pv_sum { int32_t part[3]; int16_t factor[3],unused[3]; };
 /* Everything here is free between the last expert and the next token's first read. */
@@ -44,6 +45,8 @@ static struct pv_work {
     _Alignas(64) int16_t score[2][288];
     _Alignas(64) uint16_t turned[32][3][2][8];
     _Alignas(64) int32_t key[PV_LIST];
+    union { float value; int32_t bits; } got[PV_KEEP];
+    int32_t order[PV_KEEP],last[PV_LAST];
 } *const pv=(struct pv_work *)buffer;
 _Static_assert(sizeof *pv<=sizeof buffer && sizeof(struct pv_sum)==24,"output layer scratch");
 unsigned short tb_top_rank[128];
@@ -107,39 +110,59 @@ static bool pv_scan(void)
     return true;
 }
 
-/* The kept rows by their shipped weights. PI brings one group of rows while the RSP works
- * on the one before; the CPU compares the sums of the one before that. */
-static int pv_choose(void)
+/* pv->got: scores of n rows by their shipped weights, or by the top two bits of those. PI
+ * brings one group of rows while the RSP works on the one before; the CPU adds up the sums
+ * of the one before that. */
+static bool pv_exact(const int32_t *keys,unsigned n,bool brief)
 {
-    enum { CHUNKS=PV_KEEP/PV_CHUNK };
-    if (!tb_pv_rows_begin(&packed_sp,projection_input)) return -1;
     const float *alpha=projection_input->alpha;
-    float most=0.0f;
-    int32_t best=-1;                    /* key; its low half falls as the token rises */
-    hp_rows_open(pv->row,sizeof pv->row);
-    for (unsigned c=0;c<CHUNKS+2;++c) {
-        const int32_t *key=pv->key+(c-2)*PV_CHUNK;
+    const unsigned chunks=n/PV_CHUNK;
+    if (!(brief ? tb_pv_short_begin : tb_pv_rows_begin)(&packed_sp,projection_input)) return false;
+    for (unsigned c=0;c<chunks+2;++c) {
+        uint8_t *rows=pv->row[c&1][0],*before=pv->row[(c-1)&1][0];
         const struct pv_sum *sum=pv->sum[c&1];
-        if (c && c<=CHUNKS && !tb_pv_rows(&packed_sp,pv->row[(c-1)&1],pv->sum[(c-1)&1],PV_CHUNK)) return -1;
+        if (c && c<=chunks &&
+            !(brief ? tb_pv_short : tb_pv_rows)(&packed_sp,before,pv->sum[(c-1)&1],PV_CHUNK)) return false;
         for (unsigned i=0;i<PV_CHUNK;++i) {
-            if (c<CHUNKS) {
-                const unsigned token=0xffffu-(unsigned)(pv->key[c*PV_CHUNK+i]&0xffff);
-                if (token>=PV_ROWS) return -1;
-                hp_pull(pv->row[c&1][i],token);
+            if (c<chunks) {
+                const unsigned token=0xffffu-(unsigned)(keys[c*PV_CHUNK+i]&0xffff);
+                if (token>=PV_ROWS) return false;
+                if (brief) hp_pull_short(rows+i*PV_SHORT,token); else hp_pull(rows+i*PV_ROW,token);
             }
             if (c<2) continue;
             float s=0.0f;
             for (unsigned slab=0;slab<3;++slab)
                 s+=(float)sum[i].part[slab]*(alpha[slab]*(float)sum[i].factor[slab]);
-            if ((c==2 && !i) || s>most || (s==most && (key[i]&0xffff)>(best&0xffff))) {
-                most=s;
-                best=key[i];
-            }
+            pv->got[(c-2)*PV_CHUNK+i].value=s;
         }
-        if (c<CHUNKS) hp_rows_wait();
-        if (c && c<=CHUNKS && !tb_pv_wait(&packed_sp,pv->sum[(c-1)&1],sizeof pv->sum[0])) return -1;
+        if (c<chunks) hp_rows_wait();
+        if (c && c<=chunks && !tb_pv_wait(&packed_sp,pv->sum[(c-1)&1],sizeof pv->sum[0])) return false;
     }
+    return true;
+}
+
+static int pv_choose(void)
+{
+    hp_rows_open(pv->row,sizeof pv->row);
+    if (!pv_exact(pv->key,PV_KEEP,true)) return -1;
+    for (unsigned i=0;i<PV_KEEP;++i) {          /* integers in the order of the scores */
+        const int32_t b=pv->got[i].bits;
+        pv->got[i].bits=pv->order[i]=b<0 ? (int32_t)(0x80000000u-(uint32_t)b) : b;
+    }
+    const int32_t least=pv_select(pv->order,PV_KEEP,PV_LAST);
+    unsigned n=0;
+    for (unsigned i=0;i<PV_KEEP && n<PV_LAST;++i) if (pv->got[i].bits>=least) pv->last[n++]=pv->key[i];
+    if (n!=PV_LAST || !pv_exact(pv->last,PV_LAST,false)) return -1;
     hp_rows_close();
+    float most=pv->got[0].value;
+    int32_t best=pv->last[0];                   /* key; its low half falls as the token rises */
+    for (unsigned i=1;i<PV_LAST;++i) {
+        const float s=pv->got[i].value;
+        if (s>most || (s==most && (pv->last[i]&0xffff)>(best&0xffff))) {
+            most=s;
+            best=pv->last[i];
+        }
+    }
     unsigned rank=0;
     for (unsigned i=0;i<PV_KEEP;++i) rank+=pv->key[i]>best;
     if (tb_top_tokens<sizeof tb_top_rank/sizeof *tb_top_rank) tb_top_rank[tb_top_tokens]=(unsigned short)rank;

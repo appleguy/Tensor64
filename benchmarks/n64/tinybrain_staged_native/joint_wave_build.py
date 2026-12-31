@@ -15,7 +15,10 @@ loops (fast_loops.py), --early N reads up to N packets of guessed experts during
 attention (router_hint.py), --pages N takes N pairs of resident slots as card pages of
 112 KB (4). --preview LBA scores the output layer in two steps from the card file
 there (preview_head.py). --overlap starts each Q4 band's RSP job before the CPU has
-finished the band before it (overlap.py). --prompt ID,ID,... replaces the
+finished the band before it (overlap.py). --top-bits LBA scores all rows from two bits a
+weight in the cartridge, then the best 32 as shipped (top_bits_head.py; with --heads). --trim
+leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 reads the next token's
+first attention bands while the preview is scored; 2 also guesses its first experts (start_ahead.py). --prompt ID,ID,... replaces the
 compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -34,6 +37,9 @@ import queue_rsp
 import router_hint
 import overlap
 import preview_head
+import top_bits_head
+import start_ahead
+import trim_reads
 import joint_guest_build as guest
 import joint_imem_v8
 import joint_wave_v8
@@ -144,6 +150,23 @@ def main():
         del sys.argv[at:at+2]
         if not (loops and queue_fold.folded(order)) or "--heads" in sys.argv:
             raise ValueError("--preview needs --fast-loops and a --read-order written with --fold, and takes the place of --heads")
+    top = 0
+    if "--top-bits" in sys.argv:
+        at = sys.argv.index("--top-bits")
+        top = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
+        if preview or not (loops and queue_fold.folded(order) and "--heads" in sys.argv):
+            raise ValueError("--top-bits needs --fast-loops, --heads and a --read-order written with --fold")
+    ahead = 0
+    if "--ahead" in sys.argv:
+        at = sys.argv.index("--ahead")
+        ahead = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if ahead not in (1, 2) or not preview:
+            raise ValueError("--ahead takes 1 or 2 and needs --preview")
+    trim = "--trim" in sys.argv
+    if trim:
+        sys.argv.remove("--trim")
     lag = "--overlap" in sys.argv
     if lag:
         sys.argv.remove("--overlap")
@@ -181,7 +204,11 @@ def main():
             data = fast_loops.apply(unit, data) if loops else data
             data = router_hint.apply(unit, data, early) if early else data
             data = preview_head.apply(unit, data, preview) if preview else data
+            data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
+            data = start_ahead.apply(unit, data, ahead) if ahead else data
+            if trim and unit.name == "native.c":
+                data = trim_reads.last_word(trim_reads.native(data))
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":

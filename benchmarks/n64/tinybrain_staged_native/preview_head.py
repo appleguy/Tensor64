@@ -1,4 +1,5 @@
-"""The output layer in two steps: a small preview table in RDRAM, then the best 768 rows as shipped.
+"""The output layer in two steps: a small preview table in RDRAM, then the best 1,536 rows by two bits a
+weight and the best 64 of those as shipped.
 
 joint_wave_build.py --preview LBA reads the output layer from the card file at LBA, made by
 
@@ -25,7 +26,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parent / "tinybrain_packed_kernels"
-ROWS, COLUMNS, KEEP = 32000, 256, 768
+ROWS, COLUMNS, KEEP = 32000, 256, 1536
 ROW, ROW_SECTORS = 630, 39385
 BLOCK, SCAN = 1328, ROWS // 16 * 1328
 ROTATION = 256 * 768 // 2
@@ -119,15 +120,16 @@ def two_bits(table):
     return q.reshape(n, k).astype(np.uint8), np.round(s[..., 0] / factor[:, None]).astype(np.int64), factor
 
 
-def fit(weights, states, reg=.1, balance=.5):
-    """The preview of `weights` (rows, 768) for inputs like `states`, as integers and scales."""
+def fit(weights, states, reg=.1, balance=.5, offset=0.0, share=1.0):
+    """The preview of `weights` (rows, 768) for inputs like `states`, as integers and scales. `offset` is added to each row's scores;
+    `share` (a number a row) says how much a row's error counts."""
     mean = states.mean(0)
     z = (states - mean).astype(np.float64)
     c = z.T @ z / len(z)
     c += reg * np.trace(c) / 768 * np.eye(768)
     e, q = np.linalg.eigh(c)
     root, inverse = q * np.sqrt(e) @ q.T, q / np.sqrt(e) @ q.T
-    _, v = np.linalg.eigh(root @ (weights.T.astype(np.float64) @ weights) @ root)
+    _, v = np.linalg.eigh(root @ ((weights * np.reshape(share, (-1, 1))).T.astype(np.float64) @ weights) @ root)
     v = v[:, ::-1][:, :COLUMNS]
     table = weights @ (root @ v)
     size = np.sqrt((table**2).mean(0))**(balance - 1)
@@ -144,7 +146,7 @@ def fit(weights, states, reg=.1, balance=.5):
         best = (r, s, e) if best is None else tuple(np.where(e < best[2], x, y) for x, y in zip((r, s, e), best))
     turn, turn_scale = best[0].astype(np.int64).reshape(COLUMNS, 768), best[1][..., 0]
     middle = (turn.reshape(COLUMNS, 3, 256) * turn_scale[..., None]).reshape(COLUMNS, 768) @ mean
-    bias = weights @ mean
+    bias = weights @ mean + offset
     bias_unit = np.abs(bias).max() / 127
     # One step of a 16-bit score. The scores of the sample inputs reach 3/4 of the range,
     # and the kernel's factors (guest: al = gain x input step, beta) stay below 32768.
@@ -169,6 +171,21 @@ def rotate(turn, turn_scale, middle, q, alpha):
     return (np.einsum("ksc,sc->ks", turn.reshape(-1, 3, 256), q) * turn_scale * alpha).sum(1) - middle
 
 
+def fit_twice(weights, states, reg=.1):
+    """fit(), then again with each row's mean error over `states` added to its scores."""
+    p, true = fit(weights, states, reg), states @ weights.T
+    part, code, some = [], (p["code"] - 1.53125) * np.repeat(p["scale"], 16, 1) * p["m"][:, None], slice(0, None, 13)
+    for x in states:
+        y = rotate(p["turn"], p["turn_scale"], p["middle"], *prepare(x))
+        unit = np.abs(y).max() / CODE_PEAK
+        part.append(np.round(y / unit) * round(p["gain"] * unit))
+    score = (np.array(part, np.float32) @ code.astype(np.float32).T) * 2.0**-30 + (p["bias"] * p["beta"]).astype(np.float32)
+    u, v = score[:, some].astype(np.float64), true[:, some].astype(np.float64)
+    a = ((u - u.mean()) * (v - v.mean())).mean() / u.var()
+    mean = true.mean(0, dtype=np.float64) - v.mean() - a * (score.mean(0, dtype=np.float64) - u.mean())
+    return fit(weights, states, reg, offset=mean)
+
+
 def pack_preview(p):
     f = lambda x: np.asarray(x, ">f4").tobytes()
     data = (pack_scan(p["code"].reshape(-1, 16, COLUMNS), p["scale"].reshape(-1, 16, 16), p["m"].reshape(-1, 16),
@@ -187,8 +204,8 @@ def write(gguf, states, out):
     rows = pack_rows(*split(np.array(table.data, np.uint8).reshape(-1, 210))).tobytes()
     if len(rows) != ROWS * ROW or len(rows) + 2 > ROW_SECTORS * 512:
         raise ValueError("unexpected table")
-    x = np.concatenate([np.fromfile(f, np.float32).reshape(-1, 768) for f in sorted(Path(states).glob("state-*.f32"))])
-    data = rows.ljust(ROW_SECTORS * 512, b"\0") + pack_preview(fit(weights, x))
+    x = np.concatenate([np.fromfile(f, np.float32).reshape(-1, 768) for d in states.split(",") for f in sorted(Path(d).glob("state-*.f32"))])
+    data = rows.ljust(ROW_SECTORS * 512, b"\0") + pack_preview(fit_twice(weights, x))
     Path(out).write_bytes(data.ljust(SECTORS * 512, b"\0"))
 
 
@@ -202,7 +219,7 @@ void pv_fetch(void)
     static const uint32_t page[2]={VS_LOW,VS_HIGH};
     uint32_t used[2]={0,0};
     vs_start();
-    for (uint32_t at=0,i=0;at<sizeof pv_store;i^=1) {
+%(first)s    for (uint32_t at=0,i=0;at<sizeof pv_store;i^=1) {
         uint32_t n=sizeof pv_store-at;
         if (n>VS_PAGE) n=VS_PAGE;
         while (vq.pi_put-vq.released>=8u) {
@@ -238,6 +255,11 @@ void hp_pull(void *ram,unsigned token)
     v8c_idle(&controller);
     dma_read_raw_async(ram,RH_CART+token*%(row)du,%(row)du+2u);
 }
+void hp_pull_short(void *ram,unsigned token)
+{
+    v8c_idle(&controller);
+    dma_read_raw_async(ram,RH_CART+token*%(row)du+384u,%(row)du-384u+2u);
+}
 void hp_rows_wait(void) { v8c_idle(&controller); }
 void hp_rows_close(void)
 {
@@ -249,13 +271,14 @@ void hp_rows_close(void)
 """
 
 
-def native(data, lba):
+def native(data, lba, skip=0, store=SECTORS - ROW_SECTORS, before="", after=""):
+    """The card file: rows, `skip` sectors that `before` reads, then `store` sectors for RDRAM."""
     from mixed_direct_build import edit
     data = edit(data, "static uint32_t vf_card(struct v8_image_c *c,uint32_t lba,uint32_t sectors)\n{\n",
                 "static uint32_t vf_card(struct v8_image_c *c,uint32_t lba,uint32_t sectors)\n{\n"
                 f"    if (lba-{RH_LBA}u<{ROW_SECTORS}u) return lba-{RH_LBA}u+{lba}u;\n")
     # Only the first token reads the card here; the queue checks nothing else by this name.
-    first, count = lba + ROW_SECTORS, SECTORS - ROW_SECTORS
+    first, count = lba + ROW_SECTORS, skip + store
     more = f"(((n) && (n)<=256u && (lba)>={first}u && (lba)-{first}u<={count}u-(n)) || "
     data, found = re.subn(r"(#define VQ_ADMITTED\(lba,n\) )(\(.*\))\n", lambda m: m[1] + more + m[2] + ")\n", data)
     if found != 1:
@@ -267,7 +290,7 @@ def native(data, lba):
                 "if (jv.kind || rh.visited) v8c_retain(&controller,232); }")
     data = edit(data, "rh.visited!=(i==1 ? 0u : 308u)", "rh.visited!=(i==2 ? 308u : 0u)")
     data = edit(data, "\nstatic void vs_close(void)\n", f"\n_Static_assert(RH_LBA=={RH_LBA} && RH_N=={ROW_SECTORS}, \"output layer\");"
-                + FETCH % dict(store=(SECTORS - ROW_SECTORS) * 512, lba=first, row=ROW) + "\nstatic void vs_close(void)\n")
+                + FETCH % dict(store=store * 512, lba=first + skip, row=ROW, first=before) + after + "\nstatic void vs_close(void)\n")
     return edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ',
                 """    {
         extern unsigned short tb_top_rank[128];
