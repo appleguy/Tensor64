@@ -15,4 +15,9 @@ This tests the order, card, bus and landing model. It does not test block times:
 
 **Letting it place a whole model.** Give the description a `pool`: every block of the model with `name`, `bytes` and `uses` (mean reads a token). A stage block names its entry in `pool`; `joins: false` marks a block that cannot share a card read with the one before. Homes then come from sizes and use rates only, never from the token being scored.
 
+**Runs and fixed windows (`runs.py`).** For a build that takes only certain shapes: a run is a list of blocks read in order (one expert). A prefix of it may stay in the cartridge (`least`, `step`, `prefix`), some later blocks may stay by themselves (`alone`), all inside given address windows. The solver picks sizes and addresses together. Its result goes back to `plan.py` as `HOMES`, which replays the token with it. `SCALE` slows one stage's card reads to ask what they are worth; those answers are the weights of the next pass.
+- `known_at`: a block guessed that many us after the token starts. With `HOMES`, a read at the next address of the same run pays `fixed_us` only, any other also `jump_us`.
+- With `HOMES`, always-resident blocks get stand-in RDRAM addresses in the check; the build owns the real ones.
+- On V6 the older rule (most used first, whole experts) is 5.3% slower than the V6-only planner when reads are not joined, 2.6% when they are. `runs.py` is level with it.
+
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3
