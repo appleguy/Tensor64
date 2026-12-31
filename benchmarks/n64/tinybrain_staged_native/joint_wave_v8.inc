@@ -18,11 +18,11 @@ enum { VS_PAGES=2+JV_LEN(vs_slots), VS_PAGE=57344, VS_WIDE=2*VS_PAGE, VS_JOIN=4,
 _Static_assert(VS_LOW+VS_PAGE<=V8C_CART+V8C_MAX*512u-4u &&
                VS_HIGH-4u>=V8C_CART+V8C_MAX*512u+4u &&
                VS_HIGH+VS_PAGE+4u<=0x12020000u,"wave pages overlap a guard");
-_Static_assert(MRD_PACKETS%VS_LANDINGS==0,"an expert starts at the same landing each time");
 
 static struct {
     unsigned batch,band,page,used,count;    /* append position */
     uint32_t first,prior,last[VS_PAGES],source[VS_PAGES],size[VS_PAGES],guard[4];
+    uint32_t ring,tail,from[VQ_SLOTS];      /* landings: next byte, oldest packet in them, starts */
     unsigned dense,dense_end;               /* attention, then head: append position */
     bool open,token,live,held;
     struct mrd_transfer packet;
@@ -72,16 +72,61 @@ static uint32_t vs_lba(unsigned expert,const struct mrd_transfer *p)
 #endif
 }
 
-/* PI reads take the landings in turn. `need`: packets released before read `at`. */
-static void *vs_side(uint32_t at)
+static uint8_t *vs_block(unsigned i)
 {
-    unsigned i=at%VS_LANDINGS;
 #if VS_LANDINGS>2
     if (i>1) return vs_more[i-2].bytes;
 #endif
-    return i ? (void *)hp_second : tbmd_packet();
+    return i ? (uint8_t *)hp_second : (uint8_t *)tbmd_packet();
 }
-static uint32_t vs_need(uint32_t at) { return at<VS_LANDINGS ? 0 : at-(VS_LANDINGS-1u); }
+
+/* The landings are one ring of bytes, so small packets share a block of 64 KB;
+ * a packet that does not fit the rest of a block starts the next one. */
+enum { VS_BLOCK=65536, VS_RING=VS_LANDINGS*VS_BLOCK };
+_Static_assert(!(VS_LANDINGS&(VS_LANDINGS-1)),"the ring's position wraps at 32 bits");
+
+/* May the CPU take `bytes` at `ram` for a packet? */
+static bool vs_landing(const void *ram,unsigned bytes)
+{
+    for (unsigned i=0;i<VS_LANDINGS+VS_HEADS;i++) {
+#if VS_HEADS
+        uintptr_t at=(uintptr_t)(i<VS_LANDINGS ? vs_block(i) : vs_heads[i-VS_LANDINGS].bytes);
+#else
+        uintptr_t at=(uintptr_t)vs_block(i);
+#endif
+        if ((uintptr_t)ram-at<VS_BLOCK && (uintptr_t)ram-at+bytes<=VS_BLOCK) return true;
+    }
+    return false;
+}
+
+static bool vs_pi(uint32_t source,uint32_t bytes,uint32_t ready)
+{
+    uint32_t at=vq.pi_put,from=vs.ring;
+    if (at-vq.released>=VQ_SLOTS) return false;     /* vs.from serves used packets too */
+    if (from%VS_BLOCK+bytes>VS_BLOCK) from+=VS_BLOCK-from%VS_BLOCK;
+    /* Every packet that starts below from+bytes-VS_RING must be released first. */
+    while (vs.tail!=at && (int32_t)(from+bytes-VS_RING-vs.from[VQ_AT(vs.tail)])>0) ++vs.tail;
+    uint8_t *ram=vs_block(from%VS_RING/VS_BLOCK)+from%VS_BLOCK;
+    if (!vq_pi(ram,source,bytes,ready,vs.tail)) return false;
+    vs.from[VQ_AT(at)]=from;
+    vs.ring=from+bytes;
+    return true;
+}
+
+#if VS_HEADS
+/* Output blocks that stay in RDRAM, spread evenly. The first token's PI read
+ * puts them there. */
+enum { VS_HEAD_STEP=HP_COUNT/VS_HEADS };
+static uint8_t *vs_head_home(unsigned i)
+{
+    unsigned k=i/VS_HEAD_STEP;
+    return i%VS_HEAD_STEP==VS_HEAD_STEP/2 && k<VS_HEADS ? vs_heads[k].bytes : NULL;
+}
+static bool vs_head_ready;
+#else
+enum { vs_head_ready=0 };
+static inline uint8_t *vs_head_home(unsigned i) { (void)i; return NULL; }
+#endif
 
 /* Attention and head bands lie in cartridge memory; a few attention bands stay
  * in RDRAM and need no read. False: the queue is full. */
@@ -91,8 +136,13 @@ static bool vs_fill_dense(void)
         if (vs.dense<RQ_BANDS && jpk_by_index[vs.dense]) continue;
         const struct jvt_packet *p=vs.dense<RQ_BANDS ? jvt_attn_keys+vs.dense :
                                    jvt_head_keys+(vs.dense-RQ_BANDS);
-        uint32_t at=vq.pi_put;
-        if (!vq_pi(vs_side(at),p->source,p->bytes,0,vs_need(at))) return false;
+        uint8_t *home=vs.dense<RQ_BANDS ? NULL : vs_head_home(vs.dense-RQ_BANDS);
+        if (home && vs_head_ready) continue;
+        if (home) {
+            uint32_t at=vq.pi_put;
+            if (at-vq.released>=VQ_SLOTS || !vq_pi(home,p->source,p->bytes,0,0)) return false;
+            vs.from[VQ_AT(at)]=vs.ring;
+        } else if (!vs_pi(p->source,p->bytes,0)) return false;
         vq_poll();
     }
     return true;
@@ -103,7 +153,7 @@ static void vs_fill(void)
 {
     if (!vs_fill_dense()) return;
     while (vs.batch<vs.count) {
-        if (vq.pi_put-vq.pi_done>VQ_SLOTS-VS_JOIN || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
+        if (vq.pi_put-vq.released>VQ_SLOTS-VS_JOIN || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
         unsigned expert=mr_wave.batch[vs.batch],slot=vs_slot(expert);
         struct mrd_transfer p[VS_JOIN];
         if (!mrd_lookup(mr_wave.layer,expert,vs.band,p)) v8c_retain(&controller,241);
@@ -138,8 +188,7 @@ static void vs_fill(void)
             ready=vq.sd_put;
         }
         for (unsigned i=0;i<n;i++) {
-            uint32_t at=vq.pi_put;
-            if (!vq_pi(vs_side(at),source,p[i].padded,ready,vs_need(at))) v8c_retain(&controller,241);
+            if (!vs_pi(source,p[i].padded,ready)) v8c_retain(&controller,241);
             source+=p[i].padded;
         }
         if ((vs.band+=n)==MRD_PACKETS) { vs.band=0; ++vs.batch; }
@@ -216,7 +265,7 @@ static void *vs_take(void)
     vq_wait(vq.released);
     VQ_EVENT(VR_TAKE);
     vs.held=true;
-    return vs_side(vq.released);
+    return vq.pi[VQ_AT(vq.released)].ram;
 }
 
 /* The CPU reads only the scales that end each tile. Drop those lines, then let
@@ -226,7 +275,7 @@ static void vs_give(unsigned bytes)
     if (!vs.held || !MR_SP_JOINED) v8c_retain(&controller,244);
     VQ_EVENT_GIVE();
     VQ_EVENT(VR_GIVE);
-    uint8_t *ram=vs_side(vq.released);
+    uint8_t *ram=vq.pi[VQ_AT(vq.released)].ram;
     unsigned next=1;
     while (next<JV_LEN(sc_shapes) && sc_shapes[next].bytes!=bytes) next++;
     if (next==JV_LEN(sc_shapes)) v8c_retain(&controller,244);
@@ -260,8 +309,6 @@ static void vs_begin(void)
     vs_fill();
     VQ_EVENT(VR_CODE);
 }
-
-static unsigned vs_ram(unsigned ordinal) { return (vs.first+ordinal)%VS_LANDINGS; }
 
 static const void *vs_read(unsigned expert,unsigned ordinal)
 {
@@ -318,11 +365,11 @@ static bool vs_attention(unsigned layer,unsigned role,unsigned requests)
     return true;
 }
 
-static const void *vs_dense(const struct jvt_packet *p)
+static const void *vs_dense(const struct jvt_packet *p,uint8_t *home)
 {
     if (!vs.token || vs.live) v8c_retain(&controller,243);
     tbmt_read_begin();
-    void *ram=vs_take();
+    void *ram=home ? home : vs_take();
     tbmt_read_end();
     /* The close check counts one controller call for each of these. */
     ++controller.calls;
@@ -354,7 +401,7 @@ static const void *vs_attention_read(void)
     ++counts->join;
     ++counts->use;
     if (vq.released&1u) ++counts->slot1; else ++counts->slot0;
-    return vs_dense(p);
+    return vs_dense(p,NULL);
 }
 
 static void vs_attention_release(void)
@@ -373,10 +420,21 @@ static const void *vs_head_read(unsigned i)
 {
     if (i!=rh.visited || i>=HP_COUNT || owner!=9) v8c_retain(&controller,243);
     rh_publish(true,jvt_head_keys[i].bytes);
-    return vs_dense(jvt_head_keys+i);
+    uint8_t *home=vs_head_ready ? vs_head_home(i) : NULL;
+    if (home) VQ_EVENT(VR_RESIDENT);
+    return vs_dense(jvt_head_keys+i,home);
 }
 
-static void vs_head_release(void) { vs_give(jvt_head_keys[rh.visited-1u].bytes); }
+static void vs_head_release(void)
+{
+    unsigned i=rh.visited-1u;
+    if (vs_head_ready && vs_head_home(i)) {
+        VQ_EVENT_GIVE();
+        VQ_EVENT(VR_CODE);
+        return;
+    }
+    vs_give(jvt_head_keys[i].bytes);
+}
 
 /* The token's last packet is used. */
 static void vs_head_end(void)
@@ -385,6 +443,9 @@ static void vs_head_end(void)
         rq.visited!=RQ_BANDS || rh.visited!=HP_COUNT) v8c_retain(&controller,245);
     vs.token=false;
     vs_stop();
+#if VS_HEADS
+    vs_head_ready=true;
+#endif
 }
 
 static void vs_close(void)
@@ -408,5 +469,9 @@ static void vs_report(unsigned phases)
                (unsigned long long)t->idle[VQ_LANDING],(unsigned long long)t->wait,
                (unsigned long long)t->step);
     }
+#ifdef V8C_ROLL_RETRY
+    debugf(TAG ",SDRETRY,errors=%u,slow=%u,lba=%u,ticks=%u\n",
+           (unsigned)v8r.errors,(unsigned)v8r.slow,(unsigned)v8r.lba,(unsigned)v8r.ticks);
+#endif
 }
 /* Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c */

@@ -65,35 +65,31 @@ static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
 """
 
 
-def more_landings(data, count):
-    """Give the queue `count` landings of 64 KB instead of the two of the older readers."""
+def more_landings(data, count, heads):
+    """`count` landings of 64 KB instead of the two of the older readers, used as one
+    ring of bytes, and `heads` output blocks that stay in RDRAM."""
     data = edit(data, "static bool v8c_xp_landing(void *ram)\n", f"""#define VS_LANDINGS {count}u
-#if VS_LANDINGS>2
+#define VS_HEADS {heads}u
 /* Behind the unit's other data, so that nothing changes its RDRAM bank. */
-static struct {{ _Alignas(64) uint8_t bytes[65536]; }} vs_more[VS_LANDINGS-2] __attribute__((section(".bss.vs_more")));
-static bool vs_landing(const void *ram)
-{{
-    for (unsigned i=0;i<VS_LANDINGS-2;i++) if (ram==vs_more[i].bytes) return true;
-    return false;
-}}
-#else
-#define vs_landing(ram) false
+struct vs_block {{ _Alignas(64) uint8_t bytes[65536]; }};
+#if VS_LANDINGS>2
+static struct vs_block vs_more[VS_LANDINGS-2] __attribute__((section(".bss.vs_more")));
 #endif
+#if VS_HEADS
+static struct vs_block vs_heads[VS_HEADS] __attribute__((section(".bss.vs_more")));
+#endif
+static bool vs_landing(const void *ram,unsigned bytes);
 static bool v8c_xp_landing(void *ram)
 """)
-    data = edit(data, "|| dst!=hp_second) && !jpk_landing(dst,n))", "|| (dst!=hp_second && !vs_landing(dst))) && !jpk_landing(dst,n))")
-    data = edit(data, "static void jvr_grants(const struct v8x_grant *,struct v8a_ram [2]);\n",
-                f"static void jvr_grants(const struct v8x_grant *,struct v8a_ram *);\nstatic void *vs_side(uint32_t);\n")
-    data = edit(data, "    struct v8a_ram ram[2];\n    jvr_grants(grant,ram);\n", f"""    struct v8a_ram ram[{count}];
-    jvr_grants(grant,ram);
-    for (unsigned i=2;i<{count};i++) ram[i]=(struct v8a_ram){{.addr=vs_side(i),.capacity=65536u}};
-""")
-    data = edit(data, "    matched.rams=JVR_PI_RAMS;\n", f"    matched.rams={count};\n")
-    return edit(data, "static void jvr_grants(const struct v8x_grant *grant,struct v8a_ram ram[2])", "static void jvr_grants(const struct v8x_grant *grant,struct v8a_ram *ram)")
+    data = edit(data, "|| dst!=hp_second) && !jpk_landing(dst,n))", "|| (dst!=hp_second && !vs_landing(dst,n))) && !jpk_landing(dst,n))")
+    data = edit(data, "    jvr_grants(grant,ram);\n",
+                "    jvr_grants(grant,ram);\n    vs_op=ram;\n")
+    data = edit(data, "    matched.rams=JVR_PI_RAMS;\n", "    matched.rams=1;                     /* aa_read tells it each packet's place */\n")
+    return data
 
 
-def patch(data, order=None, landings=2):
-    data = more_landings(data, landings)
+def patch(data, order=None, landings=2, heads=0):
+    data = more_landings(data, landings, heads)
     slots = page_slots(data)
     text, length = table(data, "mf_length")
     bases, base = table(data, "mr_base")
@@ -115,7 +111,7 @@ def patch(data, order=None, landings=2):
 static const uint16_t vs_slots[]={{{",".join(map(str, slots))}}};
 static void vs_begin(void);
 static bool vs_running(void);
-static unsigned vs_ram(unsigned);
+static struct v8a_ram *vs_op;
 static bool vs_attention(unsigned,unsigned,unsigned);
 static const void *vs_attention_read(void);
 static void vs_attention_release(void);
@@ -135,7 +131,7 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     vs_end();""")
     data = edit(data, "        if (!jv.kind) jvr_begin(batch);",
                 """        if (T64_WAVE_QUEUE) {
-            *payload=vs_read(batch->expert,ordinal);
+            *payload=vs_op->addr=(void *)vs_read(batch->expert,ordinal);
             return true;
         }
         if (!jv.kind) jvr_begin(batch);""")
@@ -159,7 +155,7 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     data = edit(data, "void jv_down_release(void) { jc_release(); if (",
                 "void jv_down_release(void) { jc_release(); if (T64_WAVE_QUEUE) vs_release(); else if (")
     data = edit(data, "    return mx_bypass_roll[layer].slots[ordinal];",
-                "    return T64_WAVE_QUEUE ? vs_ram(ordinal) : mx_bypass_roll[layer].slots[ordinal];")
+                "    return T64_WAVE_QUEUE ? 0u : mx_bypass_roll[layer].slots[ordinal];")
     # Attention and head of a decode token; the prompt keeps its own readers.
     data = edit(data, "    const struct jvt_visit *plan=&jvt_attention[layer][role];\n    if (plan->requests!=requests) v8c_retain(&controller,232);\n",
                 "    const struct jvt_visit *plan=&jvt_attention[layer][role];\n    if (plan->requests!=requests) v8c_retain(&controller,232);\n"
@@ -192,9 +188,7 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
                 + "\nstatic void sc_report(unsigned end)\n")
 
 
-def apply(unit, data, order=None, landings=2):
-    if unit.name == "v8_executor.c" and landings > 2:
-        return edit(data, "g->rams > V8A_SLOTS", f"g->rams > {landings}")
-    return patch(data, order, landings) if unit.name == "native.c" else data
+def apply(unit, data, order=None, landings=2, heads=0):
+    return patch(data, order, landings, heads) if unit.name == "native.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

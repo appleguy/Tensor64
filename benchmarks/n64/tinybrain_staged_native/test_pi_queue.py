@@ -1,8 +1,10 @@
-"""PI queue: timed card, PI and interrupt model; order, custody and faults."""
+"""PI queue: timed card, PI and interrupt model; order, custody, faults and SD retries."""
 import os
 from pathlib import Path
 import subprocess
 import unittest
+
+import sd_retry
 
 HERE = Path(__file__).resolve().parent
 
@@ -40,9 +42,10 @@ static struct v8_image_c c;
 static _Alignas(64) unsigned char ram[4][65536];
 static unsigned held[4],landed[4],pages,lands,sd_rate,sd_end,page_lba[8],page_busy[8];
 static unsigned started,used_n;
+static unsigned jobs_run,bad_job[8],bad_count,sd_failed;  /* the card fails its n-th read */
 /* The card works alone: advance it to the present tick on every register read. */
 static void card(void) {
-    while (on && head<tail) {
+    while (on && head<tail && !sd_failed) {
         unsigned *p=ring+4*(head&63),pg=(p[1]+0x10000000u-PAGES)>>16;
         if (!sd_end) {
             assert(pg<pages && !page_busy[pg]);
@@ -50,7 +53,11 @@ static void card(void) {
             sd_end=tick+500+p[2]/512*sd_rate;
         }
         if ((int)(tick-sd_end)<0) return;
-        page_lba[pg]=p[3]; sd_end=0; ++head;
+        sd_end=0;
+        for (unsigned i=0;i<bad_count;i++) if (bad_job[i]==jobs_run) sd_failed=1;
+        ++jobs_run;
+        if (sd_failed) return;
+        page_lba[pg]=p[3]; ++head;
     }
 }
 static uint32_t v8c_read(uint32_t a) {
@@ -60,12 +67,13 @@ static uint32_t v8c_read(uint32_t a) {
     if (!on) return 0;
     if (fault==3 && started>40) return V8R_ON|0x40000000u|(tail&63);
     if (fault!=4 || head<30) card();
+    if (sd_failed) return V8R_ON|0x5f000000u|((head&63)<<16)|(tail&63);
     return V8R_ON|((head&63)<<16)|(tail&63)|(head==tail?0:0x08008000);
 }
 static void v8c_write(uint32_t a,uint32_t v) {
     assert(!pi_status && tuple==V8C_BOOT);
     if (a==V8C_MODE) mode=0x5b00|(v&255);
-    else if (a==V8C_LIST) on=!!v;
+    else if (a==V8C_LIST) { assert(!v || !on); on=!!v; if (v) head=tail=sd_failed=0; }
     else if (a==V8R_TAIL) { card(); assert(on && v==((tail+1)&63) && tail-head<63); ++tail; }
     else { assert(on && (a-V8R_RING)/16==(tail&63)); ring[(a-V8R_RING)/4]=v; }
 }
@@ -151,7 +159,7 @@ static void run(unsigned experts,unsigned work) {
 }
 static void begin(void) {
     started=0;
-    irq=pi_irq=epoch=pi_status=on=head=tail=sd_end=irq_off=in_irq=pi_raised=0;
+    irq=pi_irq=epoch=pi_status=on=head=tail=sd_end=sd_failed=jobs_run=irq_off=in_irq=pi_raised=0;
     tuple=V8C_BOOT; mode=0x5b00; handler=0;
     c=(struct v8_image_c){.active=true,.acquired=true};
     v8c_roll=(struct v8c_roll_state){0};
@@ -198,6 +206,31 @@ int main(void) {
                     assert(c.stages==c.calls && c.calls==c.armed && c.calls==c.restored && !pi_irq);
                 }
     }
+#ifdef V8C_ROLL_RETRY
+    fault=0;
+    /* One error, two on one job, the last tries of a job, a scatter, the first job. */
+    static const unsigned bad[][8]={{40},{40,41},{70,71,72},{1,9,64,65,90,91},{0},{0,1}};
+    static const unsigned count[]={1,2,3,6,1,2};
+    for (unsigned k=0;k<6;k++) for (sd_rate=20;sd_rate<=1300;sd_rate+=1280)
+        for (unsigned work=100;work<=60000;work*=20) {
+            if (setjmp(failed)) return 1;
+            pages=4; lands=4;
+            v8r.errors=v8r.slow=0; v8r.start=0x5353u;
+            begin();
+            memcpy(bad_job,bad[k],sizeof bad_job); bad_count=count[k];
+            run(12,work);
+            vq_close();
+            v8c_roll_finish(&c);
+            assert(v8r.errors==count[k] && v8r.slow==(count[k]>1));
+            assert(c.stages==c.calls && c.calls==c.restored);
+            bad_count=0;
+        }
+    memcpy(bad_job,(unsigned[8]){40,41,42,43},sizeof bad_job); bad_count=4;
+    v8r.errors=0;
+    int reason=setjmp(failed);
+    if (!reason) { begin(); run(12,3000); return 1; }
+    if (reason!=252) return 1;
+#endif
     puts("ok");
 }
 """
@@ -233,6 +266,15 @@ class TestQueue(unittest.TestCase):
     def test_queue(self):
         # The card may not write a page that a PI read still needs.
         run_model(self, MODEL.replace("static void card(void) {\n",
+            "static void pages_free(void);\nstatic void card(void) {\n    pages_free();\n", 1))
+
+
+    def test_retry(self):
+        header = (HERE.parent / "tinybrain/v8_image_c_roll.h").read_text()
+        rates = "static struct v8c_roll_state v8c_roll;\n"
+        header = sd_retry.retry(header).replace(rates, "enum { V8R_SLOW_START=0x5353u, V8R_SLOW_ECHO=V8R_ON };\n" + rates)
+        self.assertIn('#include "v8_image_c_roll.h"\n', MODEL)
+        run_model(self, MODEL.replace('#include "v8_image_c_roll.h"\n', header).replace("static void card(void) {\n",
             "static void pages_free(void);\nstatic void card(void) {\n    pages_free();\n", 1))
 
 

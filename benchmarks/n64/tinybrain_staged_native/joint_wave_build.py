@@ -4,9 +4,12 @@ Same arguments as packed_retention_build.py, which does everything else, plus
 --control to leave the reader out and --read-order DESCRIPTION.json (written by
 expert_order.py) to read experts from that card area, and --events to log one
 decode token (queue_events.py), and --rsp to route and attend on the RSP
-(queue_rsp.py). --sd100 clocks the card at 100 MHz. --look-gap N leaves N Count
+(queue_rsp.py). --sd100 clocks the card at 100 MHz and falls back
+to 66.7 after read errors; --sd-phase 4 picks a phase that fails, to test that. --look-gap N leaves N Count
 ticks between two looks at a late card read. --landings N gives the queue N RDRAM
-buffers of 64 KB (2 or 4 tested; 4 needs the memory --rsp frees). --prompt ID,ID,... replaces the
+buffers of 64 KB (2 or 4 tested; 4 needs the memory --rsp frees) that small blocks
+share, --heads N keeps N output blocks of 64 KB in RDRAM, --act-table takes the
+activation from a table (activation_table.py). --prompt ID,ID,... replaces the
 compiled prompt. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -17,11 +20,13 @@ from pathlib import Path
 import re
 import sys
 
+import activation_table
 import queue_events
 import queue_rsp
 import joint_guest_build as guest
 import joint_wave_v8
 import packed_retention_build
+import sd_retry
 from mixed_direct_build import edit
 
 
@@ -80,6 +85,11 @@ def main():
     events = "--events" in sys.argv
     if events:
         sys.argv.remove("--events")
+    phase = 5
+    if "--sd-phase" in sys.argv:
+        at = sys.argv.index("--sd-phase")
+        phase = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
     sd100 = "--sd100" in sys.argv
     if sd100:
         sys.argv.remove("--sd100")
@@ -93,6 +103,14 @@ def main():
         at = sys.argv.index("--landings")
         landings = int(sys.argv[at+1])
         del sys.argv[at:at+2]
+    chords = "--act-table" in sys.argv
+    if chords:
+        sys.argv.remove("--act-table")
+    heads = 0
+    if "--heads" in sys.argv:
+        at = sys.argv.index("--heads")
+        heads = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
     prompt = None
     if "--prompt" in sys.argv:
         at = sys.argv.index("--prompt")
@@ -105,12 +123,11 @@ def main():
     def build(*, adapt, **kwargs):
         def source(unit, data):
             data = count_hits(unit, bind_scratch(unit, adapt(unit, data)), control)
-            data = data if control else joint_wave_v8.apply(unit, data, order, landings)
+            data = data if control else joint_wave_v8.apply(unit, data, order, landings, heads)
             data = queue_rsp.apply(unit, data) if rsp else data
+            data = activation_table.apply(unit, data) if chords else data
             if sd100 and unit.name == "native.c":
-                # Rate 2, receive phase 5: 100 MHz. The echo carries the rate in bits 22-23.
-                data = edit(data, "V8R_START=0x5d415353u, V8R_ECHO=0x80400000u",
-                            "V8R_START=0x5d525353u, V8R_ECHO=0x80800000u")
+                data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":
                 data = f"#define VQ_LOOK_GAP {gap}u\n" + data
             if prompt and unit.name == "native.c":

@@ -20,8 +20,8 @@ static const unsigned short vs_slots[]={23,47};
 struct mrd_transfer { unsigned lba,sectors,padded,role,offset; };
 static struct v8_image_c controller;
 static _Alignas(64) unsigned char landing0[65536],hp_second[65536];
-static struct { _Alignas(64) unsigned char bytes[65536]; } vs_more[VS_LANDINGS>2 ? VS_LANDINGS-2 : 1];
-static void *side(unsigned at) { at%=VS_LANDINGS; return at>1 ? vs_more[at-2].bytes : at ? hp_second : landing0; }
+static struct vs_block { _Alignas(64) unsigned char bytes[65536]; } vs_more[VS_LANDINGS>2 ? VS_LANDINGS-2 : 1],vs_heads[VS_HEADS+1];
+static bool vs_landing(const void *,unsigned);
 void *tbmd_packet(void) { return landing0; }
 static struct { unsigned active,layer,slot,count,next,limit,started; unsigned char batch[24],slot_by_expert[24];
     unsigned joined[24],released[24]; } mr_wave;
@@ -88,9 +88,8 @@ static void mr_join(int kind,bool hit,unsigned bytes) {
 
 # Replaces the page checks of test_pi_queue with the contents of all cartridge memory.
 CARD = r"""
-static unsigned started,sd_rate,sd_end,dma_from,dma_to;
+static unsigned started,sd_rate,sd_end,sd_failed,dma_from,dma_to;
 static unsigned cart[131072];
-static unsigned held[VS_LANDINGS],expect[VS_LANDINGS];
 static void card(void) {
     while (on && head<tail) {
         unsigned *p=ring+4*(head&63),at=(p[1]&0x3ffffffu),n=p[2]/512;
@@ -108,30 +107,37 @@ static void card(void) {
 
 DRIVE = r"""
 /* The packets in the order of use: first sector's content, bytes. */
-static struct { unsigned tag,bytes; } due[4096];
+static struct { unsigned tag,bytes; const unsigned char *ram; } due[4096];
 static unsigned dues,used;
 static void add(unsigned tag,unsigned bytes) { assert(dues<4096); due[dues].tag=tag; due[dues++].bytes=bytes; }
+static bool kept(unsigned i) { return vs_head_ready && vs_head_home(i); }
 static void add_dense(unsigned from,unsigned to) {
-    for (unsigned i=from;i<to;i++) if (i>=RQ_BANDS || !jpk_by_index[i]) {
+    for (unsigned i=from;i<to;i++) if (i>=RQ_BANDS ? !kept(i-RQ_BANDS) : !jpk_by_index[i]) {
         const struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+(i-RQ_BANDS);
         add(p->lba,p->bytes);
     }
 }
+static unsigned most;
 static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
-    unsigned at=started++,l=at%VS_LANDINGS;
-    assert(at<dues && tuple==V8C_PWD0 && !pi_status && ram==side(at) &&
-           n==due[at].bytes && !held[l]);
+    unsigned at=started++;
+    const unsigned char *to=ram;
+    assert(at<dues && tuple==V8C_PWD0 && !pi_status && vs_landing(ram,n) &&
+           n==due[at].bytes && !((uintptr_t)ram&15));
+    /* No packet that is not used yet may lie there, nor a block that stays. */
+    for (unsigned i=used;i<at;i++) assert(to+n<=due[i].ram || to>=due[i].ram+due[i].bytes);
+    for (unsigned i=0;i<VS_HEADS && vs_head_ready;i++)
+        assert(to+n<=vs_heads[i].bytes || to>=vs_heads[i].bytes+65536);
+    due[at].ram=to;
+    if (at-used>most) most=at-used;
     card();
     dma_from=a&0x3ffffffu; dma_to=dma_from+n;
     for (unsigned i=0;i<n/512;i++) assert(cart[dma_from/512+i]==due[at].tag+i);
-    held[l]=1; expect[l]=at;
     pi_status=1; pi_end=tick+n*46875/50000;
 }
 static void use(const void *p,unsigned work) {
-    unsigned at=used++,l=at%VS_LANDINGS;
-    assert(p==side(at) && held[l] && expect[l]==at);
+    assert(used<started && p==due[used].ram);
     for (unsigned t=0;t<work;t+=50) v8c_clock();
-    held[l]=0;
+    ++used;
 }
 static unsigned rnd(unsigned n) { static unsigned s=7; s=s*1103515245u+12345u; return (s>>16)%n; }
 static void wave(unsigned layer,unsigned experts,unsigned work) {
@@ -183,7 +189,11 @@ static void attention(unsigned layer,unsigned work) {
 static void output(unsigned work) {
     if (rh.phase<2) return;
     owner=9; rh.visited=0;
-    for (unsigned i=0;i<HP_COUNT;i++) { use(vs_head_read(i),work); vs_head_release(); }
+    for (unsigned i=0;i<HP_COUNT;i++) {
+        const void *p=vs_head_read(i);
+        if (kept(i)) assert(p==vs_head_home(i)); else use(p,work);
+        vs_head_release();
+    }
     vs_head_end();
     assert(!vs_running() && !pi_irq && started==dues && used==dues);
     jvs_boundary();
@@ -215,7 +225,9 @@ int main(void) {
                 p->lba=0x4000000u+i*256; p->source=0x12100000u+i*66048u; p->bytes=i<RQ_BANDS ? i&1 ? 28672 : 18944 : 65536;
                 for (unsigned j=0;j<p->bytes/512;j++) cart[(p->source&0x3ffffffu)/512+j]=p->lba+j;
             }
-            memset(held,0,sizeof held);
+#if VS_HEADS
+            vs_head_ready=false;
+#endif
 #ifdef T64_READ_ORDER
             for (unsigned i=0;i<2;i++) { vo_first[i]=V8C_PACKED_FIRST+i*60000u; vo_step[i]=16*56+12*down_sectors(i); }
 #endif
@@ -236,6 +248,7 @@ int main(void) {
             printf("order %u sd %u work %u: ",layout,sd_rate,work);
             vs_report(2);
         }
+    assert(most>=(VS_LANDINGS>2 ? 7 : 3));      /* small packets share a block */
     puts("ok");
 }
 """
@@ -248,9 +261,9 @@ class TestWave(unittest.TestCase):
 static uint32_t vo_first[2];
 static uint16_t vo_step[2];
 """):
-            for landings in (2, 4):
-                with self.subTest(read_order=bool(area), landings=landings):
-                    self.run_token(f"#define VS_LANDINGS {landings}u\n" + area)
+            for landings, heads in ((2, 0), (4, 0), (4, 2), (8, 2)):
+                with self.subTest(read_order=bool(area), landings=landings, heads=heads):
+                    self.run_token(f"#define VS_LANDINGS {landings}u\n#define VS_HEADS {heads}u\n" + area)
 
     def run_token(self, area):
         head, rest = queue.MODEL.split("#define PAGES")
