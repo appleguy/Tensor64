@@ -53,10 +53,6 @@ q6s_wait_activation:
     ori t2, zero, 0x8c0
     bnez k0, q6s_wait_activation
     addiu t4, t0, 256
-    lqv $v26, 0, 256, t0
-    lqv $v19, 0, 272, t0
-    sqv $v26, 0, 0, t3
-    sqv $v19, 0, 16, t3
 .balign 8
 q6s_prepare:
     lqv $v00, 0, 0, t0
@@ -127,6 +123,11 @@ q6s_prepare:
     sqv $v01, 0, 240, t2
     bne t0, t4, q6s_prepare
     addiu t2, t2, 256
+    /* DMA_FULL clears about 10 cycles before the activation has landed, so its last 32 bytes wait until here. */
+    lqv $v26, 0, 0, t0
+    lqv $v19, 0, 16, t0
+    sqv $v26, 0, 0, t3
+    sqv $v19, 0, 16, t3
     jal q6s_join
     nop
 q6s_tile:

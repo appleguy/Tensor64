@@ -32,9 +32,9 @@ entry:
     mtc0 s0, COP0_DMA_RAMADDR
     ori t9, zero, 1151
     mtc0 t9, COP0_DMA_READ
+    ori t9, zero, 527
     mtc0 t4, COP0_DMA_SPADDR
     mtc0 s1, COP0_DMA_RAMADDR
-    ori t9, zero, 527
     mtc0 t9, COP0_DMA_READ
     ori s4, zero, 0xd20
 clear:
@@ -980,9 +980,9 @@ previous_tile:
     mtc0 s1, COP0_DMA_RAMADDR
     ori t9, zero, 527
     mtc0 t9, COP0_DMA_READ
+    ori t9, zero, 527
     mtc0 t5, COP0_DMA_SPADDR
     mtc0 s7, COP0_DMA_RAMADDR
-    ori t9, zero, 527
     mtc0 t9, COP0_DMA_READ
     addiu s1, s1, 528
     j fold
