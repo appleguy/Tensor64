@@ -12,7 +12,12 @@ _Static_assert(sizeof(struct tb_pk_router) == 36912, "W16 and 24 row shifts");
 _Static_assert(2LL*768*32767*32767 < (1LL << 41), "48-bit VMACF");
 _Static_assert(sizeof(float) == 4 && FLT_MANT_DIG == 24, "binary32");
 
-static _Alignas(16) int16_t rt_act[768];
+static _Alignas(16) int16_t rt_acts[2][768];
+static int16_t *rt_act = rt_acts[0];
+/* A caller with several inputs names the next one: it is coded while the RSP multiplies this one. */
+const float *tb_pk_router_next;
+static const float *rt_have;            /* the input whose codes are in the other buffer */
+static int rt_shift;
 static _Alignas(16) float rt_out[24];
 
 typedef uint32_t rt_word __attribute__((__may_alias__));
@@ -223,6 +228,21 @@ struct tb_pk_rt_stamps tb_pk_rt_times;
 #define RT_MARK(f) ((void)0)
 #endif
 
+static bool rt_code(int16_t *act, const float *x, int *shift)
+{
+    uint32_t peak = 0;
+    for (unsigned i = 0; i < 768; ++i) {
+        uint32_t m = *(const rt_word *)(x + i) & 0x7fffffffu;
+        if (!rt_valid(m)) return false;
+        if (peak < m) peak = m;
+    }
+    *shift = rt_step(peak);
+    float bias = rt_bias(*shift);
+    for (unsigned i = 0; i < 768; ++i)
+        act[i] = rt_quant(x[i], bias);
+    return true;
+}
+
 enum tb_pk_rt_result tb_pk_router_scores(struct tb_pk_sp *sp,
     const struct tb_pk_router *matrix, const float *x, float *scores)
 {
@@ -234,16 +254,11 @@ enum tb_pk_rt_result tb_pk_router_scores(struct tb_pk_sp *sp,
         if (matrix->step[r] < -50 || matrix->step[r] > 1)
             return TB_PK_RT_CPU;
 
-    uint32_t peak = 0;
-    for (unsigned i = 0; i < 768; ++i) {
-        uint32_t m = *(const rt_word *)(x + i) & 0x7fffffffu;
-        if (!rt_valid(m)) return TB_PK_RT_CPU;
-        if (peak < m) peak = m;
-    }
-    int shift = rt_step(peak);
-    float bias = rt_bias(shift);
-    for (unsigned i = 0; i < 768; ++i)
-        rt_act[i] = rt_quant(x[i], bias);
+    int shift = rt_shift;
+    int16_t *const other = rt_act == rt_acts[0] ? rt_acts[1] : rt_acts[0];
+    if (rt_have == x) rt_act = other;
+    else if (!rt_code(rt_act, x, &shift)) return TB_PK_RT_CPU;
+    rt_have = NULL;
     RT_MARK(prepared);
 #ifdef TB_PK_HOST_TEST
     rt_model(matrix, shift);
@@ -256,9 +271,9 @@ enum tb_pk_rt_result tb_pk_router_scores(struct tb_pk_sp *sp,
         sp->loaded = CODE_ROUTER;
     }
     RT_MARK(loaded);
-    data_cache_hit_writeback(rt_act, sizeof rt_act);
+    data_cache_hit_writeback(rt_act, sizeof rt_acts[0]);
     data_cache_hit_invalidate(rt_out, sizeof rt_out);
-    if (!transfer(0, rt_act, sizeof rt_act, false) ||
+    if (!transfer(0, rt_act, sizeof rt_acts[0], false) ||
         !transfer(0xe00, matrix->step, sizeof matrix->step, false))
         goto fault;
     SP_DMEM[CONFIG/4] = PhysicalAddr(matrix->w);
@@ -266,6 +281,9 @@ enum tb_pk_rt_result tb_pk_router_scores(struct tb_pk_sp *sp,
     RT_MARK(staged);
     start_tile(0);
     RT_MARK(launched);
+    if (tb_pk_router_next &&
+        rt_code(rt_act == rt_acts[0] ? rt_acts[1] : rt_acts[0], tb_pk_router_next, &rt_shift)) rt_have = tb_pk_router_next;
+    tb_pk_router_next = NULL;
     const unsigned done = SP_STATUS_HALTED | SP_STATUS_BROKE;
     if (!wait_sp(done | DMA_MASK, done))
         goto fault;

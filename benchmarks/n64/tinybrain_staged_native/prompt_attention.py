@@ -122,8 +122,9 @@ enum { LATE_ACT = 1, LATE_QUERY, LATE_KEY, LATE_ADD, LATE_SUM };
 extern uint32_t ov_after;       /* what to do with the rows of the next job */
 static uint32_t late;           /* rows that are there, work not done */
 static unsigned char sum_ranks[TILE][D / 64], sum_done[TILE];
-static struct { const struct matvec *jobs; unsigned at, count, cols; enum tb_pk_format format; } inputs;
-static bool input_ready[TILE], gate_ready[TILE];
+static struct { const struct matvec *jobs; unsigned at, count, cols; enum tb_pk_format format; bool shared; } inputs;
+extern bool tb_pk_q4f_done(void);
+static bool input_ready[TILE];
 _Static_assert(KV == 4 * DIM && D == 12 * DIM && DIM == 64 && SELECTED == 4 && TILE <= 256, "blocks of 64 rows");
 static void act_band(const float *gate, float *up);
 /* The state's blocks become final in order, so their squares add up in the order of one pass. */
@@ -135,8 +136,31 @@ static void late_norm(int t, unsigned block) {
     for (int i = 0; i < 64; ++i) sum += state[i] * state[i];
     norm_sum[t] = sum;
     if (block != D / 64 - 1) return;
-    norm_scale(t, norm_next, sum);
+    if (chores.end - chores.code == 64) ++chores.code;
+    chores.list[chores.end++ & 63] = t;
+}
+/* What a finished position needs next, one short piece behind each job: its norm, then the codes of
+ * the norm in three pieces. They stand where the gates' codes are: Q, K and the experts share them. */
+static void chore_scale(void) {
+    const int t = chores.list[chores.scale++ & 63];
+    norm_scale(t, norm_next, norm_sum[t]);
     norm_have[t] = norm_next_id + 1;
+}
+static bool code_piece(int t) {
+    if (!tb_pk_prepare_slab(&packed_gate_input[t], tile[t].x, code_at[t])) return false;
+    ++code_at[t];
+    return true;
+}
+static bool code_input(int t) {
+    while (code_at[t] < 3) if (!code_piece(t)) return false;
+    return true;
+}
+static bool chore(void) {
+    if (chores.scale != chores.end) { chore_scale(); return true; }
+    while (chores.code != chores.end && code_at[chores.list[chores.code & 63]] == 3) ++chores.code;
+    if (chores.code == chores.end) return false;
+    if (!code_piece(chores.list[chores.code & 63])) ++chores.code;     /* the job that needs it reports it */
+    return true;
 }
 static void late_run(void) {
     const uint32_t w = late;
@@ -204,10 +228,16 @@ void tb_beside(void) {
     late_run();
     if (!inputs.jobs) return;
     for (unsigned i = inputs.at; i < inputs.count; ++i) {
+        if (inputs.shared) {
+            if (code_at[i] == 3) continue;
+            code_piece(i);
+            return;
+        }
         if (input_ready[i]) continue;
         input_ready[i] = tb_pk_prepare(&projection_input[i], inputs.format, inputs.jobs[i].in, inputs.cols);
         return;
     }
+    if (tb_pk_q4f_done() || chore()) return;
     if (packing.to) pack_some();
 }
 static unsigned char down_tile[TILE], down_rank[TILE];
@@ -242,6 +272,17 @@ bool tb_pk_kv_key(struct tb_pk_kv *kv, unsigned k, unsigned pos, const float *ke
     for (unsigned i = 0; i < 64; ++i, to += 8)
         *to = att_code(key[i], ki, 127);
     data_cache_hit_writeback(kv->key[k][pos / 8], 512);
+    return true;
+}
+
+/* A Q4 input in three calls, slab 0 first. */
+bool tb_pk_prepare_slab(struct tb_pk_input *to, const float *x, unsigned slab)
+{
+    to->cols = 0;
+    to->fixed[slab] = false;
+    if (!fl_prepare_q4(to->act.q4[slab], &to->alpha[slab], x + 256 * slab)) return false;
+    to->format = TB_PK_Q4;
+    if (slab == 2) to->cols = 768;
     return true;
 }
 
@@ -328,6 +369,10 @@ def beside(unit, data):
     # Norms: one position at a time, and the weights of the next one at hand.
     data = edit(data, "static int norm(uint32_t offset, int count, int id) {\n", """static const uint8_t *norm_next;        /* weights of the next norm, or none */
 static int norm_next_id, norm_have[TILE];       /* the norm a position already has, plus one */
+static unsigned char code_at[TILE];             /* pieces of 256 of tile[t].x that are coded */
+static struct { unsigned scale, code, end; unsigned char list[64]; } chores;
+static void chore_scale(void);
+extern bool tb_pk_prepare_slab(struct tb_pk_input *, const float *, unsigned);
 static const uint8_t *norm_fetch(uint32_t offset, int id) {
 """)
     data = edit(data, "    if (!weights) return fail(\"dense norm\");\n", "    if (!weights) return NULL;\n")
@@ -336,7 +381,7 @@ static const uint8_t *norm_fetch(uint32_t offset, int id) {
                 "static void norm_one(int t, const uint8_t *weights) {\n")
     data = edit(data, "        for (int i = 0; i < D; ++i) sum += state[i] * state[i];\n        float inv =",
                 "        for (int i = 0; i < D; ++i) sum += state[i] * state[i];\n        norm_scale(t, weights, sum);\n}\n"
-                "static void norm_scale(int t, const uint8_t *weights, float sum) {\n        const float *state = tile[t].residual;\n        float inv =")
+                "static void norm_scale(int t, const uint8_t *weights, float sum) {\n        code_at[t] = 0;\n        const float *state = tile[t].residual;\n        float inv =")
     data = edit(data, "static void norm_one(int t, const uint8_t *weights) {\n",
                 "static void norm_scale(int, const uint8_t *, float);\nstatic void norm_one(int t, const uint8_t *weights) {\n")
     data = edit(data, "        norm_weights = weights != buffer ? weights : NULL;\n    }\n    return 0;\n}\n", """}
@@ -346,6 +391,7 @@ static void norm_ahead(uint32_t offset, int id) {
     norm_next_id = id;
 }
 static int norm(uint32_t offset, int count, int id) {
+    while (chores.scale != chores.end) chore_scale();
     norm_next = NULL;
     const uint8_t *weights = norm_fetch(offset, id);
     if (!weights) return fail("dense norm");
@@ -386,14 +432,18 @@ static int norm(uint32_t offset, int count, int id) {
                 "        for (unsigned i=0;i<count;i++) input_ready[i]=false;\n    }\n")
     data = edit(data, "        if (down) {\n            jv_down_release();", "        if (half) tb_pk_q6_rest();\n        if (down) {\n            jv_down_release();")
     data = edit(data, "    const bool attention=!down && jva_open(",
-                "    inputs=(__typeof__(inputs)){jobs,first,count,cols,f};\n    const bool attention=!down && jva_open(")
+                "    const bool shared=role==V8_ATTN_Q || role==V8_ATTN_K;\n"
+                "    struct tb_pk_input *const coded=shared ? packed_gate_input : projection_input;\n"
+                "    inputs=(__typeof__(inputs)){jobs,first,count,cols,f,shared};\n    const bool attention=!down && jva_open(")
     data = edit(data, "            if (!tb_pk_project(&packed_sp,&projection_input[i],packet,bytes,64,jobs[i].out+row))\n"
-                "                goto fault;\n", """            if (!input_ready[i] && !(input_ready[i]=tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;
+                "                goto fault;\n", """            if (shared) {
+                if (!code_input(i)) goto fault;
+            } else if (!input_ready[i] && !(input_ready[i]=tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;
             inputs.at=i+1u;
             ov_after=down ? LATE(LATE_SUM,down_tile[i],row/64u,down_rank[i]) : role==V8_ATTN_O ? LATE(LATE_ADD,i,row/64u,0) :
                 role==V8_ATTN_Q ? LATE(LATE_QUERY,i,row/64u,0) :
                 role==V8_ATTN_K ? LATE(LATE_KEY,i,row/64u,layer) : 0;
-            if (!tb_pk_project(&packed_sp,&projection_input[i],packet,bytes,64,jobs[i].out+row))
+            if (!tb_pk_project(&packed_sp,&coded[i],packet,bytes,64,jobs[i].out+row))
                 goto fault;
             if (ov_after) {     /* a kernel that waits for its own rows */
                 tb_late(ov_after);
@@ -412,6 +462,9 @@ static int norm(uint32_t offset, int count, int id) {
     data = edit(data, "    if (project_matrix(layer,V8_ATTN_O,0,jobs,count,first)) return -1;\n    for (int i = first; i < count; ++i)\n"
                 "        for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];\n",
                 "    if (project_matrix(layer,V8_ATTN_O,0,jobs,count,first)) return -1;\n")
+    data = edit(data, "        if (!route(&tile[t])) return fail(\"RSP router\");\n",
+                "        extern const float *tb_pk_router_next;\n        tb_pk_router_next = t + 1 < count ? tile[t + 1].x : NULL;\n"
+                "        if (!route(&tile[t])) return fail(\"RSP router\");\n")
     # Experts.
     data = edit(data, "static bool exec_down(void *ctx, const struct v8x_batch *batch) {\n", """static void act_band(const float *gate, float *up) {
     for (int i = 0; i < 64; ++i) {
@@ -432,22 +485,23 @@ static bool exec_down(void *ctx, const struct v8x_batch *batch) {
     data = edit(data, "    jip_role=op->role==V8A_GATE ? 3u : 4u;\n"
                 "    return tb_pk_project(&packed_sp, &packed_gate_input[t], payload, op->valid_bytes, 64, out + op->row_start);\n",
                 """    jip_role=op->role==V8A_GATE ? 3u : 4u;
-    if (!gate_ready[t] && !(gate_ready[t] = tb_pk_prepare(&packed_gate_input[t], TB_PK_Q4, tile[t].x, D))) return false;
+    if (!code_input(t)) return false;
     ov_after = op->role == V8A_GATE ? 0 : LATE(LATE_ACT, t, op->row_start / 64u, 0);
     if (!tb_pk_project(&packed_sp, &packed_gate_input[t], payload, op->valid_bytes, 64, out + op->row_start) || ov_after)
         return false;
     late_run();
     for (unsigned j = i + 1; j < batch->count; ++j) {
         const unsigned n = batch->consumers[j].tile;
-        if (gate_ready[n]) continue;
-        gate_ready[n] = tb_pk_prepare(&packed_gate_input[n], TB_PK_Q4, tile[n].x, D);
-        break;
+        if (code_at[n] == 3) continue;
+        code_piece(n);
+        return true;
     }
+    if (!tb_pk_q4f_done()) chore();
     return true;
 """)
     data = edit(data, "        if (packed_reader && !tb_pk_prepare(&packed_gate_input[t], TB_PK_Q4, tile[t].x, D))\n"
                 "            return fail(\"packed gate preparation failed\");\n",
-                "        gate_ready[t] = false;\n        sum_done[t] = 0;\n        memset(sum_ranks[t], 0, sizeof sum_ranks[t]);\n")
+                "        sum_done[t] = 0;\n        memset(sum_ranks[t], 0, sizeof sum_ranks[t]);\n")
     data = edit(data, "        /* All four experts' gate/up pairs share this normalized input. */\n"
                 "        tb_v8_prepare(tile[t].x, D, &gate_input[t]);\n", "")
     data = edit(data, "        } else {\n            for (int e = 0; e < EXPERTS; ++e) if (expert(l, e, count)) return -1;\n",
@@ -460,6 +514,36 @@ static bool exec_down(void *ctx, const struct v8x_batch *batch) {
     return edit(data, "    if (norm(l->ffn_norm, count, 2 * layer + 1)) return -1;\n",
                 "    if (norm(l->ffn_norm, count, 2 * layer + 1)) return -1;\n"
                 "    if (count > 1 && layer + 1 < LAYERS) norm_ahead(layers[layer + 1].attn_norm, 2 * layer + 2);\n")
+
+
+EXP = """/* e^z for the attention weights, -80 <= z <= 0, in double: 2^(k/32) from the table times a cubic,
+ * the method and constants of Arm's optimized-routines expf (MIT). Within 0.51 units of the last place. */
+static float quick_exp(float z) {
+    static const uint64_t table[32] = {
+    0x3ff0000000000000ull, 0x3fefd9b0d3158574ull, 0x3fefb5586cf9890full, 0x3fef9301d0125b51ull,
+    0x3fef72b83c7d517bull, 0x3fef54873168b9aaull, 0x3fef387a6e756238ull, 0x3fef1e9df51fdee1ull,
+    0x3fef06fe0a31b715ull, 0x3feef1a7373aa9cbull, 0x3feedea64c123422ull, 0x3feece086061892dull,
+    0x3feebfdad5362a27ull, 0x3feeb42b569d4f82ull, 0x3feeab07dd485429ull, 0x3feea47eb03a5585ull,
+    0x3feea09e667f3bcdull, 0x3fee9f75e8ec5f74ull, 0x3feea11473eb0187ull, 0x3feea589994cce13ull,
+    0x3feeace5422aa0dbull, 0x3feeb737b0cdc5e5ull, 0x3feec49182a3f090ull, 0x3feed503b23e255dull,
+    0x3feee89f995ad3adull, 0x3feeff76f2fb5e47ull, 0x3fef199bdd85529cull, 0x3fef3720dcef9069ull,
+    0x3fef5818dcfba487ull, 0x3fef7c97337b9b5full, 0x3fefa4afa2a490daull, 0x3fefd0765b6e4540ull,
+    };
+    union { double d; uint64_t u; } k, s;
+    const double x = z * 0x1.71547652b82fep+5;
+    k.d = x + 0x1.8p+52;
+    const uint32_t i = (uint32_t)k.u;
+    const double r = x - (k.d - 0x1.8p+52), r2 = r * r;
+    s.u = table[i & 31] + ((uint64_t)i << 47);
+    return (float)((((0x1.c6af84b912394p-20 * r + 0x1.ebfce50fac4f3p-13) * r2) + (0x1.62e42ff0c52d6p-6 * r + 1.0)) * s.d);
+}
+"""
+
+
+def quick_exp(data):
+    """--quick-exp: the softmax of the attention with a short e^z."""
+    data = edit(data, "static void softmax(float *p, int count) {", EXP + "static void softmax(float *p, int count) {")
+    return edit(data, "0.0f : expf(z);", "0.0f : quick_exp(z);")
 
 
 def say_fault(data):
