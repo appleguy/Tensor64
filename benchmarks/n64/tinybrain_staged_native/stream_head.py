@@ -17,18 +17,19 @@ PLACES, FIRST, STEP = 3, 2, 36          # packet k is number FIRST + k * STEP / 
 
 
 def parse(text):
-    count, at = text.split(":")
-    count, at = int(count), int(at, 0)
-    if not PLACES < count <= 48 or count * PACKET % 512 or FIRST + (count - 1) * STEP // 16 >= preview_head.ROWS // 256:
+    """COUNT:ADDRESS or COUNT:ADDRESS:STEP."""
+    count, at, step = (text.split(":") + [str(STEP)])[:3]
+    count, at, step = int(count), int(at, 0), int(step)
+    if not PLACES < count <= 48 or step < 16 or count * PACKET % 512 or FIRST + (count - 1) * step // 16 >= preview_head.ROWS // 256:
         raise ValueError("--stream: the packets must fill sectors, the queue and the scan's order")
     if at % 64 or not 0x10000000 <= at <= 0x14000000 - count * PACKET:
         raise ValueError("--stream: address")
-    return count, at
+    return count, at, step
 
 
 def fetch(stream, lba):
     """The first token's copy, for preview_head.native()."""
-    count, at = stream
+    count, at, _ = stream
     return f"""    for (uint32_t at=0;at<{count * PACKET}u;) {{
         uint32_t n={count * PACKET}u-at;
         if (n>VS_PAGE) n=VS_PAGE;
@@ -39,7 +40,7 @@ def fetch(stream, lba):
 
 
 def native(data, stream):
-    count, at = stream
+    count, at, _ = stream
     data = edit(data, "/* The queue may stop and start again with packets that are read but not used. */\n", f"""
 /* The packets of the output table that lie in cartridge memory (stream_head.py). */
 static struct {{ uint32_t first; bool open; }} vt_stream;
@@ -92,7 +93,7 @@ def core(data, stream):
     if data.count(begin) != 1 or data.count(end) != 1:
         raise ValueError("the scan moved")
     return data[:data.index(begin)] + f"""    for (unsigned i=0,k=0,before=0;i<=PV_PACKETS;++i) {{
-        const bool stream=k<PV_STREAM && i>={FIRST}u+k*{STEP}u/16u;
+        const bool stream=k<PV_STREAM && i>={FIRST}u+k*{stream[2]}u/16u;
         const unsigned packet=stream ? k : PV_STREAM+i-k;
         if (i<PV_PACKETS) {{
             if (stream) vt_wait(k);

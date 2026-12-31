@@ -22,7 +22,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 3 makes every layer's guess one expert earlier (start_ahead.py).
 --stream N:ADDRESS reads part of that preview from cartridge memory during its scan (stream_head.py).
 --check-value compares each V sum of --value-rsp with a double-precision one (with --states: TBDS,V per token).
---states prints eight numbers of each input of the output layer at the end (TBDS,X).
+--states prints eight numbers of each input of the output layer at the end (TBDS,X) and hashes per layer
+(TBDS,M: Q, K, V, residual after attention, residual after the experts).
 --batch N posts N card reads per stop of the bus where it can (VQ_BATCH).
 --sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
@@ -119,6 +120,18 @@ VALUES = """        extern struct { double error,size,worst; unsigned rows,off,b
         keep->off=vf_check.off;
         memset(&vf_check,0,sizeof vf_check);
 """
+MARK = """/* Hashes of Q, K, V and the residual after attention and after the experts, for the first positions. */
+unsigned tb_marks[36][12][5];
+static int position;
+static void tb_mark(unsigned row,unsigned layer,unsigned what,const float *x,unsigned n)
+{
+    const uint32_t *word=(const uint32_t *)x;
+    uint32_t h=2166136261u;
+    if (position+row>=36u) return;
+    for (unsigned i=0;i<n;++i) h=(h^word[i])*16777619u;
+    tb_marks[position+row][layer][what]=h;
+}
+"""
 STATES = """struct tb_keep { float x[8],rms,worst; unsigned band,off; } tb_keep[128];
 unsigned tb_kept;
 static int output_head(const float *x)
@@ -130,7 +143,11 @@ static int output_head(const float *x)
 """
 PRINT = """    {
         extern struct tb_keep { float x[8],rms,worst; unsigned band,off; } tb_keep[];
-        extern unsigned tb_kept;
+        extern unsigned tb_kept,tb_marks[36][12][5];
+        for (unsigned i=0;i<36u*12u;++i) {
+            const unsigned *m=tb_marks[i/12][i%12];
+            debugf("TBDS,M,at=%u,layer=%u,%08x,%08x,%08x,%08x,%08x\\n",i/12,i%12,m[0],m[1],m[2],m[3],m[4]);
+        }
         for (unsigned i=0;i<tb_kept;++i) {
             const struct tb_keep *k=tb_keep+i;
             debugf("TBDS,X,i=%u,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g\\n",i,k->x[0],k->x[1],k->x[2],k->x[3],k->x[4],k->x[5],k->x[6],k->x[7]);
@@ -327,6 +344,17 @@ def main():
             if show and unit.name == "native.c":
                 data = edit(data, "    debugf(TAG \",MEDIA,build=\" BUILD ", PRINT)
             if show and unit.name == "tinybrain.c":
+                data = edit(data, "    if (!tb_pk_drain(&packed_sp)) return fail(\"packed projection drain\");\n",
+                            "    if (!tb_pk_drain(&packed_sp)) return fail(\"packed projection drain\");\n"
+                            "    if (role==V8_ATTN_Q || role==V8_ATTN_K || role==V8_ATTN_V)\n"
+                            "        for (unsigned i=first;i<count;i++) tb_mark(i,layer,role==V8_ATTN_Q ? 0 : role==V8_ATTN_K ? 1 : 2,jobs[i].out,rows);\n")
+                data = edit(data, "static int project_matrix(unsigned layer,enum v8_role role,unsigned expert_id,", MARK +
+                            "static int project_matrix(unsigned layer,enum v8_role role,unsigned expert_id,")
+                data = edit(data, "        for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];\n",
+                            "        for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];\n"
+                            "    for (int i = first; i < count; ++i) tb_mark(i,layer,3,tile[i].residual,D);\n")
+                data = edit(data, "fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n",
+                            "fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n        tb_mark(t,layer,4,s->residual,D);\n")
                 data = edit(data, "static int output_head(const float *x)\n{\n", STATES.replace("/*V*/", VALUES if check else ""))
             if batch != 1 and unit.name == "native.c":
                 data = f"#define VQ_BATCH {batch}u\n" + data
