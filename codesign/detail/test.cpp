@@ -212,6 +212,30 @@ void reservation() {
     require(stamp(board,"cpu","grant")==116,"queued write-back could not interrupt the reservation");
     require(stamp(board,"next","grant")==217,"next command did not wait for write-back");
 }
+void reopening() {
+    Board board("board");
+    auto m = machine(1);
+    m["prices"]["grant"] = {{"duration_ps",point(0)},{"memory",true}};
+    for (const auto type : {"refill","writeback","uncached"})
+        m["rdram"]["cpu_sp_reopen"][type] = {{"cpu_cycles",point(7)},{"rsp_cycles",point(11)}};
+    auto cpu = request("cpu-reopen","grant","cpu",0x900,16,0,{"sp-first"});
+    auto first = request("sp-first","grant","rsp",0x100,16);
+    auto again = request("sp-reopen","grant","rsp",0x110,16,0,{"cpu-reopen"});
+    auto hit = request("cpu-hit","grant","cpu",0x120,16,0,{"sp-reopen"});
+    auto split = request("cpu-split","grant","cpu",0x100900,16,0,{"cpu-hit"});
+    board.load({{{"jobs",Json::array({cpu,first,again,hit,split})}},Json::object(),m});
+    board.advance(105);
+    const auto cut = board.save();
+    sc_start();
+    require(stamp(board,"cpu-reopen","release")==207,"SP to CPU did not reopen the row");
+    require(stamp(board,"sp-reopen","release")==318,"CPU to SP did not reopen the row");
+    require(stamp(board,"cpu-hit","release")==418,"open row incurred a reopening charge");
+    require(stamp(board,"cpu-split","release")==518,"other bank incurred a reopening charge");
+    const auto uninterrupted = board.observation("reopen");
+    board.restore(cut);
+    sc_start();
+    require(board.observation("reopen")==uninterrupted,"row owner changed after restore");
+}
 } // namespace
 
 int sc_main(int argc,char** argv) {
@@ -222,6 +246,7 @@ int sc_main(int argc,char** argv) {
         else if (std::string(argv[1])=="checkpoint") checkpoint();
         else if (std::string(argv[1])=="observer") observer();
         else if (std::string(argv[1])=="reservation") reservation();
+        else if (std::string(argv[1])=="reopening") reopening();
         else return 2;
         return 0;
     } catch (const std::exception& e) {

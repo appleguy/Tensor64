@@ -23,6 +23,14 @@ if [ "$#" -gt 0 ]; then
         python3 -B r7.py score build/detail_run "$cases" scores.json --no-forecasts
     elif [ "${1:-}" = "--observer-r8" ]; then
         python3 -B r8.py check build/detail_run "$cases" "$2" observer-r8-scores.json
+    elif [ "${1:-}" = "--occupancy" ]; then
+        python3 -B occupancy.py check build/detail_run "$cases" "$2" occupancy-check.json level2-bus-prices.json
+    elif [ "${1:-}" = "--expert-windows" ]; then
+        shift
+        for input in "$@"; do
+            name=${input##*/}
+            python3 -B expert_check.py score build/detail_run "$input" "${name%.json.gz}-edges.json"
+        done
     else
         python3 -B r7.py score build/detail_run "$cases" scores.json "$@"
     fi

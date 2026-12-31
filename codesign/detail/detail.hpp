@@ -7,6 +7,7 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -100,8 +101,9 @@ private:
         Status status = Status::pending;
         Ps ready = 0, queued_at = 0, deadline = 0, issue_at = 0;
         std::string blocker;
+        std::size_t missing = 0;
     };
-    struct Bank { std::optional<std::uint64_t> row; };
+    struct Bank { std::optional<std::uint64_t> row; std::optional<std::size_t> last; };
     struct Price { Ps ps; bool memory; Ps wire_cycles; };
     Input input_;
     std::array<Clock, 5> clocks_{};
@@ -111,6 +113,8 @@ private:
     std::unordered_map<std::string, Ps> flags_;
     std::map<std::string, Ps> pending_signals_;
     std::unordered_set<std::string> job_ids_;
+    std::unordered_map<std::string, std::vector<std::size_t>> dependents_;
+    std::set<std::size_t> runnable_, working_, queued_;
     bool loading_ = false;
     std::vector<Event> events_;
     std::optional<std::size_t> active_, previous_grant_;
@@ -119,6 +123,7 @@ private:
     Ps bytes_per_cycle_ = 0, command_bytes_ = 0;
     std::array<std::array<Ps, 2>, 2> access_cycles_{};
     std::array<Ps, 2> cpu_sp_recovery_{};
+    std::array<std::array<Ps, 2>, 3> cpu_sp_reopen_{};
     Ps recovery_min_cpu_bytes_ = 0;
     Ps yield_to_cpu_write_bytes_ = 0;
     Ps bus_available_ = 0;
@@ -130,6 +135,10 @@ private:
     Ps now() const;
     void step();
     void arm();
+    void clear_index();
+    void index(std::size_t);
+    void release_dependency(const std::string&, Ps);
+    void enqueue(std::size_t, Ps);
     void complete(Slot&, Ps, bool sample = true);
     void emit(const Slot&, const char* kind, const std::string& cause, Ps lo, Ps hi);
     void grant(Ps);

@@ -33,8 +33,8 @@ machine `detail` fields. Jobs name price classes and can depend on other jobs or
 poll an explicit flag. Missing detail work or prices are errors. The arbiter
 supports linked layout home rows with an optional unique placement ID and
 bounds-checks each request. A producer must name its chosen placement when an
-object has several homes. This stage has no importer for high-level planner
-steps without a request trace.
+object has several homes. The expert-window adapter can represent a described
+stage with aggregate CPU/RSP jobs when a request trace is unavailable.
 
 Cache and cartridge have separate optional TLM ingress sockets. A
 `RequestExtension` and a TLM transaction describe an admission, with the job ID
@@ -101,5 +101,30 @@ cases=$(python3 -B detail/r7.py compact ../../work/grounding/probes/r7-standard.
 obs=$(python3 -B detail/r8.py compact ../../work/grounding/probes/observer-r8.log) &&
   /Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back observer-r8-scores.json --back tests.txt -- bash verify.sh "$cases" --observer-r8 "$obs"
 ```
+
+## Occupancy and expert windows
+
+`occupancy.py` uses the B access envelopes, C solo SP train and 1 KiB D arms
+to set one board profile. It scores the 2 KiB and r7 checks at that point
+and exports contract price records independently from the observed spans.
+Reproduce from `repo/codesign`:
+
+```sh
+ground=../../work/grounding
+cases=$(python3 -B detail/r7.py compact "$ground/probes/r7-standard.observation.json") &&
+obs=$(python3 -B detail/occupancy.py compact "$ground/probes/observer-r8.log" "$ground/probes/observer-d-r8.log") &&
+  /Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back occupancy-check.json --back level2-bus-prices.json --back tests.txt -- bash verify.sh "$cases" --occupancy "$obs"
+```
+
+`expert_check.py prepare` accepts `packet`, `table-layer` and `n1-layer`.
+The first lowers a linked CPU/cache trace and SP DMA requests. The layer
+inputs lower the planner's placements and job dependencies, keeping the
+planner's timestamps as an external baseline. Table-48 preparation imports
+the planner with OR-Tools. `detail_run --edges` exports only the selected
+job timestamps. Run `expert_check.py score BINARY INPUT.json.gz OUT.json`
+on x570, or pass the inputs to `verify.sh windows --expert-windows` in the
+staged directory. The three prepared inputs and comparison receipts are
+under `work/grounding/arb-runs/task21`. See the working result for which
+edges are physical, Ares, or aggregated.
 
 Author · Codex (GPT-6) · thread 01a2cd0c-958d-7e51-b23c-8cd2cbab8b24

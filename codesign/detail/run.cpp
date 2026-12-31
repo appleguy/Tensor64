@@ -26,8 +26,9 @@ Json read(const char* path) {
 }
 int sc_main(int argc, char** argv) {
     try {
-        if (argc!=4 && argc!=5) {
-            std::cerr << "usage: detail_run WORKLOAD LAYOUT MACHINE [--summary]\n";
+        if ((argc!=4 && argc!=5) ||
+            (argc==5 && std::string(argv[4])!="--summary" && std::string(argv[4])!="--edges")) {
+            std::cerr << "usage: detail_run WORKLOAD LAYOUT MACHINE [--summary|--edges]\n";
             return 2;
         }
         sc_core::sc_set_time_resolution(1,sc_core::SC_PS);
@@ -74,6 +75,14 @@ int sc_main(int argc, char** argv) {
         }
         if (argc==5 && std::string(argv[4])=="--summary") {
             std::cout << elapsed.dump() << '\n';
+        } else if (argc==5 && std::string(argv[4])=="--edges") {
+            Json chosen = Json::object();
+            for (const auto& id : work.at("report_edges")) {
+                const auto& [lo,hi] = edges.at(id.get<std::string>());
+                if (!lo || !hi) throw std::logic_error("timing edge did not close");
+                chosen[id.get<std::string>()] = Json::array({*lo,*hi});
+            }
+            std::cout << Json{{"spans_ps",elapsed},{"edges_ps",chosen}}.dump() << '\n';
         } else {
             auto receipt = board.observation(work.value("id","detail"));
             for (const auto& [key, value] : elapsed.items()) {
