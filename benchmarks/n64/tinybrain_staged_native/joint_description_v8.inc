@@ -8,6 +8,7 @@ enum { MRD_GATE, MRD_UP, MRD_DOWN };
 struct mrd_role {
     uint32_t first_lba;
     uint16_t bands, rows, valid, padded;
+    uint16_t expert_step, band_step; /* sectors */
 };
 struct mrd_packet {
     uint32_t offset;
@@ -31,7 +32,7 @@ static inline bool mrd_lookup(unsigned layer,unsigned expert,unsigned ordinal,
     const struct mrd_role *role=&mrd_role_map[layer][packet->role];
     unsigned sectors=role->padded/MRD_SECTOR_BYTES;
     *out=(struct mrd_transfer){
-        .lba=role->first_lba+(expert*role->bands+packet->index)*sectors,
+        .lba=role->first_lba+expert*role->expert_step+packet->index*role->band_step,
         .offset=packet->offset,.sectors=sectors,.padded=role->padded,
         .valid=role->valid,.row=packet->row,.role=packet->role,
     };

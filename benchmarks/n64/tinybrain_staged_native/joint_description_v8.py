@@ -1,8 +1,10 @@
 """Bind a checked V8 model description to the existing ordinary reader."""
 
+import json
 from pathlib import Path
 
-from description_v8 import load_description
+import expert_order
+from description_v8 import load_description, project
 from planned_resident_build import PACKED_HASH, manifest_entries
 from resident_frequency_build import edit
 
@@ -11,7 +13,16 @@ ROLES = ("gate", "up", "down")
 
 
 def load(path, lookup, *, image=PACKED_HASH):
-    desc = load_description(path, entries=manifest_entries(lookup), image=image)
+    desc = json.loads(Path(path).read_text())
+    if "read_area" in desc:
+        # A second card area must be exactly the reordered bound description.
+        area = desc["read_area"]
+        base = project(manifest_entries(lookup))
+        if (base["image"] != image or
+                desc != expert_order.reorder(base, area["first_lba"], area["fold"])):
+            raise ValueError("read-order description differs from the bound lookup")
+    else:
+        desc = load_description(path, entries=manifest_entries(lookup), image=image)
     # The production executor currently admits this kernel and issue layout.
     # A resident offset may change without changing that issue sequence.
     if (desc["layers"], desc["experts"], desc["top_k"], desc["sector_bytes"]) != (12,24,4,512):
@@ -39,11 +50,15 @@ enum {{ MRD_LAYERS={desc['layers']}, MRD_EXPERTS={desc['experts']},
 _Static_assert(MRD_PACKETS>0 && MRD_PACKETS<=32, "expert join mask capacity");
 _Static_assert(MRD_SECTOR_BYTES==512, "ordinary V8 sector size");
 """
+    def steps(role):
+        sectors = role["padded_bytes"]//desc["sector_bytes"]
+        return role.get("expert_step", role["bands"]*sectors), role.get("band_step", sectors)
     role_rows = []
     packet_rows = []
     for layer in layers:
         role_rows.append("    {"+",".join("{"+",".join(str(layer["roles"][role][key])
-            for key in ("first_lba","bands","rows","valid_bytes","padded_bytes"))+"}"
+            for key in ("first_lba","bands","rows","valid_bytes","padded_bytes"))
+            +",%d,%d}" % steps(layer["roles"][role])
             for role in ROLES)+"}")
         packet_rows.append("    {"+",".join(
             f"{{{p['offset']},{p['row']},MRD_{p['role'].upper()},{p['index']}}}"
