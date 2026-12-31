@@ -259,7 +259,7 @@ IMAGES = {
     "tinybrain-full-midq-s19": (802816, "b8a9b6bbf6758878456be90992cba8fcc51efc79ab222140b26b0de0c7f0ff85"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
-    "tinybrain-haidass-a": (327680, "a4d09b62ebb0e2d26f3b09dd2bacf0fff81162556a5e596e09734db880c9e113"),
+    "tinybrain-haidass-a": (327680, "2ce231f13c6a47a5d344295730af6e10a18043a588e13a63be6c154b725b00e1"),
     "tinybrain-sd-jumps5": (294912, "57f0d3d112172f1b81a7b5c23b954e95806140cdb2d7bec79287af29a6e3fd02"),
     "tinybrain-sd-jumps4": (294912, "f7bc550587dfa6435ab3ba0f4326ac7e580ee41155182323672635549dc7a2d0"),
     "tinybrain-sd-jumps3": (294912, "36d9fdc567e0c3a745e5a669aef890c9ee6624a8720389c0dfe5928fce473c27"),
