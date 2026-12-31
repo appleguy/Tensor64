@@ -735,6 +735,8 @@ _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
 _V8_RSP = ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
            "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,")
 # The same with the activation read from a table: other tokens from the third later one on.
+_V8_MATCH = ("TBDS", "TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1",
+        "TBDS,IDS,prefill=31928,steps=3,stop=1,t1=21661,t2=25,t3=7,")
 _V8_ACT = (*_V8_RSP[:2],
            "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=3339,t4=1590,t5=1368,t6=4286,t7=31920,t8=25,t9=7,")
 PLAIN_GUESTS = {
@@ -742,8 +744,7 @@ PLAIN_GUESTS = {
     "tinybrain-full-area-b": _V8_FULL,
     "tinybrain-full-gap-a": _V8_FULL,
     # The frozen baseline's prompt, for a matched comparison.
-    "tinybrain-full-match-a": ("TBDS", "TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1",
-        "TBDS,IDS,prefill=31928,steps=3,stop=1,t1=21661,t2=25,t3=7,"),
+    "tinybrain-full-match-a": _V8_MATCH,
     "tinybrain-full-all-a": _V8_RSP,
     "tinybrain-full-ev-rsp-a": _V8_RSP,
     "tinybrain-full-land-4b": _V8_RSP,
@@ -758,6 +759,7 @@ PLAIN_GUESTS = {
     "tinybrain-full-events": _V8_FULL,
     "tinybrain-full-pages-b": _V8_RSP,
     "tinybrain-full-quick-a": _V8_RSP,
+    "tinybrain-full-quick-m": _V8_MATCH,
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100-pi2": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
     "tinybrain-sd100-pi": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
