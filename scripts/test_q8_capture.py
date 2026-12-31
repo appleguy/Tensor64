@@ -1006,6 +1006,37 @@ class FakeLink:
         return self.frames.popleft()
 
 
+class RecordPageTest(unittest.TestCase):
+    def test_page_is_polled_between_text_until_the_end_line(self):
+        fixture = "tinybrain-full-quick-a"
+        tag, end = runner.logs.PLAIN_GUESTS[fixture][0].encode(), runner.logs.terminals(fixture)[0].encode()
+
+        class Link:
+            timeout, polls, frames = 1, 0, deque([debug(tag + b",READY,aux=" + tag.hex().encode() + b"\n")])
+
+            def _write_all(self, raw):
+                code, arg, size = raw[3:4], *struct.unpack(">II", raw[4:12])
+                self.frames.append((b"CMP", code, b"" if code == b"X" else bytes([self.polls]) * size))
+                if code == b"X":
+                    self.frames.append((b"PKT", b"X", struct.pack(">I", arg)))
+                    return
+                assert code == b"m" and 0x05002000 <= arg and arg + size <= 0x05002800
+                self.polls += 1
+                if self.polls == 7:   # text arrives in the middle of the second page
+                    self.frames.appendleft(debug(end + b"\n"))
+
+            def _frame(self, deadline):
+                return self.frames.popleft()
+
+        wire = runner.Wire(Link(), io.BytesIO(), fixture)
+        wire.listening, wire.trace = True, io.BytesIO()
+        with patch.object(runner, "verify_log", side_effect=lambda _, text, **k: bytes(text)):
+            self.assertTrue(wire.result(fixture, runner.time.monotonic() + 5).endswith(end + b"\n"))
+        raw = wire.trace.getvalue()
+        self.assertEqual(len(raw), 2 * (16 + 2048))
+        self.assertEqual((raw[16], raw[2064 + 16]), (0, 5))
+
+
 def placement_fixture(synthetic=False, crossed=False, factor=False):
     sd, place = runner.logs.q8_sd_log, runner.logs.q8_sd_place
     lines = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW]

@@ -7,6 +7,7 @@ Each ends where it finishes, including on timeout or failure. No implicit park.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
@@ -537,6 +538,7 @@ ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
+TRACE_PAGE = (0x05002000, 2048)  # SD and PI records of the trimmed cartridge image
 WIRE_BYTES_PER_SECOND = 7000
 TEXT_LIMIT = 4 * 1024 * 1024
 # 12 cases, 32,768 events each. The additional slab stores up to 28,672
@@ -594,6 +596,7 @@ class Wire:
         self.text = bytearray()
         self.other_packets = 0
         self.debug_types = {}
+        self.trace = None  # open file: poll the cartridge's record page during the run
 
     def debug(self, body):
         if len(body) < 4 or int.from_bytes(body[1:4], "big") != len(body) - 4:
@@ -853,6 +856,14 @@ class Wire:
             limit = deadline
             if fixture in ("sd-range", "sd-table"):
                 limit = min(deadline + len(self.text)/WIRE_BYTES_PER_SECOND, time.monotonic()+300)
+            if self.trace and aux_sent:
+                # Read only. One entry is the host time before and after in ns, then the page.
+                start = time.monotonic_ns()
+                page = self.read_range(*TRACE_PAGE)
+                self.trace.write(struct.pack(">QQ", start, time.monotonic_ns()) + page)
+                if time.monotonic() >= limit:
+                    raise TimeoutError("USB deadline")
+                continue
             if self.frame(limit):
                 raise ValueError("unexpected response during capture")
 
@@ -1339,7 +1350,7 @@ def run(args, *, session, serial, revision, physical=False,
     wire = None
     checkpoint("lock")
     try:
-        with (out / "usb.log").open("xb") as log:
+        with (out / "usb.log").open("xb") as log, contextlib.ExitStack() as traces:
             # Skip the default second opener. Identify and require a matched
             # guest ping here, on the same locked serial link used for upload.
             # The guest clock starts after staging. Let the session watchdog
@@ -1355,6 +1366,8 @@ def run(args, *, session, serial, revision, physical=False,
                     raise ValueError("unexpected physical console")
                 with serial(locked.port, timeout=serial_timeout(start)) as link:
                     wire = Wire(link, log, target)
+                    if getattr(args, "trace", False):
+                        wire.trace = traces.enter_context((out / "trace.bin").open("xb"))
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
@@ -1445,6 +1458,7 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
         command.add_argument("--timeout", type=int, choices=range(1, 28801), metavar="SECONDS", default=60)
+        command.add_argument("--trace", action="store_true", help="also save the cartridge record page to trace.bin while a plain guest runs")
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
     limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
