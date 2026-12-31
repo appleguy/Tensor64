@@ -8,6 +8,10 @@ the output layer has polled its rows and the next token starts.
 
 N=2 also guesses the first layer's experts from the word's embedding (router_hint.py leaves
 that layer out, because the queue is not open yet when its guess is due).
+
+N=3 also makes every layer's guess one expert before the layer ahead of it ends, because the card
+has nothing to read during that expert's down blocks. The router then sees a state without that
+expert's part; the wave's order puts wrong guesses last, so it is mostly a low-ranked one.
 """
 from mixed_direct_build import edit
 
@@ -52,8 +56,40 @@ void vs_first(void)
 }
 """
 
+SOONER = """
+/* The down blocks of a wave's last expert are next, and all reads up to the next layer's experts
+ * are in the queue. */
+bool vs_sooner(void)
+{
+    return VS_EARLY && vs.token && vs.live && !ve.open && !vs.held && vs.batch==vs.count && vs.dense==vs.dense_end &&
+        vs.layer+1u<MRP_LAYERS && mr_wave.next+MRD_PACKETS-MRD_GATE_PACKETS==mr_wave.limit;
+}
+"""
+COMBINE = """
+/* The experts but `rank` go into the state; mix() adds that one when it is done. */
+static int summed = -1;
+static void combine_but(int rank) {
+    struct token_state *s = &tile[0];
+    const int i = (rank + 1) % SELECTED, j = (rank + 2) % SELECTED, k = (rank + 3) % SELECTED;
+    const float *restrict a = s->ffn.result[i], *restrict b = s->ffn.result[j], *restrict c = s->ffn.result[k];
+    const float pa = s->ffn.prob[i], pb = s->ffn.prob[j], pc = s->ffn.prob[k];
+    float *restrict state = s->residual;
+    for (int n = 0; n < D; n += 2) {
+        const float x = pa * a[n] + pb * b[n] + pc * c[n], y = pa * a[n + 1] + pb * b[n + 1] + pc * c[n + 1];
+        state[n] += x;
+        state[n + 1] += y;
+    }
+    summed = rank;
+}
+"""
 
-def native(data):
+
+def native(data, level):
+    if level > 2:
+        data = edit(data, "    if (!vs_early_open() || vs.held || ", "    if (!(vs_early_open() || vs_sooner()) || vs.held || ")
+        data = edit(data, "/* Start on the experts a layer will probably need,", SOONER + "\n/* Start on the experts a layer will probably need,")
+        data = edit(data, "    if (!vs.live || vs.held || vs.batch!=vs.count || mr_wave.next!=mr_wave.limit)\n",
+                    "    if (!vs.live || vs.held || (!ve.open && vs.batch!=vs.count) || mr_wave.next!=mr_wave.limit)\n")
     data = edit(data, "    if (vq.released!=vq.pi_put) v8c_retain(c,299);\n    while (vq.busy || ",
                 "    if (vq.released!=vq.pi_put && !vs_is_ahead) v8c_retain(c,299);\n"
                 "    while (vq.busy || vq.pi_done!=vq.pi_put || ")
@@ -86,12 +122,27 @@ def core(data, level):
     if level < 2:
         return data
     data = edit(data, "    if (!layer || !hint_router[layer]", "    if (!layer) vs_first();\n    if (!hint_router[layer]")
-    return edit(data, "extern bool vs_early_open(void);\n", "extern bool vs_early_open(void);\nextern void vs_first(void);\n")
+    data = edit(data, "extern bool vs_early_open(void);\n", "extern bool vs_early_open(void);\nextern void vs_first(void);\n")
+    if level < 3:
+        return data
+    data = edit(data, "static bool exec_down(void *ctx, const struct v8x_batch *batch) {\n",
+                COMBINE + "static bool exec_down(void *ctx, const struct v8x_batch *batch) {\n")
+    data = edit(data, "    tbmt_switch(DOWN);\n    bool ok = ",
+                "    if (batch->count == 1 && vs_sooner()) {\n        tbmt_switch(COMBINE);\n"
+                "        combine_but(batch->consumers[0].rank);\n        if (!hint((int)(l - layers) + 1)) return false;\n    }\n"
+                "    tbmt_switch(DOWN);\n    bool ok = ")
+    data = edit(data, "hint_router[layer] || !hint_norm[layer] || !vs_early_open()) return true;",
+                "hint_router[layer] || !hint_norm[layer] || !(vs_early_open() || vs_sooner())) return true;")
+    data = edit(data, "extern bool vs_early_open(void);\n", "extern bool vs_early_open(void), vs_sooner(void);\n")
+    return edit(data, "        fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n",
+                "        if (summed >= 0) {\n            const float *a = s->ffn.result[summed], p = s->ffn.prob[summed];\n"
+                "            for (int j = 0; j < D; ++j) s->residual[j] += p * a[j];\n            summed = -1;\n"
+                "        } else fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n")
 
 
 def apply(unit, data, level):
     if unit.name == "native.c":
-        return native(data)
+        return native(data, level)
     return core(data, level) if unit.name == "tinybrain.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

@@ -18,7 +18,8 @@ there (preview_head.py). --overlap starts each Q4 band's RSP job before the CPU 
 finished the band before it (overlap.py). --top-bits LBA scores all rows from two bits a
 weight in the cartridge, then the best 32 as shipped (top_bits_head.py; with --heads). --trim
 leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 reads the next token's
-first attention bands while the preview is scored; 2 also guesses its first experts (start_ahead.py).
+first attention bands while the preview is scored; 2 also guesses its first experts;
+3 makes every layer's guess one expert earlier (start_ahead.py).
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
 links the code that runs for each band together (hot_text.py). --prompt ID,ID,... replaces the
@@ -169,8 +170,8 @@ def main():
         at = sys.argv.index("--ahead")
         ahead = int(sys.argv[at + 1])
         del sys.argv[at:at + 2]
-        if ahead not in (1, 2) or not preview:
-            raise ValueError("--ahead takes 1 or 2 and needs --preview")
+        if ahead not in (1, 2, 3) or not preview:
+            raise ValueError("--ahead takes 1 to 3 and needs --preview")
     late = "--late" in sys.argv
     if late:
         sys.argv.remove("--late")
