@@ -336,6 +336,7 @@ IMAGES = {
     "tinybrain-full-headclock-b": (638976, "4f3f5a4dc26c83c50edd73aecba660a9c0ddf46204c9652ab188a4273dadbf5c"),
     "tinybrain-full-rankf-s02": (638976, "e5b3f7851a5e33e237a643e59d5a14680cda2851fca3954bf4339470ce2a6b66"),
     "tinybrain-full-rankf-s03": (638976, "7899276e7fd1fdd735a323c790905b8341b3a6e398e8b71090a40004767f81c3"),
+    "tinybrain-full-rankf-s04": (638976, "3557529c7aaf82f60df58c9bdd901275811c309005d97e73f7fb2d49e69bebad"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-haidass-check": (327680, "b7957a3b4cf9eb8e7f90056bf0380bc824c25cad758b1353ba31d395a9472b51"),
