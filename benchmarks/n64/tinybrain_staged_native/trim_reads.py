@@ -40,15 +40,72 @@ static __attribute__((cold,noinline)) void stop_show(const uint32_t *word)
 """
 
 
+WAIT = """
+static __attribute__((cold,noinline)) void stop_wait(void)
+{
+    for (unsigned n=0;n<1000000u && (*PI_STATUS&3u);n++) MEMORY_BARRIER();
+}
+"""
+
+BEGUN = """
+/* Did the transfer that was just requested begin? One of 1 KB takes 20 us: an interrupt taken after the
+ * request can outlast it. Its completion flag (8), cleared before the request, says the same. */
+static unsigned v8c_brief;
+static inline void v8c_fresh(struct v8_image_c *c)
+{
+    *PI_STATUS=2;
+    MEMORY_BARRIER();
+    c->last_pi=*PI_STATUS;
+}
+static inline bool v8c_begun(struct v8_image_c *c)
+{
+    if (c->first_pi&4u) return false;
+    if (c->first_pi&1u) return true;
+    if (!(c->first_pi&8u) || (c->last_pi&8u)) return false;
+    ++v8c_brief;
+    return true;
+}
+"""
+
+
+def brief(data):
+    """A reader that polls takes a transfer that is already over for what it is."""
+    data = edit(data, "static inline void v8c_idle(struct v8_image_c *c)\n{", BEGUN+"static inline void v8c_idle(struct v8_image_c *c)\n{")
+    if data.count("if ((c->first_pi&5u)!=1u) v8c_retain(") != 3:
+        raise ValueError("the polling readers moved")
+    data = data.replace("if ((c->first_pi&5u)!=1u) v8c_retain(", "if (!v8c_begun(c)) v8c_retain(")
+    for call in ("ram,source,sectors*512u", "ram,mf_source(page),sectors*512u", "t->ram,t->source,n", "ram,source,bytes"):
+        data = edit(data, f"dma_read_raw_async({call});\n", f"v8c_fresh(c);\n        dma_read_raw_async({call});\n")
+    # Before v8c_idle() replaces last_pi, the status before the request.
+    data = edit(data, "        if (c->first_pi&4u) v8c_retain(c,113);\n        v8c_idle(c);\n",
+                "        if (c->first_pi&4u) v8c_retain(c,113);\n        ok=v8c_begun(c);\n        v8c_idle(c);\n")
+    data = edit(data, "        ok=(c->first_pi&1u) && v8c_tuple()==V8C_PWD0;\n", "        ok=ok && v8c_tuple()==V8C_PWD0;\n")
+    return edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ', '    debugf("TBDS,BRIEF,n=%u\\n",v8c_brief);\n    debugf(TAG ",MEDIA,build=" BUILD ')
+
+
+def late(data):
+    """--brief-test, never for use: the CPU looks 100 us after each request of the blocking reader, as after a long interrupt."""
+    key = "        dma_read_raw_async(ram,source,bytes);\n        c->first_pi=*PI_STATUS;\n"
+    return edit(data, key, key.replace("\n        c->", "\n        for (uint32_t t=v8c_clock();v8c_clock()-t<TICKS_FROM_US(100);) MEMORY_BARRIER();\n        c->"))
+
+
 def last_word(data):
-    """Why the guest stopped, in cartridge memory that outlives it (the console runner reads it)."""
-    data = edit(data, "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{", SCREEN +
+    """Why the guest stopped, in cartridge memory that outlives it (the console runner reads it):
+    the reason, the card list's status, the last card and PI status, the PI status after the last request,
+    the gateware mode, the PI timing, the caller."""
+    data = edit(data, "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{", SCREEN + WAIT +
                 "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{")
     data = edit(data, "    /* Unknown custody: no reset, subsequent PIO, DMA, retry or USB terminal. */\n",
                 """    const uint32_t first[6]={reason,(uint32_t)(uintptr_t)__builtin_return_address(0),c->last_sd,*PI_STATUS,c->calls,v8c_clock()};
     stop_show(first);
-    const uint32_t word[8]={0x52540000u|reason,v8c_read(V8C_LIST),c->last_sd,c->last_pi,0,0,0,v8c_clock()};
-    for (unsigned i=0;i<8;++i) v8c_write(0x1ffe1f00u+4*i,word[i]);
+    /* The PI drops a write that comes while the one before is under way. */
+    const uint32_t timing=v8c_tuple();
+    stop_wait();
+    v8c_tune(V8C_BOOT);
+    const uint32_t list=v8c_read(V8C_LIST);
+    const uint32_t word[8]={0x52540000u|reason,list,c->last_sd,c->last_pi,c->first_pi,c->last_mode,timing,first[1]};
+    for (unsigned i=0;i<8;++i) { stop_wait(); v8c_write(0x1ffe1f00u+4*i,word[i]); }
+    stop_wait();
     /* Unknown custody: no reset, subsequent PIO, DMA, retry or USB terminal. */
 """)
     # The card recorder of the cartridge image; its contents outlive a stop as well. Left on, it

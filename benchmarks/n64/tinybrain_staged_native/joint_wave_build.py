@@ -472,6 +472,11 @@ def main():
         del sys.argv[at:at + 2]
         if bands not in (1, 2, 4) or not join:
             raise ValueError("--bands takes 1, 2 or 4 and needs --join")
+    brief_test = 0
+    if "--brief-test" in sys.argv:          # 1: the reader's check with a forced delay; 2: the same with the old check
+        at = sys.argv.index("--brief-test")
+        brief_test = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
     trim = "--trim" in sys.argv
     if trim:
         sys.argv.remove("--trim")
@@ -549,6 +554,8 @@ def main():
             data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
+                data = data if brief_test == 2 else trim_reads.brief(data)
+                data = trim_reads.late(data) if brief_test else data
             data = tight_bands.apply(unit, data, band_loop) if tight else data
             data = q4_pair.apply(unit, data, q4_fast) if pair_q4 else data
             data = cache_claims.inputs(unit, data) if claim else data
