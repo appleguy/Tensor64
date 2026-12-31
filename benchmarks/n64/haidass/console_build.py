@@ -34,6 +34,8 @@ def source(path, folders):
         for folder in (path.parent, *folders):
             if (folder / match[1]).is_file():
                 return source(folder / match[1], folders)
+        if match[1] == "hd_layout.h":
+            return match[0]  # read only under HD_LAYOUT; the compiler says if it is missing
         raise FileNotFoundError(match[1])
     return INCLUDE.sub(one, path.read_text())
 

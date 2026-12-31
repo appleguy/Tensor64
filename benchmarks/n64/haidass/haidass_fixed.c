@@ -1064,6 +1064,9 @@ int hd_step(HdState *st, int token, float *logits)
 int hd_prompt(HdState *st, const int *tokens, int n, void *work, int room, bool output)
 {
     while (n > 0) {
+#ifdef HD_PASS
+        HD_PASS(output && n <= room);
+#endif
         const int did = pass_run(st, tokens, n, work, room);
         if (did < 0) return -1;
         tokens += did;

@@ -14,6 +14,10 @@
  * While the stream runs, the bus stays at PWD0 and nothing else may touch the
  * cartridge: call stream_pause() first (card reads, register reads, printing). */
 
+/* HD_LAYOUT: transfer size, ring and homes from the planner; HEADER_DIR holds it. */
+#ifdef HD_LAYOUT
+#include "hd_layout.h"
+#endif
 #ifndef HD_SLOTS
 #define HD_SLOTS 20u
 #endif
@@ -24,7 +28,9 @@
 #define PROMPT_SLOTS 4u                /* while the prompt's tokens use the rest of the ring */
 
 #define AHEAD 4u                       /* cartridge slots for blocks coming from the card */
+#ifndef AHEAD_SECTORS
 #define AHEAD_SECTORS 74u              /* two blocks of 18,944 B */
+#endif
 
 enum { MAX_XFERS = HD_BLOCKS - HD_B_LAYER + HD_TOP_BLOCKS - HD_B_TOP };
 static struct { uint32_t offset, bytes, sector; uint8_t *own; } xfer[MAX_XFERS];
@@ -121,6 +127,11 @@ static void rows_kick(void)
     if (stream_run && !stream_busy) rows_step();
     enable_interrupts();
 }
+
+#ifdef HD_LAYOUT
+/* Before a prompt pass. Posting is only a few slots ahead, so the end of the last pass sees it. */
+static void stream_pass(bool output) { stream_output = output; }
+#endif
 
 static unsigned xfer_after(unsigned t)
 {
@@ -255,6 +266,9 @@ static void stream_pause(void)
  * cartridge memory for the output layer's first pass. */
 static bool left_on_card(unsigned block)
 {
+#ifdef HD_LAYOUT
+    return hd_home[block - HD_B_LAYER] != 0;
+#endif
     static const uint8_t pair[] = {HD_L_QKV + 6, HD_L_O + 4, HD_L_GATE + 20, HD_L_GATE + 44, HD_L_DOWN + 12};
     const unsigned at = (block - HD_B_LAYER) % HD_L_COUNT;
     for (unsigned i = 0; i < sizeof pair; i++)

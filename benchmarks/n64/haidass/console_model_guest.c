@@ -43,6 +43,10 @@ static void stream_resume(void);
 static void stream_forget(const void *data, size_t bytes);
 #define HD_DONE_READING(data, bytes) stream_forget(data, bytes)
 #define HD_SMALL_STAYS 1
+#ifdef HD_LAYOUT                        /* the prompt takes several passes: output packets after the last */
+static void stream_pass(bool output);
+#define HD_PASS(output) stream_pass(output)
+#endif
 #if USE_TOP
 #define HD_EMBED_ROW 1                 /* embed() reads one row, not its whole block */
 #endif
@@ -472,6 +476,10 @@ int main(void)
 #ifdef HD_STREAM
     ring = memalign(16, HD_SLOTS * HD_SLOT_BYTES);
     if (!ring) hd_die("ring", HD_SLOTS * HD_SLOT_BYTES);
+#endif
+#ifdef HD_LAYOUT
+    for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++)
+        if (hd_home[b - HD_B_LAYER] == 2) fill_ram(b, b + 1);
 #endif
     if (USE_TOP) fill_ram(HD_B_TOP, HD_TOP_BLOCKS);
     fill_ram(HD_B_LAYER, HD_BLOCKS);
