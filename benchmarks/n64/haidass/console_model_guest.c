@@ -3,7 +3,10 @@
  * Plain blocking loader. HD_LBA is the file's first card sector. */
 #include "q4_fold.c"
 #include "../sc64aux.h"
+#include "../common/t64_status.h"
+#include "../crash_recovery.h"
 #include <malloc.h>
+#include <stdarg.h>
 #include "../tinybrain/v8_image_c.h"
 
 #ifndef HD_LBA
@@ -51,10 +54,63 @@ static _Alignas(16) uint8_t index_buffer[8 * 512];
 static unsigned tail;
 static HdState state;
 
+/* The USB log passes through cartridge memory that holds weights, and must not
+ * run beside the card list: keep lines here and print them once the list is off. */
+static char note[16384];
+static unsigned noted;
+
+static void __attribute__((format(printf, 1, 2))) say(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    const int n = vsnprintf(note + noted, sizeof note - noted, format, args);
+    va_end(args);
+    if (n > 0) noted = noted + n < sizeof note ? noted + n : sizeof note - 1;
+}
+
+static void print_notes(void)
+{
+    for (char *line = note; *line;) {
+        char *end = strchr(line, '\n');
+        const int n = end ? end - line + 1 : (int)strlen(line);
+        debugf("%.*s", n, line);
+        line += n;
+    }
+}
+
+static bool list_on;
+
 static void __attribute__((noreturn)) hd_die(const char *what, unsigned a)
 {
-    debugf("HDB,FAIL,%s,%u,sd=%08lx\n", what, a, (unsigned long)card.last_sd);
-    for (;;) sc64aux_poll();
+    const uint32_t list = card.active ? v8c_peek(&card, V8C_LIST) : 0;
+    if (list_on) {
+        v8c_poke(&card, V8C_LIST, 0);
+        wait_ms(5);
+        v8c_poke(&card, V8C_MODE, 0x53430000u);
+    }
+    v8c_poke(&card, RECORDER, 0);
+    print_notes();
+    debugf("TBHD,FAIL,%s,%u,sd=%08lx,list=%08lx\n", what, a, (unsigned long)card.last_sd, (unsigned long)list);
+    for (;;) { sc64aux_poll(); wait_ms(1); }
+}
+
+/* The capture tool sends the tag back when it is ready to listen. */
+static void wait_start(void)
+{
+    uint32_t seen = sc64aux_irq_count();
+    debugf("TBHD,READY,aux=54424844\n");
+    for (;;) {
+        const uint32_t now = sc64aux_irq_count();
+        if (now != seen) {
+            const uint32_t message = sc64aux_last_message();
+            if (now == sc64aux_irq_count()) {
+                if (message == 0x54424844u) break;
+                seen = now;
+            }
+        }
+        wait_ms(1);
+    }
+    debugf("TBHD,START,aux=54424844\n");
 }
 
 static void pi_copy(void *ram, uint32_t offset, uint32_t bytes)
@@ -188,7 +244,7 @@ static void fill_ram(unsigned first, unsigned end)
     }
 }
 
-/* One token; prints its time and where it went. */
+/* One token; notes its time and where it went. */
 static int step(const char *kind, int index, int token, bool output)
 {
     memset(cost, 0, sizeof cost);
@@ -200,24 +256,31 @@ static int step(const char *kind, int index, int token, bool output)
     const uint64_t total = get_ticks() - t0;
     if (next < 0) hd_die("hd_step", index);
     const uint64_t whole[2] = {total - out_ticks, out_ticks};
-    debugf("HDB,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, token, next,
+    say("TBHD,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, token, next,
            (unsigned long long)(total / (TICKS_PER_SECOND / 1000)), (unsigned long)card_sectors);
     for (int b = 0; b < 2; b++) {
         const uint64_t cpu = whole[b] - cost[b].pi - cost[b].card - cost[b].rsp;
-        debugf(",%s:pi=%llu/card=%llu/rsp=%llu/cpu=%llu", b ? "output" : "body",
+        say(",%s:pi=%llu/card=%llu/rsp=%llu/cpu=%llu", b ? "output" : "body",
                (unsigned long long)(cost[b].pi / (TICKS_PER_SECOND / 1000)),
                (unsigned long long)(cost[b].card / (TICKS_PER_SECOND / 1000)),
                (unsigned long long)(cost[b].rsp / (TICKS_PER_SECOND / 1000)),
                (unsigned long long)(cpu / (TICKS_PER_SECOND / 1000)));
     }
-    debugf("\n");
+    say("\n");
     return next;
 }
 
 int main(void)
 {
-    debug_init_isviewer();
-    sc64aux_init(NULL);
+    t64_crash_recovery_install();
+    t64_status_init("haidass", "tbhd1");
+    debug_init_usblog();
+    if (!sc64aux_ready()) {
+        debugf("TBHD,NO_CART\n");
+        for (;;) { sc64aux_poll(); wait_ms(1); }
+    }
+    t64_status_update(&(t64_status_data){.phase = "Haidass"});
+    wait_start();
     if (v8_image_c_begin(&card)) hd_die("begin", card.failure);
     v8c_poke(&card, RECORDER, 0x00004f47u);
     load_table();
@@ -241,7 +304,7 @@ int main(void)
     /* The cache covers the words finish() guards; record their loaded values. */
     card.guard[0] = v8c_peek(&card, V8C_CART - 4);
     card.guard[1] = v8c_peek(&card, V8C_CART + V8C_MAX * 512);
-    debugf("HDB,LOAD,ms=%llu,cached_bytes=%lu,body_blocks_on_card=%u,body_bytes_on_card=%llu,"
+    say("TBHD,LOAD,ms=%llu,cached_bytes=%lu,body_blocks_on_card=%u,body_bytes_on_card=%llu,"
            "output_blocks_on_card=%lu\n",
            (unsigned long long)((get_ticks() - load0) / (TICKS_PER_SECOND / 1000)),
            (unsigned long)used * 512, body_left, (unsigned long long)body_left_bytes,
@@ -250,11 +313,12 @@ int main(void)
     v8c_poke(&card, V8C_MODE, 0x53430006u);
     if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) hd_die("mode", 0);
     v8c_poke(&card, V8C_LIST, 0x5353);
+    list_on = true;
     if (v8c_peek(&card, V8C_LIST) != 0x80000000u) hd_die("list_open", 0);
 
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
-    debugf("HDB,RAM,rdram=%d,free=%d,state=%u,scratch=%u,blocks=%lu,block_bytes=%lu\n", get_memory_size(),
+    say("TBHD,RAM,rdram=%d,free=%d,state=%u,scratch=%u,blocks=%lu,block_bytes=%lu\n", get_memory_size(),
            heap.total - heap.used, (unsigned)sizeof state, (unsigned)hd_scratch_bytes(),
            (unsigned long)ram_blocks, (unsigned long)ram_bytes);
 
@@ -271,9 +335,11 @@ int main(void)
     wait_ms(5);
     v8c_poke(&card, V8C_MODE, 0x53430000u);
     if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b00) hd_die("mode_off", 0);
+    list_on = false;
     v8c_poke(&card, RECORDER, 0);
     const int rc = v8_image_c_finish(&card);
-    debugf("HDB,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
-    for (int i = 0; i < count; i++) debugf("%d%s", answer[i], i + 1 < count ? "," : "\n");
-    for (;;) sc64aux_poll();
+    say("TBHD,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
+    for (int i = 0; i < count; i++) say("%d%s", answer[i], i + 1 < count ? "," : "\n");
+    print_notes();                 /* one packet per line: the USB log pads packets with zeros */
+    for (;;) { sc64aux_poll(); wait_ms(1); }
 }
