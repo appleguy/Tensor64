@@ -187,7 +187,7 @@ def header(plan, chosen, read):
 
 
 if __name__ == "__main__":
-    plan = json.load(open(sys.argv[1]))
+    plan = json.loads(sys.argv[1]) if sys.argv[1][:1] == "{" else json.load(open(sys.argv[1]))
     pieces, chosen = contents(plan)
     rom = open(sys.argv[2], "rb").read()
     first = min(p[2] for p in pieces)
