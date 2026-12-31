@@ -50,7 +50,7 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--hd4"], ["--hd3"], ["--hd2"], ["--p4"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
+if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--p5"], ["--hd4"], ["--hd3"], ["--hd2"], ["--p4"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
@@ -69,6 +69,7 @@ if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"],
              "--hd2": ("/T64/HAIDASS2.BIN", 111139328, "fa0515b61fa4667c9c6ef0bfccbd81bc9abd48af9b54e1f1996abe950e217b98"),
              "--hd3": ("/T64/HAIDASS3.BIN", 111139328, "e110ac4ae29ff30cd4a37038b4cd9dd4ab217db124b0e7031691a02816464d38"),
              "--hd4": ("/T64/HAIDASS4.BIN", 111286784, "462056b4b557f8f8df95b34272ed445e200e56c6d43e65dae4811d5b3111fd27"),
+             "--p5": ("/T64/TB28P5.BIN", 22923776, "fc7ee5c9feab212d080628cf9d09454655f38af83991ebab63b4346fd46c021d"),
              "--pv": ("/T64/TB28PV.BIN", 22923776, "029f9bf0c1603416558daee32ba9572bcaeef4d780035cbb56bf97bb1157a170")}
     if sys.argv[1] in later:
         name, size, pin = later[sys.argv[1]]
@@ -85,7 +86,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --p4, --hd2, --hd3, --hd4, --up or no arguments")
+    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --p4, --hd2, --hd3, --hd4, --p5, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
