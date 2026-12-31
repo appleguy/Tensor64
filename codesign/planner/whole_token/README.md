@@ -9,7 +9,7 @@
 | Token | Planned | Measured | |
 |---|---:|---:|---:|
 | V6 top-d, 12-30 (`describe_v6.py LOG OUT`) | 1,227.0 ms | 1,192.6 | +2.9% |
-| N1, position 55 (`describe_n1.py OUT`) | 444.7 ms | 456.3 | -2.5% |
+| N1, position 55 (`describe_n1.py OUT`; its own measured bus price, 49.3 MB/s + 23.2 us) | 448.4 ms | 456.3 | -1.7% |
 
 This tests the order, card, bus and landing model. It does not test block times: those come from the same recordings. Both descriptions carry the true sizes of the blocks the builds keep in RDRAM. The V6 plan uses 6 card pages of 4 blocks; the build also has separate pages for its down blocks (about 28 blocks held at most in the log). Contention for RDRAM is only what the recorded block times already contain.
 

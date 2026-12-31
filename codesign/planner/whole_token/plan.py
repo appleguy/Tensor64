@@ -5,7 +5,7 @@ Choices searched: transfer slots in RDRAM, blocks a card read, card pages, which
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/codesign/planner'); import homes
 from concurrent.futures import ProcessPoolExecutor
-D=json.load(open(sys.argv[1])); MC=json.load(open(sys.argv[2])); sd={**MC['sd'],**MC['sd']['clocks']['100']}; RATE=MC.get('bus_MBps',49.75); STEP=MC['pi']['min_start_us']
+D=json.load(open(sys.argv[1])); MC=json.load(open(sys.argv[2])); sd={**MC['sd'],**MC['sd']['clocks']['100']}; RATE=D.get('bus_MBps',MC.get('bus_MBps',49.75)); STEP=D.get('bus_start_us',MC['pi']['min_start_us'])   # a recorded build may carry its own measured bus price
 RAM=(0x80000400,0x80800000); CART=[tuple(w) for w in D.get('cart_windows',[(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]; T=3; SEC=512
 S=D['stages']; B=[dict(b,stage=k) for k,s in enumerate(S) for b in s['blocks']]; N=len(B); up=lambda z,a:-(-z//a)*a; SLOT=up(max(b['bytes'] for b in B),16)
 bus=lambda z:STEP+z/RATE; card=lambda z,j=True:sd['fixed_us']+(sd['jump_us'] if j else 0)+z/sd['rate_MBps']
