@@ -35,7 +35,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --direct-experts runs the live experts in a plain loop instead of building and checking a plan per layer.
 --quick-folds sums the Q6 parts and the attention results two at a time (with --flow).
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
---band-loop runs a packed Q4 band as one software pipeline of whole tiles (q4_band.S, same sums).
+--band-loop [8|5|2] runs a packed Q4 band as one software pipeline of whole tiles (q4_band*.S, same sums);
+the number is how many of a tile's eight groups mask each weight vector by itself.
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
@@ -310,9 +311,11 @@ def main():
     beside = "--beside" in sys.argv
     if beside:
         sys.argv.remove("--beside")
-    band_loop = "--band-loop" in sys.argv
-    if band_loop:
-        sys.argv.remove("--band-loop")
+    band_loop = 0
+    if "--band-loop" in sys.argv:
+        at = sys.argv.index("--band-loop")
+        band_loop = int(sys.argv[at+1]) if sys.argv[at+1:at+2] and sys.argv[at+1].isdigit() else 8
+        del sys.argv[at:at+1+(sys.argv[at+1:at+2] == [str(band_loop)])]
     short = "--short-chores" in sys.argv
     if short:
         sys.argv.remove("--short-chores")

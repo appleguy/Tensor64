@@ -122,7 +122,22 @@ enum { VS_BLOCK=65536, VS_RING=VS_LANDINGS*VS_BLOCK };
 #define VS_FIT 65536u                   /* bytes of a block that packets use, and that the added blocks have */
 #define VS_BYTES(n) (n)                 /* of a packet, those that are read */
 #endif
-_Static_assert(!(VS_LANDINGS&(VS_LANDINGS-1)),"the ring's position wraps at 32 bits");
+#if VS_LANDINGS&(VS_LANDINGS-1)
+/* 32 bits do not hold a whole number of these rings, so the position goes back by whole rings before it wraps. */
+#ifndef VS_WRAP
+#define VS_WRAP 0x40000000u
+#endif
+static void vs_unwind(void)
+{
+    if (vs.ring<VS_WRAP) return;
+    /* What the queue holds may reach back this many rings, and a dropped guess returns there. */
+    const uint32_t cut=(vs.ring/VS_RING-VQ_SLOTS*VS_BLOCK/VS_RING-1u)*VS_RING;
+    vs.ring-=cut;
+    for (unsigned i=0;i<VQ_SLOTS;i++) vs.from[i]-=cut;
+}
+#else
+static void vs_unwind(void) {}
+#endif
 
 /* May the CPU take `bytes` at `ram` for a packet? */
 static bool vs_landing(const void *ram,unsigned bytes)
@@ -140,6 +155,7 @@ static bool vs_landing(const void *ram,unsigned bytes)
 
 static bool vs_pi(uint32_t source,uint32_t bytes,uint32_t ready)
 {
+    vs_unwind();
     uint32_t at=vq.pi_put,from=vs.ring;
     if (at-vq.released>=VQ_SLOTS) return false;     /* vs.from serves used packets too */
     bytes=VS_BYTES(bytes);

@@ -332,10 +332,10 @@ class TestWave(unittest.TestCase):
 static uint32_t vo_first[2];
 static uint16_t vo_step[2];
 """):
-            for landings, heads, early in ((2, 0, 0), (4, 0, 0), (4, 2, 0), (8, 2, 0), (2, 0, 16), (4, 2, 16), (4, 2, 50), (4, 2, 112)):
+            for landings, heads, early in ((2, 0, 0), (4, 0, 0), (4, 2, 0), (8, 2, 0), (9, 2, 0), (9, 2, 56), (2, 0, 16), (4, 2, 16), (4, 2, 50), (4, 2, 112)):
                 with self.subTest(read_order=bool(area), landings=landings, heads=heads, early=early):
                     self.run_token(f"#define VS_LANDINGS {landings}u\n#define VS_HEADS {heads}u\n"
-                                   f"#define VS_EARLY {early}u\n" + area + HOOKS)
+                                   f"#define VS_EARLY {early}u\n#define VS_WRAP (10u*VS_RING)\n" + area + HOOKS)
 
     def test_wrong_order(self):
         """A plan that does not run the right guess first is refused."""
