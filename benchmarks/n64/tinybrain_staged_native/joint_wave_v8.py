@@ -1,8 +1,7 @@
 """Put the whole-wave expert reader (joint_wave_v8.inc) into the full-memory guest.
 
 Applied to the finished native.c, after every other edit. Off unless the build
-goes through joint_wave_build.py. The replaced per-expert reader stays compiled
-only where another caller still needs it.
+goes through joint_wave_build.py. The compiler drops the readers it replaces.
 """
 from pathlib import Path
 import re
@@ -66,6 +65,14 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
             return true;
         }
         if (!jv.kind) jvr_begin(batch);""")
+    # Every expert has a slot, so the replaced readers can go. That frees most of
+    # the RDRAM this one takes.
+    data = edit(data, "    jvr_close();\n    if (jvx_ready(batch->expert)) {",
+                "    if (T64_WAVE_QUEUE) v8c_retain(&controller,240);\n"
+                "    jvr_close();\n    if (jvx_ready(batch->expert)) {")
+    data = edit(data, "    if (jv.kind==JV_RING) return jvr_step(a);",
+                "    if (!T64_WAVE_QUEUE && jv.kind==JV_RING) return jvr_step(a);")
+    data = edit(data, "        jvr_report(end-1);\n", "        if (!T64_WAVE_QUEUE) jvr_report(end-1);\n        vs_report(end-1);\n")
     data = edit(data, "    jc_release();\n    if (jv.kind==JV_RING) {",
                 """    jc_release();
     if (T64_WAVE_QUEUE) { vs_release(); return true; }
@@ -81,7 +88,6 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
                 "    return T64_WAVE_QUEUE ? ordinal&1u : mx_bypass_roll[layer].slots[ordinal];")
     data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
                 "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
-    data = edit(data, "        jvr_report(end-1);", "        jvr_report(end-1);\n        vs_report(end-1);")
     return edit(data, "static void sc_report(unsigned end)\n",
                 (TB / "v8_image_c_queue.h").read_text() + (HERE / "joint_wave_v8.inc").read_text()
                 + "\nstatic void sc_report(unsigned end)\n")
