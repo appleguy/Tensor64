@@ -50,7 +50,13 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
             free[lane] = finish + price.handover_us
         elif lane == "SD":
             price = sd_price(job["sd_class"])
-            duration = job["bytes"] / price.rate_MBps + job["starts"] * price.fixed_us
+            starts = job["starts"]
+            if "join_after" in job:
+                previous = end[job["join_after"]]
+                posted = end[job["posted"]]
+                if start == previous and posted < previous - job["join_lead_us"]:
+                    starts = 0
+            duration = job["bytes"] / price.rate_MBps + starts * price.fixed_us
             duration += job.get("jumps", 0) * price.jump_us
             work[lane] += duration
             finish = free[lane] = start + duration

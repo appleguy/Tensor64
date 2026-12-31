@@ -3,13 +3,17 @@
 Three tokens run back to back, so the card and the bus work on the next token while this one ends; the third token's length counts. Every scored plan passes homes.check.
 Choices searched: transfer slots in RDRAM, blocks a card read, card pages, which blocks stay in RDRAM, which sit on the card, and whether CPU work runs beside the next RSP job.
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
-import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/codesign/planner'); import homes
+import json,sys,os,itertools
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import homes
 from concurrent.futures import ProcessPoolExecutor
 from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
 from prices import BuildPrices, PHASES
 from io_program import run_program
 from stream import joins
 from workload import expand, expand_host_jobs, expand_packets
+from prompt_workload import expand_prompt
 T = 3
 SEC = 512
 RAM = RDRAM
@@ -26,13 +30,14 @@ def up(z, align):
 
 def configure(description, machine):
     global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL
+    description = expand_prompt(description, machine)
     D, MC = expand_host_jobs(expand_packets(expand(description), machine), machine), machine
     PRICE = BuildPrices(D, MC)
     CART = [tuple(w) for w in D.get('cart_windows', [(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]
     S = D['stages']
     B = [dict(block, stage=i) for i, stage in enumerate(S) for block in stage['blocks']]
     N = len(B)
-    SLOT = up(max(block['bytes'] for block in B), 16)
+    SLOT = up(max((block['bytes'] for block in B), default=16), 16)
     ramfix = sum(up(item['bytes'], 16) for item in D['ram_fixed'])
     cartfix = sum(up(item['bytes'], SEC) for item in D['cart_fixed'])
     HOMES = D.get('homes')
@@ -421,9 +426,20 @@ EQUAL_MS=.1                                                                     
 if __name__=='__main__':
     print(f'prices: {PRICE.profile} ({PRICE.source})')
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
-    print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B)/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
+    jobs = [job for stage in S for job in stage.get("program", ())]
+    R += sum(job["work_us"] for job in jobs if job["resource"] == "RSP")
+    C += sum(job["work_us"] for job in jobs if job["resource"] == "CPU")
+    bus_floor = sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B)
+    bus_floor += sum(PRICE.transfer(dict(name=job['id'], pi_class=job['pi_class'])).occupancy(
+        job['bytes']/job['starts'])*job['starts'] for job in jobs if job['resource'] == 'PI')
+    print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {bus_floor/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
     J=list(itertools.product((2,4,8,12,16,20,24),(1,2,3),(2,4,6,8),('spread','last stage','first'),(0,1)))
-    with ProcessPoolExecutor(8) as x: out=list(x.map(run,J,chunksize=4))
+    if N:
+        with ProcessPoolExecutor(8) as x: out=list(x.map(run,J,chunksize=4))
+    else:
+        # Ordered programs already carry their device dependencies.
+        J = [(1,1,0,'first',0)]
+        out = [run(J[0])]
     good=sorted((o for o in out if isinstance(o[1],tuple)),key=lambda o:o[1][0]); print('plans',len(J),'pass',len(good),'refused',[o for o in out if isinstance(o[1],str)][:2])
     for ov in (0,1):
         g=[o for o in good if o[0][4]==ov]
@@ -434,6 +450,6 @@ if __name__=='__main__':
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
-        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
+        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])
