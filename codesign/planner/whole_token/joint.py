@@ -19,10 +19,6 @@ def read_inputs(description_path, machine_path):
     if "stages" not in description:
         raise ValueError("expected a legacy whole-token description")
     # Timed legacy descriptions contribute work, and the machine prices I/O.
-    description.pop("bus_MBps", None)
-    description.pop("bus_start_us", None)
-    if "build" not in description and "bus_MBps" not in machine:
-        raise ValueError("the legacy machine file must specify bus_MBps")
     return description, machine
 
 
