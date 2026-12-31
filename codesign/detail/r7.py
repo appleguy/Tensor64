@@ -223,12 +223,18 @@ class Model:
             region("cpu", case["cpu_addr"], size)
             start = job("cpu/launch", at=self.offset["cpu"], clock="cpu")
             prev = start
-            for offset in range(0, size, width):
-                if case.get("observer") and offset % 16 == 0:
-                    from observer import step
-                    prev = step(job, case, offset, prev)
-                prev = request(f"cpu/{offset}", "cpu", offset, width, "cpu", op, [prev],
-                               case.get("cpu_price", f"cpu_{kind}"), "cpu")
+            price = case.get("cpu_price", f"cpu_{kind}")
+            if case.get("writeback_buffer"):
+                if (kind, op, width) != ("writeback", "write", 16) or case.get("observer"):
+                    raise ValueError("this write buffer path requires clean 16 B cache writebacks")
+                from writeback import buffered_loop
+                prev = buffered_loop(self, job, request, size, start, price, case["writeback_buffer"])
+            else:
+                for offset in range(0, size, width):
+                    if case.get("observer") and offset % 16 == 0:
+                        from observer import step
+                        prev = step(job, case, offset, prev)
+                    prev = request(f"cpu/{offset}", "cpu", offset, width, "cpu", op, [prev], price, "cpu")
             scope("cpu", start, prev)
             cpu_end = prev
         elif case.get("window_ps"):

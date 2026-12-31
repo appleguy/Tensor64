@@ -127,4 +127,25 @@ staged directory. The three prepared inputs and comparison receipts are
 under `work/grounding/arb-runs/task21`. See the working result for which
 edges are physical, Ares, or aggregated.
 
+## Write-back buffer check
+
+`writeback.py` lowers r8 B and D's clean write-back loop into separate CPU
+issue, buffer admission and addressed RDRAM grants. The model uses a 32 B
+buffer and accepts one doubleword per CPU clock. It releases a line's buffer
+entries when the RDRAM grant completes. The timed return can precede that
+grant. The probe ends the loop with `SYNC`, documented as a NOP on this CPU.
+Applying the buffer to `Hit_Write_Back_Invalidate` is a timing hypothesis.
+The manual details buffer use on dirty misses and uncached stores. [NEC VR4300
+User's Manual, 7th ed., §4.9 and p.524](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf)
+
+Reuse `cases` and `obs` above. Give `verify.sh` the frozen `profile` object
+from `work/grounding/arb-runs/task21/indexed-occupancy/requested/occupancy-check.json`
+as a compact JSON argument. The check holds the bus and callback prices fixed,
+and compares blocking issue, buffering with the inherited private price, and
+buffering with instruction counts from `probes/observer.dis`.
+
+```sh
+/Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back writeback-check.json --back tests.txt -- bash verify.sh "$cases" --buffered-writeback "$obs" "$profile"
+```
+
 Author · Codex (GPT-6) · thread 01a2cd0c-958d-7e51-b23c-8cd2cbab8b24
