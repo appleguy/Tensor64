@@ -3,7 +3,8 @@
 
 #include "tinybrain.h"
 
-/* Index the little-endian GGUF string array. Return 0 on success. */
+/* Token-ID-only builds that never call tb_piece may define
+ * TB_NO_VOCAB_INDEX to omit the GGUF string index from RAM. */
 int tb_vocab_init(uint32_t first_string_offset);
 
 /* tb_piece (declared in tinybrain.h) NUL-terminates on success and returns

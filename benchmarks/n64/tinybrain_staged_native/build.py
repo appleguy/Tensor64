@@ -19,7 +19,7 @@ EXTRA={}
 
 
 def source(path):
-    if path.parent==HERE:
+    if path.parent==HERE or path in (CORE/"vocab.c", CORE/"vocab.h"):
         body=path.read_text()
     else:
         ref=TRANSPORT if path.name.startswith("v8_staged_file.") else REF
@@ -68,6 +68,8 @@ $(OBJECTS):
         features="-DTB_PACKED_GATE -DTB_PACKED_EXECUTOR -DV8C_ENABLE_PACKED -DTB_PK_ENABLE_STRIP -DTB_PK_ENABLE_Q8"
         rules=rules.replace("TinyBrain Staged Native","TinyBrain Mixed")
         rules=rules.replace("OBJECTS =", "CPPFLAGS += "+features+"\nOBJECTS =",1)
+        if NAME == "tinybrain_joint_whole_v6_q6d":
+            rules=rules.replace("OBJECTS =", "CPPFLAGS += -DTB_NO_VOCAB_INDEX\nOBJECTS =",1)
         rules=rules.replace("crash_recovery.o)", "crash_recovery.o v8_executor.o v8_live_bind.o v8x_trace.o packed_kernels.o)")
         rules=rules.replace(".elf: $(OBJECTS)",".elf: $(OBJECTS) build/embed.o")
         rules+="\nbuild/"+NAME+".elf: LDFLAGS += --wrap=v8x_execute --wrap=tb_pk_project --wrap=tb_pk_drain\n"

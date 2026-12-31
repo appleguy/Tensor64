@@ -6,6 +6,7 @@ enum { BLOCK_BYTES = 4096, MAX_PIECE_BYTES = 18, INDEX_STRIDE = 32 };
 /* Each GGUF piece has an 8-byte length prefix. Cache one absolute start
  * per group, then walk at most 31 local lengths, with no extra cart I/O. */
 _Static_assert(MAX_PIECE_BYTES <= UINT8_MAX, "piece length must fit a byte");
+#ifndef TB_NO_VOCAB_INDEX
 static uint32_t starts[(TB_VOCAB + INDEX_STRIDE - 1) / INDEX_STRIDE];
 static uint8_t lengths[TB_VOCAB];
 static _Alignas(16) unsigned char block[BLOCK_BYTES];
@@ -44,7 +45,15 @@ int tb_vocab_init(uint32_t first_string_offset)
     initialized = 1;
     return 0;
 }
+#else
+int tb_vocab_init(uint32_t first_string_offset)
+{
+    (void)first_string_offset;
+    return 0;
+}
+#endif
 
+#ifndef TB_NO_VOCAB_INDEX
 static int hex_digit(unsigned char byte)
 {
     if (byte >= '0' && byte <= '9')
@@ -93,3 +102,4 @@ int tb_piece(int token, char *out, int capacity)
     out[written] = '\0';
     return written;
 }
+#endif
