@@ -731,19 +731,23 @@ STAGED_SERIES_TAGS = {
 # IDS prefix. Their authors read the rest of the retained log.
 _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
             "TBDS,IDS,prefill=2027,steps=7,stop=1,t1=329,t2=272,t3=3339,t4=1590,t5=31920,t6=25,t7=7,")
+# RSP routing and attention: its emulator run gives these nine tokens.
+_V8_RSP = ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
+           "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,")
 PLAIN_GUESTS = {
     "tinybrain-full-sd100-a": _V8_FULL,
     "tinybrain-full-area-b": _V8_FULL,
     "tinybrain-full-gap-a": _V8_FULL,
-    # RSP routing and attention: its emulator run gives these nine tokens.
-    "tinybrain-full-all-a": ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
-        "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,"),
+    "tinybrain-full-all-a": _V8_RSP,
+    "tinybrain-full-ev-rsp-a": _V8_RSP,
+    "tinybrain-full-land-4b": _V8_RSP,
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
     "tinybrain-full-events": _V8_FULL,
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100-pi2": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
     "tinybrain-sd100-pi": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
+    "tinybrain-sd-jumps2": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd100": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
 }
