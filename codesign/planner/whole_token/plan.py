@@ -222,7 +222,7 @@ def _run(a,emit=False):
             phase_start = max(cpuf,rspf)
             start=phase_start; born=mark[-1] if mark else 0.                                                            # a stage needs all of the stage before
             stage_gate=stage_end.get(s.get('known_after'),0.) if s.get('known_after') else 0.
-            cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']
+            cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']+s.get('parallel_cpu_us',0.)
             i0=sum(len(x['blocks']) for x in S[:k])
             for i in range(i0,i0+len(s['blocks'])):
                 b=B[i]; n+=1; at=0.; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
@@ -256,9 +256,9 @@ def _run(a,emit=False):
                         if r and all(x[1] in group_done for x in r['names']):
                             r['released']=y
                             pg[r['page']]=y
-                if overlap: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
+                if overlap and 'parallel_cpu_us' not in b: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
                 else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
-                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']
+                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
                 if i not in rs:
                     # Reuse waits until the final modeled consumer of this landing.
@@ -281,7 +281,7 @@ def _run(a,emit=False):
     def clipped(rows):
         return sum(max(0.,min(end,b)-max(begin,a)) for a,b in rows)/1e3
     st = {k:round(v/T/1e3,1) for k,v in stat.items() if k != 'bus'}
-    if PRICE.profile == 'legacy-machine':
+    if PRICE.profile == 'legacy-machine' and not D.get('work_source'):
         st['cpu'] = round((stat['cpu'] + (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.))/T/1e3,1)
     st['wait_bus'] = round(wait['bus']/T/1e3,1)
     st['pi_busy_ms'] = round(clipped(pi_busy),3)
@@ -314,6 +314,6 @@ if __name__=='__main__':
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
-        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
+        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])

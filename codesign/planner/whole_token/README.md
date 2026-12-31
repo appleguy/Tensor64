@@ -71,3 +71,21 @@ Phase results, PI busy, handover occupancy, PI starts and IRQ CPU are all
 clipped to the scored token. IRQ CPU is separate because recorded compute
 can contain IRQ work. The cpu, rsp, card and wait_bus fields still average
 the three-token replay.
+
+### V6 measured work adapter
+
+Run trace_work.py DESCRIPTION EVENTS PERFETTO OUT to replace a V6 decode
+description's dense and expert work with measured per-block costs from an
+independent queue recording and its CPU/RSP interval overlay. Keep the
+existing description's layout choices, block bytes, routing and head costs.
+OUT may be a dash for standard output. Evaluate on other receipts.
+
+The adapter matches attention and expert takes by ordinal within each layer.
+It keeps router and norm work between attention and route confirmation. It
+records CPU-only, RSP and CPU/RSP overlap separately. The serial fast replay
+charges their union to elapsed. It includes the overlapping CPU duration in
+active CPU statistics and does not put the remaining measured CPU beside RSP
+again. CPU waiting on a fetch is repriced by the scheduler. Cache timing,
+unclassified intervals, individual RSP wait semantics and exact head timing
+are outside this adapter. Its inferred intervals are trace-derived workload
+inputs, not machine-wide prices.
