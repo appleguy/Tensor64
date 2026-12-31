@@ -111,6 +111,8 @@ def native(data):
 PACKED = """
 static const uint8_t *hint_norm[LAYERS];
 extern const unsigned vl_band;
+struct vl_heap { int total,used; };              /* libdragon's heap_stats_t */
+extern void sys_get_heap_stats(struct vl_heap *stats);
 extern bool jd_pack(uint8_t *(*room)[2],unsigned rooms,uint32_t whole,uint32_t kept,uint8_t **rest,unsigned *bytes);
 extern const uint8_t *jd_moved(const uint8_t *view);
 void *vl_memory(unsigned i,unsigned *bytes)
@@ -126,7 +128,9 @@ void *vl_memory(unsigned i,unsigned *bytes)
         ram[2]=(uint8_t *)(projection_input+1);
         length[2]=sizeof projection_input-sizeof projection_input[0];
         void *keep=malloc(8192);                /* the C library's */
-        for (length[3]=4u<<20;length[3] && !(ram[3]=malloc(length[3]));length[3]-=512u);
+        struct vl_heap heap;
+        sys_get_heap_stats(&heap);
+        for (length[3]=(unsigned)(heap.total-heap.used)&~63u;length[3] && !(ram[3]=malloc(length[3]));length[3]-=64u);
         free(keep);
         uint8_t *room[PLACES-1][2];
         for (unsigned r=0;r<PLACES-1;r++) {     /* what vl_open() leaves of each */
