@@ -66,20 +66,20 @@ bool vs_sooner(void)
 }
 """
 COMBINE = """
-/* The experts but `rank` go into the state; mix() adds that one when it is done. */
-static int summed = -1;
+/* The state with every expert but `rank`, for hint() only: mix() adds all four in rank order when
+ * the last is done, so the result has the same bits as without the early guess. */
 static void combine_but(int rank) {
     struct token_state *s = &tile[0];
     const int i = (rank + 1) % SELECTED, j = (rank + 2) % SELECTED, k = (rank + 3) % SELECTED;
     const float *restrict a = s->ffn.result[i], *restrict b = s->ffn.result[j], *restrict c = s->ffn.result[k];
     const float pa = s->ffn.prob[i], pb = s->ffn.prob[j], pc = s->ffn.prob[k];
-    float *restrict state = s->residual;
+    const float *restrict state = s->residual;
+    float *restrict guess = tile[1].residual;     /* free in a decode token, like hint()'s x */
     for (int n = 0; n < D; n += 2) {
         const float x = pa * a[n] + pb * b[n] + pc * c[n], y = pa * a[n + 1] + pb * b[n + 1] + pc * c[n + 1];
-        state[n] += x;
-        state[n + 1] += y;
+        guess[n] = state[n] + x;
+        guess[n + 1] = state[n + 1] + y;
     }
-    summed = rank;
 }
 """
 
@@ -129,15 +129,17 @@ def core(data, level):
                 COMBINE + "static bool exec_down(void *ctx, const struct v8x_batch *batch) {\n")
     data = edit(data, "    tbmt_switch(DOWN);\n    bool ok = ",
                 "    if (batch->count == 1 && vs_sooner()) {\n        tbmt_switch(COMBINE);\n"
-                "        combine_but(batch->consumers[0].rank);\n        if (!hint((int)(l - layers) + 1)) return false;\n    }\n"
+                "        combine_but(batch->consumers[0].rank);\n        hint_state = tile[1].residual;\n"
+                "        const bool ok = hint((int)(l - layers) + 1);\n        hint_state = tile[0].residual;\n"
+                "        if (!ok) return false;\n    }\n"
                 "    tbmt_switch(DOWN);\n    bool ok = ")
     data = edit(data, "hint_router[layer] || !hint_norm[layer] || !vs_early_open()) return true;",
                 "hint_router[layer] || !hint_norm[layer] || !(vs_early_open() || vs_sooner())) return true;")
     data = edit(data, "extern bool vs_early_open(void);\n", "extern bool vs_early_open(void), vs_sooner(void);\n")
-    return edit(data, "        fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n",
-                "        if (summed >= 0) {\n            const float *a = s->ffn.result[summed], p = s->ffn.prob[summed];\n"
-                "            for (int j = 0; j < D; ++j) s->residual[j] += p * a[j];\n            summed = -1;\n"
-                "        } else fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n")
+    data = edit(data, "    fl_norm(tile[0].residual, (const float *)hint_norm[layer], x, D, norm_inverse);\n",
+                "    fl_norm(hint_state, (const float *)hint_norm[layer], x, D, norm_inverse);\n")
+    return edit(data, "static bool hint(int layer) {\n",
+                "static const float *hint_state = tile[0].residual;\nstatic bool hint(int layer) {\n")
 
 
 def apply(unit, data, level):
