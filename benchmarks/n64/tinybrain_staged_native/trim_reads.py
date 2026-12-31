@@ -47,6 +47,34 @@ static __attribute__((cold,noinline)) void stop_wait(void)
 }
 """
 
+# After its record a stopped program answers the host, so that a soft reset is enough: RSP halted, the card list
+# drained and off, the recorder off (left on, it writes into memory the next program's card start uses), mode 0.
+# Every wait has an end. No interrupt runs any more; sc64aux_poll() does PING, HALT and REBOOT.
+SERVE = """
+static __attribute__((cold,noinline,noreturn)) void stop_serve(void)
+{
+    volatile uint32_t *const sp=(volatile uint32_t *)0xa4040000u;
+    uint32_t t=v8c_clock();
+    sp[4]=2u;
+    while (sp[6] && v8c_clock()-t<TICKS_FROM_MS(10)) MEMORY_BARRIER();
+    if (*PI_STATUS&7u) sc64aux_prepare_recovery_io();       /* a transfer that never ends, or a bus error */
+    for (t=v8c_clock();v8c_clock()-t<TICKS_FROM_MS(500);) { /* posted reads land in memory of this program */
+        const uint32_t list=v8c_read(V8C_LIST);
+        if (!(list&0x80000000u) || (list&0x40000000u) || (!(list&0x8000u) && ((list>>16^list)&63u)==0)) break;
+    }
+    stop_wait(); v8c_write(V8C_LIST,0);
+    for (t=v8c_clock();(v8c_read(V8C_LIST)&0x80008000u) && v8c_clock()-t<TICKS_FROM_MS(1500);) MEMORY_BARRIER();
+    for (t=v8c_clock();v8c_clock()-t<TICKS_FROM_MS(5);) MEMORY_BARRIER();
+    stop_wait(); v8c_write(0x1fff0058u,0);
+    stop_wait(); v8c_write(V8C_MODE,0x53430000u);
+    stop_wait();
+    for (;;) {
+        sc64aux_poll();
+        for (t=v8c_clock();v8c_clock()-t<TICKS_FROM_MS(1);) MEMORY_BARRIER();
+    }
+}
+"""
+
 BEGUN = """
 /* Did the transfer that was just requested begin? One of 1 KB takes 20 us: an interrupt taken after the
  * request can outlast it. Its completion flag (8), cleared before the request, says the same. */
@@ -93,8 +121,9 @@ def last_word(data):
     """Why the guest stopped, in cartridge memory that outlives it (the console runner reads it):
     the reason, the card list's status, the last card and PI status, the PI status after the last request,
     the gateware mode, the PI timing, the caller."""
-    data = edit(data, "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{", SCREEN + WAIT +
+    data = edit(data, "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{", SCREEN + WAIT + SERVE +
                 "static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t reason)\n{")
+    data = edit(data, "    c->failure=reason;\n    c->quiesced=false;\n", "    disable_interrupts();\n    c->failure=reason;\n    c->quiesced=false;\n")
     data = edit(data, "    /* Unknown custody: no reset, subsequent PIO, DMA, retry or USB terminal. */\n",
                 """    const uint32_t first[6]={reason,(uint32_t)(uintptr_t)__builtin_return_address(0),c->last_sd,*PI_STATUS,c->calls,v8c_clock()};
     stop_show(first);
@@ -106,6 +135,7 @@ def last_word(data):
     const uint32_t word[8]={0x52540000u|reason,list,c->last_sd,c->last_pi,c->first_pi,c->last_mode,timing,first[1]};
     for (unsigned i=0;i<8;++i) { stop_wait(); v8c_write(0x1ffe1f00u+4*i,word[i]); }
     stop_wait();
+    stop_serve();
     /* Unknown custody: no reset, subsequent PIO, DMA, retry or USB terminal. */
 """)
     # The card recorder of the cartridge image; its contents outlive a stop as well. Left on, it
