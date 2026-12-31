@@ -185,6 +185,7 @@ IMAGES = {
     "tinybrain-full-top-d": (786432, "188fdffdabf612e3971e102893daf579798299e45e9dff342c9f58b403352891"),
     "tinybrain-full-top-ev1": (802816, "02c71610d3cc91777e4e75d50851a013b033f624f2bda34a1b55e0e2d2dbd55f"),
     "tinybrain-full-top-m": (786432, "eb6f3975a2d353207501f718b96e578a412f6c0e68241a44965d72d051f7a228"),
+    "tinybrain-full-ttalk41-s01": (786432, "176cc2c9e88fb467cbf1ce7cd138c895a2151428fdeeb94f594c92bc96bfd389"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-sd-jumps4": (294912, "f7bc550587dfa6435ab3ba0f4326ac7e580ee41155182323672635549dc7a2d0"),
