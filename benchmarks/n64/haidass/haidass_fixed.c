@@ -268,6 +268,10 @@ static void embed(const HdState *st, int token, float *h)
     for (int i = 0; i < HD_HIDDEN; i++) h[i] = scale * (float)rows[at * HD_HIDDEN + i];
 }
 
+#ifdef HD_HEAD_HOOK
+void hd_head_hook(const float *x, int best);    /* state capture on the PC */
+#endif
+
 /* Score every row of the tied output table; returns the best token. */
 static int head_logits(const HdState *st, const float *x, float *logits)
 {
@@ -302,6 +306,9 @@ static int head_logits(const HdState *st, const float *x, float *logits)
             if (score > best_score) { best_score = score; best = id; }
         }
     }
+#ifdef HD_HEAD_HOOK
+    hd_head_hook(x, best);
+#endif
     return best;
 }
 
