@@ -63,6 +63,7 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --two-blocks retains two bands for each expert plus ranked tails. Requires the linked B2 layout
 at Tensor64/work/sd-layout/task11-linked-b2.json and a tight, preloaded, eight-page build.
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
+--history-room lends the unused ends of K and V to attention bands until the history grows.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --pack-dense gathers the norms and routers then, for eight more bands. --fit-landings gives the
 added landings the length their packets use, for two more. --shift-data N puts N bytes before the data.
@@ -327,6 +328,11 @@ def main():
     late = "--late" in sys.argv
     if late:
         sys.argv.remove("--late")
+    history = "--history-room" in sys.argv
+    if history:
+        sys.argv.remove("--history-room")
+        if not late or control or "--keep-two" in sys.argv or "--say-opening" in sys.argv:
+            raise ValueError("--history-room requires --late with the ordinary wave scratch layout")
     value = "--value-rsp" in sys.argv
     if value:
         sys.argv.remove("--value-rsp")
@@ -628,6 +634,9 @@ def main():
                                         rest=prompt[first:])
             data = fixed_opening.apply(unit, data, opening) if opening else data
             data = fixed_opening.say(unit, data) if say_opening else data
+            if history:
+                import history_room
+                data = history_room.apply(unit, data)
             if say_halt and unit.name == "tinybrain.c":
                 data = prompt_attention.say_places(data)
             if joint_wave_v8.SPAN > 1 and unit.name == "native.c":
