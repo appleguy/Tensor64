@@ -1,7 +1,7 @@
 """Replay a fixed program whose callers supply resource and data dependencies."""
 
 
-def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None):
+def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0, intervals=None):
     """Run an already ordered graph in microseconds, with one lane per resource.
 
     Consecutive polled PI commands may be counted in a single job when no
@@ -9,7 +9,7 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None):
     Their byte counts and command starts remain distinct in the ledger.
     """
     end, begun = {}, {}
-    free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=origin, fence=origin)
+    free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=max(origin, sd_free), fence=origin)
     work = dict(CPU=0., RSP=0., PI=0., SD=0.)
     transfers = []
     for job in jobs:
@@ -18,7 +18,7 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None):
             raise ValueError(f"duplicate program job {name}")
         ready = max((end[key] for key in job.get("after", ())), default=origin)
         issued = max((begun[key] for key in job.get("after_start", ())), default=origin)
-        start = begun[name] = max(free[lane], ready, issued)
+        start = begun[name] = max(free[lane], ready, issued, origin + job.get("ready_us", 0))
         if lane == "PI":
             count, size = job["starts"], job["bytes"]
             if type(count) is not int or count < 1 or size <= 0 or size % count:
@@ -40,12 +40,14 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None):
             work[lane] += duration
             finish = free[lane] = start + duration
         elif lane == "fence":
-            finish = ready
+            finish = start
         else:
             duration = job["work_us"]
             if duration < 0:
                 raise ValueError(f"negative program work for {name}")
             work[lane] += duration
             finish = free[lane] = start + duration
+        if intervals is not None and lane != "fence":
+            intervals.append((lane, start, free[lane]))
         end[name] = finish
     return max(end.values(), default=origin), work, transfers

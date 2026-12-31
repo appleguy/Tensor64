@@ -226,11 +226,9 @@ def run(a, emit=False, layout=None):
 
 def _run(a,emit=False,layout=None):
     slots,join,pages,where,overlap=a
-    if layout is None:
+    if layout is None or HOMES or POOL:
         p = place(*a[:4])
     else:
-        if HOMES or POOL:
-            raise PlacementError('joint override requires a recorded block description')
         assigned = layout['homes']
         p = ({i for i,b in enumerate(B) if assigned[b['name']] == 'ram'},
              [i for i,b in enumerate(B) if assigned[b['name']] == 'card'],
@@ -251,17 +249,26 @@ def _run(a,emit=False,layout=None):
     stage_times = {}
     for t in range(repeats):
         read_done=set(); group_done=set(); read_idx={}
+        born = mark[-1] if mark else 0.
         for k,s in enumerate(S):
             phase_start = max(cpuf,rspf)
-            start=phase_start; born=mark[-1] if mark else 0.                                                            # a stage needs all of the stage before
+            if s.get("token_start"):
+                born = phase_start
+            start=phase_start                                                            # a stage needs all of the stage before
             stage_gate=stage_end.get(s.get('known_after'),0.) if s.get('known_after') else 0.
             cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']+s.get('parallel_cpu_us',0.)
             if 'program' in s:
                 cursor = max(cpuf, rspf)
                 prices = lambda key: PRICE.transfer({'name': s['op'], 'pi_class': key})
                 sd_prices = lambda key: PRICE.read(dict(sd_class=key))
+                fixed = []
                 end, work, transfers = run_program(s['program'], prices, origin=cursor,
-                                                   pi_free=pi_free, sd_price=sd_prices)
+                                                   pi_free=pi_free, sd_price=sd_prices,
+                                                   sd_free=cardf, intervals=fixed)
+                sd_ends = [hi for lane, _, hi in fixed if lane == 'SD']
+                if sd_ends:
+                    cardf = max(sd_ends)
+                    previous_sd = None
                 stat['card'] += work['SD']
                 cpuf = rspf = end
                 stat['cpu'] += work['CPU']
@@ -283,7 +290,7 @@ def _run(a,emit=False,layout=None):
                         page_at, capacity = g.pages[page]
                         grp=1
                         if layout is None:
-                            while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
+                            while 'sd_sector' not in b and grp<join and base+grp<len(far) and 'sd_sector' not in B[far[base+grp]] and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
                         else:
                             grp = layout['groups'][i]
                         for j in range(grp): read_done.add(base+j)

@@ -75,12 +75,21 @@ def expand_packets(description, machine):
                     or min(size, cpu, cycles, parallel) < 0):
                 raise ValueError("packet kind requires nonnegative work and integral bytes and cycles")
             packet.update(bytes=count * size, cpu=count * cpu, rsp=count * cycles / clock)
-            if "handover" in kind:
+            handover = kind.get("handover")
+            if "handover_class" in kind:
+                if handover is not None:
+                    raise ValueError("use either inline or machine packet handover")
+                table = machine.get("packet_handover", {})
+                if not table.get("source"):
+                    raise ValueError("machine packet handover requires a source")
+                handover = table["classes"][kind["handover_class"]]
+                packet["handover_source"] = table["source"]
+            if handover is not None:
                 if cpu or parallel:
                     raise ValueError("handover prices replace inline packet CPU work")
                 from prices import number
-                stopped = number(kind["handover"], "stopped_us")
-                beside = number(kind["handover"], "beside_us")
+                stopped = number(handover, "stopped_us")
+                beside = number(handover, "beside_us")
                 packet["handover"] = (count * stopped, count * beside)
                 packet["cpu"] = count * (stopped + beside)
             elif parallel:

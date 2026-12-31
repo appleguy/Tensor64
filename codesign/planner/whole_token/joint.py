@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 
 from ortools.sat.python import cp_model
+from io_program import run_program
 
 NS_PER_US = 1000
 SECTOR = 512
@@ -162,9 +163,12 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
     work_only = {n for n, p in planner.POOL.items() if p.get("home") == "ram"}
     machine_limits = budgets.get("certificate", {})
     speed = machine_limits.get("low_cost", {}) if conservative else {}
-    pi_rate = speed.get("pi_rate_MBps") if conservative else max(p.rate_MBps for p in planner.PRICE.pi.values())
+    block_pi = [planner.PRICE.transfer(block) for stages in workloads
+                for stage in stages for block in stage["blocks"]]
+    block_pi = block_pi or list(planner.PRICE.pi.values())
+    pi_rate = speed.get("pi_rate_MBps") if conservative else max(p.rate_MBps for p in block_pi)
     sd_rate = speed.get("sd_rate_MBps") if conservative else max(p.rate_MBps for p in planner.PRICE.sd.values())
-    pi_fixed = speed.get("pi_start_us", 0) if conservative else min(p.fixed_us for p in planner.PRICE.pi.values())
+    pi_fixed = speed.get("pi_start_us", 0) if conservative else min(p.fixed_us for p in block_pi)
     # SD descriptor chains can share a physical command. Without a certified
     # maximum started-run size, zero is the only safe minimum per descriptor.
     sd_largest = machine_limits.get("sd_max_started_run_bytes")
@@ -231,6 +235,16 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
         "stage compute": sum(max(work(s, "cpu"), work(s, "rsp")) for stages in workloads for s in stages),
     }
     bounds = {key: value / NS_PER_US / 1000 for key, value in fixed.items()}
+    fixed_work = {"CPU": 0., "RSP": 0., "PI": 0., "SD": 0.}
+    if not conservative:
+        for stages in workloads:
+            for stage in stages:
+                if "program" in stage:
+                    _, work, _ = fixed_program(stage, planner.PRICE)
+                    for lane, value in work.items():
+                        fixed_work[lane] += value / 1000
+        for lane in ("CPU", "RSP"):
+            bounds[lane] += fixed_work[lane]
     for key, expression in bottom:
         if expression is None:
             bounds[key] = None
@@ -243,7 +257,7 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
         if not bounded_status(status):
             bounds[key] = None
             continue
-        bounds[key] = math.floor(solver.best_objective_bound) / 1_000_000_000
+        bounds[key] = math.floor(solver.best_objective_bound) / 1_000_000_000 + fixed_work[key]
     winner = max(fixed.keys() | {key for key, value in bounds.items() if value is not None},
                  key=lambda key: bounds[key])
     result = {"ms": bounds[winner], "resource": winner, "resources_ms": bounds,
@@ -252,6 +266,14 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
     if first is not None:
         result = {"ms": result["ms"] + first["ms"], "first_token": first, "later": result}
     return result
+
+
+def fixed_program(stage, prices):
+    intervals = []
+    pi_price = lambda key: prices.transfer({"name": stage["op"], "pi_class": key})
+    sd_price = lambda key: prices.read({"sd_class": key})
+    end, work, _ = run_program(stage["program"], pi_price, sd_price=sd_price, intervals=intervals)
+    return end, work, intervals
 
 
 def upper_schedule(planner, seconds, seed, seed_choice):
@@ -265,6 +287,10 @@ def upper_schedule(planner, seconds, seed, seed_choice):
     horizon = math.ceil(sum(b["cpu"] + b["rsp"] + planner.PRICE.transfer(b).occupancy(b["bytes"]) +
                             planner.PRICE.read(stages[b["stage"]]).occupancy(b["bytes"], True)
                             for b in blocks) + sum(s["pre_cpu"] + s["pre_rsp"] for s in stages)) + 1
+    programs = {s["op"]: fixed_program(s, planner.PRICE) for s in stages if "program" in s}
+    horizon += sum(math.ceil(max([end, *(hi for _, _, hi in rows)]))
+                   for end, _, rows in programs.values())
+    exclusive = {"PI": [], "SD": [], "CPU": [], "RSP": []}
     clocks = {}
 
     def clock(name):
@@ -277,20 +303,35 @@ def upper_schedule(planner, seconds, seed, seed_choice):
     max_command = planner.MC["sd"]["max_command_bytes"]
     slots = model.new_int_var(1, ram_room // planner.SLOT, "landing_count")
     pages = model.new_int_var(0, cart_room // max_command, "page_count")
+    pinned = planner.HOMES or planner.POOL
+    if pinned:
+        if seed is None:
+            return "NO_FIXED_LAYOUT_SEED", None
+        seed_card = set(seed[1])
+        model.add(slots == seed_choice[0])
+        model.add(pages == seed_choice[2])
+        if planner.HOMES:
+            max_command = min((size for _, size in planner.HOMES["geometry"]["pages"]),
+                              default=max_command)
     homes = {}
-    for b in blocks:
+    for index, b in enumerate(blocks):
         if b["name"] in homes:
             continue
         modes = {tag: model.new_bool_var(f"{b['name']}.{tag}") for tag in ("ram", "cart", "card")}
         model.add_exactly_one(modes.values())
-        if b.get("home"):
+        if pinned:
+            initial = "ram" if index in seed[0] else "card" if index in seed_card else "cart"
+            model.add(modes[initial] == 1)
+        elif b.get("home"):
             model.add(modes[b["home"]] == 1)
         homes[b["name"]] = b, modes
-    model.add(sum(math.ceil(b["bytes"] / 16) * 16 * m["ram"] for b, m in homes.values()) +
-              slots * planner.SLOT <= ram_room)
+    if not pinned:
+        model.add(sum(math.ceil(b["bytes"] / 16) * 16 * m["ram"] for b, m in homes.values()) +
+                  slots * planner.SLOT <= ram_room)
     # A maximum-size page is a conservative packing choice for the incumbent.
-    model.add(sum(math.ceil(b["bytes"] / SECTOR) * SECTOR * m["cart"] for b, m in homes.values()) +
-              pages * max_command <= cart_room)
+    if not pinned:
+        model.add(sum(math.ceil(b["bytes"] / SECTOR) * SECTOR * m["cart"] for b, m in homes.values()) +
+                  pages * max_command <= cart_room)
     n = len(blocks)
     sd_end = [clock(f"sd.end.{i}") for i in range(n)]
     pi_end = [clock(f"pi.end.{i}") for i in range(n)]
@@ -300,12 +341,13 @@ def upper_schedule(planner, seconds, seed, seed_choice):
     stage_index = {stage["op"]: i for i, stage in enumerate(stages)}
     incoming = [[] for _ in blocks]
     groups = []
+    read_starts = [[] for _ in blocks]
     card_live, landing_live = [], []
     card_free = [clock(f"sd.free.{i}") for i in range(n + 1)]
     model.add(card_free[0] == 0)
     for i, b in enumerate(blocks):
         model.add(card_free[i + 1] >= card_free[i])
-        if b.get("home") in ("ram", "cart"):
+        if (pinned and i not in seed_card) or b.get("home") in ("ram", "cart"):
             continue
         total = 0
         members = []
@@ -315,8 +357,10 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             next_block = blocks[j]
             if next_block["stage"] != b["stage"]:
                 break
-            if next_block.get("home") in ("ram", "cart"):
+            if (pinned and j not in seed_card) or next_block.get("home") in ("ram", "cart"):
                 continue
+            if j != i and ("sd_sector" in b or "sd_sector" in next_block):
+                break
             if ((next_block.get("known_after") or stage.get("known_after")) != gate or
                     next_block.get("known_at") != b.get("known_at") or
                     (j != i and not next_block.get("joins", True))):
@@ -338,15 +382,42 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             duration = clock(f"page.duration.{i}.{j}")
             card_live.append(model.new_optional_interval_var(at, duration, pi_end[j], presence, f"page.{i}.{j}"))
             groups.append((tuple(members), presence, length))
+            read_starts[i].append((at, presence))
             for k in members:
                 incoming[k].append(presence)
                 model.add(sd_end[k] == end).only_enforce_if(presence)
     model.add_cumulative(card_live, [1] * len(card_live), pages)
     i = 0
     prior_stage = 0
+    fixed_pi_tail = 0
+    fixed_sd_tail = 0
     for stage_no, stage in enumerate(stages):
         cpu = prior_stage + math.ceil(stage["pre_cpu"])
         rsp = cpu + math.ceil(stage["pre_rsp"])
+        if stage["op"] in programs:
+            length, _, intervals = programs[stage["op"]]
+            anchor = clock(f"fixed.start.{stage_no}")
+            model.add(anchor >= rsp)
+            lanes = {lane for lane, _, _ in intervals}
+            if "PI" in lanes:
+                model.add(anchor >= (pi_free[i-1] if i else 0))
+                model.add(anchor >= fixed_pi_tail)
+            if "SD" in lanes:
+                model.add(anchor >= card_free[i])
+                model.add(anchor >= fixed_sd_tail)
+            for job_no, (lane, lo, hi) in enumerate(intervals):
+                # Round shared endpoints consistently so adjacent intervals
+                # remain adjacent in the integer solver model.
+                start = math.ceil(lo)
+                duration = math.ceil(hi) - start
+                if duration:
+                    exclusive[lane].append(model.new_fixed_size_interval_var(
+                        anchor + start, duration, f"fixed.{stage_no}.{job_no}"))
+                if lane == "PI":
+                    fixed_pi_tail = anchor + math.ceil(hi)
+                if lane == "SD":
+                    fixed_sd_tail = anchor + math.ceil(hi)
+            cpu = rsp = anchor + math.ceil(length)
         for b in stage["blocks"]:
             _, home = homes[b["name"]]
             model.add(sum(incoming[i]) == home["card"])
@@ -357,6 +428,10 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             pi_start = clock(f"pi.start.{i}")
             prev_pi = pi_free[i - 1] if i else 0
             model.add(pi_start >= prev_pi).only_enforce_if(home["ram"].Not())
+            if programs:
+                model.add(pi_start >= fixed_pi_tail).only_enforce_if(home["ram"].Not())
+                for read_start, present in read_starts[i]:
+                    model.add(read_start >= fixed_sd_tail).only_enforce_if(present)
             model.add(pi_end[i] == pi_start + transfer).only_enforce_if(home["ram"].Not())
             model.add(pi_free[i] == pi_end[i] + handover * stream).only_enforce_if(home["ram"].Not())
             model.add(pi_free[i] == prev_pi).only_enforce_if(home["ram"])
@@ -392,6 +467,11 @@ def upper_schedule(planner, seconds, seed, seed_choice):
         model.add_max_equality(stage_end[stage["op"]], [cpu, rsp])
         prior_stage = stage_end[stage["op"]]
     model.add_cumulative(landing_live, [1] * len(landing_live), slots)
+    # The tails above order the streamed packets around the fixed intervals;
+    # each fixed recipe already has exclusive use of its lane internally.
+    for items in exclusive.values():
+        if len(items) > 1:
+            model.add_no_overlap(items)
     # Elapsed time, then priced CPU work. Inline kernel work is invariant
     # here, so only start preparation and IRQs can break an elapsed tie.
     starts = sum(1 - homes[b["name"]][1]["ram"] for b in blocks) + sum(p for _, p, _ in groups)
@@ -404,7 +484,7 @@ def upper_schedule(planner, seconds, seed, seed_choice):
     starts_max = 2 * n
     cpu_max = start_cpu * starts_max + sum(irq_cpu)
     model.minimize((prior_stage * (cpu_max + 1) + cpu) * (3 * n + 1) + starts)
-    if seed:
+    if seed and set(seed[1]) <= {members[0] for members, _, _ in groups}:
         seed_homes, seed_far, _ = seed
         seed_far = set(seed_far)
         initial = {b["name"]: "ram" if i in seed_homes else "card" if i in seed_far else "cart"
@@ -415,7 +495,7 @@ def upper_schedule(planner, seconds, seed, seed_choice):
         # Seed with wide legal commands and serial, non-overlapping work.
         # The replay uses its own times and can exploit the allocated ring.
         model.add_hint(slots, seed_choice[0])
-        model.add_hint(pages, seed_choice[2] if seed_far else 0)
+        model.add_hint(pages, seed_choice[2] if seed_far or pinned else 0)
 
         def hint(name, value):
             model.add_hint(clocks[name], value)
@@ -440,6 +520,16 @@ def upper_schedule(planner, seconds, seed, seed_choice):
         for stage_no, stage in enumerate(stages):
             cpu = tick + math.ceil(stage["pre_cpu"])
             rsp = cpu + math.ceil(stage["pre_rsp"])
+            if stage["op"] in programs:
+                length, _, intervals = programs[stage["op"]]
+                anchor = max(rsp, pi_tail, card_tail)
+                hint(f"fixed.start.{stage_no}", anchor)
+                for lane, _, hi in intervals:
+                    if lane == "PI":
+                        pi_tail = anchor + math.ceil(hi)
+                    if lane == "SD":
+                        card_tail = anchor + math.ceil(hi)
+                cpu = rsp = anchor + math.ceil(length)
             for b in stage["blocks"]:
                 ready = max(rsp, cpu, math.ceil(b.get("known_at", 0)))
                 mode = initial[b["name"]]
@@ -501,9 +591,6 @@ def upper_schedule(planner, seconds, seed, seed_choice):
 
 def solve(planner, description, machine, args):
     planner.configure(description, machine)
-    if (any('program' in stage for stage in planner.S)
-            or any('sd_sector' in packet for packet in planner.B)):
-        raise ValueError("joint search has no placement model for fixed I/O programs")
     nominal = certificate(planner, [planner.S])
     low = certificate(planner, [planner.S], conservative=True)
     linked = certificate(planner, [planner.S] * args.repeat)
@@ -513,7 +600,8 @@ def solve(planner, description, machine, args):
     from_cp = None
     if decision:
         groups = decision["groups"]
-        choice = (decision["slots"], max(groups.values(), default=1), decision["pages"], "first", 1)
+        join = seed_choice[1] if planner.POOL and not planner.HOMES else max(groups.values(), default=1)
+        choice = (decision["slots"], join, decision["pages"], "first", 1)
         from_cp = planner.run(choice, True, layout=decision)
     # The live planner owns the address pack, permits replay of a known
     # incumbent during a time limit, and checks either outcome independently.

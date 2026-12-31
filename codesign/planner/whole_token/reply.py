@@ -13,12 +13,15 @@ def evaluate(planner, description, machine, prompt, routes, choice):
     have been checked by the caller.
     """
     tokens = []
+    if not routes:
+        raise ValueError("reply requires at least one later route")
     for index, route in enumerate(routes):
         prefix = f"token.{index}."
         workload = expand(dict(description, routes=route))
-        for stage in workload["stages"]:
+        for stage_index, stage in enumerate(workload["stages"]):
             local = deepcopy(stage)
             local["op"] = prefix + local["op"]
+            local["token_start"] = stage_index == 0
             for use in (local, *local["blocks"]):
                 if "known_after" in use:
                     use["known_after"] = prefix + use["known_after"]
@@ -70,6 +73,19 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
     after = {job["id"]: tuple(dict.fromkeys(
         (*job.get("after", ()), *job.get("ordered_after", ()), *job.get("landing_after", ()))
     )) for job in jobs}
+    # A producer's declaration order is the fallback issue order.
+    # Event exporters can supply the actual issue sequence for each lane.
+    declared = defaultdict(list)
+    for job in jobs:
+        if job["resource"] != "fence":
+            declared[job["resource"]].append(job["id"])
+    for lane, names in workload.get("issue_order", {}).items():
+        if len(names) != len(set(names)) or set(names) != set(declared[lane]):
+            raise ValueError(f"issue order does not cover {lane} exactly once")
+        declared[lane] = names
+    for names in declared.values():
+        for previous, current in zip(names, names[1:]):
+            after[current] = tuple(dict.fromkeys((*after[current], previous)))
     followers = defaultdict(list)
     for name, dependencies in after.items():
         for source in dependencies:
@@ -85,16 +101,21 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
         resource = source["resource"]
         size = source.get("bytes", 0)
         row = dict(id=name, after=after[name])
+        if "ready_ns" in source:
+            row["ready_us"] = source["ready_ns"] / 1000
         if name in preloaded or resource == "fence" or (resource in {"SD", "PI"} and not size):
             row.update(resource="fence")
         elif resource in {"PI", "SD"}:
             if source.get("work_ns"):
                 raise ValueError("prompt transfer work needs a separate job")
             starts = source.get("starts", 0) + source.get("ordered_starts", 0)
-            key = pi_class if resource == "PI" else sd_class
+            lane_class = resource.lower() + "_class"
+            key = source.get(lane_class, pi_class if resource == "PI" else sd_class)
             if resource == "PI" and not starts:
                 raise ValueError("prompt PI data needs a counted start")
-            row.update(resource=resource, bytes=size, starts=starts, **{resource.lower()+"_class":key})
+            row.update(resource=resource, bytes=size, starts=starts, **{lane_class:key})
+            if resource == "SD" and "jumps" in source:
+                row["jumps"] = source["jumps"]
         else:
             row.update(resource=resource, work_us=source.get("work_ns", 0)/1000)
         rows.append(row)

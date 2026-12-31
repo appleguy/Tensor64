@@ -39,12 +39,17 @@ class BuildPrices:
     def __init__(self, description, machine):
         build = description.get("build")
         offers = machine.get("build_prices", {})
+        self.pi = {}
+        for name, row in machine["pi"].get("classes", {}).items():
+            self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
+                                          number(row, "fixed_us"), number(row, "handover_us"),
+                                          None if row["irq_us"] is None else number(row, "irq_us"))
         if build is None:
             self.profile = "legacy-machine"
             self.source = "legacy machine/descriptor price (unbound to build)"
-            self.pi = {"default": TransferPrice(
+            self.pi["default"] = TransferPrice(
                 description.get("bus_MBps", machine.get("bus_MBps",49.75)),
-                description.get("bus_start_us", machine["pi"]["min_start_us"]), 0., None)}
+                description.get("bus_start_us", machine["pi"]["min_start_us"]), 0., None)
             row = {**machine["sd"], **machine["sd"]["clocks"]["100"]}
             self.sd = {"default": CardPrice(row["rate_MBps"],row["fixed_us"],row["jump_us"])}
             return
@@ -53,7 +58,6 @@ class BuildPrices:
             raise ValueError(f"no price profile for build {build!r}")
         profile = offers[build]
         self.profile, self.source = build, profile["source"]
-        self.pi = {}
         for name, row in profile["pi"].items():
             if "irq_us" not in row:
                 raise ValueError(f"price profile {build} must explicitly price or mark IRQ unknown")
