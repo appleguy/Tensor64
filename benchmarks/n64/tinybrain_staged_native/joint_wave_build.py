@@ -202,6 +202,8 @@ FREE = """    debugf("TBDS,FREE,rdram=%%u,sdram=%d\\n",(unsigned)(__heap_top-__h
 
 def main():
     build_flags = sys.argv[1:].copy()
+    from first_cpu import option as first_cpu_option
+    first_cpu = first_cpu_option()
     original = guest.build.build
     control = "--control" in sys.argv
     if control:
@@ -559,6 +561,7 @@ def main():
             data = tight_bands.apply(unit, data, band_loop) if tight else data
             data = q4_pair.apply(unit, data, q4_fast) if pair_q4 else data
             data = cache_claims.inputs(unit, data) if claim else data
+            data = first_cpu(unit, data)
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if spare is not None and unit.name == "native.c":
