@@ -20,7 +20,10 @@ enum { VS_SECTORS=256 };                /* one card read: VQ_ADMITTED */
 #else
 enum { VS_SECTORS=V8C_MAX };
 #endif
-enum { VS_PAGES=2+JV_LEN(vs_slots), VS_PAGE=57344, VS_WIDE=2*VS_PAGE, VS_JOIN=4, VS_LOW=0x12000800u, VS_HIGH=0x12010400u };
+#ifndef VS_JOIN
+#define VS_JOIN 4       /* the most bands in one card read; joint_wave_build.py --bands */
+#endif
+enum { VS_PAGES=2+JV_LEN(vs_slots), VS_PAGE=57344, VS_WIDE=2*VS_PAGE, VS_LOW=0x12000800u, VS_HIGH=0x12010400u };
 _Static_assert(VS_LOW+VS_PAGE<=V8C_CART+V8C_MAX*512u-4u &&
                VS_HIGH-4u>=V8C_CART+V8C_MAX*512u+4u &&
                VS_HIGH+VS_PAGE+4u<=0x12020000u,"wave pages overlap a guard");

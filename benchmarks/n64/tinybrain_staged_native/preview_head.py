@@ -350,8 +350,12 @@ def core(data):
     return data[:data.index(begin)] + (HERE / "preview_head.inc").read_text() + data[data.index(end) + len(end):]
 
 
-def apply(unit, data, lba):
+def apply(unit, data, lba, stream=None):
     if unit.name == "native.c":
+        if stream:
+            import stream_head
+            skip = stream[0] * 16 * BLOCK // 512
+            return native(data, lba, skip, SECTORS - ROW_SECTORS - skip, stream_head.fetch(stream, lba))
         return native(data, lba)
     if unit.name == "tinybrain.c":
         return core(data)

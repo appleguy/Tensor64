@@ -41,6 +41,12 @@ _Static_assert(!(VQ_SLOTS&(VQ_SLOTS-1)),"queue length must be a power of two");
 #endif
 #define VQ_AT(i) ((i)&(VQ_SLOTS-1))
 /* Least Count ticks between two looks at LIST while PI waits for the card. */
+/* 0x1000: every card read may go on into the next one. The cartridge does that when the next
+ * entry is there before the last sector and starts where this read ends; it then sends neither
+ * the stop nor a new read command, about 0.3 ms inside the card. Else it reads as without. */
+#ifndef VQ_JOIN
+#define VQ_JOIN 0u
+#endif
 #ifndef VQ_LOOK_GAP
 #define VQ_LOOK_GAP 0u
 #endif
@@ -114,7 +120,7 @@ static inline void vq_look(struct v8_image_c *c)
 static inline void vq_post(struct v8_image_c *c,const struct vq_sd_item *s)
 {
     const uint32_t entry=V8R_RING+(v8c_roll.posted&63u)*16u;
-    vq_word(entry,((s->sectors-1u)<<4)|5u);
+    vq_word(entry,((s->sectors-1u)<<4)|5u|VQ_JOIN);
     vq_word(entry+4,s->source-0x10000000u);
     vq_word(entry+8,s->sectors*512u);
     vq_word(entry+12,s->lba);
@@ -188,7 +194,7 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
 #ifdef VQ_QUICK
         vq_post(c,s);
 #else
-        v8c_roll_post(c,s->lba,s->sectors,s->source,false);
+        v8c_roll_post(c,s->lba,s->sectors,s->source,VQ_JOIN!=0);
 #endif
         vq.sd_posted=vq.sd_posted+1;
         VQ_EVENT_CLEAR(vr_card);

@@ -20,10 +20,12 @@ weight in the cartridge, then the best 32 as shipped (top_bits_head.py; with --h
 leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 reads the next token's
 first attention bands while the preview is scored; 2 also guesses its first experts;
 3 makes every layer's guess one expert earlier (start_ahead.py).
+--stream N:ADDRESS reads part of that preview from cartridge memory during its scan (stream_head.py).
+--bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
 links the code that runs for each band together (hot_text.py). --quick starts each PI read from an
-interrupt entry of its own (vq_quick in v8_image_c_queue.h). --prompt ID,ID,... replaces the
+interrupt entry of its own (vq_quick in v8_image_c_queue.h); --join lets the card go on from one read into the next (VQ_JOIN there). --prompt ID,ID,... replaces the
 compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -47,6 +49,7 @@ import overlap
 import preview_head
 import top_bits_head
 import start_ahead
+import stream_head
 import tight_bands
 import trim_reads
 import value_rsp
@@ -174,6 +177,13 @@ def main():
         del sys.argv[at:at + 2]
         if ahead not in (1, 2, 3) or not preview:
             raise ValueError("--ahead takes 1 to 3 and needs --preview")
+    stream = None
+    if "--stream" in sys.argv:
+        at = sys.argv.index("--stream")
+        stream = stream_head.parse(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if not ahead:
+            raise ValueError("--stream needs --ahead")
     late = "--late" in sys.argv
     if late:
         sys.argv.remove("--late")
@@ -188,6 +198,16 @@ def main():
     quick = "--quick" in sys.argv
     if quick:
         sys.argv.remove("--quick")
+    join = "--join" in sys.argv
+    if join:
+        sys.argv.remove("--join")
+    bands = 4
+    if "--bands" in sys.argv:
+        at = sys.argv.index("--bands")
+        bands = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if bands not in (1, 2, 4) or not join:
+            raise ValueError("--bands takes 1, 2 or 4 and needs --join")
     trim = "--trim" in sys.argv
     if trim:
         sys.argv.remove("--trim")
@@ -230,10 +250,11 @@ def main():
             data = activation_table.apply(unit, data) if chords else data
             data = fast_loops.apply(unit, data) if loops else data
             data = router_hint.apply(unit, data, early) if early else data
-            data = preview_head.apply(unit, data, preview) if preview else data
+            data = preview_head.apply(unit, data, preview, stream) if preview else data
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
+            data = stream_head.apply(unit, data, stream) if stream else data
             data = late_bands.apply(unit, data) if late else data
             data = value_rsp.apply(unit, data) if value else data
             data = hot_text.apply(unit, data) if lean else data
@@ -242,6 +263,10 @@ def main():
             data = tight_bands.apply(unit, data) if tight else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
+            if bands != 4 and unit.name == "native.c":
+                data = f"#define VS_JOIN {bands}\n" + data
+            if join and unit.name == "native.c":
+                data = "#define VQ_JOIN 0x1000u\n" + data
             if quick and unit.name == "native.c":
                 data = "#define VQ_QUICK 1\n" + data
             if gap and unit.name == "native.c":
