@@ -7,9 +7,15 @@ extern const uint8_t top4_code[], top4_end[];
 enum { CODE_TOP4 = 99, TOP_PACKETS = HD_EMB_CHUNKS, TOP_OUT = 544, TOP_JOBS = 32 };
 
 static _Alignas(16) uint8_t top_image[TOP4_INPUT];
-static _Alignas(16) uint8_t top_packet[2][HD_TOP_BYTES];
+#ifndef HD_STREAM
+#error the two-step output layer reads its packets from the stream: build with HD_STREAM
+#endif
 static _Alignas(16) uint8_t top_out[2][TOP_OUT];
-static _Alignas(16) uint8_t top_row_data[HD_TOPN * HD_HIDDEN];
+static _Alignas(16) uint8_t top_row_data[ROW_CAP * HD_HIDDEN];   /* in the order asked for */
+static const int8_t *top_row[HD_TOPN];
+/* Rows are asked for as soon as they look likely, from this packet on. */
+enum { ASK_FROM = 64, ROW_HASH = 1024 };
+static uint16_t row_id[ROW_CAP], row_hash[ROW_HASH];              /* row_hash: place in row_id, plus 1 */
 static float top_scales[HD_VOCAB], top_row_scales[HD_TOPN];
 static int top_ids[HD_TOPN];
 static uint32_t top_heap[HD_TOPN];
@@ -85,16 +91,56 @@ static void top_start(const uint8_t *packet, uint8_t *out)
     start_tile(0);
 }
 
-static void top_consume(unsigned c, const uint8_t *packet, uint8_t *out)
+/* Where an id is, or belongs, in row_hash. */
+static unsigned row_place(unsigned id)
+{
+    unsigned h = id % ROW_HASH;
+    while (row_hash[h] && row_id[row_hash[h] - 1] != id) h = (h + 1) % ROW_HASH;
+    return h;
+}
+
+/* Ask the card for a row, once. */
+static bool row_ask(unsigned id)
+{
+    const unsigned h = row_place(id);
+    if (row_hash[h]) return true;
+    if (rows_wanted == ROW_CAP) return false;
+    row_id[rows_wanted] = id;
+    row_sector[rows_wanted] = where[HD_B_EMB8 + id / 256] + id % 256;
+    MEMORY_BARRIER();
+    disable_interrupts();
+    row_hash[h] = ++rows_wanted;
+    rows_here = false;
+    enable_interrupts();
+    return true;
+}
+
+static void top_consume(unsigned c, uint8_t *out)
 {
     data_cache_hit_invalidate(out, TOP_OUT);
-#ifdef HD_TOPCHECK
-    top_compare(packet, out);
-#endif
-    (void)packet;
     const int16_t *score = (const int16_t *)out;
-    for (unsigned r = 0; r < 256; r++)
-        top_offer((uint32_t)(score[r] + 32768) << 16 | (0xffffu - (256 * c + r)));
+    int least = top_count < HD_TOPN ? -32768 : (int)(top_heap[0] >> 16) - 32768;
+    for (unsigned r = 0; r < 256; r++) {
+        if (score[r] < least) continue;
+        const uint32_t key = (uint32_t)(score[r] + 32768) << 16 | (0xffffu - (256 * c + r));
+        if (top_count == HD_TOPN && key <= top_heap[0]) continue;
+        top_offer(key);
+        if (top_count == HD_TOPN) least = (int)(top_heap[0] >> 16) - 32768;
+        if (c >= ASK_FROM) row_ask(256 * c + r);
+    }
+    if (c + 1 == ASK_FROM)
+        for (unsigned i = 0; i < top_count; i++) row_ask(0xffffu - (top_heap[i] & 0xffff));
+    rows_kick();
+}
+
+/* Packet c from the stream; the time waited for it counts as the bus's. */
+static const uint8_t *hd_need_top(unsigned c)
+{
+    if (in_ram[HD_B_TOP + c]) return in_ram[HD_B_TOP + c];
+    const uint32_t before = stream_wait_ticks;
+    const uint8_t *packet = stream_need(HD_B_TOP + c);
+    cost[1].pi += stream_wait_ticks - before;
+    return packet;
 }
 
 static void top_first_pass(const float *x)
@@ -107,69 +153,46 @@ static void top_first_pass(const float *x)
         hd_die("top_load", *SP_STATUS);
     s.sp.loaded = CODE_TOP4;        /* the next projection reloads its own code */
     top_count = 0;
-    const uint8_t *packet[2] = {0, 0};
+    memset(row_hash, 0, sizeof row_hash);
+    rows_wanted = rows_asked = 0;
+    const uint8_t *packet = 0;
     for (unsigned c = 0; c < TOP_PACKETS; c++) {
-        packet[c & 1] = fetch(HD_B_TOP + c, HD_TOP_BYTES, top_packet[c & 1]);
         if (c) top_wait();
-        top_start(packet[c & 1], top_out[c & 1]);
-        if (c) top_consume(c - 1, packet[(c - 1) & 1], top_out[(c - 1) & 1]);
+#ifdef HD_TOPCHECK
+        if (c) {
+            data_cache_hit_invalidate(top_out[(c - 1) & 1], TOP_OUT);
+            top_compare(packet, top_out[(c - 1) & 1]);
+            data_cache_hit_invalidate((void *)packet, HD_TOP_BYTES);
+        }
+#endif
+        packet = hd_need_top(c);    /* frees the last packet's slot */
+        top_start(packet, top_out[c & 1]);
+        if (c) top_consume(c - 1, top_out[(c - 1) & 1]);
     }
     top_wait();
-    const unsigned last = (TOP_PACKETS - 1) & 1;
-    top_consume(TOP_PACKETS - 1, packet[last], top_out[last]);
+    top_consume(TOP_PACKETS - 1, top_out[(TOP_PACKETS - 1) & 1]);
 }
 
-/* Each selected row to top_row_data: from RDRAM, cartridge memory, or the card
- * (neighbouring ids in one job, up to TOP_JOBS jobs queued at once). */
+/* The rows asked for are on their way; put the selected ones in order. */
 static void top_fetch_rows(void)
 {
-    uint8_t on_card[HD_TOPN];
-    unsigned jobs = 0;
+    for (unsigned i = 0; i < HD_TOPN; i++)
+        if (!row_ask(top_ids[i])) hd_die("rows", i);
     uint32_t t0 = TICKS_READ();
-    for (unsigned i = 0; i < HD_TOPN;) {
-        const unsigned c = top_ids[i] / 256, block = HD_B_EMB8 + c;
-        on_card[i] = !in_ram[block] && !cached[block];
-        if (!on_card[i]) { i++; continue; }
-        unsigned n = 1;
-        while (i + n < HD_TOPN && top_ids[i + n] == top_ids[i] + (int)n && top_ids[i + n] / 256 == (int)c)
-            on_card[i + n++] = 1;
-        const uint32_t slot = V8L_RING_REG + 16 * tail;
-        v8c_poke(&card, slot, ((n - 1) << 4) | 5);
-        v8c_poke(&card, slot + 4, LANDING + i * 512);
-        v8c_poke(&card, slot + 8, n * 512);
-        v8c_poke(&card, slot + 12, HD_LBA + where[block] + top_ids[i] % 256);
-        tail = (tail + 1) & 63;
-        card_sectors += n;
-        i += n;
-        if (++jobs == TOP_JOBS || i == HD_TOPN) {
-            v8c_poke(&card, V8L_TAIL_REG, tail);
-            list_wait(where[block]);
-            jobs = 0;
-        }
-    }
-    if (jobs) {
-        v8c_poke(&card, V8L_TAIL_REG, tail);
-        list_wait(tail);
+    if (!stream_run) stream_resume();
+    while (!rows_here) {
+        rows_kick();
+        if (TICKS_READ() - t0 > TICKS_FROM_MS(1000)) hd_die("rows_late", rows_asked);
     }
     cost[1].card += (uint32_t)(TICKS_READ() - t0);
     t0 = TICKS_READ();
-    for (unsigned i = 0; i < HD_TOPN;) {
-        const unsigned block = HD_B_EMB8 + top_ids[i] / 256, at = top_ids[i] % 256 * HD_HIDDEN;
-        unsigned n = 1;
-        if (on_card[i]) {
-            while (i + n < HD_TOPN && on_card[i + n]) n++;
-            pi_copy(top_row_data + i * HD_HIDDEN, LANDING + i * 512, n * 512);
-        } else if (in_ram[block]) {
-            memcpy(top_row_data + i * HD_HIDDEN, in_ram[block] + at, HD_HIDDEN);
-        } else {
-            pi_copy(top_row_data + i * HD_HIDDEN, cached[block] + at, HD_HIDDEN);
-        }
-        i += n;
-    }
+    stream_pause();
+    pi_copy(top_row_data, LANDING, rows_wanted * 512);
+    stream_resume();
     cost[1].pi += (uint32_t)(TICKS_READ() - t0);
 }
 
-int hd_top_rows(const float *x, const int8_t **rows, const float **scales, const int **ids)
+int hd_top_rows(const float *x, const int8_t *const **rows, const float **scales, const int **ids)
 {
     top_first_pass(x);
     /* ids ascending, so equal exact scores resolve as in the full scan */
@@ -180,11 +203,30 @@ int hd_top_rows(const float *x, const int8_t **rows, const float **scales, const
         top_ids[at] = id;
     }
     top_fetch_rows();
-    for (unsigned i = 0; i < HD_TOPN; i++) top_row_scales[i] = top_scales[top_ids[i]];
-    *rows = (const int8_t *)top_row_data;
+    for (unsigned i = 0; i < HD_TOPN; i++) {
+        top_row[i] = (const int8_t *)top_row_data + (row_hash[row_place(top_ids[i])] - 1) * HD_HIDDEN;
+        top_row_scales[i] = top_scales[top_ids[i]];
+    }
+    *rows = top_row;
     *scales = top_row_scales;
     *ids = top_ids;
     return HD_TOPN;
+}
+
+/* A token's own row: usually the one the last output layer chose. */
+const int8_t *hd_embed_row(int token, float *scale)
+{
+    static _Alignas(16) uint8_t one[512];
+    *scale = top_scales[token];
+    const unsigned at = row_hash[row_place(token)];
+    if (at) return (const int8_t *)top_row_data + (at - 1) * HD_HIDDEN;
+    stream_pause();
+    const uint32_t t0 = TICKS_READ();
+    list_read(where[HD_B_EMB8 + token / 256] + token % 256, 1, LANDING);
+    card_sectors++;
+    cost[0].card += (uint32_t)(TICKS_READ() - t0);
+    pi_copy(one, LANDING, 512);
+    return (const int8_t *)one;
 }
 
 #ifdef HD_TOPVERIFY

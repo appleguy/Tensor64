@@ -48,6 +48,8 @@ def main(name, guest, headers=None, lba=None, *defines):
     attention = fold.runner.attention.RULES
     runner.RULES += attention.replace("attention", "top4")
     runner.make_extra("top4", gen_top.variant())
+    runner.RULES += attention.replace("attention", "att8")
+    runner.make_extra("att8", (HERE / "attention8.S").read_text())
     base.make("kernels", (f"#define HD_LBA {int(lba)}u\n" if lba else "")
               + "".join(f"#define {d}\n" for d in defines)
               + source(pathlib.Path(guest).resolve(), folders))
@@ -56,7 +58,8 @@ def main(name, guest, headers=None, lba=None, *defines):
               + '\n#define TB_PK_Q4S_BIN "obj/q4_strip.bin"\n' + (K / "q4_strip_embed.S").read_text()
               + '\n#define TB_PK_Q4F_BIN "obj/q4_fold.bin"\n' + (K / "q4_fold_embed.S").read_text()
               + '\n.section .rodata\n.balign 16\n.globl top4_code, top4_end\n'
-              + 'top4_code:\n.incbin "obj/top4.bin"\ntop4_end:\n')
+              + 'top4_code:\n.incbin "obj/top4.bin"\ntop4_end:\n'
+              + '.balign 16\n.globl att8_code, att8_end\natt8_code:\n.incbin "obj/att8.bin"\natt8_end:\n')
     for target, sdk in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
                         ("status", "common/t64_status.c")):
         base.make(target, subprocess.check_output(

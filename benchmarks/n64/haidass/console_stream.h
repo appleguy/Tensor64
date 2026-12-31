@@ -6,8 +6,9 @@
  * Blocks left on the card (left_on_card) are read ahead into a few cartridge
  * slots while the bus carries other blocks, then streamed like the rest.
  *
- * The CPU must not leave slot data in its cache: only the RSP reads bands, and
- * stream_forget() follows the one block a layer that the CPU copies. Flushing
+ * The CPU must not leave slot data in its cache: only the RSP reads bands. The one
+ * block a layer that the CPU reads goes to a buffer of its own, one for even and
+ * one for odd layers, valid until stream_forget() late in that layer. Flushing
  * in the handler instead cost 85 us of idle bus at each of 1,800 transfers.
  *
  * While the stream runs, the bus stays at PWD0 and nothing else may touch the
@@ -24,16 +25,29 @@
 #define AHEAD 4u                       /* cartridge slots for blocks coming from the card */
 #define AHEAD_SECTORS 74u              /* two blocks of 18,944 B */
 
-static struct { uint32_t offset, bytes, sector; } xfer[HD_BLOCKS - HD_B_LAYER];   /* offset 0: from the card */
-static uint16_t xfer_of[HD_BLOCKS], card_xfer[HD_BLOCKS - HD_B_LAYER];
-static uint8_t inner[HD_BLOCKS];       /* sectors from the transfer's start */
+enum { MAX_XFERS = HD_BLOCKS - HD_B_LAYER + HD_TOP_BLOCKS - HD_B_TOP };
+static struct { uint32_t offset, bytes, sector; uint8_t *own; } xfer[MAX_XFERS];
+#define SMALL_BYTES 39936u
+static _Alignas(16) uint8_t small_buffer[2][SMALL_BYTES];   /* offset 0: from the card */
+static uint16_t xfer_of[HD_TOP_BLOCKS], card_xfer[HD_BLOCKS - HD_B_LAYER];
+static uint8_t inner[HD_TOP_BLOCKS];       /* sectors from the transfer's start */
 static uint32_t ahead_base;
 static unsigned card_xfers;
 static uint32_t card_sent;             /* card transfers started on the bus */
-static uint8_t ahead_job[AHEAD];
+static uint32_t card_asked;            /* card transfers queued at the card */
+static uint32_t ahead_job[AHEAD];
 static uint32_t stream_holds;
 static bool sending_card;
-static unsigned xfers;
+static unsigned xfers, body_xfers;     /* the body's come first, then the output layer's packets */
+static volatile bool stream_output;    /* does the current token run the output layer? */
+static unsigned post_at, use_at, use_next;   /* next transfer to post, transfer in use, the one after it */
+
+/* Extra rows for the output layer, read from the card between transfers. */
+#define ROW_CAP 256u
+static uint32_t row_sector[ROW_CAP];
+static volatile uint32_t rows_wanted, rows_asked;
+static uint32_t row_last_job;
+static volatile bool rows_here;        /* every row asked for has landed */
 static uint8_t *ring;
 static volatile uint32_t posted, landed, stream_fault;
 static volatile bool stream_busy, stream_run;
@@ -44,15 +58,10 @@ static uint32_t stream_waits, stream_wait_ticks;
 static void ahead_ask(void)
 {
     const unsigned t = card_xfer[card_asked % card_xfers], n = xfer[t].bytes / 512;
-    const uint32_t slot = V8L_RING_REG + 16 * tail;
     v8c_tune(V8C_BOOT);
-    v8c_poke(&card, slot, ((n - 1) << 4) | 5);
-    v8c_poke(&card, slot + 4, ahead_base + card_asked % AHEAD * AHEAD_SECTORS * 512);
-    v8c_poke(&card, slot + 8, n * 512);
-    v8c_poke(&card, slot + 12, HD_LBA + xfer[t].sector);
     ahead_job[card_asked % AHEAD] = tail;
-    tail = (tail + 1) & 63;
-    v8c_poke(&card, V8L_TAIL_REG, tail);
+    job_queue(xfer[t].sector, n, ahead_base + card_asked % AHEAD * AHEAD_SECTORS * 512);
+    v8c_poke(&card, V8L_TAIL_REG, tail & 63);
     v8c_tune(V8C_PWD0);
     card_asked++;
     card_sectors += n;
@@ -62,32 +71,68 @@ static void ahead_ask(void)
 static bool ahead_ready(void)
 {
     if (card_sent == card_asked) return false;
-    if ((int32_t)(card_landed - card_sent) > 0) return true;
+    const uint32_t job = ahead_job[card_sent % AHEAD];
+    if ((int32_t)(jobs_seen - job) > 1) return true;    /* a later job has started */
     v8c_tune(V8C_BOOT);
-    const uint32_t status = v8c_peek(&card, V8C_LIST);
+    const uint32_t done = jobs_finished();
     v8c_tune(V8C_PWD0);
-    if (status & 0x40000000u) stream_fault = 3;
-    const unsigned past = ((status >> 16) - ahead_job[card_sent % AHEAD] - 1) & 63;
-    return past < 32 && (past || !(status & 0x8000u));
+    return (int32_t)(done - job) > 0;
+}
+
+/* Queue a few wanted rows, or see whether the last ones landed. The bus must be idle. */
+static void rows_step(void)
+{
+    if (rows_here) return;
+    v8c_tune(V8C_BOOT);
+    const uint32_t done = jobs_finished();
+    unsigned n = 0;
+    while (n < 6 && rows_asked != rows_wanted && tail - done < 56) {
+        row_last_job = tail;
+        job_queue(row_sector[rows_asked], 1, LANDING + rows_asked * 512);
+        rows_asked++;
+        n++;
+    }
+    if (n) {
+        v8c_poke(&card, V8L_TAIL_REG, tail & 63);
+        card_sectors += n;
+    } else if (rows_asked == rows_wanted && (int32_t)(done - row_last_job) > 0) {
+        rows_here = true;
+    }
+    v8c_tune(V8C_PWD0);
+}
+
+/* From the CPU: the handler does it while transfers follow each other. */
+static void rows_kick(void)
+{
+    disable_interrupts();
+    if (stream_run && !stream_busy) rows_step();
+    enable_interrupts();
+}
+
+static unsigned xfer_after(unsigned t)
+{
+    t++;
+    return t == xfers || (t == body_xfers && !stream_output) ? 0 : t;
 }
 
 /* Interrupts off, or inside the handler. */
 static void stream_post(void)
 {
     if (!stream_run || stream_busy || posted - current >= HD_SLOTS) return;
-    const unsigned t = posted % xfers;
+    const unsigned t = post_at;
     uint32_t offset = xfer[t].offset;
     sending_card = !offset;
     if (sending_card) {
         if (!ahead_ready()) { stream_holds++; return; }   /* asked again by stream_need */
         offset = ahead_base + card_sent++ % AHEAD * AHEAD_SECTORS * 512;
     }
-    uint8_t *slot = ring + posted % HD_SLOTS * HD_SLOT_BYTES;
+    uint8_t *slot = xfer[t].own ? xfer[t].own : ring + posted % HD_SLOTS * HD_SLOT_BYTES;
 #ifdef HD_CHECK
     data_cache_writeback_invalidate_all();     /* the check reads every block */
 #endif
     stream_busy = true;
     posted++;
+    post_at = xfer_after(t);
     dma_read_raw_async(slot, CART_BASE + offset, xfer[t].bytes);
 }
 
@@ -99,6 +144,7 @@ static void stream_done(void)
     stream_busy = false;
     landed++;
     if (sending_card) ahead_ask();             /* its cartridge slot is free again */
+    rows_step();
     stream_post();
 }
 
@@ -152,7 +198,9 @@ static void stream_plan(void)
         const uint32_t bytes = (size[b] + 511) / 512 * 512;
         if (!bytes || in_ram[b]) continue;
         if (bytes > (cached[b] ? HD_SLOT_BYTES : AHEAD_SECTORS * 512)) hd_die("slot", b);
-        const bool joins = xfers && xfer[xfers - 1].bytes + bytes <= HD_SLOT_BYTES &&
+        const bool small = (b - HD_B_LAYER) % HD_L_COUNT == HD_L_SMALL;
+        if (small && bytes > SMALL_BYTES) hd_die("small", b);
+        const bool joins = !small && xfers && !xfer[xfers - 1].own && xfer[xfers - 1].bytes + bytes <= HD_SLOT_BYTES &&
             (cached[b] ? xfer[xfers - 1].offset && xfer[xfers - 1].offset + xfer[xfers - 1].bytes == cached[b]
                        : !xfer[xfers - 1].offset && xfer[xfers - 1].sector + xfer[xfers - 1].bytes / 512 == where[b] &&
                          xfer[xfers - 1].bytes + bytes <= AHEAD_SECTORS * 512);
@@ -160,13 +208,24 @@ static void stream_plan(void)
             if (!cached[b]) card_xfer[card_xfers++] = xfers;
             xfer[xfers].offset = cached[b];
             xfer[xfers].sector = where[b];
+            xfer[xfers].own = small ? small_buffer[(b - HD_B_LAYER) / HD_L_COUNT & 1] : NULL;
             xfer[xfers++].bytes = 0;
         }
         inner[b] = xfer[xfers - 1].bytes / 512;
         xfer[xfers - 1].bytes += bytes;
         xfer_of[b] = xfers - 1;
     }
-    if (xfers <= HD_SLOTS || (card_xfers && card_xfers <= AHEAD)) hd_die("few_transfers", xfers);
+    body_xfers = xfers;
+    for (unsigned b = HD_B_TOP; USE_TOP && b < HD_TOP_BLOCKS; b++) {
+        if (in_ram[b]) continue;
+        if (!cached[b] || size[b] > HD_SLOT_BYTES) hd_die("top_slot", b);
+        xfer[xfers].offset = cached[b];
+        xfer[xfers].bytes = (size[b] + 511) / 512 * 512;
+        xfer_of[b] = xfers++;
+    }
+    rows_here = true;
+    use_next = 1;
+    if (body_xfers <= HD_SLOTS || (card_xfers && card_xfers <= AHEAD)) hd_die("few_transfers", xfers);
     register_PI_handler(stream_done);
 }
 
@@ -174,12 +233,14 @@ static void stream_plan(void)
 static const void *stream_need(unsigned block)
 {
     const unsigned t = xfer_of[block];
-    if (t != current % xfers) {
+    if (t != use_at) {
+        if (t != use_next) hd_die("order", block);
+        use_at = t;
+        use_next = xfer_after(t);              /* now: stream_output changes with the token */
         disable_interrupts();
         current++;
         stream_post();
         enable_interrupts();
-        if (t != current % xfers) hd_die("order", block);
     }
     if (!stream_run) stream_resume();
     if ((int32_t)(landed - current) <= 0) {
@@ -195,14 +256,15 @@ static const void *stream_need(unsigned block)
         stream_waits++;
         stream_wait_ticks += v8c_clock() - start;
     }
+    if (xfer[t].own) return xfer[t].own;
     return ring + current % HD_SLOTS * HD_SLOT_BYTES + inner[block] * 512u;
 }
 
-/* The CPU has read `bytes` of a streamed block and is done with them. */
+/* The CPU is done with a layer's own buffer: 8 KB of cache is quicker to clear than 39 KB is to walk. */
 static void stream_forget(const void *data, size_t bytes)
 {
-    if ((const uint8_t *)data >= ring && (const uint8_t *)data < ring + HD_SLOTS * HD_SLOT_BYTES)
-        data_cache_hit_invalidate((void *)data, (bytes + 15) & ~(size_t)15);
+    (void)bytes;
+    if (data == small_buffer[0] || data == small_buffer[1]) data_cache_writeback_invalidate_all();
 }
 
 /* t64-gateware (Claude Opus 5.6), session f146a6ae-666e-4c2f-916f-4e250e36756a */

@@ -44,14 +44,16 @@ enum { HD_TOP = 8, HD_TOPN = 128, HD_B_TOP = HD_BLOCKS, HD_TOP_BLOCKS = HD_BLOCK
 #ifdef HD_TOP2
 /* Supplied by the platform: the first pass over every row, then the best HD_TOPN
  * rows' 8-bit values (HD_HIDDEN bytes each), scales and ids, ids ascending. */
-int hd_top_rows(const float *x, const int8_t **rows, const float **scales, const int **ids);
+int hd_top_rows(const float *x, const int8_t *const **rows, const float **scales, const int **ids);
 #endif
 
 typedef struct {
     int flags, pos, prev, prev2, failed;
     float canon1[HD_LAYERS][HD_QKV], canon2[HD_LAYERS][HD_QKV];
-    int8_t k8[HD_LAYERS][HD_MAX_TOKENS][HD_HIDDEN], v8[HD_LAYERS][HD_MAX_TOKENS][HD_HIDDEN];
-    float ks[HD_LAYERS][HD_MAX_TOKENS][HD_HEADS], vs[HD_LAYERS][HD_MAX_TOKENS][HD_HEADS];
+    /* In tiles the RSP reads whole: k8 holds 8 positions together, v8 8 dimensions. */
+    _Alignas(16) int8_t k8[HD_LAYERS][HD_HEADS][HD_MAX_TOKENS / 8][HD_HEAD][8];
+    _Alignas(16) int8_t v8[HD_LAYERS][HD_HEADS][HD_HEAD / 8][HD_MAX_TOKENS][8];
+    float ks[HD_LAYERS][HD_HEADS][HD_MAX_TOKENS], vs[HD_LAYERS][HD_HEADS][HD_MAX_TOKENS];
 } HdState;
 
 #ifdef HD_PC

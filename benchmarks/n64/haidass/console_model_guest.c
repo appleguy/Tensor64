@@ -37,7 +37,12 @@ static uint32_t output_start, card_sectors;
 #ifdef HD_STREAM
 static void stream_forget(const void *data, size_t bytes);
 #define HD_DONE_READING(data, bytes) stream_forget(data, bytes)
+#define HD_SMALL_STAYS 1
+#if USE_TOP
+#define HD_EMBED_ROW 1                 /* embed() reads one row, not its whole block */
 #endif
+#endif
+#include "att_console.h"
 #include "haidass_fixed.c"
 
 static const int prompt[] = {28, 1498, 314, 63, 17750, 92, 30, 11231, 199, 1584, 308, 263, 3532,
@@ -50,7 +55,7 @@ static uint32_t where[HD_TOP_BLOCKS], size[HD_TOP_BLOCKS], cached[HD_TOP_BLOCKS]
 static uint8_t *in_ram[HD_TOP_BLOCKS];                                 /* whole block in RDRAM, or NULL */
 static _Alignas(16) uint8_t block_buffer[BLOCK_MAX];
 static _Alignas(16) uint8_t index_buffer[8 * 512];
-static unsigned tail;
+static uint32_t tail;                  /* list jobs queued so far; the card counts them modulo 64 */
 static HdState state;
 
 /* The USB log passes through cartridge memory that holds weights, and must not
@@ -153,20 +158,33 @@ static void card_to_cart(uint32_t sector, uint32_t count, uint32_t offset)
     }
 }
 
-/* Read-ahead jobs queued by console_stream.h, and how many had landed when the
- * list was last seen empty: other jobs may since have wrapped its 6-bit counter. */
-static uint32_t card_asked, card_landed;
+/* List jobs finished so far. Look at the card at least once every 60 jobs, or
+ * its 6-bit counter wraps unseen. The bus must be idle, at the boot timing. */
+static uint32_t jobs_seen;             /* jobs the card has started */
+static uint32_t jobs_finished(void)
+{
+    const uint32_t status = v8c_peek(&card, V8C_LIST);
+    if (status & 0x40000000u) hd_die("list_error", jobs_seen);
+    jobs_seen += ((status >> 16) - jobs_seen) & 63;
+    return jobs_seen - (status & 0x8000u ? 1 : 0);
+}
+
+/* Queue one read; the card sees it at the next write of V8L_TAIL_REG. */
+static void job_queue(uint32_t sector, uint32_t count, uint32_t offset)
+{
+    const uint32_t slot = V8L_RING_REG + 16 * (tail & 63);
+    v8c_poke(&card, slot, ((count - 1) << 4) | 5);
+    v8c_poke(&card, slot + 4, offset);
+    v8c_poke(&card, slot + 8, count * 512);
+    v8c_poke(&card, slot + 12, HD_LBA + sector);
+    tail++;
+}
 
 static void list_wait(uint32_t sector)
 {
     const uint32_t start = v8c_clock();
-    for (;;) {
-        const uint32_t status = v8c_peek(&card, V8C_LIST);
-        if (status & 0x40000000u) hd_die("list_error", sector);
-        if (((status >> 16) & 63) == tail && !(status & 0x8000u)) break;
+    while (jobs_finished() != tail)
         if (v8c_clock() - start > TICKS_FROM_MS(5000)) hd_die("list_timeout", sector);
-    }
-    card_landed = card_asked;
 }
 
 /* One queued job at a time, blocking. */
@@ -174,13 +192,8 @@ static void list_read(uint32_t sector, uint32_t count, uint32_t offset)
 {
     while (count) {
         const uint32_t n = count < JOB ? count : JOB;
-        const uint32_t slot = V8L_RING_REG + 16 * tail;
-        v8c_poke(&card, slot, ((n - 1) << 4) | 5);
-        v8c_poke(&card, slot + 4, offset);
-        v8c_poke(&card, slot + 8, n * 512);
-        v8c_poke(&card, slot + 12, HD_LBA + sector);
-        tail = (tail + 1) & 63;
-        v8c_poke(&card, V8L_TAIL_REG, tail);
+        job_queue(sector, n, offset);
+        v8c_poke(&card, V8L_TAIL_REG, tail & 63);
         list_wait(sector);
         sector += n; count -= n; offset += n * 512;
     }
@@ -252,7 +265,7 @@ static const uint8_t *fetch(unsigned block, size_t bytes, uint8_t *into)
 
 const void *hd_need(unsigned block, size_t bytes)
 {
-    if (block == HD_B_NORM) { stream_pause(); in_output = 1; output_start = TICKS_READ(); }
+    if (block == HD_B_NORM) { in_output = 1; output_start = TICKS_READ(); }
     if (block >= HD_BLOCKS || bytes > size[block] || bytes > BLOCK_MAX) hd_die("block", block);
     if (block == HD_B_NGIDX) return index_buffer;
 #ifdef HD_STREAM
@@ -347,8 +360,15 @@ static int step(const char *kind, int index, int token, bool output)
 {
     memset(cost, 0, sizeof cost);
     rsp_wait_ticks = 0;
+#ifdef HD_PROF
+    memset(prof, 0, sizeof prof);
+    prof_at = TICKS_READ();
+#endif
     in_output = 0;
     card_sectors = 0;
+#ifdef HD_STREAM
+    stream_output = output;
+#endif
     const uint64_t t0 = get_ticks();
     const int next = hd_step(&state, token, output ? NULL : HD_NO_OUTPUT);
     const uint32_t out_ticks = output ? TICKS_READ() - output_start : 0;
@@ -367,6 +387,14 @@ static int step(const char *kind, int index, int token, bool output)
                (unsigned long long)(cpu / (TICKS_PER_SECOND / 1000)));
     }
     say("\n");
+#ifdef HD_PROF
+    static const char *const names[] = {"norm", "prepare", "gates", "q", "k", "scores", "v", "o", "act", "up", "down", "convert"};
+    if (index == 1 && *kind == 'A') {
+        say("TBHD,PROF_US");
+        for (int i = 0; i < PROF_N; i++) say(",%s=%lu", names[i], (unsigned long)(prof[i] / (TICKS_PER_SECOND / 1000000)));
+        say("\n");
+    }
+#endif
     return next;
 }
 

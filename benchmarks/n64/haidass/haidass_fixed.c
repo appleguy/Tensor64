@@ -30,7 +30,11 @@ enum { S_INORM = 0, S_CANON = 512, S_QNORM = 5120, S_KNORM = 5184, S_GATE = 5248
 static struct Scratch {
     struct tb_pk_input in[3];
     struct tb_pk_sp sp;
-    float h[HD_HIDDEN], xn[HD_HIDDEN], small[S_COUNT];
+    float h[HD_HIDDEN], xn[HD_HIDDEN];
+    const float *small;              /* this layer's norms, canon and gate weights */
+#ifndef HD_SMALL_STAYS
+    float small_copy[S_COUNT];
+#endif
     float qkv[HD_QKV], v_first[HD_HIDDEN], attn[HD_HIDDEN], out[HD_HIDDEN];
     float gate_up[2 * HD_INTER], act[1792], slice[512];
     float scores[HD_HEADS][HD_MAX_TOKENS], rope_freq[ROPE_HALF], rope_cos[ROPE_HALF], rope_sin[ROPE_HALF];
@@ -47,6 +51,30 @@ static void rmsnorm(const float *x, const float *weight, float *out, int dim)
     for (int i = 0; i < dim; i++) out[i] = x[i] * inv * weight[i];
 }
 
+#ifndef HD_TICKS
+#define HD_TICKS() 0u
+#endif
+
+/* HD_PROF: the CPU's own time by section, without its waits for the RSP. */
+#ifdef HD_PROF
+enum { PROF_NORM, PROF_PREPARE, PROF_GATES, PROF_Q, PROF_K, PROF_SCORES, PROF_V, PROF_O, PROF_ACT, PROF_UP, PROF_DOWN, PROF_CONVERT, PROF_N };
+static uint32_t prof[PROF_N], prof_at, prof_section;
+static void prof_to(unsigned section)
+{
+    const uint32_t now = HD_TICKS() ;
+    prof[prof_section] += now - prof_at;
+    prof_at = now;
+    prof_section = section;
+}
+#define PROF(section) const unsigned prof_was = prof_section; prof_to(section)
+#define PROF_END() prof_to(prof_was)
+#define PROF_TO(section) prof_to(section)
+#else
+#define PROF(section) ((void)0)
+#define PROF_END() ((void)0)
+#define PROF_TO(section) ((void)0)
+#endif
+
 /* ---------- matrix jobs ----------
  * The RSP runs a list of 64-row bands. The CPU's own work calls jobs_pump()
  * every few dozen microseconds, which starts the next band as soon as the last
@@ -54,9 +82,6 @@ static void rmsnorm(const float *x, const float *weight, float *out, int dim)
  * first n bands' results are in place. */
 #ifndef HD_DONE_READING
 #define HD_DONE_READING(data, bytes) ((void)0)
-#endif
-#ifndef HD_TICKS
-#define HD_TICKS() 0u
 #endif
 static uint32_t rsp_wait_ticks;
 static struct { const struct tb_pk_input *in; float *out; unsigned block, bytes; bool add; } job[52];
@@ -73,6 +98,9 @@ static void jobs_step(bool block)
             const uint32_t t0 = HD_TICKS();
             if (!tb_pk_q4f_join(&s.sp, jobs_done & 1)) { jobs_failed = true; return; }
             rsp_wait_ticks += (uint32_t)(HD_TICKS() - t0);
+#ifdef HD_PROF
+            prof_at += (uint32_t)(HD_TICKS() - t0);
+#endif
         } else if (!tb_pk_q4f_join(&s.sp, jobs_done & 1)) { jobs_failed = true; return; }
     }
     if (jobs_started < jobs_posted) {
@@ -84,6 +112,7 @@ static void jobs_step(bool block)
         jobs_started++;
     }
     if (running) {
+        PROF(PROF_CONVERT);
         float *out = job[jobs_done].out;
         if (job[jobs_done].add) {
             tb_pk_q4f_convert(jobs_done & 1, s.slice);
@@ -92,6 +121,7 @@ static void jobs_step(bool block)
             tb_pk_q4f_convert(jobs_done & 1, out);
         }
         jobs_done++;
+        PROF_END();
     }
 }
 static void jobs_pump(void) { jobs_step(false); }
@@ -111,11 +141,56 @@ static void job_add(const struct tb_pk_input *in, unsigned block, unsigned bytes
     job[jobs_posted++].add = add;
 }
 
+/* tb_pk_prepare() for 4-bit weights in one pass: the same codes, sums and
+ * scales. Rounding is the nearest-integer add of 1.5 * 2^23, whose low 16 bits
+ * are the code; |code| <= 127 because inv comes from the largest value. */
+static bool q4_prepare(struct tb_pk_input *in, const float *x, unsigned cols)
+{
+    typedef uint32_t __attribute__((may_alias)) bits_t;
+    for (unsigned slab = 0; slab < cols / 256; slab++, x += 256) {
+        const bits_t *bits = (const bits_t *)x;
+        int16_t *act = in->act.q4[slab];
+        uint32_t most = 0, at = 0;
+        for (unsigned j = 0; j < 256; j++) {
+            const uint32_t a = bits[j] << 1;
+            if (a > most) { most = a; at = j; }
+        }
+        if (most >= 0xff000000u) return false;
+        if (most < 0x08000000u) {                 /* below 2^-119: zero */
+            memset(act, 0, 264 * sizeof *act);
+            in->alpha[slab] = 0.0f;
+            continue;
+        }
+        const float inv = -127.0f / x[at];
+        in->alpha[slab] = 1.0f / inv;
+        for (unsigned g = 0; g < 8; g++) {
+            const float *v = x + 32 * g;
+            int sum = 0;
+            for (unsigned h = 0; h < 2; h++, v += 16, act += 16) {
+                for (unsigned i = 0; i < 8; i++) {
+                    const union { float f; uint32_t u; } a = {inv * v[2 * i] + 12582912.0f},
+                                                         b = {inv * v[2 * i + 1] + 12582912.0f};
+                    const int c0 = (int16_t)a.u, c1 = (int16_t)b.u;
+                    act[i] = (int16_t)c1;
+                    act[i + 8] = (int16_t)(16 * c0 - c1);
+                    sum += c0 + c1;
+                }
+            }
+            in->act.q4[slab][256 + g] = (int16_t)sum;
+        }
+    }
+    in->format = TB_PK_Q4;
+    in->cols = cols;
+    return true;
+}
+
 /* Start out = W x for a 4-bit matrix stored as `bands` blocks of 64 rows. */
 static bool q4_start(unsigned block, int bands, const float *x, float *out)
 {
     jobs_posted = jobs_started = jobs_done = 0;
-    if (jobs_failed || !tb_pk_prepare(&s.in[0], TB_PK_Q4, x, HD_HIDDEN)) return false;
+    PROF(PROF_PREPARE);
+    if (jobs_failed || !q4_prepare(&s.in[0], x, HD_HIDDEN)) return false;
+    PROF_END();
     for (int b = 0; b < bands; b++) job_add(&s.in[0], block + b, BAND512, out + 64 * b, false);
     jobs_pump();
     return true;
@@ -127,8 +202,10 @@ static bool q4_down_start(unsigned block, const float *x, float *out)
     static const unsigned cols[3] = {512, 512, 768};
     jobs_posted = jobs_started = jobs_done = 0;
     if (jobs_failed) return false;
+    PROF(PROF_PREPARE);
     for (int i = 0; i < 3; i++)
-        if (!tb_pk_prepare(&s.in[i], TB_PK_Q4, x + 512 * i, cols[i])) return false;
+        if (!q4_prepare(&s.in[i], x + 512 * i, cols[i])) return false;
+    PROF_END();
     for (int b = 0; b < 8; b++)
         for (int i = 0; i < 3; i++)
             job_add(&s.in[i], block + 3 * b + i, cols[i] == 768 ? BAND768 : BAND512, out + 64 * b, i > 0);
@@ -150,6 +227,24 @@ static float fast_exp(float x)
     float scale;
     memcpy(&scale, &bits, sizeof scale);
     return p * scale;
+}
+
+/* 1 / (1 + e^-x) from a table with straight lines between its points; off by
+ * at most 1.3e-5. */
+enum { SIG_STEPS = 32, SIG_REACH = 16 };
+static float sigmoid_table[2 * SIG_REACH * SIG_STEPS + 2];
+static void sigmoid_init(void)
+{
+    for (int i = 0; i < 2 * SIG_REACH * SIG_STEPS + 2; i++)
+        sigmoid_table[i] = 1.0f / (1.0f + fast_exp((float)(SIG_REACH * SIG_STEPS - i) / SIG_STEPS));
+}
+static float sigmoid(float x)
+{
+    const float t = (x + (float)SIG_REACH) * (float)SIG_STEPS;
+    if (!(t > 0.0f)) return 0.0f;
+    if (t >= (float)(2 * SIG_REACH * SIG_STEPS)) return 1.0f;
+    const int i = (int)t;
+    return sigmoid_table[i] + (t - (float)i) * (sigmoid_table[i + 1] - sigmoid_table[i]);
 }
 
 /* n codes with scale = peak/limit; returns the scale. */
@@ -295,59 +390,142 @@ static void softmax(float *x, int n)
     for (int i = 0; i < n; i++) x[i] *= inv;
 }
 
-/* One head: keep this position's k, then score the document's positions. */
-static void attention_scores(HdState *st, int layer, int hd, const float *q, const float *k)
+/* For every head and tile: out[lane] = sum over d of operand[d] * tile[d][lane],
+ * exact in 32 bits, stored as eight low halves then eight high ones. The console
+ * defines HD_ATT_START and HD_ATT_JOIN to run attention8.S instead of this loop. */
+static _Alignas(16) int16_t att_operand[HD_HEADS][HD_MAX_TOKENS];
+static _Alignas(16) uint16_t att_out[HD_HEADS * (HD_MAX_TOKENS / 8 > 8 ? HD_MAX_TOKENS / 8 : 8) * 16];
+
+#ifndef HD_ATT_START
+#define HD_ATT_FLUSH(data, bytes) ((void)0)
+#define HD_ATT_JOIN() true
+#define HD_ATT_START att_model
+static bool att_model(const int8_t *cache, unsigned tiles, unsigned depth, unsigned tile_stride, unsigned head_stride)
 {
-    const int pos = st->pos, at = hd * HD_HEAD;
-    float *scores = s.scores[hd];
-#ifdef HD_PC
-    if (!FMT(st, HD_KV8)) {
-        float *kc = float_k + (size_t)layer * HD_MAX_TOKENS * HD_HIDDEN;
-        memcpy(kc + pos * HD_HIDDEN + at, k, HD_HEAD * 4);
-        for (int p = 0; p <= pos; p++) scores[p] = fdot(q, kc + p * HD_HIDDEN + at, HD_HEAD) * 0.125f;
-        softmax(scores, pos + 1);
-        return;
+    uint16_t *out = att_out;
+    for (int hd = 0; hd < HD_HEADS; hd++)
+        for (unsigned t = 0; t < tiles; t++, out += 16) {
+            const int8_t *tile = cache + hd * head_stride + t * tile_stride;
+            for (unsigned lane = 0; lane < 8; lane++) {
+                int64_t sum = 0;
+                for (unsigned d = 0; d < depth; d++) sum += (int32_t)att_operand[hd][d] * tile[8 * d + lane];
+                out[lane] = (uint16_t)sum;
+                out[lane + 8] = (uint16_t)(sum >> 16);
+            }
+        }
+    return true;
+}
+#else
+static bool att_start(const int8_t *cache, unsigned tiles, unsigned depth, unsigned tile_stride, unsigned head_stride)
+{
+    if (!wait_sp(SP_STATUS_HALTED | DMA_MASK, SP_STATUS_HALTED)) return false;
+    if (s.sp.loaded != CODE_ATT8) {
+        if (!transfer(0x1000, att8_code, att8_end - att8_code, false)) return false;
+        s.sp.loaded = CODE_ATT8;
     }
-#endif
-    int16_t qc[HD_HEAD];
-    quant8(k, HD_HEAD, &st->k8[layer][pos][at], &st->ks[layer][pos][hd]);
-    const float qs = quant16(q, HD_HEAD, qc) * 0.125f;   /* 1/sqrt(64) */
-    for (int p = 0; p <= pos; p++) {
-        scores[p] = (float)dot16x8(qc, &st->k8[layer][p][at], HD_HEAD) * qs * st->ks[layer][p][hd];
-        if ((p & 7) == 7) jobs_pump();
-    }
-    softmax(scores, pos + 1);
+    data_cache_hit_invalidate(att_out, HD_HEADS * tiles * 32);
+    const uint32_t command[8] = {PhysicalAddr(att_operand), PhysicalAddr(cache), PhysicalAddr(att_out), tiles,
+                                 depth, tile_stride, head_stride, sizeof att_operand[0]};
+    for (int i = 0; i < 8; i++) SP_DMEM[0xfc0 / 4 + i] = command[i];
+    MEMORY_BARRIER();
+    start_tile(0);
+    return true;
 }
 
-/* The same head once its v is known: keep v, then the weighted sum. */
-static void attention_values(HdState *st, int layer, int hd, const float *v, float *out)
+static bool att_join(void)
 {
-    const int pos = st->pos, at = hd * HD_HEAD;
-    float *w = s.scores[hd];
-#ifdef HD_PC
-    if (!FMT(st, HD_KV8)) {
-        float *vc = float_v + (size_t)layer * HD_MAX_TOKENS * HD_HIDDEN;
-        memcpy(vc + pos * HD_HIDDEN + at, v, HD_HEAD * 4);
-        for (int d = 0; d < HD_HEAD; d++) out[d] = 0.0f;
-        for (int p = 0; p <= pos; p++)
-            for (int d = 0; d < HD_HEAD; d++) out[d] += w[p] * vc[p * HD_HIDDEN + at + d];
-        return;
-    }
+    const unsigned halt = SP_STATUS_HALTED | SP_STATUS_BROKE;
+    const uint32_t t0 = HD_TICKS();
+    const bool done = wait_sp(halt | DMA_MASK, halt);
+    rsp_wait_ticks += (uint32_t)(HD_TICKS() - t0);
+#ifdef HD_PROF
+    prof_at += (uint32_t)(HD_TICKS() - t0);
 #endif
-    int16_t wc[HD_MAX_TOKENS];
-    int32_t sum[HD_HEAD] = {0};
-    quant8(v, HD_HEAD, &st->v8[layer][pos][at], &st->vs[layer][pos][hd]);
-    for (int p = 0; p <= pos; p++) w[p] *= st->vs[layer][p][hd];
-    const float ws = quant16(w, pos + 1, wc);
-    for (int p = 0; p <= pos; p++) {             /* 128 terms of 32767 * 127 fit int32 */
-        const int32_t weight = wc[p];
-        const int8_t *row = &st->v8[layer][p][at];
-        if (weight)
-            for (int d = 0; d < HD_HEAD; d++) sum[d] += weight * row[d];
-        if ((p & 7) == 7) jobs_pump();
-    }
-    for (int d = 0; d < HD_HEAD; d++) out[d] = ws * (float)sum[d];
+    return done;
 }
+#endif
+
+static float att_word(const uint16_t *tile, unsigned lane)
+{
+    return (float)(int32_t)((uint32_t)tile[lane + 8] << 16 | tile[lane]);
+}
+
+/* Keep one head's k or v for this position, in tile order. */
+static void keep_k(HdState *st, int layer, int hd, const float *k)
+{
+    int8_t code[HD_HEAD];
+    int8_t (*tile)[8] = st->k8[layer][hd][st->pos / 8];
+    quant8(k, HD_HEAD, code, &st->ks[layer][hd][st->pos]);
+    for (int d = 0; d < HD_HEAD; d++) tile[d][st->pos % 8] = code[d];
+    HD_ATT_FLUSH(tile, 8 * HD_HEAD);
+}
+
+static void keep_v(HdState *st, int layer, int hd, const float *v)
+{
+    int8_t code[HD_HEAD];
+    quant8(v, HD_HEAD, code, &st->vs[layer][hd][st->pos]);
+    for (int d = 0; d < HD_HEAD; d += 8) {
+        int8_t *to = st->v8[layer][hd][d / 8][st->pos];
+        memcpy(to, code + d, 8);
+        HD_ATT_FLUSH(to, 8);
+    }
+}
+
+/* Scores of the document's positions for all heads: start, then finish. */
+static bool scores_start(HdState *st, int layer)
+{
+    HD_ATT_FLUSH(att_operand, sizeof att_operand);
+    return HD_ATT_START(st->k8[layer][0][0][0], st->pos / 8 + 1, HD_HEAD, 8 * HD_HEAD, sizeof st->k8[layer][0]);
+}
+
+/* Softmax, then this layer's value weights: start, then finish. */
+static bool values_start(HdState *st, int layer, const float *q_scale, float *w_scale)
+{
+    const int n = st->pos + 1, tiles = st->pos / 8 + 1;
+    for (int hd = 0; hd < HD_HEADS; hd++) {
+        float *w = s.scores[hd];
+        const float *ks = st->ks[layer][hd], *vs = st->vs[layer][hd];
+        const uint16_t *raw = att_out + hd * tiles * 16;
+        for (int p = 0; p < n; p++) w[p] = att_word(raw + p / 8 * 16, p % 8) * q_scale[hd] * ks[p];
+        softmax(w, n);
+        for (int p = 0; p < n; p++) w[p] *= vs[p];
+        w_scale[hd] = quant16(w, n, att_operand[hd]);
+        for (int p = n; p % 8; p++) att_operand[hd][p] = 0;
+    }
+    HD_ATT_FLUSH(att_operand, sizeof att_operand);
+    return HD_ATT_START(st->v8[layer][0][0][0], HD_HEAD / 8, 8 * tiles, 8 * HD_MAX_TOKENS, sizeof st->v8[layer][0]);
+}
+
+static void values_finish(const float *w_scale, float *out)
+{
+    for (int hd = 0; hd < HD_HEADS; hd++) {
+        const float scale = w_scale[hd] * s.gate[hd];
+        for (int d = 0; d < HD_HEAD; d++)
+            out[hd * HD_HEAD + d] = att_word(att_out + (hd * 8 + d / 8) * 16, d % 8) * scale;
+    }
+}
+
+#ifdef HD_PC
+/* The same with float32 k and v, for the checks of the other formats. */
+static void attention_float(HdState *st, int layer, const float *q, const float *k, const float *v, float *out)
+{
+    const int pos = st->pos;
+    float *kc = float_k + (size_t)layer * HD_MAX_TOKENS * HD_HIDDEN;
+    float *vc = float_v + (size_t)layer * HD_MAX_TOKENS * HD_HIDDEN;
+    memcpy(kc + pos * HD_HIDDEN, k, HD_HIDDEN * 4);
+    memcpy(vc + pos * HD_HIDDEN, v, HD_HIDDEN * 4);
+    for (int hd = 0; hd < HD_HEADS; hd++) {
+        const int at = hd * HD_HEAD;
+        float *w = s.scores[hd];
+        for (int p = 0; p <= pos; p++) w[p] = fdot(q + at, kc + p * HD_HIDDEN + at, HD_HEAD) * 0.125f;
+        softmax(w, pos + 1);
+        for (int d = at; d < at + HD_HEAD; d++) out[d] = 0.0f;
+        for (int p = 0; p <= pos; p++)
+            for (int d = at; d < at + HD_HEAD; d++) out[d] += w[p] * vc[p * HD_HIDDEN + d];
+        for (int d = at; d < at + HD_HEAD; d++) out[d] *= s.gate[hd];
+    }
+}
+#endif
 
 /* Canon 3-tap filter on 64 raw q, k or v values; history keeps the raw ones. */
 static void canon_head(HdState *st, int layer, int first)
@@ -368,6 +546,10 @@ static void canon_head(HdState *st, int layer, int first)
 
 /* ---------- token ---------- */
 
+#ifdef HD_EMBED_ROW
+const int8_t *hd_embed_row(int token, float *scale);
+#endif
+
 static void embed(const HdState *st, int token, float *h)
 {
     const int chunk = token / HD_ROWS_PER_CHUNK, at = token % HD_ROWS_PER_CHUNK;
@@ -376,6 +558,14 @@ static void embed(const HdState *st, int token, float *h)
     if (!FMT(st, HD_OUT8)) {
         const float *rows = hd_need(HD_B_EMBF + chunk, (size_t)HD_ROWS_PER_CHUNK * HD_HIDDEN * 4);
         memcpy(h, rows + at * HD_HIDDEN, HD_HIDDEN * 4);
+        return;
+    }
+#endif
+#ifdef HD_EMBED_ROW
+    if (st->flags & HD_TOP) {
+        float row_scale;
+        const int8_t *row = hd_embed_row(token, &row_scale);
+        for (int i = 0; i < HD_HIDDEN; i++) h[i] = row_scale * (float)row[i];
         return;
     }
 #endif
@@ -399,12 +589,12 @@ static int head_logits(const HdState *st, const float *x, float *logits)
 #ifdef HD_TOP2
     int top_best = -1;
     if ((st->flags & HD_TOP) && !logits) {
-        const int8_t *rows;
+        const int8_t *const *rows;
         const float *scales;
         const int *ids;
         const int n = hd_top_rows(x, &rows, &scales, &ids);
         for (int i = 0; i < n; i++) {
-            const float score = (float)dot16x8(xc, rows + i * HD_HIDDEN, HD_HIDDEN) * xs * scales[i];
+            const float score = (float)dot16x8(xc, rows[i], HD_HIDDEN) * xs * scales[i];
             if (score > best_score) { best_score = score; best = ids[i]; }
         }
 #ifndef HD_TOPVERIFY
@@ -457,6 +647,7 @@ void hd_init(HdState *st, int flags)
     st->flags = flags;
     st->prev = st->prev2 = -1;
     memset(&s, 0, sizeof s);
+    sigmoid_init();
     for (int j = 0; j < ROPE_HALF; j++)
         s.rope_freq[j] = powf(10000.0f, -(float)(2 * j) / 32.0f);
 }
@@ -476,10 +667,14 @@ int hd_step(HdState *st, int token, float *logits)
 
     for (int layer = 0; layer < HD_LAYERS; layer++) {
         const unsigned base = HD_B_LAYER + layer * HD_L_COUNT;
+        PROF_TO(PROF_NORM);
         if (layer == HD_NGRAM_LAYER) ngram_add(st, token, s.h);
-        const void *small = hd_need(base + HD_L_SMALL, sizeof s.small);
-        memcpy(s.small, small, sizeof s.small);
-        HD_DONE_READING(small, sizeof s.small);
+        s.small = hd_need(base + HD_L_SMALL, S_COUNT * sizeof(float));
+#ifndef HD_SMALL_STAYS                         /* the block is only valid until the next one */
+        memcpy(s.small_copy, s.small, sizeof s.small_copy);
+        HD_DONE_READING(s.small, sizeof s.small_copy);
+        s.small = s.small_copy;
+#endif
         rmsnorm(s.h, s.small + S_INORM, s.xn, HD_HIDDEN);
 
         if (!q4_start(base + HD_L_QKV, 24, s.xn, s.qkv)) goto fail;
@@ -487,6 +682,7 @@ int hd_step(HdState *st, int token, float *logits)
         jobs_wait(24);
         hd_trace(1, layer, s.xn, s.qkv);
 #endif
+        PROF_TO(PROF_GATES);
         /* Beside the bands: the output gates, then each head as its rows land. */
         for (int hd = 0; hd < HD_HEADS; hd++) {
             const float *g = s.small + S_GATE + hd * HD_HIDDEN;
@@ -495,38 +691,47 @@ int hd_step(HdState *st, int token, float *logits)
                 for (int j = i; j < i + 64; j++) sum += g[j] * s.xn[j];
                 jobs_pump();
             }
-            s.gate[hd] = 1.0f / (1.0f + fast_exp(-sum));
+            s.gate[hd] = sigmoid(sum);
         }
         float *q = s.qkv, *k = s.qkv + HD_HIDDEN, *v = s.qkv + 2 * HD_HIDDEN;
+        float q_scale[HD_HEADS], w_scale[HD_HEADS];
         for (int hd = 0; hd < HD_HEADS; hd++) {
             const int at = hd * HD_HEAD;
+            PROF_TO(PROF_Q);
             if (!jobs_wait(hd + 1)) goto fail;
             canon_head(st, layer, at);
             rmsnorm(q + at, s.small + S_QNORM, q + at, HD_HEAD);
             rope_head(q + at);
+            q_scale[hd] = quant16(q + at, HD_HEAD, att_operand[hd]) * 0.125f;   /* 1/sqrt(64) */
         }
         for (int hd = 0; hd < HD_HEADS; hd++) {
             const int at = hd * HD_HEAD;
+            PROF_TO(PROF_K);
             if (!jobs_wait(HD_HEADS + hd + 1)) goto fail;
             canon_head(st, layer, HD_HIDDEN + at);
             rmsnorm(k + at, s.small + S_KNORM, k + at, HD_HEAD);
             rope_head(k + at);
-            jobs_pump();
-            attention_scores(st, layer, hd, q + at, k + at);
+            keep_k(st, layer, hd, k + at);
         }
+        PROF_TO(PROF_V);
+        if (!jobs_wait(3 * HD_HEADS) || !scores_start(st, layer)) goto fail;
         for (int hd = 0; hd < HD_HEADS; hd++) {
             const int at = hd * HD_HEAD;
             const float *mix = s.small + S_MIX;
-            if (!jobs_wait(2 * HD_HEADS + hd + 1)) goto fail;
             canon_head(st, layer, 2 * HD_HIDDEN + at);
             if (layer == 0)
                 memcpy(s.v_first + at, v + at, HD_HEAD * 4);
             else
                 for (int i = at; i < at + HD_HEAD; i++) v[i] = mix[0] * v[i] + mix[1] * s.v_first[i];
-            jobs_pump();
-            attention_values(st, layer, hd, v + at, s.attn + at);
-            for (int d = at; d < at + HD_HEAD; d++) s.attn[d] *= s.gate[hd];
+            keep_v(st, layer, hd, v + at);
         }
+        PROF_TO(PROF_SCORES);
+        if (!HD_ATT_JOIN() || !values_start(st, layer, q_scale, w_scale) || !HD_ATT_JOIN()) goto fail;
+        values_finish(w_scale, s.attn);
+#ifdef HD_PC
+        if (!FMT(st, HD_KV8)) attention_float(st, layer, q, k, v, s.attn);
+#endif
+        PROF_TO(PROF_O);
         if (!q4_start(base + HD_L_O, 8, s.attn, s.out)) goto fail;
         for (int b = 0; b < 8; b++) {
             if (!jobs_wait(b + 1)) goto fail;
@@ -537,15 +742,20 @@ int hd_step(HdState *st, int token, float *logits)
 #endif
 
         rmsnorm(s.h, s.small + S_PNORM, s.xn, HD_HIDDEN);
+#ifdef HD_SMALL_STAYS
+        HD_DONE_READING(s.small, S_COUNT * sizeof(float));
+#endif
         if (!q4_start(base + HD_L_GATE, 52, s.xn, s.gate_up)) goto fail;
+        PROF_TO(PROF_ACT);
         for (int b = 0; b < 26; b++) {
             if (!jobs_wait(b + 1)) goto fail;
             for (int i = 64 * b; i < 64 * b + 64; i++) {
                 const float g = s.gate_up[i];
-                s.act[i] = g / (1.0f + fast_exp(-g));
+                s.act[i] = g * sigmoid(g);
                 if ((i & 15) == 15) jobs_pump();
             }
         }
+        PROF_TO(PROF_UP);
         for (int b = 0; b < 26; b++) {
             if (!jobs_wait(26 + b + 1)) goto fail;
             for (int i = 64 * b; i < 64 * b + 64; i++) s.act[i] *= s.gate_up[HD_INTER + i];
@@ -553,6 +763,7 @@ int hd_step(HdState *st, int token, float *logits)
 #ifdef HD_TRACE
         hd_trace(9, layer, s.xn, s.gate_up);
 #endif
+        PROF_TO(PROF_DOWN);
         for (int i = HD_INTER; i < 1792; i++) s.act[i] = 0.0f;
         if (!q4_down_start(base + HD_L_DOWN, s.act, s.out) || !jobs_wait(24)) goto fail;
 #ifdef HD_TRACE
