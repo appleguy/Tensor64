@@ -50,7 +50,7 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--hd2"], ["--p4"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
+if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--hd3"], ["--hd2"], ["--p4"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
@@ -67,6 +67,7 @@ if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"],
              "--q4t": ("/T64/TB28Q4T.BIN", 217939968, "2ed35af960650e412c1b418c623ff303f780a7d5cc7801777a60750a4948f1a4"),
              "--p4": ("/T64/TB28P4.BIN", 22258176, "9319d126161461cd7f365f4008576e461d18d9905cadc92e93fc5e2aa2b1ed50"),
              "--hd2": ("/T64/HAIDASS2.BIN", 111139328, "fa0515b61fa4667c9c6ef0bfccbd81bc9abd48af9b54e1f1996abe950e217b98"),
+             "--hd3": ("/T64/HAIDASS3.BIN", 111139328, "e110ac4ae29ff30cd4a37038b4cd9dd4ab217db124b0e7031691a02816464d38"),
              "--pv": ("/T64/TB28PV.BIN", 22923776, "029f9bf0c1603416558daee32ba9572bcaeef4d780035cbb56bf97bb1157a170")}
     if sys.argv[1] in later:
         name, size, pin = later[sys.argv[1]]
@@ -83,7 +84,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --p4, --hd2, --up or no arguments")
+    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --p4, --hd2, --hd3, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
