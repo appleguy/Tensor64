@@ -188,3 +188,204 @@ static void pa_close(void)
                 "    if (kv_failed) return fail(\"packed history\");\n"
                 "    if (count > 1 && !first) return attention_flow(layer, count);\n"
                 "    for (int i = 0; i < first; ++i) append_attention(layer, i, 0);\n")
+
+
+EXPERTS = """
+extern unsigned vs_guesses(unsigned, unsigned char *);
+/* What the bound plan runs, without building and checking it: live experts in the plan's order, their
+ * sixteen blocks in the fixed order, the positions that chose them in order. The queue's wrapper gets the
+ * experts and their number of positions, which is all it reads from a plan. */
+enum v8x_result tb_experts_run(const struct v8x_plan *p, const struct v8x_grant *g, const struct v8x_callbacks *cb, void *ctx) {
+    static struct v8x_op ops[V8X_BANDS];
+    for (unsigned n = 0; n < p->count; ++n) {
+        const unsigned e = p->batches[n].expert;
+        struct v8x_consumer who[TILE];
+        struct v8x_batch batch = {.consumers = who, .ops = ops, .expert = (uint8_t)e};
+        for (unsigned t = 0; t < p->positions; ++t)
+            for (unsigned r = 0; r < SELECTED; ++r)
+                if (tile[t].ffn.ids[r] == (int)e) {
+                    who[batch.count++] = (struct v8x_consumer){position + t, (uint8_t)t, (uint8_t)r};
+                    break;
+                }
+        if (batch.count != p->batches[n].count) return V8X_ROUTE;
+        for (unsigned j = 0; j < V8X_BANDS; ++j) {
+            const unsigned k = exec_order.band[j];
+            struct v8x_op *op = ops + j;
+            struct v8_band b;
+            const void *payload = NULL;
+            if (v8_lookup(p->layer, k < 8 ? V8_GATE : V8_UP, e, k % 8 * 64, &b)) return V8X_EXTENT;
+            op->image_offset = b.sector * 512u;
+            op->valid_bytes = b.valid_bytes;
+            op->backing_bytes = b.padded_bytes;
+            op->row_start = (uint16_t)(k % 8 * 64);
+            op->role = k < 8 ? V8A_GATE : V8A_UP;
+            if (!cb->read(ctx, &batch, op, &payload) || payload != g->ram[0].addr) return V8X_READ;
+            for (unsigned i = 0; i < batch.count; ++i)
+                if (!cb->project(ctx, &batch, op, i, payload)) return V8X_PROJECT;
+            if (!cb->release(ctx, op)) return V8X_RELEASE;
+        }
+        if (!cb->drain(ctx, &batch)) return V8X_DRAIN;
+        if (!cb->down(ctx, &batch)) return V8X_DOWN;
+    }
+    return V8X_OK;
+}
+
+"""
+
+
+def direct_experts(unit, data):
+    """--direct-experts: tinybrain.c runs the experts without the general plan."""
+    if unit.name == "native.c":
+        return edit(edit(data, "=__real_v8x_execute(p,live,&matched,&wrapped,ctx);", "=tb_experts_run(p,&matched,&wrapped,ctx);"),
+                    "enum v8x_result __wrap_v8x_execute(", "extern enum v8x_result tb_experts_run(const struct v8x_plan *,const struct v8x_grant *,\n"
+                    "    const struct v8x_callbacks *,void *);\nenum v8x_result __wrap_v8x_execute(")
+    if unit.name != "tinybrain.c":
+        return data
+    data = edit(data, "static int mix(int layer, int count) {", EXPERTS + "static int mix(int layer, int count) {")
+    return edit(data, "        enum v8x_result rc = v8x_bind_live(&plan, &exec_storage, &exec_order, &live, &grant, 0, (struct v8x_first_ids){1,1,1,1}, &cb, (void *)l);\n",
+                "        static struct v8x_batch batches[EXPERTS];\n"
+                "        uint8_t fan[EXPERTS] = {0};\n"
+                "        for (int t = 0; t < count; ++t)\n            for (int r = 0; r < SELECTED; ++r) ++fan[tile[t].ffn.ids[r]];\n"
+                "        plan = (struct v8x_plan){.batches = batches, .route_id = 1, .layer = (unsigned)layer, .positions = (unsigned)count};\n"
+                "        unsigned char order_of[2 * EXPERTS];\n"
+                "        unsigned visits = vs_guesses((unsigned)layer, order_of);     /* right guesses first (router_hint.py) */\n"
+                "        for (unsigned e = 0; e < EXPERTS; ++e) order_of[visits++] = (unsigned char)e;\n"
+                "        for (unsigned i = 0; i < visits; ++i) {\n            const unsigned e = order_of[i];\n"
+                "            if (!fan[e]) continue;\n"
+                "            batches[plan.count++] = (struct v8x_batch){.expert = (uint8_t)e, .count = fan[e], .down_id = 1};\n"
+                "            fan[e] = 0;\n        }\n"
+                "        enum v8x_result rc = exec_trace ? V8X_INVALID : V8X_OK;\n")
+
+
+FOLD = """
+/* q6d_fold() with two lanes per load; each value has the same operations in the same order. */
+static void q6d_fold(const struct tb_pk_input *input, unsigned slab,
+                     unsigned first, unsigned end, const uint8_t *packet, float *out)
+{
+    const float alpha = input->alpha[slab];
+    out += 8 * first;
+    for (unsigned i = first; i < end; ++i) {
+        const uint8_t *tile = packet + (8 * slab + i) * JPD_STRIP_TILE_STRIDE;
+        uint16_t *words = strip_raw[slab][i].words;
+        data_cache_hit_invalidate(words, STRIP_RAW_BYTES);
+#ifdef TB_PK_AUDIT
+        tb_pk_audit_tile(words, false);
+#endif
+        const fl_word *raw = (const fl_word *)words, *meta = (const fl_word *)(tile + JPD_STRIP_WEIGHT_BYTES);
+        for (unsigned j = 0; j < 4; ++j, out += 2) {
+            const uint32_t hi = raw[j], lo = raw[j + 4], h = meta[j];
+            const int32_t a = (int32_t)((hi & 0xffff0000u) | lo >> 16), b = (int32_t)(hi << 16 | (lo & 0xffffu));
+            const uint32_t m = h >> 16 & 0x7fffu, n = h & 0x7fffu;
+            float x, y;
+            if (__builtin_expect(m - 0x400u < 0x7800u && n - 0x400u < 0x7800u, 1)) {
+                const uint32_t p = ((m << 13) + 0x38000000u) | (h & 0x80000000u), q = ((n << 13) + 0x38000000u) | (h << 16 & 0x80000000u);
+                memcpy(&x, &p, 4);
+                memcpy(&y, &q, 4);
+            } else {
+                x = q6d_scale((uint16_t)(h >> 16));
+                y = q6d_scale((uint16_t)h);
+            }
+            const float u = alpha * x, v = alpha * y, c = (float)a, d = (float)b;
+            out[0] += c * u;
+            out[1] += d * v;
+        }
+    }
+}
+"""
+
+
+def quick_folds(unit, data):
+    """--quick-folds (with --flow): packed_kernels.c sums the Q6 parts and the attention results two at a time,
+    and a Q6 job clears its output and its first result places while the RSP works."""
+    if unit.name != "packed_kernels.c":
+        return data
+    a = data.index("static void q6d_fold(")
+    b = data.index("\n}\n", a) + 3
+    data = data[:a] + FOLD.lstrip() + data[b:]
+    a = data.index("bool tb_pk_project_q6_down(struct tb_pk_sp *sp, const struct tb_pk_input *input,\n")
+    b = data.index("\n}\n", a) + 3
+    body = data[a:b]
+    body = edit(body, "    data_cache_hit_writeback_invalidate(strip_raw[0], 8 * STRIP_RAW_STRIDE);\n",
+                "    if (!strip_clear) data_cache_hit_writeback_invalidate(strip_raw[0], 8 * STRIP_RAW_STRIDE);\n    strip_clear = false;\n")
+    body = edit(body, "    memset(out, 0, 64 * sizeof *out);\n", "")
+    body = edit(body, "        if (!s) {\n            tb_pk_q6_rest();\n",
+                "        if (!s) {\n            memset(out, 0, 64 * sizeof *out);\n            tb_pk_q6_rest();\n")
+    body = edit(body, "            Q6D_FOLD(q6d_fold(input, 0, 0, 8, packet, out));\n",
+                "            Q6D_FOLD(q6d_fold(input, 0, 0, 8, packet, out));\n"
+                "            data_cache_hit_writeback_invalidate(strip_raw[0], 8 * STRIP_RAW_STRIDE);\n            strip_clear = true;\n")
+    data = data[:a] + "/* The places of the next job's first half are out of the cache already. */\nstatic bool strip_clear;\n" + body + data[b:]
+    return edit(data, """        for (unsigned j = 0; j < 64; ++j)
+            out[j] = (float)att_dot(flow_value[k], h, j) * flow_scale[k][h];
+""", """    {
+        const float scale = flow_scale[k][h];
+        for (unsigned i = 0, j = 0; i < 8; ++i) {
+            const fl_word *raw = (const fl_word *)&flow_value[k][i][h];
+            for (unsigned n = 0; n < 4; ++n, j += 2) {
+                const uint32_t lo = raw[n], hi = raw[n + 4];
+                const float a = (float)(int32_t)((hi & 0xffff0000u) | lo >> 16), b = (float)(int32_t)(hi << 16 | (lo & 0xffffu));
+                out[j] = a * scale;
+                out[j + 1] = b * scale;
+            }
+        }
+    }
+""")
+
+
+DOWN = """
+/* The inputs of an expert's down matrix, coded in two halves as soon as the up results are there. */
+extern bool tb_pk_prepare_part(struct tb_pk_input *, bool, const float *, unsigned);
+static struct { const float *x; uint8_t coded, done; bool q6; } down_in[TILE];
+static uint8_t down_slot[TILE];
+static bool down_piece(unsigned i) {
+    const unsigned part = down_in[i].coded++;
+    return tb_pk_prepare_part(&projection_input[i], down_in[i].q6, down_in[i].x + 256 * part, part);
+}
+static bool down_rest(unsigned i) {
+    while (down_in[i].coded < HIDDEN / 256) if (!down_piece(i)) return false;
+    return true;
+}
+"""
+
+
+def down_ahead(unit, data):
+    """--down-ahead (with --flow): code the down inputs behind the up jobs."""
+    if unit.name == "packed_kernels.c":
+        return edit(data, "bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,\n                   const float *vector, unsigned cols)\n{",
+                    """/* Half a down input (512 columns). */
+bool tb_pk_prepare_part(struct tb_pk_input *to, bool q6, const float *x, unsigned slab)
+{
+    to->cols = 0;
+    to->fixed[slab] = false;
+    if (!(q6 ? fl_prepare_q6(to->act.q6[slab].code, to->act.q6[slab].correction, &to->alpha[slab], x) :
+          fl_prepare_q4(to->act.q4[slab], &to->alpha[slab], x))) return false;
+    to->format = q6 ? TB_PK_Q6_HALF : TB_PK_Q4;
+    if (slab == 1) to->cols = 512;
+    return true;
+}
+bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,
+                   const float *vector, unsigned cols)
+{""")
+    if unit.name != "tinybrain.c":
+        return data
+    data = edit(data, "static bool input_ready[TILE];\n", "static bool input_ready[TILE];\n" + DOWN.lstrip())
+    data = edit(data, "        act_band(s->ffn.gate + row, s->ffn.up + row);\n",
+                "        act_band(s->ffn.gate + row, s->ffn.up + row);\n        down_in[down_slot[t]].done = (uint8_t)(block + 1);\n")
+    data = edit(data, "        input_ready[i] = tb_pk_prepare(&projection_input[i], inputs.format, inputs.jobs[i].in, inputs.cols);\n",
+                "        if (inputs.cols == HIDDEN && down_in[i].x == inputs.jobs[i].in) {\n"
+                "            input_ready[i] = down_piece(i) && down_in[i].coded == HIDDEN / 256;\n            return;\n        }\n"
+                "        input_ready[i] = tb_pk_prepare(&projection_input[i], inputs.format, inputs.jobs[i].in, inputs.cols);\n")
+    data = edit(data, "if (!input_ready[i] && !(input_ready[i]=tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;",
+                "if (!input_ready[i] && !(input_ready[i]=down && down_in[i].x==jobs[i].in ? down_rest(i) :\n"
+                "                tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;")
+    data = edit(data, "        for (unsigned i=0;i<count;i++) input_ready[i]=false;\n",
+                "        for (unsigned i=0;i<count;i++) input_ready[i]=down && down_in[i].x==jobs[i].in && down_in[i].coded==HIDDEN/256;\n")
+    data = edit(data, "    if (!code_input(t)) return false;\n    ov_after = op->role == V8A_GATE",
+                "    if (op->role == V8A_GATE && !op->row_start) {\n"
+                "        down_in[i] = (__typeof__(*down_in)){.x = tile[t].ffn.up, .q6 = down_type((int)((const struct layer *)ctx - layers)) == Q6_K};\n"
+                "        down_slot[t] = (uint8_t)i;\n    }\n"
+                "    if (!code_input(t)) return false;\n    ov_after = op->role == V8A_GATE")
+    return edit(data, "    if (!tb_pk_q4f_done()) chore();\n    return true;\n",
+                "    if (tb_pk_q4f_done()) return true;\n"
+                "    for (unsigned j = 0; j < batch->count; ++j)\n"
+                "        if (down_in[j].coded < down_in[j].done / 4) return down_piece(j);\n"
+                "    chore();\n    return true;\n")

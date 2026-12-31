@@ -32,6 +32,9 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --wide-router packs the routers eight rows at a time, with the same bits.
 --keep-angles computes a position's rotation angles once, not once a layer.
 --flow multiplies the output matrix one position at a time, the attention's arithmetic behind it (with --beside).
+--direct-experts runs the live experts in a plain loop instead of building and checking a plan per layer.
+--quick-folds sums the Q6 parts and the attention results two at a time (with --flow).
+--down-ahead codes the down matrix's inputs behind the up jobs (with --flow).
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
@@ -306,6 +309,15 @@ def main():
     beside = "--beside" in sys.argv
     if beside:
         sys.argv.remove("--beside")
+    down_ahead = "--down-ahead" in sys.argv
+    if down_ahead:
+        sys.argv.remove("--down-ahead")
+    folds = "--quick-folds" in sys.argv
+    if folds:
+        sys.argv.remove("--quick-folds")
+    direct = "--direct-experts" in sys.argv
+    if direct:
+        sys.argv.remove("--direct-experts")
     flow = "--flow" in sys.argv
     if flow:
         sys.argv.remove("--flow")
@@ -395,6 +407,9 @@ def main():
             data = overlap.apply(unit, data, events) if lag else data
             data = prompt_attention.beside(unit, data) if beside else data
             data = attention_flow.apply(unit, data) if flow else data
+            data = attention_flow.direct_experts(unit, data) if direct else data
+            data = attention_flow.quick_folds(unit, data) if folds else data
+            data = attention_flow.down_ahead(unit, data) if down_ahead else data
             data = prompt_attention.quick_exp(data) if quick_exp and unit.name == "tinybrain.c" else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
