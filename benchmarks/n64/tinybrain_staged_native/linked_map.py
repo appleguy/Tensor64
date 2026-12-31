@@ -106,7 +106,13 @@ def export(nm, rodata, case, *, build, source, flags, revision, card, order,
     counts = [a for a, in values("mf_length", "B")]
     starts = [a for a, in values("mr_start", "I")]
     down = values("mf_down", "II")
+    b2 = "tb_prefix" in symbols
+    if b2:
+        from two_blocks import linked_experts
+        linked_experts(values, lambda *args, **kwargs: add(homes,*args,**kwargs))
     for slot, (a, size, count) in enumerate(zip(bases, sizes, counts, strict=True)):
+        if b2:
+            continue
         if pages and size == 2*pages[0][1] and count == 0 and not down[slot][0]:
             pages.append([a, size])
         elif size and count:
@@ -120,8 +126,10 @@ def export(nm, rodata, case, *, build, source, flags, revision, card, order,
         add(homes, f"expert_down.slot.{slot}", "cart", a, size,
             acquire="first_natural_down_use_after_layer_prefill_rank", release="quiesced_handback")
     for slot, (a, size) in enumerate(zip(bases, sizes, strict=True)):
-        add(fixed, f"expert_slot.{slot}.guard.before", "cart", a-4, 4)
-        add(fixed, f"expert_slot.{slot}.guard.after", "cart", a+size, 4)
+        if not b2 or a-4 not in guard:
+            add(fixed, f"expert_slot.{slot}.guard.before", "cart", a-4, 4)
+        if not b2 or a+size not in guard:
+            add(fixed, f"expert_slot.{slot}.guard.after", "cart", a+size, 4)
     for slot, (a, size) in enumerate(down):
         if a:
             add(fixed, f"expert_down.{slot}.guard.before", "cart", a-4, 4)
@@ -209,6 +217,12 @@ def export(nm, rodata, case, *, build, source, flags, revision, card, order,
 
     cart_pages = [(a, a+z) for a, z in pages]
     cart_free = [(r["start"], r["end"]) for r in cart_plan["free_spans"]]
+    if b2:
+        for a,n in pages:
+            if n*2 == 3*pages[0][1]:
+                wide = 2*pages[0][1]
+                cart_free.append((a+n+4,a+wide))
+        cart_free.sort()
     removed_free = []
     if reported_free is not None and sum(b-a for a, b in cart_free) != reported_free["cart"]:
         unknown.append("Floorplan free spans do not resolve the runtime SDRAM free count.")

@@ -60,6 +60,8 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --fast-scan unrolls the seven preview score groups and schedules the final scale loads.
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
+--two-blocks retains two bands for each expert plus ranked tails. Requires the linked B2 layout
+at Tensor64/work/sd-layout/task11-linked-b2.json and a tight, preloaded, eight-page build.
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --pack-dense gathers the norms and routers then, for eight more bands. --fit-landings gives the
@@ -441,6 +443,9 @@ def main():
         at = sys.argv.index("--rows-gaps")
         rows_gaps = int(sys.argv[at + 1])
         del sys.argv[at:at + 2]
+    two_blocks = "--two-blocks" in sys.argv
+    if two_blocks:
+        sys.argv.remove("--two-blocks")
     rom_preload = None
     if "--rom-preload" in sys.argv:
         at = sys.argv.index("--rom-preload")
@@ -448,6 +453,13 @@ def main():
         del sys.argv[at:at + 2]
         if not rows_gaps:
             raise ValueError("--rom-preload needs --rows-gaps")
+    if two_blocks:
+        from two_blocks import PAGE_BYTES_RELEASED
+        if not rom_preload or control or not tight_bands.tight(order) or pages!=6:
+            raise ValueError("--two-blocks needs ROM preload, tight bands and eight wave pages")
+        if spare is not None:
+            spare += PAGE_BYTES_RELEASED
+
     rows_early = "--rows-early" in sys.argv
     if rows_early:
         sys.argv.remove("--rows-early")
@@ -633,8 +645,11 @@ def main():
                 import rom_preload as preload
 
                 rows = preview_head.ROW_SECTORS
-                data = preload.apply(data, rom_preload, [[preview, rows, preload.rows_place(data)],
-                                     [preview + rows, stream[0]*stream_head.PACKET//512, stream[1]]])
+                emit = preload.apply
+                if two_blocks:
+                    from two_blocks import apply as emit
+                data = emit(data, rom_preload, [[preview, rows, preload.rows_place(data)],
+                            [preview + rows, stream[0]*stream_head.PACKET//512, stream[1]]])
             return data
         before = kwargs.pop("prepare_embed")
 
