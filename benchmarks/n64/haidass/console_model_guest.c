@@ -33,17 +33,7 @@ static struct cost cost[2];        /* 0 = body, 1 = output layer */
 static int in_output;
 static uint32_t output_start, card_sectors;
 
-static bool hd_timed_project(struct tb_pk_sp *sp, const struct tb_pk_input *input,
-                             const void *packet, size_t bytes, unsigned rows, float *out)
-{
-    const uint32_t t0 = TICKS_READ();
-    if (rows != 64 || !tb_pk_q4f_start(sp, input, packet, bytes, 0) || !tb_pk_q4f_join(sp, 0))
-        return false;
-    cost[in_output].rsp += (uint32_t)(TICKS_READ() - t0);
-    tb_pk_q4f_convert(0, out);
-    return true;
-}
-#define tb_pk_project_q4_fold hd_timed_project
+#define HD_TICKS() TICKS_READ()
 #include "haidass_fixed.c"
 
 static const int prompt[] = {28, 1498, 314, 63, 17750, 92, 30, 11231, 199, 1584, 308, 263, 3532,
@@ -347,6 +337,7 @@ static void fill_ram(unsigned first, unsigned end)
 static int step(const char *kind, int index, int token, bool output)
 {
     memset(cost, 0, sizeof cost);
+    rsp_wait_ticks = 0;
     in_output = 0;
     card_sectors = 0;
     const uint64_t t0 = get_ticks();
@@ -354,6 +345,7 @@ static int step(const char *kind, int index, int token, bool output)
     const uint32_t out_ticks = output ? TICKS_READ() - output_start : 0;
     const uint64_t total = get_ticks() - t0;
     if (next < 0) hd_die("hd_step", index);
+    cost[0].rsp = rsp_wait_ticks;    /* the CPU's waits, not the RSP's work */
     const uint64_t whole[2] = {total - out_ticks, out_ticks};
     say("TBHD,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, token, next,
            (unsigned long long)(total / (TICKS_PER_SECOND / 1000)), (unsigned long)card_sectors);
