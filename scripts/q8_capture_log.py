@@ -735,6 +735,9 @@ PLAIN_GUESTS = {
     "tinybrain-full-sd100-a": _V8_FULL,
     "tinybrain-full-area-b": _V8_FULL,
     "tinybrain-full-gap-a": _V8_FULL,
+    # RSP routing and attention: its emulator run gives these nine tokens.
+    "tinybrain-full-all-a": ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
+        "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,"),
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
     "tinybrain-full-events": _V8_FULL,
