@@ -375,6 +375,10 @@ static int step(const char *kind, int index, const int *tokens, int n, bool outp
     rsp_wait_ticks = 0;
 #ifdef HD_PROF
     memset(prof, 0, sizeof prof);
+    memset(prof_wait, 0, sizeof prof_wait);
+#ifdef HD_RSPSOLO
+    memset(solo_ticks, 0, sizeof solo_ticks);
+#endif
     prof_at = TICKS_READ();
 #endif
     in_output = 0;
@@ -412,6 +416,13 @@ static int step(const char *kind, int index, const int *tokens, int n, bool outp
         say("TBHD,PROF_US,%s", kind);
         for (int i = 0; i < PROF_N; i++) say(",%s=%lu", names[i], (unsigned long)(prof[i] / (TICKS_PER_SECOND / 1000000)));
         say("\n");
+        say("TBHD,WAIT_US,%s", kind);
+        for (int i = 0; i < PROF_N; i++) say(",%s=%lu", names[i], (unsigned long)(prof_wait[i] / (TICKS_PER_SECOND / 1000000)));
+        say("\n");
+#ifdef HD_RSPSOLO
+        say("TBHD,SOLO_MS,%s,bands=%lu,attention=%lu\n", kind, (unsigned long)(solo_ticks[0] / (TICKS_PER_SECOND / 1000)),
+            (unsigned long)(solo_ticks[1] / (TICKS_PER_SECOND / 1000)));
+#endif
     }
 #endif
     return next;

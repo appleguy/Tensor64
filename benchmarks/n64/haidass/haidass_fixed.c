@@ -91,9 +91,16 @@ static void canon_expand(int first)
 static void rmsnorm(const float *x, const float *weight, float *out, int dim)
 {
     float ss = 0.0f;
-    for (int i = 0; i < dim; i++) ss += x[i] * x[i];
+    for (int i = 0; i < dim; i += 4) {          /* dim is a multiple of 4; added in order */
+        const float a = x[i], b = x[i + 1], c = x[i + 2], d = x[i + 3];
+        ss += a * a; ss += b * b; ss += c * c; ss += d * d;
+    }
     const float inv = 1.0f / sqrtf(ss / (float)dim + EPS);
-    for (int i = 0; i < dim; i++) out[i] = x[i] * inv * weight[i];
+    for (int i = 0; i < dim; i += 4) {
+        const float a = x[i], b = x[i + 1], c = x[i + 2], d = x[i + 3];
+        out[i] = a * inv * weight[i]; out[i + 1] = b * inv * weight[i + 1];
+        out[i + 2] = c * inv * weight[i + 2]; out[i + 3] = d * inv * weight[i + 3];
+    }
 }
 
 #ifndef HD_TICKS
@@ -104,6 +111,7 @@ static void rmsnorm(const float *x, const float *weight, float *out, int dim)
 #ifdef HD_PROF
 enum { PROF_NORM, PROF_PREPARE, PROF_GATES, PROF_Q, PROF_K, PROF_SCORES, PROF_V, PROF_O, PROF_ACT, PROF_UP, PROF_DOWN, PROF_CONVERT, PROF_N };
 static uint32_t prof[PROF_N], prof_at, prof_section;
+static uint32_t prof_wait[PROF_N];              /* the CPU's waits for the RSP by section */
 static void prof_to(unsigned section)
 {
     const uint32_t now = HD_TICKS() ;
@@ -134,6 +142,9 @@ static void prof_to(unsigned section)
 #define HD_DONE_READING(data, bytes) ((void)0)
 #endif
 static uint32_t rsp_wait_ticks;
+#ifdef HD_RSPSOLO     /* a measurement build: the CPU idles while each RSP job runs */
+static uint32_t solo_ticks[2];                /* matrix bands; attention */
+#endif
 enum { M_QKV, M_O, M_GATE_UP, M_DOWN };
 static const uint8_t matrix_block[4] = {HD_L_QKV, HD_L_O, HD_L_GATE, HD_L_DOWN}, matrix_bands[4] = {24, 8, 52, 24};
 static HdToken *pass;                        /* the tokens in work */
@@ -151,19 +162,40 @@ static bool job_start(void)
     const unsigned block = matrix_at + job_next.band, bytes = slice == 2 ? BAND768 : BAND512;
     if (!tb_pk_q4f_start(&s.sp, in, hd_need(block, bytes), bytes, jobs_started & 1)) return false;
     jobs_started++;
+#ifdef HD_RSPSOLO
+    const uint32_t t0 = HD_TICKS();
+    if (!tb_pk_q4f_join(&s.sp, (jobs_started - 1) & 1)) return false;
+    solo_ticks[0] += (uint32_t)(HD_TICKS() - t0);
+#endif
     if (++job_next.token == pass_n) { job_next.token = 0; job_next.band++; }
     return true;
 }
 
-static void job_finish(void)
+/* All 256 bytes are about to be written: take the lines without reading them. */
+static void claim_row64(float *to)
+{
+#ifdef __mips__
+    if (((uintptr_t)to & 15u) == 0)
+        for (int i = 0; i < 64; i += 4)
+            __asm__ volatile("cache 0x0d, 0(%0)" : : "r"(to + i) : "memory");
+#else
+    (void)to;
+#endif
+}
+
+static inline __attribute__((always_inline)) void job_finish(void)
 {
     HdToken *t = &pass[job_last.token];
     if (matrix == M_QKV || matrix == M_GATE_UP) {
+        claim_row64(t->w + 64 * job_last.band);
         tb_pk_q4f_convert(jobs_done & 1, t->w + 64 * job_last.band);
     } else {
         float *h = t->h + 64 * (matrix == M_DOWN ? job_last.band / 3 : job_last.band);
         tb_pk_q4f_convert(jobs_done & 1, s.slice);
-        for (int i = 0; i < 64; i++) h[i] += s.slice[i];
+        for (int i = 0; i < 64; i += 4) {
+            h[i] += s.slice[i]; h[i + 1] += s.slice[i + 1];
+            h[i + 2] += s.slice[i + 2]; h[i + 3] += s.slice[i + 3];
+        }
     }
     jobs_done++;
     if (++job_last.token == pass_n) { job_last.token = 0; job_last.band++; }
@@ -181,6 +213,7 @@ static void jobs_step(bool block)
             rsp_wait_ticks += (uint32_t)(HD_TICKS() - t0);
 #ifdef HD_PROF
             prof_at += (uint32_t)(HD_TICKS() - t0);
+            prof_wait[prof_section] += (uint32_t)(HD_TICKS() - t0);
 #endif
         } else if (!tb_pk_q4f_join(&s.sp, jobs_done & 1)) { jobs_failed = true; return; }
     }
@@ -234,9 +267,12 @@ static bool q4_prepare(struct tb_pk_input *in, const float *x, unsigned cols)
         const bits_t *bits = (const bits_t *)x;
         int16_t *act = in->act.q4[slab];
         uint32_t most = 0, at = 0;
-        for (unsigned j = 0; j < 256; j++) {
-            const uint32_t a = bits[j] << 1;
+        for (unsigned j = 0; j < 256; j += 4) {      /* the first of equal peaks wins */
+            const uint32_t a = bits[j] << 1, b = bits[j + 1] << 1, c = bits[j + 2] << 1, d = bits[j + 3] << 1;
             if (a > most) { most = a; at = j; }
+            if (b > most) { most = b; at = j + 1; }
+            if (c > most) { most = c; at = j + 2; }
+            if (d > most) { most = d; at = j + 3; }
         }
         if (most >= 0xff000000u) return false;
         if (most < 0x08000000u) {                 /* below 2^-119: zero */
@@ -267,7 +303,7 @@ static bool q4_prepare(struct tb_pk_input *in, const float *x, unsigned cols)
     return true;
 }
 
-static bool q4_input(struct tb_pk_input *in, const float *x, unsigned cols)
+static __attribute__((noinline)) bool q4_input(struct tb_pk_input *in, const float *x, unsigned cols)
 {
     PROF(PROF_PREPARE);
     const bool ok = q4_prepare(in, x, cols);
@@ -434,15 +470,6 @@ static void rope_angles(HdToken *t)
         t->rope_sin[j] = sinf(angle);
     }
 }
-static void rope_head(const HdToken *t, float *vec)
-{
-    for (int j = 0; j < ROPE_HALF; j++) {
-        const float a = vec[j], b = vec[ROPE_HALF + j], c = t->rope_cos[j], sn = t->rope_sin[j];
-        vec[j] = a * c - b * sn;
-        vec[ROPE_HALF + j] = a * sn + b * c;
-    }
-}
-
 static void softmax(float *x, int n)
 {
     float max = x[0], sum = 0.0f;
@@ -496,6 +523,11 @@ static bool att_start(const int16_t *operand, unsigned operand_stride, const int
     for (int i = 0; i < 8; i++) SP_DMEM[0xfc0 / 4 + i] = command[i];
     MEMORY_BARRIER();
     start_tile(0);
+#ifdef HD_RSPSOLO
+    const uint32_t t0 = HD_TICKS();
+    if (!wait_sp(SP_STATUS_HALTED | SP_STATUS_BROKE | DMA_MASK, SP_STATUS_HALTED | SP_STATUS_BROKE)) return false;
+    solo_ticks[1] += (uint32_t)(HD_TICKS() - t0);
+#endif
     return true;
 }
 
@@ -507,6 +539,7 @@ static bool att_join(void)
     rsp_wait_ticks += (uint32_t)(HD_TICKS() - t0);
 #ifdef HD_PROF
     prof_at += (uint32_t)(HD_TICKS() - t0);
+    prof_wait[prof_section] += (uint32_t)(HD_TICKS() - t0);
 #endif
     return done;
 }
@@ -638,6 +671,46 @@ static void canon_head(HdState *st, HdToken *t, int layer, int first)
         h1[i] = raw;
         x[i] = v;
     }
+}
+
+/* canon_head, rmsnorm and rope_head of a q or k head in two passes instead of
+ * four: the same operations on each value, in the same order. */
+static void qk_head(HdState *st, HdToken *t, int layer, int first, const float *weight)
+{
+    const float *canon = s.canon;
+    float *x = t->w + first, *h1 = st->canon1[layer] + first, *h2 = st->canon2[layer] + first;
+    const int pos = t->pos;
+    float ss = 0.0f;
+    if (pos >= 2) {
+        for (int i = 0; i < HD_HEAD; i++, canon += 3) {
+            const float raw = x[i], one = h1[i];
+            float v = raw * canon[0];
+            v += one * canon[1];
+            v += h2[i] * canon[2];
+            h2[i] = one;
+            h1[i] = raw;
+            x[i] = v;
+            ss += v * v;
+        }
+    } else {
+        for (int i = 0; i < HD_HEAD; i++, canon += 3) {
+            const float raw = x[i], one = h1[i];
+            float v = raw * canon[0];
+            if (pos >= 1) v += one * canon[1];
+            h2[i] = one;
+            h1[i] = raw;
+            x[i] = v;
+            ss += v * v;
+        }
+    }
+    const float inv = 1.0f / sqrtf(ss / (float)HD_HEAD + EPS);
+    for (int j = 0; j < ROPE_HALF; j++) {
+        const float a = x[j] * inv * weight[j], b = x[ROPE_HALF + j] * inv * weight[ROPE_HALF + j];
+        const float c = t->rope_cos[j], sn = t->rope_sin[j];
+        x[j] = a * c - b * sn;
+        x[ROPE_HALF + j] = a * sn + b * c;
+    }
+    for (int i = 2 * ROPE_HALF; i < HD_HEAD; i++) x[i] = x[i] * inv * weight[i];
 }
 
 /* ---------- token ---------- */
@@ -803,9 +876,7 @@ static bool layer_run(HdState *st, int layer)
         canon_expand(at);
         for (HdToken *t = pass; t < end; t++) {
             if (!jobs_wait(++due)) return false;
-            canon_head(st, t, layer, at);
-            rmsnorm(t->w + at, s.norm + N_Q, t->w + at, HD_HEAD);
-            rope_head(t, t->w + at);
+            qk_head(st, t, layer, at, s.norm + N_Q);
         }
     }
     PROF_TO(PROF_K);
@@ -814,9 +885,7 @@ static bool layer_run(HdState *st, int layer)
         canon_expand(at);
         for (HdToken *t = pass; t < end; t++) {
             if (!jobs_wait(++due)) return false;
-            canon_head(st, t, layer, at);
-            rmsnorm(t->w + at, s.norm + N_K, t->w + at, HD_HEAD);
-            rope_head(t, t->w + at);
+            qk_head(st, t, layer, at, s.norm + N_K);
             keep_k(st, t->pos, layer, hd, t->w + at);
         }
     }
@@ -837,8 +906,14 @@ static bool layer_run(HdState *st, int layer)
             canon_head(st, t, layer, 2 * HD_HIDDEN + at);
             if (layer == 0)
                 memcpy(t->v_first + at, v, HD_HEAD * 4);
-            else
-                for (int i = 0; i < HD_HEAD; i++) v[i] = mix[0] * v[i] + mix[1] * t->v_first[at + i];
+            else {
+                const float m0 = mix[0], m1 = mix[1], *first = t->v_first + at;
+                for (int i = 0; i < HD_HEAD; i += 4) {
+                    const float a = v[i], b = v[i + 1], c = v[i + 2], d = v[i + 3];
+                    v[i] = m0 * a + m1 * first[i]; v[i + 1] = m0 * b + m1 * first[i + 1];
+                    v[i + 2] = m0 * c + m1 * first[i + 2]; v[i + 3] = m0 * d + m1 * first[i + 3];
+                }
+            }
             keep_v(st, t->pos, layer, hd, v);
         }
     }
