@@ -22,7 +22,12 @@
  *   no cache work: invalidate the lines the CPU read, then call vq_release.
  *   At vq_open the guest invalidates each landing once.
  * - If SD is behind, no PI runs and so no interrupt comes. Call vq_poll at each
- *   RSP join; it is one load and a branch while a read is in flight. */
+ *   RSP join; it is one load and a branch while a read is in flight.
+ *
+ * VQ_QUICK gives the PI interrupt an entry of its own (vq_quick below). While a
+ * read runs, vq_arm writes down the one after it; the entry starts that at once
+ * and does the counting while the bus works. Card reads are posted without the
+ * mode and timing checks of the older readers; LIST still has to echo. */
 #if !defined(V8C_ROLL_SESSION) || !defined(V8C_ROLL_PLANNED)
 #error "The PI queue needs the planned handback session"
 #endif
@@ -66,6 +71,60 @@ static struct {
     uint64_t idle[VQ_STALLS],busy_ticks,wait_ticks,step_ticks;
 } vq;
 
+/* The read after the running one, if nothing stands in its way; ram 0: go through vq_irq. */
+struct vq_armed { void *ram; uint32_t source,last,unused; };
+#ifdef VQ_QUICK
+_Alignas(16) struct vq_armed vq_next;
+static inline uint32_t vq_hold(void)
+{
+    uint32_t status=C0_STATUS();
+    C0_WRITE_STATUS(status&~1u);
+    __asm__ volatile("nop\nnop\nnop\nnop" ::: "memory");
+    return status;
+}
+static inline void vq_let(uint32_t status)
+{
+    MEMORY_BARRIER();
+    C0_WRITE_STATUS(status);
+}
+/* Interrupts off. The same conditions as vq_ready once the running read has ended. */
+static inline void vq_arm(uint32_t now)
+{
+    uint32_t i=vq.pi_done+1;
+    vq_next.ram=NULL;
+    if (!vq.busy || i==vq.pi_put) return;
+    const struct vq_pi_item *p=&vq.pi[VQ_AT(i)];
+    if (!p->bytes || p->sd>vq.sd_done || p->need>vq.released ||
+        (vq.sd_posted!=vq.sd_put && vq.sd[VQ_AT(vq.sd_posted)].after<=i) ||
+        now-v8c_roll.refreshed>=TICKS_FROM_MS(4000)) return;
+    vq_next.source=p->source;
+    vq_next.last=p->bytes-1;
+    vq_next.ram=p->ram;
+}
+/* Cartridge words at boot timing. */
+static inline void vq_settle(void) { while (*PI_STATUS&3u) {} }
+static inline void vq_word(uint32_t a,uint32_t v) { v8c_write(a,v); vq_settle(); }
+static inline void vq_look(struct v8_image_c *c)
+{
+    uint32_t raw=v8c_read(V8C_LIST),head=v8c_roll.head+(((raw>>16)-v8c_roll.head)&63u);
+    vq_settle();
+    if ((raw&~0x0f3f8000u)!=(V8R_ECHO|(v8c_roll.posted&63u)) || head>v8c_roll.posted) v8c_retain(c,252);
+    v8c_roll.head=head;
+}
+static inline void vq_post(struct v8_image_c *c,const struct vq_sd_item *s)
+{
+    const uint32_t entry=V8R_RING+(v8c_roll.posted&63u)*16u;
+    vq_word(entry,((s->sectors-1u)<<4)|5u);
+    vq_word(entry+4,s->source-0x10000000u);
+    vq_word(entry+8,s->sectors*512u);
+    vq_word(entry+12,s->lba);
+    vq_word(V8R_TAIL,(++v8c_roll.posted)&63u);
+    ++c->stages;
+}
+#else
+static inline void vq_arm(uint32_t now) { (void)now; }
+#endif
+
 static inline void vq_pass(void)
 {
     while (vq.pi_done!=vq.pi_put && !vq.pi[VQ_AT(vq.pi_done)].bytes) vq.pi_done=vq.pi_done+1;
@@ -87,7 +146,14 @@ static inline void vq_start(struct v8_image_c *c)
 {
     const struct vq_pi_item *p=&vq.pi[VQ_AT(vq.pi_done)];
     uint32_t issued=v8c_clock();
+#ifdef VQ_QUICK
+    volatile uint32_t *pi=(volatile uint32_t *)0xa4600000u;
+    pi[0]=(uint32_t)(uintptr_t)p->ram;
+    pi[1]=p->source;
+    pi[3]=p->bytes-1;
+#else
     dma_read_raw_async(p->ram,p->source,p->bytes);
+#endif
     VQ_EVENT(VR_PI_START);
     VQ_EVENT_CLEAR(vr_pi);
     vq.idle[vq.stall]+=issued-vq.since;
@@ -96,7 +162,10 @@ static inline void vq_start(struct v8_image_c *c)
     c->first_pi=*PI_STATUS;
     /* A short read may already be over; only an error is fatal. */
     if (c->first_pi&4u) v8c_retain(c,291);
+#ifndef VQ_QUICK
     if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,290);
+#endif
+    vq_arm(issued);
 }
 
 /* PI idle at boot timing, PI interrupt masked. */
@@ -105,14 +174,22 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
     v8c_roll_refresh(c,now);
     vq_pass();
     if (vq.sd_posted!=vq.sd_done) {
+#ifdef VQ_QUICK
+        vq_look(c);
+#else
         v8c_roll_observe(c,0,false);
+#endif
         VQ_EVENT_LOOK(v8c_roll.head-vq.base-vq.sd_done);
         vq.sd_done=v8c_roll.head-vq.base;
     }
     while (vq.sd_posted!=vq.sd_put && vq.sd_posted-vq.sd_done<63u) {
         const struct vq_sd_item *s=&vq.sd[VQ_AT(vq.sd_posted)];
         if (s->after>vq.pi_done) break;
+#ifdef VQ_QUICK
+        vq_post(c,s);
+#else
         v8c_roll_post(c,s->lba,s->sectors,s->source,false);
+#endif
         vq.sd_posted=vq.sd_posted+1;
         VQ_EVENT_CLEAR(vr_card);
         VQ_EVENT(VR_CARD_POST);
@@ -155,14 +232,83 @@ static void vq_irq(void)
     vq_pass();
     if (vq_ready(t)) vq_start(c);
     else {
+#ifdef VQ_QUICK
+        v8c_tune(V8C_BOOT);
+#else
         if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,292);
         v8c_tune(V8C_BOOT);
         c->last_mode=v8c_peek(c,V8C_MODE);
         if (c->last_mode>>16!=0x5b06) v8c_retain(c,292);
+#endif
         vq_step(c,t);
     }
     vq.step_ticks+=v8c_clock()-t;
 }
+
+#ifdef VQ_QUICK
+/* From vq_quick, interrupts off: the read ended at `end`; the next one started at `start`,
+ * or nothing was armed. No floating point here: the entry does not save its registers. */
+void vq_quick_after(uint32_t end,void *started,uint32_t start)
+{
+    if (!started) {
+        vq_irq();
+        return;
+    }
+    VQ_EVENT(VR_PI_END);
+    vq.busy_ticks+=end-vq.since;
+    vq.idle[VQ_EMPTY]+=start-end;
+    vq.stall=VQ_EMPTY;
+    vq.since=start;
+    vq.pi_done=vq.pi_done+1;
+    ++vq.irqs;
+    VQ_EVENT(VR_PI_START);
+    VQ_EVENT_CLEAR(vr_pi);
+    vq_arm(start);
+    vq.step_ticks+=v8c_clock()-end;
+}
+/* In front of libdragon's interrupt entry while the queue is open. If PI alone is up it
+ * starts the armed read, then saves what a C function may change and calls the above. */
+__asm__(
+"    .section .text.vq_quick,\"ax\",@progbits\n    .p2align 5\n    .globl vq_quick\n    .type vq_quick,@function\n"
+"    .set push\n    .set noreorder\n    .set noat\n"
+"vq_quick:\n"
+"    mfc0 $26,$13\n    andi $26,$26,0x47c\n    addiu $26,$26,-0x400\n    bnez $26,8f\n    lui $26,0xa430\n"
+"    lw $27,8($26)\n    lw $26,12($26)\n    and $27,$27,$26\n    addiu $27,$27,-16\n    bnez $27,8f\n    nop\n"
+"    addiu $29,$29,-208\n    sd $8,32($29)\n    sd $9,40($29)\n    sd $10,48($29)\n    sd $4,56($29)\n    sd $5,64($29)\n    sd $6,72($29)\n"
+"    mfc0 $4,$9\n"
+"    lui $8,0xa460\n    lw $9,16($8)\n    addiu $10,$0,2\n    sw $10,16($8)\n    andi $9,$9,7\n"
+"    bnez $9,1f\n    move $5,$0\n"
+"    lui $27,%hi(vq_next)\n    lw $5,%lo(vq_next)($27)\n    beqz $5,1f\n    addiu $27,$27,%lo(vq_next)\n"
+"    lw $9,4($27)\n    lw $10,8($27)\n    sw $5,0($8)\n    sw $9,4($8)\n    sw $10,12($8)\n    sw $0,0($27)\n"
+"1:  mfc0 $6,$9\n"
+"    sd $1,80($29)\n    sd $2,88($29)\n    sd $3,96($29)\n    sd $7,104($29)\n    sd $11,112($29)\n    sd $12,120($29)\n"
+"    sd $13,128($29)\n    sd $14,136($29)\n    sd $15,144($29)\n    sd $24,152($29)\n    sd $25,160($29)\n    sd $31,168($29)\n"
+"    mflo $8\n    mfhi $9\n    sd $8,176($29)\n    sd $9,184($29)\n"
+"    mfc0 $8,$14\n    mfc0 $9,$12\n    sw $8,192($29)\n    sw $9,196($29)\n"
+"    addiu $10,$0,-28\n    and $9,$9,$10\n    mtc0 $9,$12\n"
+"    jal vq_quick_after\n    nop\n"
+"    lw $9,196($29)\n    lw $8,192($29)\n    mtc0 $9,$12\n    nop\n    nop\n    nop\n    mtc0 $8,$14\n"
+"    ld $8,176($29)\n    ld $9,184($29)\n    mtlo $8\n    mthi $9\n"
+"    ld $1,80($29)\n    ld $2,88($29)\n    ld $3,96($29)\n    ld $7,104($29)\n    ld $11,112($29)\n    ld $12,120($29)\n"
+"    ld $13,128($29)\n    ld $14,136($29)\n    ld $15,144($29)\n    ld $24,152($29)\n    ld $25,160($29)\n    ld $31,168($29)\n"
+"    ld $8,32($29)\n    ld $9,40($29)\n    ld $10,48($29)\n    ld $4,56($29)\n    ld $5,64($29)\n    ld $6,72($29)\n"
+"    addiu $29,$29,208\n    eret\n    nop\n"
+"8:  j inthandler\n    nop\n"
+"    .set pop\n    .size vq_quick,.-vq_quick\n    .text\n");
+extern char vq_quick[];
+static uint32_t vq_vector;
+/* The jump at the general exception vector. */
+static void vq_enter(uint32_t word)
+{
+    uint32_t status=vq_hold();
+    void *at=(void *)(uintptr_t)(0xa0000180u-0x20000000u);
+    data_cache_hit_writeback_invalidate(at,16);
+    *(volatile uint32_t *)0xa0000180u=word;
+    MEMORY_BARRIER();
+    inst_cache_hit_invalidate(at,32);
+    vq_let(status);
+}
+#endif
 
 static inline void vq_kick(void)
 {
@@ -189,6 +335,14 @@ static inline void vq_kick(void)
 
 static inline void vq_poll(void)
 {
+#ifdef VQ_QUICK
+    if (vq.busy && !vq_next.ram && vq.pi_done+1!=vq.pi_put) {
+        uint32_t status=vq_hold();
+        vq_arm(v8c_clock());
+        vq_let(status);
+        return;
+    }
+#endif
     if (VQ_LOOK_GAP && !vq.busy && vq.stall==VQ_CARD && v8c_clock()-vq.since<VQ_LOOK_GAP) return;
     if (!vq.busy && (vq.pi_done!=vq.pi_put || vq.sd_posted!=vq.sd_put)) vq_kick();
 }
@@ -203,6 +357,12 @@ static inline void vq_open(struct v8_image_c *c)
     vq.since=v8c_clock();
     *PI_STATUS=2;
     register_PI_handler(vq_irq);
+#ifdef VQ_QUICK
+    vq_next.ram=NULL;
+    vq_vector=*(volatile uint32_t *)0xa0000180u;
+    if (vq_vector>>26!=2u) v8c_retain(c,293);
+    vq_enter(0x08000000u|(((uint32_t)(uintptr_t)vq_quick>>2)&0x3ffffffu));
+#endif
     set_PI_interrupt(1);
 }
 
@@ -218,6 +378,13 @@ static inline bool vq_sd(uint32_t lba,uint32_t sectors,uint32_t source,uint32_t 
     vq.sd[VQ_AT(vq.sd_put)]=(struct vq_sd_item){lba,source,after,sectors};
     MEMORY_BARRIER();                   /* entry before count: vq_irq reads both */
     vq.sd_put=vq.sd_put+1;
+#ifdef VQ_QUICK
+    if (after<=vq.pi_done+1) {          /* due when the running read ends */
+        uint32_t status=vq_hold();
+        vq_next.ram=NULL;
+        vq_let(status);
+    }
+#endif
     VQ_EVENT_ONE(VR_CARD_APPEND,sectors);
     return true;
 }
@@ -251,6 +418,7 @@ static inline void vq_cut(uint32_t from,bool (*dead)(uint32_t))
             if (ahead) vq.pi[VQ_AT(i)].bytes=0;
             VQ_EVENT_ONE(VR_DEAD,(ahead ? 0x8000u : 0)|(cut-i));
         }
+    vq_arm(v8c_clock());
     enable_interrupts();
 }
 
@@ -310,6 +478,9 @@ static inline void vq_close(void)
 {
     struct v8_image_c *c=vq.owner;
     vq_drain();
+#ifdef VQ_QUICK
+    vq_enter(vq_vector);
+#endif
     unregister_PI_handler(vq_irq);
     vq.owner=NULL;
     v8c_roll_boundary(c);

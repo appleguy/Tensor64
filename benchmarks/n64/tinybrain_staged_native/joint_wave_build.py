@@ -22,7 +22,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 3 makes every layer's guess one expert earlier (start_ahead.py).
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
-links the code that runs for each band together (hot_text.py). --prompt ID,ID,... replaces the
+links the code that runs for each band together (hot_text.py). --quick starts each PI read from an
+interrupt entry of its own (vq_quick in v8_image_c_queue.h). --prompt ID,ID,... replaces the
 compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -184,6 +185,9 @@ def main():
     lean = "--lean" in sys.argv
     if lean:
         sys.argv.remove("--lean")
+    quick = "--quick" in sys.argv
+    if quick:
+        sys.argv.remove("--quick")
     trim = "--trim" in sys.argv
     if trim:
         sys.argv.remove("--trim")
@@ -238,6 +242,8 @@ def main():
             data = tight_bands.apply(unit, data) if tight else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
+            if quick and unit.name == "native.c":
+                data = "#define VQ_QUICK 1\n" + data
             if gap and unit.name == "native.c":
                 data = f"#define VQ_LOOK_GAP {gap}u\n" + data
             if prompt and unit.name == "native.c":

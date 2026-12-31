@@ -11,7 +11,7 @@ import shlex
 from mixed_direct_build import edit
 
 # In link order. The first 16 KB cannot evict each other. libdragon's interrupt entry is one unit.
-HOT = """inthandler.o __MI_handler vq_irq vq_start vq_step disable_interrupts enable_interrupts get_ticks
+HOT = """vq_quick vq_quick_after inthandler.o __MI_handler vq_irq vq_start vq_step disable_interrupts enable_interrupts get_ticks
 data_cache_hit_invalidate data_cache_hit_writeback data_cache_hit_writeback_invalidate dma_read_raw_async
 packet_ready tbmt_read_begin tbmt_read_end mrd_lookup v8c_peek vs_read vs_pi v8x_execute __wrap_v8x_execute.part.0 mr_join
 aa_read aa_release vs_take vq_wait tb_pk_q4f_done tb_pk_q4f_join jip_project __wrap_tb_pk_project tb_pk_q4o_start
