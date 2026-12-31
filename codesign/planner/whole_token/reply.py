@@ -1,20 +1,13 @@
 """One physical prompt program and successive routed tokens of a reply."""
 from copy import deepcopy
 
+from geometry import PlacementError
+from io_program import run_program
 from workload import expand
 
 
-def evaluate(planner, description, machine, prompt, routes, choice):
-    """Replay the same homes across a cold and a preloaded prompt.
-
-    The prompt input supplies the two physical schedules. Each later route maps
-    layer IDs to expert IDs. One scheduler pass preserves later-token carry
-    across route boundaries. Addresses in a fixed prompt program must already
-    have been checked by the caller.
-    """
+def routed_stages(description, routes):
     tokens = []
-    if not routes:
-        raise ValueError("reply requires at least one later route")
     for index, route in enumerate(routes):
         prefix = f"token.{index}."
         workload = expand(dict(description, routes=route))
@@ -26,6 +19,20 @@ def evaluate(planner, description, machine, prompt, routes, choice):
                 if "known_after" in use:
                     use["known_after"] = prefix + use["known_after"]
             tokens.append(local)
+    return tokens
+
+
+def evaluate(planner, description, machine, prompt, routes, choice):
+    """Replay the same homes across a cold and a preloaded prompt.
+
+    The prompt input supplies the two physical schedules. Each later route maps
+    layer IDs to expert IDs. One scheduler pass preserves later-token carry
+    across route boundaries. Addresses in a fixed prompt program must already
+    have been checked by the caller.
+    """
+    if not routes:
+        raise ValueError("reply requires at least one later route")
+    tokens = routed_stages(description, routes)
     output = {}
     for state in ("cold", "preloaded"):
         workload = dict(description)
@@ -126,3 +133,190 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
     if len(rows) != len(jobs):
         raise ValueError("cyclic prompt graph")
     return rows
+
+def replay_case(planner, description, machine, program, routes, choice, *, receipt=None):
+    """Return one prefix-scored reply using the same addresses for every token."""
+    tokens = routed_stages(description, routes)
+    workload = dict(description)
+    for key in ("output", "routes", "route_layers"):
+        workload.pop(key, None)
+    program = priced_copying(program, machine)
+    for stage in tokens:
+        if "program" in stage:
+            stage["program"] = priced_copying(stage["program"], machine)
+    first = dict(op="prompt", phase="other", pre_cpu=0, pre_rsp=0, blocks=[], program=program)
+    if not routes:
+        if receipt is not None:
+            raise PlacementError("timed reply leases need a later route")
+        from prices import BuildPrices
+        from workload import expand_host_jobs
+        prompt = expand_host_jobs(dict(workload, stages=[first]), machine)
+        prices = BuildPrices(prompt, machine)
+        pi = lambda key: prices.transfer({"name": "prompt", "pi_class": key})
+        sd = lambda key: prices.read({"sd_class": key})
+        end, work, _ = run_program(prompt["stages"][0]["program"], pi, sd_price=sd)
+        return [end / 1000], [work["CPU"] / 1000]
+    for stage in tokens:
+        if not stage["op"].startswith("token.0."):
+            break
+        stage.setdefault("known_after", "prompt")
+    workload.update(stages=[first, *tokens], score_once=True)
+    planner.configure(workload, machine)
+    result = planner.run(choice, emit=True)
+    if len(result) != 9:
+        raise PlacementError(f"no address-checked reply: {result[1]}")
+    _, _, _, transfers, reads, details, _, _, _ = result
+    stage_times = details["stage_times_ms"]
+    ends = {}
+    for stage in tokens:
+        index = int(stage["op"].split(".")[1])
+        ends[index] = stage_times[stage["op"]][1]
+    first_ms = stage_times["prompt"][1]
+    walls = [first_ms, *ends.values()]
+    cpu = [0.] * len(walls)
+    for stage in planner.S:
+        index = int(stage["op"].split(".")[1]) + 1 if stage["op"].startswith("token.") else 0
+        cpu[index] += stage["pre_cpu"] + stage.get("parallel_cpu_us", 0)
+        cpu[index] += sum(b["cpu"] + b.get("parallel_cpu_us", 0) for b in stage["blocks"])
+        if "program" in stage:
+            pi = lambda key: planner.PRICE.transfer({"name": stage["op"], "pi_class": key})
+            sd = lambda key: planner.PRICE.read({"sd_class": key})
+            _, work, _ = run_program(stage["program"], pi, sd_price=sd)
+            cpu[index] += work["CPU"]
+    block_tokens = [int(stage["op"].split(".")[1]) + 1
+                    for stage in planner.S[1:] for _ in stage["blocks"]]
+    if planner.PRICE.profile == "legacy-machine" and not planner.D.get("work_source"):
+        start = machine.get("cpu_us_per_start", 0.)
+        for transfer in transfers:
+            cpu[block_tokens[transfer["i"]]] += start
+        for read in reads:
+            cpu[block_tokens[read["uses"][0]]] += start
+    else:
+        for transfer in transfers:
+            block = planner.B[transfer["i"]]
+            cpu[block_tokens[transfer["i"]]] += planner.PRICE.transfer(block).irq_us or 0.
+    if receipt is not None:
+        waits = [(round(stage_times[s["op"]][0]*1_000_000),
+                  round(stage_times[s["op"]][1]*1_000_000)) for s in planner.S if "program" in s]
+        receipt.update(details=details, transfers=transfers, waits=waits)
+    return walls, [us / 1000 for us in cpu]
+
+
+def card_program(jobs, order, geometry, policy):
+    """Apply a permitted card issue order, preserving compute issue and data edges."""
+    from collections import defaultdict
+    from heapq import heapify, heappop, heappush
+
+    by_name = {job["id"]: dict(job) for job in jobs}
+    by_lane = defaultdict(list)
+    for job in jobs:
+        by_lane[job["resource"]].append(job["id"])
+    if len(by_name) != len(jobs):
+        raise PlacementError("duplicate IDs in card program")
+    if order is not None:
+        if len(order) != len(by_lane["SD"]) or set(order) != set(by_lane["SD"]):
+            raise PlacementError("card order must cover each SD job exactly once")
+        by_lane["SD"] = order
+
+    page_release = {}
+    for name in by_lane["SD"]:
+        job = by_name[name]
+        if "sector" not in job:
+            if order is not None:
+                raise PlacementError("fixed-timing card jobs cannot be reordered")
+            continue
+        page = job["page"]
+        release = job["page_release"]
+        if (type(page) is not int or not 0 <= page < len(geometry["pages"]) or
+                job["bytes"] > geometry["pages"][page][1] or
+                release == name or release not in by_name):
+            raise PlacementError(f"invalid page lease for {name}")
+        released = by_name[release]
+        released["after"] = (*released.get("after", ()), name)
+        if page in page_release:
+            job["post_after"] = (*job.get("post_after", ()), page_release[page])
+        page_release[page] = release
+        job["sd_policy"] = policy
+    dependencies = {name: set(job.get("after", ())) | set(job.get("after_start", ())) |
+                    set(job.get("post_after", ())) | set(job.get("copying_from", ())) | set(job.get("bank_pi_from", ())) for name,job in by_name.items()}
+    for lane, names in by_lane.items():
+        if lane != "fence":
+            for previous, name in zip(names,names[1:]):
+                dependencies[name].add(previous)
+    followers = defaultdict(list)
+    rank = {name: index for index,name in enumerate(by_name)}
+    for name, needed in dependencies.items():
+        for source in needed:
+            if source not in by_name:
+                raise PlacementError(f"{name} has unknown prerequisite {source}")
+            followers[source].append(name)
+    queue = [(rank[name],name) for name, needed in dependencies.items() if not needed]
+    heapify(queue)
+    result = []
+    while queue:
+        _, name = heappop(queue)
+        result.append(by_name[name])
+        for successor in followers[name]:
+            dependencies[successor].remove(name)
+            if not dependencies[successor]:
+                heappush(queue, (rank[successor],successor))
+    if len(result) != len(jobs):
+        raise PlacementError("card order violates a release or data dependency")
+    return result
+
+
+def apply_expert_order(description, routes, orders):
+    """Apply a shared listed permutation while filtering to the recorded route."""
+    selected = []
+    for route in routes:
+        result = dict(route)
+        for layer, order in orders.items():
+            if layer not in route or layer not in description.get("route_layers", {}):
+                raise PlacementError(f"SD order references unknown layer {layer}")
+            experts = set(description["route_layers"][layer])
+            if len(order) != len(experts) or set(order) != experts:
+                raise PlacementError(f"SD order does not cover layer {layer}")
+            active = set(route[layer])
+            if not active <= experts:
+                raise PlacementError(f"unknown routed expert for {layer}")
+            result[layer] = [expert for expert in order if expert in active]
+        selected.append(result)
+    return selected
+
+def priced_copying(jobs, machine):
+    """Attach sourced PI overlap tables to explicitly classified transfers."""
+    jobs = [priced_banks(job, machine) if "bank_class" in job else job for job in jobs]
+    tables = machine.get("pi_overlap", {})
+    result = []
+    for job in jobs:
+        if "overlap_class" not in job:
+            result.append(job)
+            continue
+        key = job["overlap_class"]
+        row = tables.get(key)
+        if job["resource"] != "PI" or not row or not row.get("source"):
+            raise PlacementError(f"missing sourced PI contention price {key}")
+        if not job.get("copying_from"):
+            raise PlacementError(f"{job['id']} needs counted copy intervals")
+        samples = [tuple(sample) for sample in row["samples"]]
+        if (not samples or len({sample[0] for sample in samples}) != len(samples) or
+                any(min(size,idle,copying) <= 0 or copying < idle for size,idle,copying in samples)):
+            raise PlacementError(f"invalid PI contention price {key}")
+        result.append(dict(job, overlap_samples=sorted(samples)))
+    return result
+
+def priced_banks(job, machine):
+    import math
+
+    key = job["bank_class"]
+    row = machine.get("sd_bank_overlap", {}).get(key)
+    if job["resource"] != "SD" or not row or not row.get("source"):
+        raise PlacementError(f"missing sourced SD bank price {key}")
+    periods = [row[key] for key in ("idle_us_sector", "same_us_sector", "other_us_sector")]
+    mask = row.get("bank_mask")
+    if (type(mask) is not int or mask <= 0 or
+            any(not math.isfinite(period) or period <= 0 for period in periods) or
+            not job.get("bank_pi_from") or not job.get("bytes") or job["bytes"] % 512 or
+            type(job.get("cart_address")) is not int or job["cart_address"] < 0):
+        raise PlacementError(f"invalid SD bank payload for {job['id']}")
+    return dict(job, bank_samples=periods, bank_mask=mask)

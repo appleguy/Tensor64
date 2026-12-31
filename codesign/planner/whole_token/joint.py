@@ -640,13 +640,249 @@ def solve(planner, description, machine, args):
             "reply_steps": args.repeat, "plan": plan}
 
 
+
+def linked_homes(layout):
+    """Build the exact home map accepted by the live replay."""
+    from linked_layout import checked_geometry, geometry_dict
+
+    geometry = checked_geometry(layout)
+    data = geometry_dict(layout)
+    cart = {}
+    for row in layout["homes"]:
+        if row["space"] == "cart":
+            cart[row["object"]] = row["address"]
+    data["leases"] = [row for row in data["leases"] if row["name"] not in cart
+                      or row["space"] != "cart"]
+    return dict(ram=list(data["resident"]), cart=cart, geometry=data,
+                landing=geometry.landing.ring_bytes)
+
+
+def reply_floor(planner, description, machine, case):
+    """All-layout service floor for every prefix of a fixed reply workload.
+
+    Accept only prompt work declared invariant across the layout search. Later
+    card/PI traffic is relaxed to fractional retention and no setup delay.
+    Simultaneous resources combine by maximum, including across token cuts.
+    """
+    from workload import expand, expand_host_jobs, expand_packets
+
+    totals = dict(CPU=0., RSP=0., PI=0., SD=0.)
+    for lane in ("CPU", "RSP"):
+        totals[lane] = sum(math.floor(j.get("work_ns", 0)) for j in case["mandatory_prompt"]
+                           if j["resource"] == lane) / 1_000_000
+    compute = max(totals["CPU"], totals["RSP"])
+    floors = [dict(totals, **{"stage compute":compute})]
+    ram = machine["memory"]["rdram_total"]
+    cart = machine["cart"]["total"]
+    for route in case["routes"]:
+        doc = expand_host_jobs(expand_packets(expand(dict(description, routes=route)), machine), machine)
+        planner.configure(doc, machine)
+        use = {}
+        for stage in planner.S:
+            stage_work = {}
+            for host, field in (("CPU", "cpu"), ("RSP", "rsp")):
+                ns = math.floor(1000 * stage[f"pre_{field}"])
+                ns += sum(math.floor(1000*b[field]) for b in stage["blocks"])
+                ns += sum(math.floor(1000*j["work_us"]) for j in stage.get("program", ())
+                          if j["resource"] == host)
+                stage_work[host] = ns / 1_000_000
+                totals[host] += stage_work[host]
+            compute += max(stage_work.values())
+            for block in stage["blocks"]:
+                name = block.get("pool", block["name"])
+                pool = planner.POOL.get(name, {})
+                if block.get("home") != "ram" and pool.get("home") != "ram":
+                    use[name] = max(use.get(name, 0), block["bytes"])
+        size = sum(use.values())
+        pi_rate = max(price.rate_MBps for price in planner.PRICE.pi.values())
+        sd_rate = max(price.rate_MBps for price in planner.PRICE.sd.values())
+        totals["PI"] += math.floor(1000 * max(0, size - ram) / pi_rate) / 1_000_000
+        totals["SD"] += math.floor(1000 * max(0, size - ram - cart) / sd_rate) / 1_000_000
+        floors.append(dict(totals, **{"stage compute":compute}))
+    return floors
+
+
+
+def place_reply_leases(leases, windows, occupied, anchors, *, seconds):
+    """Place scratch claims across the replay's actual live intervals.
+
+    The same address variable participates in each recorded reply, with
+    different deadlines and sizes for that reply. Unlisted memory is usable
+    only within the linked windows.
+    """
+    from geometry import PlacementError
+
+    model = cp_model.CpModel()
+    descriptions = {}
+    for lease in leases:
+        name = lease["name"]
+        size = lease["bytes"]
+        align = lease.get("alignment", 16)
+        slope = lease.get("bytes_per_position", 0)
+        if name in descriptions or min(size, align) < 1 or slope < 0:
+            raise PlacementError(f"invalid reply lease {name}")
+        largest = max(size + slope * marks["position"] for marks in anchors)
+        domains = [(math.ceil(lo / align), (hi-largest)//align)
+                   for lo,hi in windows if hi - lo >= largest]
+        domains = [(lo,hi) for lo,hi in domains if lo <= hi]
+        if not domains:
+            raise PlacementError(f"cannot fit {name} in a linked RDRAM window")
+        slot = model.new_int_var_from_domain(cp_model.Domain.from_intervals(domains), name)
+        if "address" in lease:
+            address = lease["address"]
+            if address % align:
+                raise PlacementError(f"unaligned reply lease {name}")
+            model.add(slot == address//align)
+        descriptions[name] = lease, slot * align
+    for existing, marks in zip(occupied, anchors, strict=True):
+        intervals = []
+        for name, (lease, address) in descriptions.items():
+            begin, end = (marks[lease[key]] for key in ("from","to"))
+            size = lease["bytes"] + marks["position"] * lease.get("bytes_per_position", 0)
+            if begin >= end:
+                raise PlacementError(f"empty live window for {name}")
+            intervals.append((address, size, begin, end, name))
+        for address, size, begin, end, name in existing:
+            if any(begin < b and a < end for _,_,a,b,_ in intervals[:len(descriptions)]):
+                intervals.append((address, size, begin, end, name))
+        for index, (address, size, begin, end, name) in enumerate(intervals[:len(descriptions)]):
+            for other, width, lo, hi, label in intervals[index+1:]:
+                if end <= lo or hi <= begin:
+                    continue
+                lower = model.new_bool_var(f"{name} below {label}")
+                model.add(address + size <= other).only_enforce_if(lower)
+                model.add(other + width <= address).only_enforce_if(lower.Not())
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = seconds
+    status = solver.solve(model)
+    if not bounded_status(status):
+        raise PlacementError(f"reply lease fit: {solver.status_name(status)}")
+    return {name:solver.value(address) for name, (_,address) in descriptions.items()}
+
+
+def reply_occupancy(details, transfers, waits, prompt_tokens, walls):
+    """Project timed reservations and physical destinations from the replay."""
+    def ns(us):
+        return round(us*1000)
+
+    marks = {f"{name}.{edge}": round(value*1_000_000)
+             for name, extent in details["stage_times_ms"].items()
+             for edge, value in zip(("start","end"), extent)}
+    marks["reply.start"], marks["reply.end"] = 0, round(walls[-1]*1_000_000)
+    marks["position"] = prompt_tokens + len(walls) - 1
+    epoch = [0, round(walls[0]*1_000_000), round(walls[min(1,len(walls)-1)]*1_000_000)]
+    epoch_time = {-math.inf: 0, math.inf: marks["reply.end"], **dict(enumerate(epoch))}
+    geometry = details["geometry"]
+    regions = [(x.address, x.size, epoch_time[x.start], epoch_time[x.end], x.name)
+               for x in geometry.leases if x.space == "ram"]
+    align = geometry.landing.alignment
+    regions.extend((t["to"], ((t["bytes"]+align-1)//align)*align,
+                    ns(t["start"]), ns(t["released"]), "PI landing")
+                   for t in transfers)
+    regions.extend((addr, geometry.landing.fit, lo, hi, "fixed program landing")
+                   for addr in geometry.landing.blocks for lo,hi in waits if hi > lo)
+    return marks, regions
+
+def solve_replies(planner, description, machine, cases, layouts, lengths, *, seconds=12):
+    """Score the same linked geometry across recorded replies and lengths.
+
+    Layouts provide the checked incumbent neighborhood. Each case supplies
+    its layout-specific prompt programs and the invariant prompt work used
+    by the separate all-layout certificate. Reply length includes first token.
+    """
+    from geometry import PlacementError
+    from reply import apply_expert_order, card_program, replay_case
+
+    cases, lengths, layouts = tuple(cases), tuple(lengths), tuple(layouts)
+    if (not cases or not layouts or not lengths or
+            any(type(n) is not int or n < 1 for n in lengths) or
+            any(len(case["routes"]) < max(lengths)-1 for case in cases)):
+        raise ValueError("need layouts, cases, and enough routes for every reply length")
+    floors = [reply_floor(planner, description, machine, case) for case in cases]
+    records, rejected = [], {}
+    for layout in layouts:
+        name = layout["name"]
+        if name in rejected or any(name == item["name"] for item in records):
+            raise ValueError(f"duplicate layout {name}")
+        try:
+            homes = linked_homes(layout["layout"]) if "layout" in layout else layout.get("homes")
+            work = dict(description, homes=homes)
+            rows, occupancy, anchors = [], [], []
+            for case, prefix_floors in zip(cases, floors):
+                program = case["prompts"][name]
+                order = layout.get("prompt_sd_order", {}).get(case["name"])
+                if order is not None or any("sector" in j for j in program if j["resource"] == "SD"):
+                    program = card_program(program, order, homes["geometry"], machine["sd"])
+                routes = apply_expert_order(work, case["routes"], layout.get("expert_order", {}))
+                horizons = max(lengths) - 1
+                receipt = {} if layout.get("rdram_leases") else None
+                walls, cpu = replay_case(planner, work, machine, program, routes[:horizons],
+                                         layout["choice"], receipt=receipt)
+                if receipt is not None:
+                    marks, regions = reply_occupancy(**receipt, walls=walls,
+                                                     prompt_tokens=case["prompt_tokens"])
+                    anchors.append(marks)
+                    occupancy.append(regions)
+                for length in lengths:
+                    wall = walls[length-1]
+                    floor = prefix_floors[length-1]
+                    resource = max(floor, key=floor.get)
+                    if floor[resource] > wall + 1e-8:
+                        raise ValueError("resource floor exceeds checked replay")
+                    rows.append(dict(prompt=case["name"], prompt_tokens=case["prompt_tokens"],
+                                     length=length, wall_ms=wall, first_ms=walls[0],
+                                     later_ms=wall-walls[0], cpu_ms=sum(cpu[:length]),
+                                     cpu_first_ms=cpu[0], cpu_later_ms=sum(cpu[1:length]),
+                                     bound_ms=floor[resource], resource=resource))
+            scratch = {}
+            if anchors:
+                windows = receipt["details"]["geometry"].windows["ram"]
+                scratch = place_reply_leases(layout["rdram_leases"], windows,
+                                             occupancy, anchors, seconds=seconds)
+        except PlacementError as error:
+            rejected[name] = str(error)
+            continue
+        records.append(dict(name=name, rows=rows, homes=homes, scratch=scratch,
+                            expert_order=layout.get("expert_order", {}),
+                            prompt_sd_order=layout.get("prompt_sd_order", {})))
+    if not records:
+        raise ValueError(f"no checked reply layout: {rejected}")
+
+    # One layout across every scenario. Nanosecond precision, no floating
+    # coefficient in the CP objective. Two solves avoid coefficient overflow.
+    model = cp_model.CpModel()
+    chosen = [model.new_bool_var(row["name"]) for row in records]
+    model.add_exactly_one(chosen)
+    elapsed = [sum(round(x["wall_ms"]*1_000_000) for x in row["rows"]) for row in records]
+    cpu = [sum(round(x["cpu_ms"]*1_000_000) for x in row["rows"]) for row in records]
+    elapsed_total = sum(x*y for x,y in zip(chosen, elapsed))
+    model.minimize(elapsed_total)
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = seconds
+    status = solver.solve(model)
+    if status != cp_model.OPTIMAL:
+        raise ValueError(f"reply neighborhood elapsed: {solver.status_name(status)}")
+    model.add(elapsed_total == solver.value(elapsed_total))
+    model.minimize(sum(x*y for x,y in zip(chosen, cpu)))
+    status = solver.solve(model)
+    if status != cp_model.OPTIMAL:
+        raise ValueError(f"reply neighborhood CPU: {solver.status_name(status)}")
+    winner = next(i for i, flag in enumerate(chosen) if solver.value(flag))
+    rows = records[winner]["rows"]
+    bound = sum(x["bound_ms"] for x in rows)/len(rows)
+    wall = sum(x["wall_ms"] for x in rows)/len(rows)
+    return dict(layout=records[winner], evaluated=records, rejected=rejected, wall_ms=wall,
+                bound_ms=bound, gap_ms=wall-bound)
+
 def main(planner=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("description", type=Path)
     parser.add_argument("machine", type=Path)
     parser.add_argument("--seed", type=int, nargs=4, metavar=("LANDINGS", "GROUP", "PAGES", "OVERLAP"),
-                        required=True)
+                        required=False)
     parser.add_argument("--seconds", type=float, default=12)
+    parser.add_argument("--reply", type=Path,
+                        help="recorded cases, shared linked layouts, and reply lengths")
     parser.add_argument("--repeat", type=int, default=1, help="repeat the timed sample for a carry-over check")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -655,9 +891,16 @@ def main(planner=None):
     if planner is None:
         import plan as planner
     description, machine = read_inputs(args.description, args.machine)
-    result = solve(planner, description, machine, args)
+    if args.reply:
+        data = json.loads(args.reply.read_text())
+        result = solve_replies(planner, description, machine, data["cases"], data["layouts"],
+                               data["lengths"], seconds=args.seconds)
+    else:
+        if args.seed is None:
+            parser.error("--seed is required for a single-token solve")
+        result = solve(planner, description, machine, args)
     args.output.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False) + "\n")
-    print(json.dumps({name: value for name, value in result.items() if name != "plan"}, indent=2))
+    print(json.dumps({name: value for name, value in result.items() if name not in {"plan", "evaluated"}}, indent=2))
 
 
 if __name__ == "__main__":

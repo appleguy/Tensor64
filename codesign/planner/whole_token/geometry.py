@@ -7,7 +7,10 @@ An omitted endpoint means the lifetime is unbounded on that side.
 """
 from dataclasses import dataclass
 from math import inf
+from pathlib import Path
+import sys
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 import homes
 
 
