@@ -6,10 +6,15 @@
  * In the prompt only the waves come through here. A card read joins neighbours on the card while they fit one page, so
  * the original layout and the read-order layout both work.
  *
- * Two 56 KB pages lie in the drained scratch window. The other two take the
- * places of two resident pairs of the lowest rank (VS_SLOT_A, VS_SLOT_B), whose
- * guard words keep guarding them. */
-enum { VS_PAGES=4, VS_PAGE=57344, VS_LOW=0x12000800u, VS_HIGH=0x12010400u };
+ * Two 56 KB pages lie in the drained scratch window. Each of the others takes
+ * the place of two neighbouring resident pairs of the lowest ranks (vs_slots),
+ * whose guard words keep guarding it. */
+#ifdef T64_READ_ORDER
+enum { VS_SECTORS=256 };                /* one card read: VQ_ADMITTED */
+#else
+enum { VS_SECTORS=V8C_MAX };
+#endif
+enum { VS_PAGES=2+JV_LEN(vs_slots), VS_PAGE=57344, VS_WIDE=2*VS_PAGE, VS_JOIN=4, VS_LOW=0x12000800u, VS_HIGH=0x12010400u };
 _Static_assert(VS_LOW+VS_PAGE<=V8C_CART+V8C_MAX*512u-4u &&
                VS_HIGH-4u>=V8C_CART+V8C_MAX*512u+4u &&
                VS_HIGH+VS_PAGE+4u<=0x12020000u,"wave pages overlap a guard");
@@ -17,7 +22,7 @@ _Static_assert(MRD_PACKETS%2==0,"landings alternate through a whole expert");
 
 static struct {
     unsigned batch,band,page,used,count;    /* append position */
-    uint32_t first,prior,last[VS_PAGES],source[VS_PAGES],guard[4];
+    uint32_t first,prior,last[VS_PAGES],source[VS_PAGES],size[VS_PAGES],guard[4];
     unsigned dense,dense_end;               /* attention, then head: append position */
     bool open,token,live,held;
     struct mrd_transfer packet;
@@ -90,27 +95,31 @@ static void vs_fill(void)
 {
     if (!vs_fill_dense()) return;
     while (vs.batch<vs.count) {
-        if (vq.pi_put-vq.pi_done>VQ_SLOTS-3 || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
+        if (vq.pi_put-vq.pi_done>VQ_SLOTS-VS_JOIN || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
         unsigned expert=mr_wave.batch[vs.batch],slot=vs_slot(expert);
-        struct mrd_transfer p[3];
+        struct mrd_transfer p[VS_JOIN];
         if (!mrd_lookup(mr_wave.layer,expert,vs.band,p)) v8c_retain(&controller,241);
         uint32_t home=vs_home(slot,vs.band,p),source=home,bytes=p[0].padded,ready=0;
         unsigned n=1;
         if (!home || mr_ready[slot]!=expert) {
-            for (;n<3 && vs.band+n<MRD_PACKETS;n++) {
-                if (!mrd_lookup(mr_wave.layer,expert,vs.band+n,p+n))
-                    v8c_retain(&controller,241);
-                if (vs_lba(expert,p+n)!=vs_lba(expert,p)+bytes/512u || bytes+p[n].padded>VS_PAGE ||
-                    vs_home(slot,vs.band+n,p+n)!=(home ? home+bytes : 0)) break;
-                bytes+=p[n].padded;
-            }
-            uint32_t after=0;
+            uint32_t room=VS_WIDE,after=0;
             if (!home) {
-                if (vs.used+bytes>VS_PAGE) {
+                if (vs.used+bytes>vs.size[vs.page]) {
                     vs.page=(vs.page+1)%VS_PAGES;
                     vs.prior=vs.last[vs.page];
                     vs.used=0;
                 }
+                room=vs.size[vs.page]-vs.used;
+            }
+            if (room>VS_SECTORS*512u) room=VS_SECTORS*512u;
+            for (;n<VS_JOIN && vs.band+n<MRD_PACKETS;n++) {
+                if (!mrd_lookup(mr_wave.layer,expert,vs.band+n,p+n))
+                    v8c_retain(&controller,241);
+                if (vs_lba(expert,p+n)!=vs_lba(expert,p)+bytes/512u || bytes+p[n].padded>room ||
+                    vs_home(slot,vs.band+n,p+n)!=(home ? home+bytes : 0)) break;
+                bytes+=p[n].padded;
+            }
+            if (!home) {
                 source=vs.source[vs.page]+vs.used;
                 after=vs.prior;
                 vs.used+=bytes;
@@ -143,15 +152,17 @@ static void vs_start(void)
     if (vs.live || vs.held || vs.token || !MR_SP_JOINED) v8c_retain(c,242);
     jvs_boundary();
     if (!vs.open) {
-        static const unsigned slots[2]={VS_SLOT_A,VS_SLOT_B};
         vs.source[0]=VS_LOW;
         vs.source[1]=VS_HIGH;
-        for (unsigned i=0;i<2;i++) {
-            if (mf_length[slots[i]] || mf_down[slots[i]].base || mr_size[slots[i]]!=VS_PAGE)
+        vs.size[0]=vs.size[1]=VS_PAGE;
+        for (unsigned i=0;i<JV_LEN(vs_slots);i++) {
+            unsigned slot=vs_slots[i];
+            if (mf_length[slot] || mf_down[slot].base || mr_size[slot]!=VS_WIDE)
                 v8c_retain(c,242);
-            vs.source[2+i]=mr_base[slots[i]];
+            vs.source[2+i]=mr_base[slot];
+            vs.size[2+i]=VS_WIDE;
         }
-        vs.used=VS_PAGE;
+        vs.used=VS_WIDE;
         vs.page=VS_PAGES-1;
     }
     for (unsigned i=0;i<4;i++) vs.guard[i]=v8c_peek(c,vs_guards[i]);

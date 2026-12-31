@@ -21,15 +21,18 @@ def table(data, name):
     return found[0], [int(v.strip().rstrip("u"), 0) for v in found[0].split(",")]
 
 
-def page_slots(data, count=2):
-    """Slots whose resident pair becomes a page: the lowest rank of a layer."""
+def page_slots(data, count=4):
+    """Slots that become 112 KB pages: the lowest rank of a layer, joined with the
+    one before it, which lies right behind it in cartridge memory."""
     _, size = table(data, "mr_size")
+    _, base = table(data, "mr_base")
     starts = re.search(r"static const uint32_t mr_start\[13\]=\{([^}]*)\};", data)
     starts = [int(v) for v in starts.group(1).split(",")]
     down = re.search(r"mf_down\[MRP_STORAGE\]=\{(.*?)\};", data).group(1)
     with_down = {int(v) for v in re.findall(r"\[(\d+)\]=", down)}
     last = [end - 1 for end in starts[1:]]
-    slots = [s for s in last if size[s] == PAGE and s not in with_down][:count]
+    slots = [s for s in last if size[s] == size[s - 1] == PAGE and base[s - 1] == base[s] + PAGE + 512
+             and not with_down & {s, s - 1}][:count]
     if len(slots) != count:
         raise ValueError("no resident pairs to use as pages")
     return slots
@@ -65,15 +68,23 @@ static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
 def patch(data, order=None):
     slots = page_slots(data)
     text, length = table(data, "mf_length")
+    bases, base = table(data, "mr_base")
+    sizes, size = table(data, "mr_size")
     for slot in slots:
-        if length[slot] != 2:
+        if length[slot] != 2 or length[slot - 1] != 2:
             raise ValueError("a page slot must hold exactly one pair")
-        length[slot] = 0
+        length[slot] = length[slot - 1] = 0
+        size[slot] = 2 * PAGE
+        base[slot - 1] = base[slot] + 2 * PAGE + 256        # keeps an empty span with its own guards
+        size[slot - 1] = 0
+    for name, old, new in (("mr_base", bases, base), ("mr_size", sizes, size)):
+        data = edit(data, f"{name}[MRP_STORAGE]={{{old}}}",
+                    f"{name}[MRP_STORAGE]={{" + ",".join(f"{v:#x}u" for v in new) + "}")
     data = edit(data, "mf_length[MRP_STORAGE]={" + text + "}",
                 "mf_length[MRP_STORAGE]={" + ",".join(map(str, length)) + "}")
     data = edit(data, "static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const void **);",
                 f"""#define T64_WAVE_QUEUE 1
-enum {{ VS_SLOT_A={slots[0]}, VS_SLOT_B={slots[1]} }};
+static const uint16_t vs_slots[]={{{",".join(map(str, slots))}}};
 static void vs_begin(void);
 static bool vs_running(void);
 static unsigned vs_ram(unsigned);

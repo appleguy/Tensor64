@@ -15,7 +15,8 @@ STUBS = r"""
 #define TAG "T"
 #define debugf printf
 enum { JP_PHASES=8, MR_COUNT=48, MRD_EXPERTS=24, MRD_PACKETS=28, MRD_GATE_PACKETS=16, MRD_DOWN=2, MR_EMPTY=24 };
-enum { VS_SLOT_A=23, VS_SLOT_B=47 };
+#define JV_LEN(a) (sizeof(a)/sizeof *(a))
+static const unsigned short vs_slots[]={23,47};
 struct mrd_transfer { unsigned lba,sectors,padded,role,offset; };
 static struct v8_image_c controller;
 static _Alignas(64) unsigned char landing0[65536],hp_second[65536];
@@ -27,7 +28,6 @@ static unsigned char mf_length[MR_COUNT];
 static struct { unsigned base,size; } mf_down[MR_COUNT];
 static struct { unsigned phase,visited; } rh;
 enum { MRP_LAYERS=2, RQ_BANDS=8, HP_COUNT=9, JPK_HIT=1 };
-#define JV_LEN(a) (sizeof(a)/sizeof *(a))
 struct jvt_packet { uint32_t lba,source,bytes; };
 static struct jvt_packet jvt_attn_keys[RQ_BANDS],jvt_head_keys[HP_COUNT];
 struct jpk_band { unsigned index; };
@@ -66,7 +66,7 @@ static bool mrd_lookup(unsigned layer,unsigned e,unsigned j,struct mrd_transfer 
         p->sectors=56; p->role=j&1; p->offset=j*28672u;
         p->lba=layout ? base+e*(16*56+12*d)+j*56 : base+(j&1)*24*8*56+(e*8+j/2)*56;
     } else {
-        p->sectors=d; p->role=2; p->offset=0;
+        p->sectors=d; p->role=2; p->offset=(16*56+(j-16)*d)*512u;
         p->lba=layout ? base+e*(16*56+12*d)+16*56+(j-16)*d : base+2*24*8*56+(e*12+j-16)*d;
     }
     p->padded=p->sectors*512;
@@ -111,7 +111,7 @@ static unsigned dues,used;
 static void add(unsigned tag,unsigned bytes) { assert(dues<4096); due[dues].tag=tag; due[dues++].bytes=bytes; }
 static void add_dense(unsigned from,unsigned to) {
     for (unsigned i=from;i<to;i++) if (i>=RQ_BANDS || !jpk_by_index[i]) {
-        const struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+i-RQ_BANDS;
+        const struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+(i-RQ_BANDS);
         add(p->lba,p->bytes);
     }
 }
@@ -186,9 +186,14 @@ static void output(unsigned work) {
     assert(!vs_running() && !pi_irq && started==dues && used==dues);
     jvs_boundary();
 }
+#ifdef T64_READ_ORDER
+enum { FIRST=1 };
+#else
+enum { FIRST=0 };
+#endif
 int main(void) {
     controller=(struct v8_image_c){.active=true,.acquired=true};
-    for (layout=0;layout<2;layout++) for (sd_rate=20;sd_rate<=1300;sd_rate+=1280)
+    for (layout=FIRST;layout<2;layout++) for (sd_rate=20;sd_rate<=1300;sd_rate+=1280)
         for (unsigned work=100;work<=40000;work*=20) {
             irq=pi_irq=pi_status=on=head=tail=sd_end=irq_off=in_irq=pi_raised=0;
             tuple=V8C_BOOT; mode=0x5b00; handler=0;
@@ -199,16 +204,19 @@ int main(void) {
             for (unsigned i=0;i<48;i++) {
                 unsigned r=i%24;
                 mf_length[i]=r<3 ? 16 : r==23 ? 0 : 2; mr_ready[i]=MR_EMPTY;
-                mr_base[i]=at; mr_size[i]=r<3 ? 458752 : 57344; at+=mr_size[i]+512;
+                mr_base[i]=at; mr_size[i]=r<3 ? 458752 : r==23 ? 114688 : 57344; at+=mr_size[i]+512;
                 mf_down[i].base=r<2 ? at : 0; mf_down[i].size=down_sectors(i/24)*512;
                 if (r<2) at+=mf_down[i].size+512;
             }
             for (unsigned i=0;i<RQ_BANDS+HP_COUNT;i++) {
-                struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+i-RQ_BANDS;
+                struct jvt_packet *p=i<RQ_BANDS ? jvt_attn_keys+i : jvt_head_keys+(i-RQ_BANDS);
                 p->lba=0x4000000u+i*256; p->source=0x12100000u+i*66048u; p->bytes=i<RQ_BANDS ? i&1 ? 28672 : 18944 : 65536;
                 for (unsigned j=0;j<p->bytes/512;j++) cart[(p->source&0x3ffffffu)/512+j]=p->lba+j;
             }
             memset(held,0,sizeof held);
+#ifdef T64_READ_ORDER
+            for (unsigned i=0;i<2;i++) { vo_first[i]=V8C_PACKED_FIRST+i*60000u; vo_step[i]=16*56+12*down_sectors(i); }
+#endif
             v8c_roll_begin_pi(&controller,landing0,65536,hp_second,V8R_SIZE);
             hits=fills=misses=0;
             for (rh.phase=1;rh.phase<=6;rh.phase++) {
@@ -233,10 +241,19 @@ int main(void) {
 
 class TestWave(unittest.TestCase):
     def test_wave(self):
+        for area in ("", """#define T64_READ_ORDER 1
+#define VQ_ADMITTED(lba,n) ((n) && (n)<=256u && (lba)>=V8C_PACKED_FIRST)
+static uint32_t vo_first[2];
+static uint16_t vo_step[2];
+"""):
+            with self.subTest(read_order=bool(area)):
+                self.run_token(area)
+
+    def run_token(self, area):
         head, rest = queue.MODEL.split("#define PAGES")
         body = rest[rest.index("static uint32_t v8c_read("):rest.index("/* What each PI read must find")]
         self.assertIn("card()", body)
-        queue.run_model(self, head + CARD + body + STUBS
+        queue.run_model(self, area + head + CARD + body + STUBS
                         + (HERE / "joint_wave_v8.inc").read_text() + DRIVE)
 
 
