@@ -22,6 +22,10 @@ if os.environ.get("T64_FULL_PACKED") == "1":
     TARGET = "/T64/TB28PACK.BIN"
     BAND = stream.Image(245781504, "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b", b"")
 
+if os.environ.get("T64_Q4_ORDER") == "1":
+    TARGET = "/T64/TB28ORD.BIN"
+    BAND = stream.Image(211746816, "747241763b6597687c17c1fb50c2a0f8e282fb1e08673961b903eff6fcb147b4", b"")
+
 
 def receive(argv_prefix, *, source=None, ready=None, deadline=None):
     """Create a new file and check its exact size and full readback digest.

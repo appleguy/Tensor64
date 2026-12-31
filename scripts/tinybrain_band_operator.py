@@ -31,6 +31,9 @@ def place(out):
         environment.append("T64_BAND_UP=1")
     if os.environ.get("T64_FULL_PACKED") == "1":
         environment.append("T64_FULL_PACKED=1")
+    order = os.environ.get("T64_Q4_ORDER") == "1"
+    if order:
+        environment.append("T64_Q4_ORDER=1")
     command = shlex.join(["env", *environment, "python3", "-u", "-B", "-c", prior.bootstrap(len(body))])
     with subprocess.Popen([*prior.MAC, command], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           bufsize=0) as receiver:
@@ -43,10 +46,12 @@ def place(out):
         source_command = ["fleet-ssh", "flux", "cat", "/mnt/d/t64/packed-v8-20261228/v8.bin"] if os.environ.get("T64_FULL_PACKED") == "1" else ["fleet-ssh", "flux", "dd",
                     "if=/mnt/d/t64/packed-v8-20261228/v8.bin", "bs=512", "skip=" + ("104226" if os.environ.get("T64_BAND_UP") == "1" else "93324"),
                     "count=56", "status=none"]
+        if order:
+            source_command = ["fleet-ssh", "mac.local", "cat", "/Volumes/NVM/T64-build/t64-q4-read-order-20261230.bin"]
         producer = subprocess.Popen(source_command, stdout=subprocess.PIPE, bufsize=0)
         sent = stream.send_export(producer, receiver.stdin, BAND, deadline=monotonic()+1800)
         receiver.stdin = None
-        output, _ = stream._complete(receiver, 1800 if os.environ.get("T64_FULL_PACKED") == "1" else 720)
+        output, _ = stream._complete(receiver, 1800 if order or os.environ.get("T64_FULL_PACKED") == "1" else 720)
         if receiver.returncode:
             raise stream.StreamError("host placement failed; inspect the Mac receipt")
         report = json.loads(output)
