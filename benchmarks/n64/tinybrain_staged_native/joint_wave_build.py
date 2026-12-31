@@ -57,6 +57,7 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
+--fast-scan unrolls the seven preview score groups and schedules the final scale loads.
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
@@ -450,6 +451,11 @@ def main():
     rows_early = "--rows-early" in sys.argv
     if rows_early:
         sys.argv.remove("--rows-early")
+    fast_scan = "--fast-scan" in sys.argv
+    if fast_scan:
+        sys.argv.remove("--fast-scan")
+        if not preview:
+            raise ValueError("--fast-scan requires --preview")
     if "--fast-rows" in sys.argv:
         sys.argv.remove("--fast-rows")
         preview_head.FAST = True
@@ -530,6 +536,11 @@ def main():
             data = fast_loops.apply(unit, data) if loops else data
             data = router_hint.apply(unit, data, early) if early else data
             data = preview_head.apply(unit, data, preview, stream) if preview else data
+            if fast_scan and unit.name == "packed_kernels.c":
+                words = (queue_rsp.KERNEL / "preview_scan_fast_words.inc").read_text()
+                start = data.index("static const _Alignas(16) uint32_t pv_scan_words[")
+                end = data.index("};", start) + 2
+                data = data[:start] + words + data[end:]
             data = early_rows.apply(unit, data, preview) if rows_early else data
             data = prompt_attention.apply(unit, data) if prompt_queue else data
             data = prompt_attention.keep_angles(data) if keep_angles and unit.name == "tinybrain.c" else data
