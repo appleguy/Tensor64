@@ -1,6 +1,6 @@
-# V6 guest build · ax-nupad1408
+# V6 guest build · ax-lat18
 
-This is the December 31 r8 guest configuration registered at d8e0edbf6.
+This is the December 31 r8 guest configuration registered at 866352b7d.
 Use joint_wave_build.py with T64_Q6D_PAIR=1 and the generated T64_V8_LOOKUP header.
 Supply the table-48 bundle and layout, tight read order, and fixed opening.
 Use fresh paths for the link map, output directory and ROM preload plan. Reusing
@@ -18,10 +18,11 @@ python3 -B joint_wave_build.py --usb bounded_usb.py \
   --band-loop 5 --spans 4 --value-inline --opening "$opening" --claim-lines \
   --down-fast --down-guard --alternate-experts --page-order --pair-q4 --q4-fast \
   --rows-gaps 1 --rom-preload "$plan" --sd-retry --fast-scan --first-cpu-inline \
-  --two-blocks --history-room --prompt-span --slab-pairs --tile-tail
+  --two-blocks --history-room --prompt-span --slab-pairs --tile-tail --latency 18
 ```
 
-Use the final linked map. For this build the primary buffer starts at
+The latency setting applies to payload reads at PWD 0. Boot and control
+accesses keep their original timing. Use the final linked map. For this build the primary buffer starts at
 `0x80083b00` and BSS ends at `0x80725e10`. The same padding can produce
 different addresses after code changes.
 
