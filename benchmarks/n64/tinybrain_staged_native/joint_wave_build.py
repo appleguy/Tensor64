@@ -57,6 +57,7 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
+--prompt-span keeps one queue across adjacent cold Q, K and V matrices. Requires --prompt-queue --overlap.
 --fast-scan unrolls the seven preview score groups and schedules the final scale loads.
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
@@ -444,6 +445,11 @@ def main():
     prompt_queue = "--prompt-queue" in sys.argv
     if prompt_queue:
         sys.argv.remove("--prompt-queue")
+    prompt_span = "--prompt-span" in sys.argv
+    if prompt_span:
+        sys.argv.remove("--prompt-span")
+        if not prompt_queue or "--overlap" not in sys.argv:
+            raise ValueError("--prompt-span needs --prompt-queue and --overlap")
     rows_gaps = 0
     if "--rows-gaps" in sys.argv:
         at = sys.argv.index("--rows-gaps")
@@ -633,6 +639,9 @@ def main():
                 data = long_reply.apply(data, len(prompt[:first]), hint=bool(early),
                                         rest=prompt[first:])
             data = fixed_opening.apply(unit, data, opening) if opening else data
+            if prompt_span:
+                import qkv_queue
+                data = qkv_queue.apply(unit, data)
             data = fixed_opening.say(unit, data) if say_opening else data
             if history:
                 import history_room
