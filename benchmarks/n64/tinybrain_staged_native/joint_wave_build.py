@@ -57,6 +57,7 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
+--tile-tail lends the second token’s expired activation union to --late during decode.
 --slab-pairs unrolls Q4 and Q6 input packing by two. Requires --fast-loops.
 --prompt-span keeps one queue across adjacent cold Q, K and V matrices. Requires --prompt-queue --overlap.
 --fast-scan unrolls the seven preview score groups and schedules the final scale loads.
@@ -446,6 +447,11 @@ def main():
     prompt_queue = "--prompt-queue" in sys.argv
     if prompt_queue:
         sys.argv.remove("--prompt-queue")
+    tile_tail = "--tile-tail" in sys.argv
+    if tile_tail:
+        sys.argv.remove("--tile-tail")
+        if not late or control:
+            raise ValueError("--tile-tail needs --late with the ordinary wave scratch layout")
     slab_pairs = "--slab-pairs" in sys.argv
     if slab_pairs:
         sys.argv.remove("--slab-pairs")
@@ -645,6 +651,9 @@ def main():
                 data = long_reply.apply(data, len(prompt[:first]), hint=bool(early),
                                         rest=prompt[first:])
             data = fixed_opening.apply(unit, data, opening) if opening else data
+            if tile_tail:
+                import tile_union
+                data = tile_union.apply(unit, data)
             if slab_pairs:
                 import slab_pairs as packing
                 data = packing.apply(unit, data, 2)
