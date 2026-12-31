@@ -9,6 +9,9 @@ Assumed: 8 bytes land a cycle, in order; the program runs at its fastest (one sc
 cycle, vector instructions free). Both make the check strict.
 
 The walk follows every branch from the start of each program with the constants it can prove.
+With --margins it also lists, smallest first, how early each flag may clear before a load reads old
+data, how many instructions follow a copy length before its address registers change, and every load
+or store that touches a copy no wait has finished.
 A wait it cannot reach or a copy whose place it cannot prove is listed as NOT PROVEN, never as passed.
 """
 from collections import Counter, deque
@@ -21,6 +24,7 @@ import sys
 SPADDR, RAMADDR, READ, WRITE, STATUS, FULL, BUSY = range(7)
 EARLY = 10      # cycles between DMA_FULL clearing and the last bytes, documented
 BEAT = 8        # bytes a cycle, assumed
+WATCH = 64      # cycles after a wait in which margins are taken
 WIDEN = 48      # states kept per instruction before differing registers become unknown
 VSIZE = {0: 1, 1: 2, 2: 4, 3: 8, 4: 16, 5: 16, 6: 8, 7: 8, 8: 16, 9: 16, 11: 16}
 M = 0xffffffff
@@ -32,6 +36,9 @@ class Report:
     unproven: dict = field(default_factory=dict)
     waits: int = 0
     reached: set = field(default_factory=set)
+    early: dict = field(default_factory=dict)      # (flag, load) -> cycles the flag may clear early
+    gaps: dict = field(default_factory=dict)       # (length write, register) -> instructions between
+    open: dict = field(default_factory=dict)       # (instruction, copy) -> text
 
 
 def cop0(w):
@@ -44,9 +51,11 @@ def sx(v):
     return (v & 0x7fff) - (v & 0x8000)
 
 
-def load_range(w, regs):
-    """DMEM bytes a load reads, None when it is no load, 'unknown' when its address is not proven."""
+def load_range(w, regs, store=False):
+    """DMEM bytes a load reads (or a store writes), None when it is no load, 'unknown' when its address is not proven."""
     op, base = w >> 26, regs[w >> 21 & 31]
+    if store:
+        op = {40: 32, 41: 33, 43: 35, 58: 50}.get(op, 0)
     if op in (32, 33, 35, 36, 37, 39):
         size, off = {32: 1, 36: 1, 33: 2, 37: 2}.get(op, 4), sx(w)
     elif op == 50:
@@ -104,7 +113,7 @@ def scalar(w, r):
 def check(words, base=0):
     """Walk one program. base is its first byte in IMEM."""
     rep, n = Report(), len(words)
-    start = (0, (0,) + (None,) * 31, None, None, None, False, None)
+    start = (0, (0,) + (None,) * 31, None, None, None, 0, None)
     returns = [i + 2 for i, w in enumerate(words) if w >> 26 == 3 or w >> 26 == 0 and w & 63 == 9]
     seen, count, wide = set(), Counter(), {}
 
@@ -117,37 +126,48 @@ def check(words, base=0):
         regs = list(regs)
         c0 = cop0(w)
         if land:                                   # (first byte, bytes, cycles since the wait read its flag)
-            at, size, cycle = land
+            at, size, cycle, flag = land
             scalar_unit = w >> 26 != 18 or w >> 25 & 1 == 0
             cycle += scalar_unit
             if any(regs[x] == 'full' for x in (w >> 21 & 31, w >> 16 & 31)) and w >> 26 in (4, 5):
                 cycle = max(cycle, 3)
             read = load_range(w, regs)
-            if read == 'unknown':
+            if read == 'unknown' and flag == 'full' and cycle < EARLY:
                 rep.unproven[2, i] = f'{name(i)} loads from an unproven address {cycle} cycles after a DMA_FULL wait'
-            elif read:
+            elif read and read != 'unknown':
                 late = []
                 for byte in range(read[0], read[0] + read[1]):
                     off = (byte - at) % 4096
-                    if off < size and EARLY - (size - 1 - off) // BEAT > cycle:
+                    if off < size:
+                        need = cycle + (size - 1 - off) // BEAT
+                        rep.early[flag, i] = min(need, rep.early.get((flag, i), need))
+                    if flag == 'full' and off < size and EARLY - (size - 1 - off) // BEAT > cycle:
                         late.append(off)
                 if late:
                     rep.fails[2, i] = (f'{name(i)} loads bytes {late[0]} to {late[-1]} of a {size}-byte copy to 0x{at:03x} '
                                        f'{cycle} cycles after DMA_FULL clears; they land at cycle {EARLY - (size - 1 - late[-1]) // BEAT}')
-            land = (at, size, cycle) if cycle < EARLY else None
-        length = False
+            land = (at, size, cycle, flag) if cycle < WATCH else None
+        for copy in (running, pending):
+            touched = copy and None not in copy[1:] and load_range(w, regs, copy[0] == WRITE)
+            if touched and touched != 'unknown' and ((touched[0] - copy[1]) % 4096 < copy[2] or (copy[1] - touched[0]) % 4096 < touched[1]):
+                rep.open[i, copy] = (f"{name(i)} {'writes' if copy[0] == WRITE else 'reads'} 0x{touched[0]:03x} (+{touched[1]}) inside a "
+                                     f"{copy[2]}-byte copy {'from' if copy[0] == WRITE else 'to'} 0x{copy[1]:03x} no wait has finished")
+        length = after_len + 1 if after_len and after_len < 40 else 0
         if c0 and c0[0] == 'to':
             value, reg = regs[c0[1]], c0[2]
             value = value if isinstance(value, int) else None
+            if reg in (SPADDR, RAMADDR) and after_len:
+                key = i, reg
+                rep.gaps[key] = min(after_len - 1, rep.gaps.get(key, 99))
             if reg == SPADDR:
-                if after_len:
+                if after_len == 1:
                     rep.fails[1, i] = f'{name(i)} writes DMA_SPADDR directly after a copy length'
                 sp = value
             elif reg in (READ, WRITE):
                 size = ((value & 0xff8) + 8) * ((value >> 12 & 255) + 1) if value is not None else None
                 copy = (reg, sp & 0xff8 if isinstance(sp, int) else None, size)
                 running, pending = (copy, pending) if running is None else (running, copy)
-                length = True
+                length = 1
         elif c0:
             regs[c0[1]] = {STATUS: 'status', FULL: 'full', BUSY: 'busy'}.get(c0[2])
         else:
@@ -161,14 +181,16 @@ def check(words, base=0):
         """The program has seen the flag clear."""
         pc, regs, sp, running, pending, length, land = state
         if flag == 'busy':
-            return (pc, regs, sp, None, None, length, None)
+            last = pending or running
+            land = (last[1], last[2], 3, 'busy') if last and last[0] == READ and None not in last[1:] else None
+            return (pc, regs, sp, None, None, length, land)
         if pending is None:
             return state
         if running[0] == READ:
             if None in running[1:]:
                 rep.unproven[2, i] = f'{name(i)} waits on DMA_FULL for a copy whose place or size is not proven'
             else:
-                land = (running[1], running[2], 3)
+                land = (running[1], running[2], 3, 'full')
         return (pc, regs, sp, pending, None, length, land)
 
     work = deque([start])
@@ -179,11 +201,12 @@ def check(words, base=0):
             continue
         if state in seen:
             continue
-        count[i] += 1
-        if count[i] > WIDEN:
-            old = wide.get(i)
+        here = i, state[1][31], state[3:5]         # callers and copies in flight stay apart
+        count[here] += 1
+        if count[here] > WIDEN:
+            old = wide.get(here)
             regs = state[1] if old is None else tuple(a if a == b else None for a, b in zip(old, state[1]))
-            wide[i] = regs
+            wide[here] = regs
             state = (i, regs) + state[2:]
             if state in seen:
                 continue
@@ -300,7 +323,7 @@ def programs(path):
             yield text, words
 
 
-def main(path):
+def main(path, margins=False):
     bad = total = open_points = 0
     for name, words in (arrays(Path(path).read_text()) if str(path).endswith('.inc') else programs(path)):
         rep = check(words)
@@ -313,6 +336,15 @@ def main(path):
         for text in rep.unproven.values():
             open_points += 1
             print(f'  NOT PROVEN: {text}')
+        if margins:
+            for flag in ('full', 'busy'):
+                rows = sorted((need, i) for (f, i), need in rep.early.items() if f == flag)[:3]
+                for need, i in rows:
+                    print(f'  margin: +0x{i * 4:03x} is right while DMA_{flag.upper()} clears at most {need} cycles early')
+            for gap, i, reg in sorted((g, i, reg) for (i, reg), g in rep.gaps.items())[:3]:
+                print(f"  margin: +0x{i * 4:03x} writes {'DMA_SPADDR' if reg == SPADDR else 'DMA_RAMADDR'} {gap} instructions after a copy length")
+            for text in list(rep.open.values())[:12]:
+                print(f'  no wait: {text}')
     if not total:
         print('no RSP program found')
         return 2
@@ -321,6 +353,6 @@ def main(path):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], '--margins' in sys.argv))
 
 # Author: t64-sim, Claude Opus 5.6, session 2a9e64f1
