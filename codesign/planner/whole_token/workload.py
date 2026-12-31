@@ -33,3 +33,46 @@ def expand(description):
     selection.update(known_after=scan["op"], blocks=blocks)
     result["stages"] = [*result["stages"], scan, selection]
     return result
+
+
+def expand_packets(description, machine):
+    """Resolve counted packet work before placement and timing."""
+    if "packet_kinds" not in description:
+        return description
+    kinds = description["packet_kinds"]
+    clock = machine["rsp"]["clock_mhz"]
+    if clock <= 0:
+        raise ValueError("RSP clock must be positive")
+    stages = []
+    for stage in description["stages"]:
+        blocks = []
+        for block in stage["blocks"]:
+            if "kind" not in block:
+                if "count" in block:
+                    raise ValueError("packet count requires a kind")
+                blocks.append(block)
+                continue
+            packet = dict(block)
+            kind = kinds[packet.pop("kind")]
+            count = packet.pop("count", 1)
+            if type(count) is not int or count <= 0:
+                raise ValueError("packet count must be a positive integer")
+            if {"bytes", "cpu", "rsp", "parallel_cpu_us"}.intersection(packet):
+                raise ValueError("packet kind already specifies bytes and work")
+            size, cpu, cycles = (kind[key] for key in ("bytes", "cpu_us", "rsp_cycles"))
+            parallel = kind.get("parallel_cpu_us", 0)
+            if (type(size) is not int or type(cycles) is not int
+                    or min(size, cpu, cycles, parallel) < 0):
+                raise ValueError("packet kind requires nonnegative work and integral bytes and cycles")
+            packet.update(bytes=count * size, cpu=count * cpu, rsp=count * cycles / clock)
+            if parallel:
+                packet["parallel_cpu_us"] = count * parallel
+            blocks.append(packet)
+        stages.append(dict(stage, blocks=blocks))
+    pool = {packet["name"]: packet["bytes"] for packet in description.get("pool", [])}
+    for stage in stages:
+        for packet in stage["blocks"]:
+            name = packet.get("pool")
+            if name in pool and pool[name] != packet["bytes"]:
+                raise ValueError(f"packet size differs from pool entry {name}")
+    return dict(description, stages=stages)

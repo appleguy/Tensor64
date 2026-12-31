@@ -7,7 +7,7 @@ import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor
 from concurrent.futures import ProcessPoolExecutor
 from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
 from prices import BuildPrices, PHASES
-from workload import expand
+from workload import expand, expand_packets
 T = 3
 SEC = 512
 RAM = RDRAM
@@ -17,7 +17,7 @@ def up(z, align):
 
 def configure(description, machine):
     global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL
-    D, MC = expand(description), machine
+    D, MC = expand_packets(expand(description), machine), machine
     PRICE = BuildPrices(D, MC)
     CART = [tuple(w) for w in D.get('cart_windows', [(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]
     S = D['stages']
