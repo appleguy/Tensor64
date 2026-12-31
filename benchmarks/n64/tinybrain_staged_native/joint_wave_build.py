@@ -332,8 +332,8 @@ def main():
     history = "--history-room" in sys.argv
     if history:
         sys.argv.remove("--history-room")
-        if not late or control or "--keep-two" in sys.argv or "--say-opening" in sys.argv:
-            raise ValueError("--history-room requires --late with the ordinary wave scratch layout")
+        if not ahead or not late or control or "--keep-two" in sys.argv or "--say-opening" in sys.argv:
+            raise ValueError("--history-room requires --ahead and --late with the ordinary wave scratch layout")
     value = "--value-rsp" in sys.argv
     if value:
         sys.argv.remove("--value-rsp")
