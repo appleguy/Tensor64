@@ -40,7 +40,7 @@ def apply(unit, data):
     return part(data) if part else data
 
 
-def link(args, sdk, *, base=None):
+def link(args, sdk, *, base=None, step_gap=0):
     """Put HOT first in .text, in whatever linker script the build already uses."""
     from bank_link import redirect
     cmd = list(base(args, sdk) if base else args)
@@ -48,6 +48,11 @@ def link(args, sdk, *, base=None):
         cmd = redirect(cmd, sdk, [], before_ctors=True)
     rows = ". = ALIGN(32); " + " ".join(
         f"*{n}(.text)" if n.endswith(".o") else f"*(.text.{n}) *(.text.{n}.*)" for n in HOT) + " . = ALIGN(16);"
+    if step_gap:
+        # Change the cache indices of the code following the queue interrupt.
+        # Reduce --shift-data by the same amount to keep the buffers in place.
+        after = "*(.text.vq_step.*)"
+        rows = edit(rows, after, after + f" . += {step_gap};")
     at, script = cmd.index("staged") - 1, shlex.quote(sdk + "/mips64-elf/lib/n64.ld")
     if cmd[at].count(script) != 1:
         raise ValueError("unexpected SDK linker stream: " + cmd[at][:600])

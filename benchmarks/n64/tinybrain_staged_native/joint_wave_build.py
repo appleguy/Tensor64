@@ -72,6 +72,7 @@ at Tensor64/work/sd-layout/task11-linked-b2.json and a tight, preloaded, eight-p
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --pack-dense gathers the norms and routers then, for eight more bands. --fit-landings gives the
 added landings the length their packets use, for two more. --shift-data N puts N bytes before the data.
+--step-gap N inserts N bytes after vq_step in --lean builds.
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
 links the code that runs for each band together (hot_text.py). --quick starts each PI read from an
 interrupt entry of its own (vq_quick in v8_image_c_queue.h); --join lets the card go on from one read into the next (VQ_JOIN there). --prompt ID,ID,... replaces the
@@ -346,6 +347,13 @@ def main():
     lean = "--lean" in sys.argv
     if lean:
         sys.argv.remove("--lean")
+    step_gap = 0
+    if "--step-gap" in sys.argv:
+        at = sys.argv.index("--step-gap")
+        step_gap = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if not lean or step_gap < 0 or step_gap % 32:
+            raise ValueError("--step-gap needs --lean and a nonnegative multiple of 32")
     batch = 1
     if "--batch" in sys.argv:
         at = sys.argv.index("--batch")
@@ -714,7 +722,7 @@ def main():
                 queue_fold.prepare(*args)
         kwargs["prepare_embed"] = prepare
         if lean:
-            kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"))
+            kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"), step_gap=step_gap)
         if not short:
             return original(adapt=source, **kwargs)
         name = "v8_lookup_generated.h"
