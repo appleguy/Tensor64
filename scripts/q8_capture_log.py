@@ -734,6 +734,7 @@ _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
 PLAIN_GUESTS = {
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
+    "tinybrain-full-events": _V8_FULL,
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
 }
