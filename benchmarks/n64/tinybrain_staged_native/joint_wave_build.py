@@ -32,7 +32,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
---pack-dense gathers the norms and routers then, for eight more bands.
+--pack-dense gathers the norms and routers then, for eight more bands. --fit-landings gives the
+added landings the length their packets use, for two more. --shift-data N puts N bytes before the data.
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
 links the code that runs for each band together (hot_text.py). --quick starts each PI read from an
 interrupt entry of its own (vq_quick in v8_image_c_queue.h); --join lets the card go on from one read into the next (VQ_JOIN there). --prompt ID,ID,... replaces the
@@ -241,6 +242,13 @@ def main():
         del sys.argv[at:at + 2]
         if not ahead:
             raise ValueError("--stream needs --ahead")
+    if "--fit-landings" in sys.argv:
+        sys.argv.remove("--fit-landings")
+        joint_wave_v8.FIT = 55296
+    if "--shift-data" in sys.argv:
+        at = sys.argv.index("--shift-data")
+        late_bands.SHIFT = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
     if "--pack-dense" in sys.argv:
         sys.argv.remove("--pack-dense")
         late_bands.DENSE = True

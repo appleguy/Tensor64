@@ -29,7 +29,7 @@ void vs_ahead(void)
         if (jpk_by_index[vs.dense]) continue;
         const struct jvt_packet *p=jvt_attn_keys+vs.dense;
         uint32_t from=vs.ring;
-        if (from%VS_BLOCK+p->bytes>VS_BLOCK) from+=VS_BLOCK-from%VS_BLOCK;
+        if (from%VS_BLOCK+VS_BYTES(p->bytes)>VS_FIT) from+=VS_BLOCK-from%VS_BLOCK;
         if (from%VS_RING<VS_BLOCK || !vs_pi(p->source,p->bytes,0)) break;
         vq_poll();
     }

@@ -67,13 +67,18 @@ static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
 """
 
 
+FIT = 65536     # --fit-landings: 55,296, two Q4 bands, three of an expert's short ones or one V packet
+
+
 def more_landings(data, count, heads):
     """`count` landings of 64 KB instead of the two of the older readers, used as one
     ring of bytes, and `heads` output blocks that stay in RDRAM."""
     data = edit(data, "static bool v8c_xp_landing(void *ram)\n", f"""#define VS_LANDINGS {count}u
 #define VS_HEADS {heads}u
+#define VS_FIT {FIT}u
+{"" if FIT < 65536 else "#define VS_BYTES(n) (n)"}
 /* Behind the unit's other data, so that nothing changes its RDRAM bank. */
-struct vs_block {{ _Alignas(64) uint8_t bytes[65536]; }};
+struct vs_block {{ _Alignas(64) uint8_t bytes[VS_FIT]; }};
 #if VS_LANDINGS>2
 static struct vs_block vs_more[VS_LANDINGS-2] __attribute__((section(".bss.vs_more")));
 #endif

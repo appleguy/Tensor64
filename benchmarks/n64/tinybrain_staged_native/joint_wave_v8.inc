@@ -118,6 +118,10 @@ static uint8_t *vs_block(unsigned i)
 /* The landings are one ring of bytes, so small packets share a block of 64 KB;
  * a packet that does not fit the rest of a block starts the next one. */
 enum { VS_BLOCK=65536, VS_RING=VS_LANDINGS*VS_BLOCK };
+#ifndef VS_FIT
+#define VS_FIT 65536u                   /* bytes of a block that packets use, and that the added blocks have */
+#define VS_BYTES(n) (n)                 /* of a packet, those that are read */
+#endif
 _Static_assert(!(VS_LANDINGS&(VS_LANDINGS-1)),"the ring's position wraps at 32 bits");
 
 /* May the CPU take `bytes` at `ram` for a packet? */
@@ -129,7 +133,7 @@ static bool vs_landing(const void *ram,unsigned bytes)
 #else
         uintptr_t at=(uintptr_t)vs_block(i);
 #endif
-        if ((uintptr_t)ram-at<VS_BLOCK && (uintptr_t)ram-at+bytes<=VS_BLOCK) return true;
+        if ((uintptr_t)ram-at<VS_FIT && (uintptr_t)ram-at+bytes<=VS_FIT) return true;
     }
     return false;
 }
@@ -138,7 +142,8 @@ static bool vs_pi(uint32_t source,uint32_t bytes,uint32_t ready)
 {
     uint32_t at=vq.pi_put,from=vs.ring;
     if (at-vq.released>=VQ_SLOTS) return false;     /* vs.from serves used packets too */
-    if (from%VS_BLOCK+bytes>VS_BLOCK) from+=VS_BLOCK-from%VS_BLOCK;
+    bytes=VS_BYTES(bytes);
+    if (from%VS_BLOCK+bytes>VS_FIT) from+=VS_BLOCK-from%VS_BLOCK;
     /* Every packet that starts below from+bytes-VS_RING must be released first. */
     while (vs.tail!=at && (int32_t)(from+bytes-VS_RING-vs.from[VQ_AT(vs.tail)])>0) ++vs.tail;
     uint8_t *ram=vs_block(from%VS_RING/VS_BLOCK)+from%VS_BLOCK;

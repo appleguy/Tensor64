@@ -55,6 +55,8 @@ def native(data):
     data = edit(data, "            source+=p[i].padded;\n", "            source+=vt_bytes(p[i].padded);\n")
     data = edit(data, "bytes==28672u ? 28416u : bytes==27136u ? 26880u : bytes,ready,vs.tail)",
                 "bytes==27136u ? 26880u : vt_bytes(bytes),ready,vs.tail)")
+    if "#define VS_FIT 55296u" in data:         # --fit-landings
+        data = edit(data, "static bool vs_pi(uint32_t source,", "#define VS_BYTES(n) ((n)==27136u ? 26880u : vt_bytes(n))\nstatic bool vs_pi(uint32_t source,")
     return data.replace("VL_BAND=28416", "VL_BAND=27648")
 
 

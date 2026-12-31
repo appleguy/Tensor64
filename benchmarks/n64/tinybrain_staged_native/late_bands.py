@@ -17,6 +17,7 @@ import re
 from mixed_direct_build import edit
 
 DENSE = False  # --pack-dense
+SHIFT = 0      # --shift-data: bytes before the data, to try other places in the cache and the RDRAM pages
 
 BANDS = """
 /* Homes for more attention bands, free since the prompt ended (late_bands.py). */
@@ -239,7 +240,10 @@ def core(data):
                     "    extern uint8_t *jd_router_home(const uint8_t *,uint32_t);\n"
                     "    jd_router = jd_router_home(jd_router, sizeof *p);\n    if (!jd_router) return false;\n"
                     "    memcpy((void *)jd_router, p, sizeof *p);\n")
-        memory = MEMORY[:MEMORY.index("/* What only the prompt uses")] + PACKED.lstrip("\n")
+        if SHIFT:
+            data = edit(data, "static bool rt_packed[LAYERS];\n",
+                        f"static bool rt_packed[LAYERS];\nstatic const uint8_t vl_shift[{SHIFT}]={{1}};\n")
+        memory = MEMORY[:MEMORY.index("/* What only the prompt uses")] + (PACKED.replace("        struct vl_heap heap;\n", "        __asm__ volatile (\"\"::\"r\"(vl_shift));\n        struct vl_heap heap;\n") if SHIFT else PACKED).lstrip("\n")
         return edit(data, "static int output_head(const float *x)\n", memory + "static int output_head(const float *x)\n")
     return edit(data, "static int output_head(const float *x)\n", MEMORY + "static int output_head(const float *x)\n")
 
