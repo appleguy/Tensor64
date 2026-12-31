@@ -101,6 +101,19 @@ def native(data):
     return edit(data, "void jva_close(void)\n{\n", "void jva_close(void)\n{\n    if (pa_on) { pa_close(); return; }\n")
 
 
+def keep_angles(data):
+    """--keep-angles: the rotation angles of a position are the same in all twelve layers, so compute them once."""
+    data = edit(data, "static float phase_cos[DIM / 2], phase_sin[DIM / 2], frequency[DIM / 2];",
+                "static float frequency[DIM / 2];\n"
+                "static struct { int at; float cos[DIM / 2], sin[DIM / 2]; } angles[TILE], *angle;   /* at: position+1 */\n"
+                "#define phase_cos angle->cos\n#define phase_sin angle->sin")
+    return edit(data, "    for (int j = 0; j < DIM / 2; ++j) {\n        phase_cos[j] = cosf(pos * frequency[j]);\n"
+                "        phase_sin[j] = sinf(pos * frequency[j]);\n    }\n",
+                "    angle = angles + t;\n    if (angle->at != pos + 1) {\n"
+                "        for (int j = 0; j < DIM / 2; ++j) {\n            phase_cos[j] = cosf(pos * frequency[j]);\n"
+                "            phase_sin[j] = sinf(pos * frequency[j]);\n        }\n        angle->at = pos + 1;\n    }\n")
+
+
 def say_fault(data):
     """The same for the model code: the address of the message. Of the first matrices also the word sum of every
     block as the RSP reads it, and of the results, to compare two readers."""
