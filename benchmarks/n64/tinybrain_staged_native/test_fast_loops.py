@@ -25,8 +25,10 @@ int main(void) {
     for (int run=0;run<4000;run++) {
         int cols=run&1 ? 768 : 512;
         for (int j=0;j<cols;j++) x[j]=value(run%5,j);
-        memset(&a,0,sizeof a); memset(&b,0,sizeof b);
-        if (tb_pk_prepare(&a,TB_PK_Q4,x,cols)!=old_prepare(&b,TB_PK_Q4,x,cols) || memcmp(&a,&b,sizeof a)) return 1;
+        for (int f=TB_PK_Q4;f<=TB_PK_Q6_HALF;f++) {
+            memset(&a,0,sizeof a); memset(&b,0,sizeof b);
+            if (tb_pk_prepare(&a,f,x,cols)!=old_prepare(&b,f,x,cols) || memcmp(&a,&b,sizeof a)) return 1;
+        }
         if (cols!=768) continue;
         memset(&a,0,sizeof a); memset(&b,0,sizeof b);
         if (tb_pk_prepare(&a,TB_PK_Q8_A12,x,768)!=old_prepare(&b,TB_PK_Q8_A12,x,768) ||

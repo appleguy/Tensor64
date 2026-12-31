@@ -31,10 +31,13 @@ def kernels(data):
         uint32_t peak = 0;
 """, """    if (!vector || !tb_pk_band_bytes(format, cols, TB_PK_LANES))
         return false;
-    if (format == TB_PK_Q4) {
+    if (format == TB_PK_Q4 || format == TB_PK_Q6_HALF) {
         for (unsigned slab = 0; slab < cols / 256; ++slab) {
+            const float *x = vector + 256 * slab;
+            float *alpha = &prepared->alpha[slab];
             prepared->fixed[slab] = false;
-            if (!fl_prepare_q4(prepared->act.q4[slab], &prepared->alpha[slab], vector + 256 * slab))
+            if (!(format == TB_PK_Q4 ? fl_prepare_q4(prepared->act.q4[slab], alpha, x) :
+                  fl_prepare_q6(prepared->act.q6[slab].code, prepared->act.q6[slab].correction, alpha, x)))
                 return false;
         }
         prepared->format = format;

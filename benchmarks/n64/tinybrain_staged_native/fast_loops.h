@@ -7,6 +7,12 @@
 #include <string.h>
 
 typedef uint32_t fl_word __attribute__((__may_alias__));
+/* One small copy of each: the unrolled forms push other code out of the 16 KB cache. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define FL_SMALL static __attribute__((noinline,noclone,unused,optimize("O2","no-unroll-loops","no-peel-loops","no-tree-loop-distribute-patterns")))
+#else
+#define FL_SMALL static __attribute__((noinline,unused))
+#endif
 
 /* The value of largest magnitude, the first of equals. False for a subnormal,
  * an infinity or a NaN. */
@@ -34,19 +40,22 @@ static inline int16_t fl_code(float scaled)
     return (int16_t)bits;
 }
 
-/* One slab of a Q4 input: 256 values to act[272] as tb_pk_prepare lays them
- * out, with the same bits. */
-static inline bool fl_prepare_q4(int16_t *restrict act, float *restrict alpha, const float *restrict x)
+/* The scale that brings a slab of 256 to -127..127, or 0 for a slab of zeros. */
+FL_SMALL bool fl_scale(float *restrict alpha, float *restrict inverse, const float *restrict x)
 {
     float peak;
     if (!fl_peak(x, 256, &peak) || (peak != 0.0f && peak < 0x1p-119f && peak > -0x1p-119f)) return false;
-    if (peak == 0.0f) {
-        *alpha = 0.0f;
-        memset(act, 0, 264 * sizeof *act);
-        return true;
-    }
-    const float inv = -127.0f / peak;
-    *alpha = 1.0f / inv;
+    *inverse = peak != 0.0f ? -127.0f / peak : 0.0f;
+    *alpha = peak != 0.0f ? 1.0f / *inverse : 0.0f;
+    return true;
+}
+
+/* One slab of a Q4 input: 256 values to act[272] as tb_pk_prepare lays them
+ * out, with the same bits. */
+FL_SMALL bool fl_prepare_q4(int16_t *restrict act, float *restrict alpha, const float *restrict x)
+{
+    float inv;
+    if (!fl_scale(alpha, &inv, x)) return false;
     int16_t *sums = act + 256;
     for (unsigned g = 0; g < 8; ++g) {
         int sum = 0;
@@ -62,8 +71,27 @@ static inline bool fl_prepare_q4(int16_t *restrict act, float *restrict alpha, c
     return true;
 }
 
+/* The same for Q6: 256 codes, then -4 times the sum of each 16. */
+FL_SMALL bool fl_prepare_q6(int8_t *restrict code, int16_t *restrict correction, float *restrict alpha,
+                                 const float *restrict x)
+{
+    float inv;
+    if (!fl_scale(alpha, &inv, x)) return false;
+    for (unsigned g = 0; g < 16; ++g) {
+        int sum = 0;
+        for (unsigned p = 0; p < 16; p += 2, code += 2, x += 2) {
+            const int a = fl_code(inv * x[0]), b = fl_code(inv * x[1]);
+            code[0] = (int8_t)a;
+            code[1] = (int8_t)b;
+            sum += a + b;
+        }
+        correction[g] = (int16_t)(-4 * sum);
+    }
+    return true;
+}
+
 /* 32 values of a Q8 input at up to `limit`; one reciprocal in place of 32 divisions. */
-static inline bool fl_prepare_q8(int16_t *restrict code, float *restrict scale, const float *restrict x, int limit)
+FL_SMALL bool fl_prepare_q8(int16_t *restrict code, float *restrict scale, const float *restrict x, int limit)
 {
     float peak;
     if (!fl_peak(x, 32, &peak)) return false;
@@ -79,7 +107,7 @@ static inline bool fl_prepare_q8(int16_t *restrict code, float *restrict scale, 
     return true;
 }
 
-static inline void fl_swap(uint8_t *bytes, unsigned n)
+FL_SMALL void fl_swap(uint8_t *bytes, unsigned n)
 {
     for (fl_word *w = (fl_word *)bytes, *end = w + n; w != end; ++w) {
         const uint8_t *b = (const uint8_t *)w;
