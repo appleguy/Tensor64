@@ -31,6 +31,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --rows-early loads the output layer's rows during the prompt (early_rows.py).
 --wide-router packs the routers eight rows at a time, with the same bits.
 --keep-angles computes a position's rotation angles once, not once a layer.
+--beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
@@ -299,6 +300,9 @@ def main():
     keep_angles = "--keep-angles" in sys.argv
     if keep_angles:
         sys.argv.remove("--keep-angles")
+    beside = "--beside" in sys.argv
+    if beside:
+        sys.argv.remove("--beside")
     prompt_queue = "--prompt-queue" in sys.argv
     if prompt_queue:
         sys.argv.remove("--prompt-queue")
@@ -380,6 +384,7 @@ def main():
             data = "#define TB_PK_RT_WIDE 1\n" + data if wide_router and unit.name == "packed_kernels.c" else data
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
+            data = prompt_attention.beside(unit, data) if beside else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
             data = late_bands.apply(unit, data) if late else data
