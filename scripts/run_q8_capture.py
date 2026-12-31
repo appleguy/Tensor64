@@ -878,6 +878,10 @@ IMAGES = {
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
 CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
+PI_ROM_BASE = 0x10000000
+FILL_LIMIT = SAVE_REGION[0]  # Keep the ROM shadow/save window out of bounds.
+SD_SECTOR_BYTES = 512
+SD_READ_CHUNK = 256  # One firmware DMA batch, with one data timeout.
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
 # The padded 250-band fixture ends at 0x1968000, below the linked USB buffer at
 # 0x03800000. Every upload still requires its registered size and digest.
@@ -968,7 +972,7 @@ class Wire:
                for marker in logs.FAULTS):
             raise ValueError("guest crash or restart")
 
-    def frame(self, deadline):
+    def frame(self, deadline, *, sd_command=False):
         if time.monotonic() >= deadline:
             raise TimeoutError("USB deadline")
         kind, code, body = self.link._frame(deadline)
@@ -976,40 +980,70 @@ class Wire:
             self.debug(body)
         elif kind == b"PKT" and code == b"G":
             pass  # Data-flushed notification
-        elif kind == b"CMP" or (kind == b"PKT" and code == b"X"):
+        elif (kind == b"CMP" or (kind == b"PKT" and code == b"X")
+              or (sd_command and kind == b"ERR" and code in (b"i", b"s"))):
             return kind, code, body
         else:
             # Do not serialize save packets or include their contents in errors.
             raise ValueError(f"unexpected SC64 frame {kind!r}/{code!r}")
         return None
 
-    def exchange(self, code, arg=0, size=0, *, image=None):
-        # No state reset, persistent config command, SD, flash or save upload.
+    def exchange(self, code, arg=0, size=0, *, image=None, header=None, sector=None):
+        # Only volatile SDRAM uploads and read-only SD operations are admitted.
+        payload = b""
         if image is not None:
-            if code != b"M" or arg or not 0 < size == len(image) <= ROM_LIMIT:
+            if (code != b"M" or arg or not 0 < size == len(image) <= ROM_LIMIT
+                    or header is not None or sector is not None):
                 raise ValueError("invalid ROM window")
-        elif code not in (b"v", b"V", b"c", b"m", b"X", b"?"):
+            payload = image
+        elif header is not None:
+            if (code != b"M" or arg <= 0 or arg % 2 or not 0 < size == len(header)
+                    or arg + size > FILL_LIMIT or sector is not None):
+                raise ValueError("invalid fill header window")
+            payload = header
+        elif code == b"i":
+            if arg != 0 or size not in (0, 1) or sector is not None:
+                raise ValueError("only SD init and deinit are supported")
+        elif code == b"s":
+            if (type(sector) is not int or not 0 <= sector < sector + size <= 2**32
+                    or not 0 < size <= SD_READ_CHUNK or arg <= 0 or arg % 2
+                    or arg + size * SD_SECTOR_BYTES > FILL_LIMIT):
+                raise ValueError("invalid SD read window")
+            payload = struct.pack(">I", sector)
+        elif sector is not None or code not in (b"v", b"V", b"c", b"m", b"X", b"?"):
             raise ValueError("unsupported SC64 request")
         command = b"CMD" + code + struct.pack(">II", arg, size)
+        sd_command = code in (b"i", b"s")
         # The serial fallback has taken 18.9 s per 180 KB on the console
         # host. Allow a complete image transfer without extending AUX waits.
         timeout = self.link.timeout
         try:
             if code in (b"m", b"M"):
                 self.link.timeout = max(timeout, 5 + size / WIRE_BYTES_PER_SECOND)
-            self.link._write_all(command + (image or b""))
+            if sd_command:
+                self.link.timeout = max(timeout, 10)  # Firmware allows 5 s for data.
+            self.link._write_all(command + payload)
             deadline = time.monotonic() + self.link.timeout
         finally:
             self.link.timeout = timeout
         reply = None
         echo = code != b"X"
         while reply is None or not echo:
-            frame = self.frame(deadline)
+            frame = self.frame(deadline, sd_command=True) if sd_command else self.frame(deadline)
             if not frame:
                 continue
             kind, tag, body = frame
             if tag != code:
                 raise ValueError("unexpected SC64 response")
+            if sd_command:
+                expected = 8 if code == b"i" else 4
+                if len(body) != expected:
+                    raise ValueError(f"wrong reply length for {code!r}")
+                result = int.from_bytes(body[:4], "big")
+                if kind == b"ERR" or result:
+                    hint = " (card held by N64; use a resident that released SD)" if result == 30 else ""
+                    raise ValueError(f"SC64 {code.decode()} SD error {result}{hint}")
+                return body
             if kind == b"CMP" and reply is None:
                 reply = body
             elif not echo and kind == b"PKT" and body == struct.pack(">I", arg):
@@ -1254,7 +1288,73 @@ def serial_timeout(start):
     return 20 if start in DECISION_FIXTURES or start in ("tinybrain-joint-mixed-issue-control", "tinybrain-joint-mixed-issue-selected", "tinybrain-joint-session", "tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace") else 10
 
 
-def transition(wire, start, target, image, receipt, checkpoint, timeout):
+def load_fill(plan, image_size):
+    """Validate the full plan before opening the link or touching SDRAM."""
+    if not isinstance(plan, dict) or set(plan) != {"pieces", "header"}:
+        raise ValueError("expected pieces and header in fill plan")
+    pieces = plan["pieces"]
+    entry = plan["header"]
+    if (not isinstance(pieces, list) or not pieces or not isinstance(entry, list)
+            or len(entry) != 2 or type(entry[0]) is not int or not isinstance(entry[1], str)):
+        raise ValueError("invalid fill plan")
+    address, encoded = entry
+    header = bytes.fromhex(encoded)
+    offset = address - PI_ROM_BASE
+    if not header or offset % 2 or not image_size <= offset <= FILL_LIMIT - len(header):
+        raise ValueError("fill header outside free ROM SDRAM")
+    spans = []
+    for piece in pieces:
+        if (not isinstance(piece, list) or len(piece) != 3
+                or any(type(value) is not int for value in piece)):
+            raise ValueError("invalid fill piece")
+        sector, count, address = piece
+        start = address - PI_ROM_BASE
+        end = start + count * SD_SECTOR_BYTES
+        if (not 0 <= sector < sector + count <= 2**32 or start % 2
+                or not image_size <= start < end <= FILL_LIMIT):
+            raise ValueError(f"invalid fill piece at PI address {address:#x}")
+        spans.append((start, end))
+    spans.append((offset, offset + len(header)))
+    spans.sort()
+    if any(end > following for (_, end), (following, _) in zip(spans, spans[1:])):
+        raise ValueError("overlapping fill destinations")
+    return pieces, (offset, header)
+
+
+def fill_sdram(wire, plan, stats):
+    pieces, (header_offset, header) = plan
+    started = time.monotonic()
+    acquired = False
+    step = "SD init"
+    try:
+        wire.exchange(b"i", 0, 1)
+        acquired = True
+        for sector, count, address in pieces:
+            offset = address - PI_ROM_BASE
+            for delta in range(0, count, SD_READ_CHUNK):
+                size = min(SD_READ_CHUNK, count - delta)
+                step = f"SD read LBA {sector + delta} ({size} sectors)"
+                wire.exchange(b"s", offset + delta * SD_SECTOR_BYTES, size, sector=sector + delta)
+                stats["sectors"] += size
+            stats["pieces"] += 1
+        step = "SD deinit"
+        acquired = False  # Don't reissue deinit if its reply fails.
+        wire.exchange(b"i", 0, 0)
+        step = "SDRAM header"
+        wire.exchange(b"M", header_offset, len(header), header=header)
+    except Exception as exc:
+        stats["errors"].append(f"{step}: {exc}")
+        if acquired:
+            try:
+                wire.exchange(b"i", 0, 0)
+            except Exception as cleanup:
+                stats["errors"].append(f"SD deinit: {cleanup}")
+        raise
+    finally:
+        stats["seconds"] = time.monotonic() - started
+
+
+def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill=None):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
     if wire.exchange(b"v") != b"SCv2":
@@ -1288,6 +1388,9 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
         if wire.read_range(0, len(image)) != image:
             raise ValueError("staged ROM readback mismatch")
     receipt["readback_verified"] = True
+    if fill is not None:
+        checkpoint("fill")
+        fill_sdram(wire, fill, receipt["fill"])
     checkpoint("warm_boot")
     wire.listening = True
     wire.exchange(b"X", REBOOT)
@@ -1684,6 +1787,14 @@ def run(args, *, session, serial, revision, physical=False,
     except KeyError as exc:
         raise ValueError(f"missing terminal registration for {target}") from exc
     image = load_image(target, args.rom)
+    fill_path = getattr(args, "fill", None)
+    fill = None
+    if fill_path is not None:
+        if args.action != "capture":
+            raise ValueError("--fill is only supported with capture")
+        fill_data = getattr(args, "fill_data", None)
+        fill = load_fill(json.loads(fill_path.read_text() if fill_data is None else fill_data), len(image))
+        receipt["fill"] = dict(plan=str(fill_path), pieces=0, sectors=0, seconds=0.0, errors=[])
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout,
                    serial_timeout_seconds=serial_timeout(start))
@@ -1718,7 +1829,7 @@ def run(args, *, session, serial, revision, physical=False,
                     if getattr(args, "trace", False):
                         wire.trace = traces.enter_context((out / "trace.bin").open("xb"))
                     link.resync()
-                    transition(wire, start, target, image, receipt, checkpoint, args.timeout)
+                    transition(wire, start, target, image, receipt, checkpoint, args.timeout, fill=fill)
                 checkpoint("release")
         if target in logs.ANSWER_ENDS:
             if target != "tinybrain-sd-trace":
@@ -1812,7 +1923,12 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
         command.add_argument("--timeout", type=int, choices=range(1, 28801), metavar="SECONDS", default=60)
         command.add_argument("--trace", action="store_true", help="also save the cartridge record page to trace.bin while a plain guest runs")
+        if action == "capture":
+            command.add_argument("--fill", type=Path, help="read SD sectors into ROM SDRAM before warm boot")
+            command.add_argument("--fill-data", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if getattr(args, "fill_data", None) is not None and args.fill is None:
+        parser.error("--fill-data requires --fill")
     if args.fixture == "generic-plain":
         if not args.rom or not args.zhash or not re.fullmatch(r"[0-9a-f]{64}", args.zhash):
             parser.error("generic-plain requires --rom and a full lowercase --zhash")
