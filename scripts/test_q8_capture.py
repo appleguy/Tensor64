@@ -1006,6 +1006,17 @@ class FakeLink:
         return self.frames.popleft()
 
 
+class SamplePromptTest(unittest.TestCase):
+    def test_any_reply_length_passes_but_errors_do_not(self):
+        end = "TBDS,END,prompt=%d,steps=%d,stop=%d,bad=%d,drain=1,release=1\n"
+        check = lambda text: runner.logs.verify("tinybrain-full-talk-s01", text.encode())["terminal"]
+        for good in ((22, 9, 1, 0), (30, 98, 0, 0), (30, 99, 1, 0)):
+            self.assertEqual(check(end % good), (end % good).strip())
+        for bad in ("", end % (22, 9, 1, 1), end % (30, 100, 0, 0), "TBDS,FAIL,x\n" + end % (22, 9, 1, 0), 2 * (end % (22, 9, 1, 0))):
+            with self.assertRaises(ValueError):
+                check(bad or "TBDS,READY\n")
+
+
 class RecordPageTest(unittest.TestCase):
     def test_page_is_polled_between_text_until_the_end_line(self):
         fixture = "tinybrain-full-quick-a"

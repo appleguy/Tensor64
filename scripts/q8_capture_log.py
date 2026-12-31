@@ -735,6 +735,8 @@ _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
 _V8_RSP = ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
            "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,")
 # The same with the activation read from a table: other tokens from the third later one on.
+# Sample prompts: any prompt length, reply length and tokens; still no FAIL, bad=0, drained and released.
+_V8_ANY = ("TBDS", None, None)
 _V8_MATCH = ("TBDS", "TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1",
         "TBDS,IDS,prefill=31928,steps=3,stop=1,t1=21661,t2=25,t3=7,")
 _V8_ACT = (*_V8_RSP[:2],
@@ -761,6 +763,30 @@ PLAIN_GUESTS = {
     "tinybrain-full-quick-a": _V8_RSP,
     "tinybrain-full-quick-m": _V8_MATCH,
     "tinybrain-full-quick-ev": _V8_RSP,
+    "tinybrain-full-talk-s01": _V8_ANY,
+    "tinybrain-full-talk-s02": _V8_ANY,
+    "tinybrain-full-talk-s03": _V8_ANY,
+    "tinybrain-full-talk-s04": _V8_ANY,
+    "tinybrain-full-talk-s05": _V8_ANY,
+    "tinybrain-full-talk-s06": _V8_ANY,
+    "tinybrain-full-talk-s07": _V8_ANY,
+    "tinybrain-full-talk-s08": _V8_ANY,
+    "tinybrain-full-talk-s09": _V8_ANY,
+    "tinybrain-full-talk-s10": _V8_ANY,
+    "tinybrain-full-talk-s11": _V8_ANY,
+    "tinybrain-full-talk-s12": _V8_ANY,
+    "tinybrain-full-talk-s13": _V8_ANY,
+    "tinybrain-full-talk-s14": _V8_ANY,
+    "tinybrain-full-talk-s15": _V8_ANY,
+    "tinybrain-full-talk-s16": _V8_ANY,
+    "tinybrain-full-talk-s17": _V8_ANY,
+    "tinybrain-full-talk-s18": _V8_ANY,
+    "tinybrain-full-talk-s19": _V8_ANY,
+    "tinybrain-full-talk-s20": _V8_ANY,
+    "tinybrain-full-talk-s21": _V8_ANY,
+    "tinybrain-full-talk-s22": _V8_ANY,
+    "tinybrain-full-talk-s23": _V8_ANY,
+    "tinybrain-full-talk-s24": _V8_ANY,
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100-pi2": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
     "tinybrain-sd100-pi": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
@@ -775,17 +801,21 @@ PLAIN_GUESTS = {
 def verify_plain(fixture, lines):
     tag, end, ids = PLAIN_GUESTS[fixture]
     rows = [line.lstrip("\0") for line in lines]
-    if rows.count(end) != 1 or any(row.startswith(tag + ",FAIL,") for row in rows):
+    ends = [row for row in rows if row in terminals(fixture)]
+    if len(ends) != 1 or any(row.startswith(tag + ",FAIL,") for row in rows):
         raise ValueError("missing or unsuccessful plain guest END")
     found = [row for row in rows if row.startswith(tag + ",IDS,")]
     if ids and (len(found) != 1 or not found[0].startswith(ids)):
         raise ValueError(f"unexpected token IDs: {found}")
-    return {"terminal": end, "ids": found[0] if found else None, "mode": "plain"}
+    return {"terminal": ends[0], "ids": found[0] if found else None, "mode": "plain"}
 
 
 def terminals(fixture):
     if fixture in PLAIN_GUESTS:
-        return (PLAIN_GUESTS[fixture][1],)
+        tag, end, _ = PLAIN_GUESTS[fixture]
+        return (end,) if end else tuple(
+            f"{tag},END,prompt={p},steps={n},stop={stop},bad=0,drain=1,release=1"
+            for p in range(1, 129) for n in range(1, 130 - p) for stop in (0, 1))
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
         long_prompt = (fixture in (JOINT_WHOLE_V6_VO_B10_FIXTURE, JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE,
