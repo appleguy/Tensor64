@@ -58,6 +58,10 @@ static volatile bool stream_busy, stream_run;
 static uint32_t current;               /* sequence number of the transfer in use; older slots are free */
 static uint32_t stream_waits, stream_wait_ticks;
 
+#ifdef HD_QUICK
+#include "stream_quick.h"
+#endif
+
 /* Queue the next card transfer's read. The bus must be idle. */
 static void ahead_ask(void)
 {
@@ -124,9 +128,40 @@ static unsigned xfer_after(unsigned t)
     return t == xfers || (t == body_xfers && !stream_output) ? 0 : t;
 }
 
+#ifdef HD_QUICK
+/* While a transfer moves: set up the next one for the interrupt's entry, if its
+ * completion needs nothing else from the bus. Interrupts off, or in the handler. */
+static void stream_arm(void)
+{
+#ifndef HD_CHECK
+    quick.len = 0;
+    if (!stream_run || !stream_busy || sending_card || !rows_here || posted - current >= slots_open) return;
+    const unsigned t = post_at;
+    if (!xfer[t].offset) return;
+    unsigned next = slot_next, open = slots_open;
+    if (next == open) {
+        if (open != slots_wanted) open = slots_wanted;
+        else next = 0;
+    }
+    uint8_t *slot = xfer[t].own ? xfer[t].own : ring + next * HD_SLOT_BYTES;
+    quick.slot = next;
+    quick.slot_next = next + 1;
+    quick.slots_open = open;
+    quick.ram = PhysicalAddr(slot);
+    quick.cart = CART_BASE + xfer[t].offset;
+    quick.started = 0;
+    MEMORY_BARRIER();
+    quick.len = xfer[t].bytes - 1;
+#endif
+}
+#else
+#define stream_arm() ((void)0)
+#endif
+
 /* Interrupts off, or inside the handler. */
 static void stream_post(void)
 {
+    if (stream_busy) stream_arm();             /* a slot may have come free */
     if (!stream_run || stream_busy || posted - current >= slots_open) return;
     const unsigned t = post_at;
     uint32_t offset = xfer[t].offset;
@@ -149,11 +184,28 @@ static void stream_post(void)
     posted++;
     post_at = xfer_after(t);
     dma_read_raw_async(slot, CART_BASE + offset, xfer[t].bytes);
+    stream_arm();
 }
 
 static void stream_done(void)
 {
     if (!stream_busy) return;
+#ifdef HD_QUICK
+    if (quick.started) {               /* the entry has the next one moving already */
+        quick.started = 0;
+        quick_starts++;
+        landed++;
+        slot_of[posted % 32] = quick.slot;
+        slot_next = quick.slot_next;
+        slots_open = quick.slots_open;
+        posted++;
+        post_at = xfer_after(post_at);
+        sending_card = false;          /* stream_busy stays */
+        stream_arm();
+        return;
+    }
+    quick.len = 0;
+#endif
     if (*PI_STATUS & 4u) stream_fault = 1;
     if (*PI_STATUS & 3u) return;               /* not ours, or still moving */
     stream_busy = false;
@@ -182,7 +234,12 @@ static void stream_resume(void)
 static void stream_pause(void)
 {
     if (!stream_run) return;
+    disable_interrupts();
     stream_run = false;
+#ifdef HD_QUICK
+    quick.len = 0;
+#endif
+    enable_interrupts();
     const uint32_t start = v8c_clock();
     while (stream_busy)
         if (v8c_clock() - start > TICKS_FROM_MS(250)) { stream_fault = 2; break; }
@@ -242,6 +299,9 @@ static void stream_plan(void)
     use_next = 1;
     if (body_xfers <= HD_SLOTS || (card_xfers && card_xfers <= AHEAD)) hd_die("few_transfers", xfers);
     register_PI_handler(stream_done);
+#ifdef HD_QUICK
+    quick_open();
+#endif
 }
 
 /* The block's bytes, waiting for them if needed. Valid until the next call. */

@@ -117,6 +117,9 @@ static bool row_ask(unsigned id)
     disable_interrupts();
     row_hash[h] = ++rows_wanted;
     rows_here = false;
+#ifdef HD_QUICK
+    quick.len = 0;                     /* the rows' read needs the bus */
+#endif
     enable_interrupts();
     return true;
 }

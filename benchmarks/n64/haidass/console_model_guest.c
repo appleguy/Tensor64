@@ -516,6 +516,9 @@ int main(void)
     say("TBHD,STREAM,transfers=%u,landed=%lu,waits=%lu,wait_ms=%lu,from_card=%u,holds=%lu\n", xfers, (unsigned long)landed,
         (unsigned long)stream_waits, (unsigned long)(stream_wait_ticks / (TICKS_PER_SECOND / 1000)), card_xfers,
         (unsigned long)stream_holds);
+#ifdef HD_QUICK
+    say("TBHD,QUICK,starts=%lu\n", (unsigned long)quick_starts);
+#endif
 #endif
     say("TBHD,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
     for (int i = 0; i < count; i++) say("%d%s", answer[i], i + 1 < count ? "," : "\n");
