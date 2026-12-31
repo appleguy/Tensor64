@@ -20,6 +20,8 @@ static const unsigned short vs_slots[]={23,47};
 struct mrd_transfer { unsigned lba,sectors,padded,role,offset; };
 static struct v8_image_c controller;
 static _Alignas(64) unsigned char landing0[65536],hp_second[65536];
+static struct { _Alignas(64) unsigned char bytes[65536]; } vs_more[VS_LANDINGS>2 ? VS_LANDINGS-2 : 1];
+static void *side(unsigned at) { at%=VS_LANDINGS; return at>1 ? vs_more[at-2].bytes : at ? hp_second : landing0; }
 void *tbmd_packet(void) { return landing0; }
 static struct { unsigned active,layer,slot,count,next,limit,started; unsigned char batch[24],slot_by_expert[24];
     unsigned joined[24],released[24]; } mr_wave;
@@ -88,7 +90,7 @@ static void mr_join(int kind,bool hit,unsigned bytes) {
 CARD = r"""
 static unsigned started,sd_rate,sd_end,dma_from,dma_to;
 static unsigned cart[131072];
-static unsigned held[2],expect[2];
+static unsigned held[VS_LANDINGS],expect[VS_LANDINGS];
 static void card(void) {
     while (on && head<tail) {
         unsigned *p=ring+4*(head&63),at=(p[1]&0x3ffffffu),n=p[2]/512;
@@ -116,8 +118,8 @@ static void add_dense(unsigned from,unsigned to) {
     }
 }
 static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
-    unsigned at=started++,l=at&1;
-    assert(at<dues && tuple==V8C_PWD0 && !pi_status && ram==(l ? (void *)hp_second : (void *)landing0) &&
+    unsigned at=started++,l=at%VS_LANDINGS;
+    assert(at<dues && tuple==V8C_PWD0 && !pi_status && ram==side(at) &&
            n==due[at].bytes && !held[l]);
     card();
     dma_from=a&0x3ffffffu; dma_to=dma_from+n;
@@ -126,10 +128,10 @@ static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
     pi_status=1; pi_end=tick+n*46875/50000;
 }
 static void use(const void *p,unsigned work) {
-    unsigned at=used++;
-    assert(p==(at&1 ? hp_second : landing0) && held[at&1] && expect[at&1]==at);
+    unsigned at=used++,l=at%VS_LANDINGS;
+    assert(p==side(at) && held[l] && expect[l]==at);
     for (unsigned t=0;t<work;t+=50) v8c_clock();
-    held[at&1]=0;
+    held[l]=0;
 }
 static unsigned rnd(unsigned n) { static unsigned s=7; s=s*1103515245u+12345u; return (s>>16)%n; }
 static void wave(unsigned layer,unsigned experts,unsigned work) {
@@ -246,8 +248,9 @@ class TestWave(unittest.TestCase):
 static uint32_t vo_first[2];
 static uint16_t vo_step[2];
 """):
-            with self.subTest(read_order=bool(area)):
-                self.run_token(area)
+            for landings in (2, 4):
+                with self.subTest(read_order=bool(area), landings=landings):
+                    self.run_token(f"#define VS_LANDINGS {landings}u\n" + area)
 
     def run_token(self, area):
         head, rest = queue.MODEL.split("#define PAGES")

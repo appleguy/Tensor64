@@ -65,7 +65,35 @@ static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
 """
 
 
-def patch(data, order=None):
+def more_landings(data, count):
+    """Give the queue `count` landings of 64 KB instead of the two of the older readers."""
+    data = edit(data, "static bool v8c_xp_landing(void *ram)\n", f"""#define VS_LANDINGS {count}u
+#if VS_LANDINGS>2
+/* Behind the unit's other data, so that nothing changes its RDRAM bank. */
+static struct {{ _Alignas(64) uint8_t bytes[65536]; }} vs_more[VS_LANDINGS-2] __attribute__((section(".bss.vs_more")));
+static bool vs_landing(const void *ram)
+{{
+    for (unsigned i=0;i<VS_LANDINGS-2;i++) if (ram==vs_more[i].bytes) return true;
+    return false;
+}}
+#else
+#define vs_landing(ram) false
+#endif
+static bool v8c_xp_landing(void *ram)
+""")
+    data = edit(data, "|| dst!=hp_second) && !jpk_landing(dst,n))", "|| (dst!=hp_second && !vs_landing(dst))) && !jpk_landing(dst,n))")
+    data = edit(data, "static void jvr_grants(const struct v8x_grant *,struct v8a_ram [2]);\n",
+                f"static void jvr_grants(const struct v8x_grant *,struct v8a_ram *);\nstatic void *vs_side(uint32_t);\n")
+    data = edit(data, "    struct v8a_ram ram[2];\n    jvr_grants(grant,ram);\n", f"""    struct v8a_ram ram[{count}];
+    jvr_grants(grant,ram);
+    for (unsigned i=2;i<{count};i++) ram[i]=(struct v8a_ram){{.addr=vs_side(i),.capacity=65536u}};
+""")
+    data = edit(data, "    matched.rams=JVR_PI_RAMS;\n", f"    matched.rams={count};\n")
+    return edit(data, "static void jvr_grants(const struct v8x_grant *grant,struct v8a_ram ram[2])", "static void jvr_grants(const struct v8x_grant *grant,struct v8a_ram *ram)")
+
+
+def patch(data, order=None, landings=2):
+    data = more_landings(data, landings)
     slots = page_slots(data)
     text, length = table(data, "mf_length")
     bases, base = table(data, "mr_base")
@@ -164,7 +192,9 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
                 + "\nstatic void sc_report(unsigned end)\n")
 
 
-def apply(unit, data, order=None):
-    return patch(data, order) if unit.name == "native.c" else data
+def apply(unit, data, order=None, landings=2):
+    if unit.name == "v8_executor.c" and landings > 2:
+        return edit(data, "g->rams > V8A_SLOTS", f"g->rams > {landings}")
+    return patch(data, order, landings) if unit.name == "native.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

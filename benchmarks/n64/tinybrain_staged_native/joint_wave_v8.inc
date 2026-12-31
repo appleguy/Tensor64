@@ -18,7 +18,7 @@ enum { VS_PAGES=2+JV_LEN(vs_slots), VS_PAGE=57344, VS_WIDE=2*VS_PAGE, VS_JOIN=4,
 _Static_assert(VS_LOW+VS_PAGE<=V8C_CART+V8C_MAX*512u-4u &&
                VS_HIGH-4u>=V8C_CART+V8C_MAX*512u+4u &&
                VS_HIGH+VS_PAGE+4u<=0x12020000u,"wave pages overlap a guard");
-_Static_assert(MRD_PACKETS%2==0,"landings alternate through a whole expert");
+_Static_assert(MRD_PACKETS%VS_LANDINGS==0,"an expert starts at the same landing each time");
 
 static struct {
     unsigned batch,band,page,used,count;    /* append position */
@@ -72,8 +72,16 @@ static uint32_t vs_lba(unsigned expert,const struct mrd_transfer *p)
 #endif
 }
 
-/* Every PI read takes the other landing than the one before it. */
-static void *vs_side(uint32_t at) { return at&1u ? (void *)hp_second : tbmd_packet(); }
+/* PI reads take the landings in turn. `need`: packets released before read `at`. */
+static void *vs_side(uint32_t at)
+{
+    unsigned i=at%VS_LANDINGS;
+#if VS_LANDINGS>2
+    if (i>1) return vs_more[i-2].bytes;
+#endif
+    return i ? (void *)hp_second : tbmd_packet();
+}
+static uint32_t vs_need(uint32_t at) { return at<VS_LANDINGS ? 0 : at-(VS_LANDINGS-1u); }
 
 /* Attention and head bands lie in cartridge memory; a few attention bands stay
  * in RDRAM and need no read. False: the queue is full. */
@@ -84,7 +92,7 @@ static bool vs_fill_dense(void)
         const struct jvt_packet *p=vs.dense<RQ_BANDS ? jvt_attn_keys+vs.dense :
                                    jvt_head_keys+(vs.dense-RQ_BANDS);
         uint32_t at=vq.pi_put;
-        if (!vq_pi(vs_side(at),p->source,p->bytes,0,at ? at-1u : 0)) return false;
+        if (!vq_pi(vs_side(at),p->source,p->bytes,0,vs_need(at))) return false;
         vq_poll();
     }
     return true;
@@ -131,7 +139,7 @@ static void vs_fill(void)
         }
         for (unsigned i=0;i<n;i++) {
             uint32_t at=vq.pi_put;
-            if (!vq_pi(vs_side(at),source,p[i].padded,ready,at ? at-1u : 0)) v8c_retain(&controller,241);
+            if (!vq_pi(vs_side(at),source,p[i].padded,ready,vs_need(at))) v8c_retain(&controller,241);
             source+=p[i].padded;
         }
         if ((vs.band+=n)==MRD_PACKETS) { vs.band=0; ++vs.batch; }
@@ -253,7 +261,7 @@ static void vs_begin(void)
     VQ_EVENT(VR_CODE);
 }
 
-static unsigned vs_ram(unsigned ordinal) { return (vs.first+ordinal)&1u; }
+static unsigned vs_ram(unsigned ordinal) { return (vs.first+ordinal)%VS_LANDINGS; }
 
 static const void *vs_read(unsigned expert,unsigned ordinal)
 {
