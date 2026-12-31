@@ -47,6 +47,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
 --say-halt prints where a stopped guest failed.
+--rom-preload FILE (with --rows-gaps) uses what the ROM file already put into cartridge memory (rom_preload.py).
 --rows-gaps 1|2 reads them, and the preview's cartridge part, while the prompt's matrices leave the card idle (early_rows.py).
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
 --pair-q4 shares tight Q4 bands across adjacent prompt positions (requires --beside --direct-experts --band-loop).
@@ -437,6 +438,13 @@ def main():
         at = sys.argv.index("--rows-gaps")
         rows_gaps = int(sys.argv[at + 1])
         del sys.argv[at:at + 2]
+    rom_preload = None
+    if "--rom-preload" in sys.argv:
+        at = sys.argv.index("--rom-preload")
+        rom_preload = Path(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if not rows_gaps:
+            raise ValueError("--rom-preload needs --rows-gaps")
     rows_early = "--rows-early" in sys.argv
     if rows_early:
         sys.argv.remove("--rows-early")
@@ -598,7 +606,14 @@ def main():
                 data = event_ring.apply(unit, data, ring_plan)
             data = queue_events.apply(unit, data) if events else data
             data = sd_card_retry.apply(unit, data) if card_retry else data
-            return cpu_yield.apply(unit, data, cpu_mode, tight) if cpu_mode else data
+            data = cpu_yield.apply(unit, data, cpu_mode, tight) if cpu_mode else data
+            if rom_preload and unit.name == "native.c":
+                import rom_preload as preload
+
+                rows = preview_head.ROW_SECTORS
+                data = preload.apply(data, rom_preload, [[preview, rows, preload.rows_place(data)],
+                                     [preview + rows, stream[0]*stream_head.PACKET//512, stream[1]]])
+            return data
         before = kwargs.pop("prepare_embed")
 
         def prepare(*args):

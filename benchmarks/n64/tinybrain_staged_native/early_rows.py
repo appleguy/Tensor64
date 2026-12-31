@@ -75,10 +75,23 @@ def gaps(data, lba, only, stream):
     import stream_head
     rows, stream_cart = preview_head.ROW_SECTORS, stream[1]
     end = rows+stream[0]*stream_head.PACKET//512
-    data = "struct v8_image_c;\nstatic void er_join(struct v8_image_c *);\n"+data
-    data = edit(data, "static void jvs_boundary(void)\n{\n", "static void jvs_boundary(void)\n{\n    er_join(&controller);\n")
+    data = "struct v8_image_c;\nstatic void er_join(struct v8_image_c *);\nstatic _Bool er_open(void);\n"+data
+    # The end of a wave comes here too: the batch may still run then.
+    data = edit(data, "static void jvs_boundary(void)\n{\n", """static void jvs_boundary(void)
+{
+    if (er_open()) {
+        if (jv.kind || !MR_SP_JOINED) v8c_retain(&controller,232);
+        return;
+    }
+""")
+    for name in ("static void jvs_capture(unsigned i)", "static void jvs_finish(void)"):
+        data = edit(data, name+"\n{\n    jvs_boundary();\n", name+"\n{\n    er_join(&controller);\n    jvs_boundary();\n")
+    data = edit(data, "    unsigned layer=mr_wave.layer;\n    jvs_boundary();\n", "    unsigned layer=mr_wave.layer;\n    er_join(&controller);\n    jvs_boundary();\n")
     data = edit(data, "void jn_transport_grant(void *ctx,uint32_t lba,uint32_t sectors,void *ram)\n{\n",
                 "void jn_transport_grant(void *ctx,uint32_t lba,uint32_t sectors,void *ram)\n{\n    er_join(&controller);\n")
+    # A matrix already in memory needs no card: it does not end the batch.
+    data = edit(data, "(vs_running() ? chunks!=0 :", "(vs_running() || er_open() ? chunks!=0 :")
+    data = edit(data, "    jvs_boundary();\n    if (!vs.open) {\n", "    er_join(c);\n    jvs_boundary();\n    if (!vs.open) {\n")
     data = data.replace("    vq_resume();\n", "    er_join(&controller);\n    vq_resume();\n")
     data = edit(data, "    hp_abort();\n    if (!v8c_roll.owner || v8c_ahead_pending()) v8c_retain(c,232);\n",
                 "    hp_abort();\n    er_join(c);\n    if (!v8c_roll.owner || v8c_ahead_pending()) v8c_retain(c,232);\n")
@@ -96,7 +109,7 @@ def gaps(data, lba, only, stream):
     if (n>128u) n=128u;
     if (!vq_sd({lba}u+er_next,n,RH_CART+er_next*512u,0)) return false;
 """, f"""    unsigned n=er_size();
-    if (!n || vq.sd_put-vq.sd_posted>=VQ_SLOTS-VS_JOIN) return false;
+    if (!n || vq.sd_put-vq.sd_posted>=VQ_SLOTS-16u) return false;     /* pv_fetch() adds up to nine */
     if (!vq_sd({lba}u+er_next,n,er_place(),0)) return false;
 """)
     data = edit(data, "static bool er_filler(struct vq_sd_item *s)\n", f"""/* Rows first, then the preview's packets. No read crosses from one place to the other. */
@@ -109,15 +122,16 @@ static uint32_t er_place(void)
 {{
     return er_next<{rows}u ? RH_CART+er_next*512u : {stream_cart:#x}u+(er_next-{rows}u)*512u;
 }}
-static struct {{ uint32_t since; unsigned k,made; uint8_t fit[4]; bool open; }} er_gap={{.fit={{4,4,4,4}}}};
+static struct {{ uint32_t since; unsigned k,made; uint8_t fit[8]; bool open; }} er_gap={{.fit={{4,4,4,4,4,4,4,4}}}};
 static unsigned er_total,er_waited;
+static _Bool er_open(void) {{ return er_gap.open; }}
 /* The queue has stopped. */
 static void er_burst(void)
 {{
     struct v8_image_c *c=&controller;
     if (rh.phase!=1 || !er_size()) return;
     if (er_gap.open) v8c_retain(c,242);
-    if (er_gap.k<3) ++er_gap.k;
+    if (er_gap.k<7) ++er_gap.k;         /* which gap of the layer */
     er_gap.since=v8c_clock();
     er_gap.made=0;
     for (unsigned n;er_gap.made<er_gap.fit[er_gap.k] && (n=er_size());er_next+=n,++er_gap.made)
@@ -151,6 +165,6 @@ static bool er_filler(struct vq_sd_item *s)
     if found != 1:
         raise ValueError("the preview's cartridge part moved")
     data = edit(data, "    er_early=er_next;\n    er_join(&controller);\n    vq_resume();\n    while (er_next!=RH_N) if (!er_more()) vq_poll();\n", f"    vq_resume();\n    if (er_next!={end}u) v8c_retain(&controller,232);\n")
-    return edit(data, 'debugf("TBDS,ROWS,early=%u\\n",er_early);', f'debugf("TBDS,ROWS,early=%u,of={end},gaps=%u,wait=%u\\n",er_early,er_total,er_waited);')
+    return edit(data, 'debugf("TBDS,ROWS,early=%u\\n",er_early);', f'debugf("TBDS,ROWS,early=%u,of={end},gaps=%u,wait=%u,fit=%u/%u/%u/%u/%u/%u/%u\\n",er_early,er_total,er_waited,er_gap.fit[1],er_gap.fit[2],er_gap.fit[3],er_gap.fit[4],er_gap.fit[5],er_gap.fit[6],er_gap.fit[7]);')
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c
