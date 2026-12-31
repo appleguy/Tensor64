@@ -60,7 +60,7 @@ def native(data):
     return data.replace("VL_BAND=28416", "VL_BAND=27648")
 
 
-BANDS = {8: "q4_band_words.inc", 5: "q4_band5_words.inc", 2: "q4_band2_words.inc"}
+BANDS = {8: "q4_band_words.inc", 5: "q4_band5_words.inc", 2: "q4_band2_words.inc", "fast": "q4_band5b_words.inc"}
 
 
 def kernels(data, words="q4_tight_words.inc"):

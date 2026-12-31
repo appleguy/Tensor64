@@ -259,7 +259,12 @@ def direct_experts(unit, data):
                 "        enum v8x_result rc = exec_trace ? V8X_INVALID : V8X_OK;\n")
 
 
-def alternate_experts(unit, data):
+# Longest prompt pass (positions it computes) that uses each order: t64-sim's model, 32 and 24 prompt tokens less the
+# three stored ones. --order-upto A:P sets others.
+ORDER_UPTO = (29, 21)
+
+
+def alternate_experts(unit, data, upto=ORDER_UPTO[0]):
     """--alternate-experts: in the prompt pass an expert many positions chose is followed by one few chose.
 
     The card reads ahead during the long ones. A position's sum waits for its four experts, so its order stays.
@@ -267,8 +272,7 @@ def alternate_experts(unit, data):
     if unit.name != "tinybrain.c":
         return data
     key = "        enum v8x_result rc = exec_trace ? V8X_INVALID : V8X_OK;\n"
-    return edit(data, key, """        if (count > 1) {
-            struct v8x_batch by[EXPERTS];
+    return edit(data, key, f"        if (count > 1 && count <= {upto}) {{\n" + """            struct v8x_batch by[EXPERTS];
             unsigned n = plan.count;
             for (unsigned i = 0; i < n; ++i) {
                 unsigned k = i;
@@ -283,7 +287,7 @@ def alternate_experts(unit, data):
 PAGE_ORDER = (0x13d2c200, 0x12000800, 0x13c1ba00, 0x13b18c00, 0x13a15e00, 0x12010400, 0x138f7c00, 0x12dd4600)
 
 
-def page_order(unit, data):
+def page_order(unit, data, upto=ORDER_UPTO[1], opening=False):
     """--page-order: while the prompt is read, the card pages take turns in the order t64-sim's layout search found.
 
     Later tokens keep their order. A build whose pages lie elsewhere is refused. The reader starts drained, so
@@ -297,12 +301,13 @@ def page_order(unit, data):
     if sorted(now) != sorted(PAGE_ORDER):
         raise ValueError("--page-order: the card pages are " + " ".join(f"{v:#x}" for v in now))
     turn = ",".join(str(now.index(v)) for v in PAGE_ORDER)
+    length = "JP_PROMPT_TOKENS-tb_opening" if opening else "JP_PROMPT_TOKENS"
     data = edit(data, "    for (unsigned i=0;i<4;i++) vs.guard[i]=v8c_peek(c,vs_guards[i]);\n    /* From here",
                 f"""    static const uint8_t turn[VS_PAGES]={{{turn}}};
     static uint32_t home[VS_PAGES],room[VS_PAGES];
     static unsigned order_of;           /* phase the order was set for, plus one */
     if (!order_of) for (unsigned i=0;i<VS_PAGES;i++) home[i]=vs.source[i],room[i]=vs.size[i];
-    unsigned first_token=rh.phase==1;
+    unsigned first_token=rh.phase==1 && {length}<={upto}u;
     if (order_of!=1+first_token) {{
         if (vq.pi_put!=vq.released) v8c_retain(c,242);
         for (unsigned i=0;i<VS_PAGES;i++) {{

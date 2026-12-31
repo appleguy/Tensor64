@@ -40,6 +40,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py). --count-joins says how many joined, and why others did not.
 --alternate-experts runs the prompt's experts by turns, most positions then fewest (with --direct-experts).
 --page-order gives the prompt's card pages the turns t64-sim's search found (beside --alternate-experts).
+  Both apply to short prompts only; --order-upto A:P sets the most positions computed (29:21).
 --down-rsp lets the RSP fetch the activations of the Q6 down blocks (q6_down_rsp.py); --down-fast does so with a
   faster program.
 --claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
@@ -48,6 +49,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --say-halt prints where a stopped guest failed.
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
 --pair-q4 shares tight Q4 bands across adjacent prompt positions (requires --beside --direct-experts --band-loop).
+--q4-fast takes the 79-row pair and the newer single loop (Tensor64/work/q4-deep), same sums.
 --band-loop [8|5|2] runs a packed Q4 band as one software pipeline of whole tiles (q4_band*.S, same sums);
 the number is how many of a tile's eight groups mask each weight vector by itself.
 --quick-exp gives the attention's softmax a short e^z.
@@ -380,9 +382,20 @@ def main():
         at = sys.argv.index("--band-loop")
         band_loop = int(sys.argv[at+1]) if sys.argv[at+1:at+2] and sys.argv[at+1].isdigit() else 8
         del sys.argv[at:at+1+(sys.argv[at+1:at+2] == [str(band_loop)])]
+    q4_fast = "--q4-fast" in sys.argv
+    if q4_fast:
+        sys.argv.remove("--q4-fast")
+        if band_loop != 5:
+            raise ValueError("--q4-fast replaces the loops of --band-loop 5")
+        band_loop = "fast"
     alternate = "--alternate-experts" in sys.argv
     if alternate:
         sys.argv.remove("--alternate-experts")
+    order_upto = attention_flow.ORDER_UPTO
+    if "--order-upto" in sys.argv:
+        at = sys.argv.index("--order-upto")
+        order_upto = tuple(int(v) for v in sys.argv[at+1].split(":"))
+        del sys.argv[at:at+2]
     page_order = "--page-order" in sys.argv
     if page_order:
         sys.argv.remove("--page-order")
@@ -504,8 +517,8 @@ def main():
             data = prompt_attention.beside(unit, data) if beside else data
             data = attention_flow.apply(unit, data) if flow else data
             data = attention_flow.direct_experts(unit, data) if direct else data
-            data = attention_flow.alternate_experts(unit, data) if alternate else data
-            data = attention_flow.page_order(unit, data) if page_order else data
+            data = attention_flow.alternate_experts(unit, data, order_upto[0]) if alternate else data
+            data = attention_flow.page_order(unit, data, order_upto[1], bool(opening)) if page_order else data
             data = attention_flow.quick_folds(unit, data) if folds else data
             data = attention_flow.short_chores(unit, data) if short else data
             data = cache_claims.apply(unit, data) if claim else data
@@ -519,7 +532,7 @@ def main():
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
             data = tight_bands.apply(unit, data, band_loop) if tight else data
-            data = q4_pair.apply(unit, data) if pair_q4 else data
+            data = q4_pair.apply(unit, data, q4_fast) if pair_q4 else data
             data = cache_claims.inputs(unit, data) if claim else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
@@ -530,17 +543,23 @@ def main():
             if show and unit.name == "native.c":
                 data = edit(data, "    debugf(TAG \",MEDIA,build=\" BUILD ", PRINT)
             if show and unit.name == "tinybrain.c":
-                data = edit(data, "    if (!tb_pk_drain(&packed_sp)) return fail(\"packed projection drain\");\n",
-                            "    if (!tb_pk_drain(&packed_sp)) return fail(\"packed projection drain\");\n"
+                # Each mark sits where the late work of its matrix has ended: attention_flow.py's output
+                # matrix ends in the flow, the experts' sums end with the combine loop.
+                data = edit(data, "    late_run();\n    if (attention) jva_close();\n",
+                            "    late_run();\n"
                             "    if (role==V8_ATTN_Q || role==V8_ATTN_K || role==V8_ATTN_V)\n"
-                            "        for (unsigned i=first;i<count;i++) tb_mark(i,layer,role==V8_ATTN_Q ? 0 : role==V8_ATTN_K ? 1 : 2,jobs[i].out,rows);\n")
+                            "        for (unsigned i=first;i<count;i++) tb_mark(i,layer,role==V8_ATTN_Q ? 0 : role==V8_ATTN_K ? 1 : 2,jobs[i].out,rows);\n"
+                            "    if (role==V8_ATTN_O)\n"
+                            "        for (unsigned i=first;i<count;i++) tb_mark(i,layer,3,tile[i].residual,D);\n"
+                            "    if (attention) jva_close();\n")
                 data = edit(data, "static int project_matrix(unsigned layer,enum v8_role role,unsigned expert_id,", MARK +
                             "static int project_matrix(unsigned layer,enum v8_role role,unsigned expert_id,")
-                data = edit(data, "        for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];\n",
-                            "        for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];\n"
-                            "    for (int i = first; i < count; ++i) tb_mark(i,layer,3,tile[i].residual,D);\n")
-                data = edit(data, "fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n",
-                            "fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n        tb_mark(t,layer,4,s->residual,D);\n")
+                data = edit(data, "    jva_close();\n    ++measured.drains;\n    return 0;\nfault:\n    jva_abort();\n",
+                            "    jva_close();\n    for (int t = 0; t < count; ++t) tb_mark(t,layer,3,tile[t].residual,D);\n"
+                            "    ++measured.drains;\n    return 0;\nfault:\n    jva_abort();\n")
+                data = edit(data, "        if (sum_done[t] != D / 64) fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n",
+                            "        if (sum_done[t] != D / 64) fl_combine(s->residual, s->ffn.result[0], s->ffn.prob, D);\n"
+                            "        tb_mark(t,layer,4,s->residual,D);\n")
                 data = edit(data, "static int output_head(const float *x)\n{\n", STATES.replace("/*V*/", VALUES if check else ""))
             if batch != 1 and unit.name == "native.c":
                 data = f"#define VQ_BATCH {batch}u\n" + data

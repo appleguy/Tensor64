@@ -151,8 +151,8 @@ def native(data):
         data=edit(data,old,new)
     return data
 
-def kernels(data):
-    words=(Path(__file__).resolve().parent.parent/'tinybrain_packed_kernels'/'q4_pair_words.inc').read_text()
+def kernels(data,name='q4_pair_words.inc'):
+    words=(Path(__file__).resolve().parent.parent/'tinybrain_packed_kernels'/name).read_text()
     data=edit(data,'TB_PK_Q4F_SLOTS=2','TB_PK_Q4F_SLOTS=4')
     # --check-value's reference arrays cover only Q8 slots 0 and 1.
     if '    vf_compare(slot,out);' in data:
@@ -160,7 +160,9 @@ def kernels(data):
     key='void tb_pk_q4o_reset(void) { q4o.input=NULL; }'
     return edit(data,key,key+'\n'+words+KERNEL)
 
-def apply(unit,data):
+def apply(unit,data,fast=False):
+    if fast and unit.name=='packed_kernels.c':
+        return kernels(data,'q4_pair79_words.inc')
     transform={'tinybrain.c':core,'packed_kernels.c':kernels,'native.c':native}.get(unit.name)
     return transform(data) if transform else data
 
