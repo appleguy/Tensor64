@@ -206,6 +206,7 @@ static void *vs_take(void)
 {
     if (vs.held || !MR_SP_JOINED) v8c_retain(&controller,243);
     vq_wait(vq.released);
+    VQ_EVENT(VR_TAKE);
     vs.held=true;
     return vs_side(vq.released);
 }
@@ -215,6 +216,8 @@ static void *vs_take(void)
 static void vs_give(unsigned bytes)
 {
     if (!vs.held || !MR_SP_JOINED) v8c_retain(&controller,244);
+    VQ_EVENT_GIVE();
+    VQ_EVENT(VR_GIVE);
     uint8_t *ram=vs_side(vq.released);
     unsigned next=1;
     while (next<JV_LEN(sc_shapes) && sc_shapes[next].bytes!=bytes) next++;
@@ -224,7 +227,9 @@ static void vs_give(unsigned bytes)
         for (unsigned j=s->offset;j<s->stride;j+=16) SC_LINE(ram+tile*s->stride+j);
     vs.held=false;
     vq_release();
+    VQ_EVENT(VR_FILL);
     vs_fill();
+    VQ_EVENT(VR_CODE);
 }
 
 /* Routing is done. */
@@ -243,7 +248,9 @@ static void vs_begin(void)
     vs.first=vq.pi_put;
     vs.batch=vs.band=0;
     mr_wave.started=true;
+    VQ_EVENT(VR_ROUTED);
     vs_fill();
+    VQ_EVENT(VR_CODE);
 }
 
 static unsigned vs_ram(unsigned ordinal) { return (vs.first+ordinal)&1u; }
@@ -295,7 +302,9 @@ static bool vs_attention(unsigned layer,unsigned role,unsigned requests)
         vs.dense_end=RQ_BANDS/MRP_LAYERS;
         vs.batch=vs.count=0;
         vs.token=true;
+        VQ_EVENT(VR_FILL);
         vs_fill();
+        VQ_EVENT(VR_CODE);
     }
     if (!vs.token || rq.visited+requests>vs.dense_end) v8c_retain(&controller,243);
     return true;
@@ -329,6 +338,7 @@ static const void *vs_attention_read(void)
             v8c_retain(&controller,243);
         jpk_active=band;
         jpk_kind=JPK_HIT;
+        VQ_EVENT(VR_RESIDENT);
         return jpk_addr(band);
     }
     jva_counts[rh.phase].bytes+=p->bytes;
@@ -341,7 +351,12 @@ static const void *vs_attention_read(void)
 
 static void vs_attention_release(void)
 {
-    if (jpk_active) { jpk_release(); return; }
+    if (jpk_active) {
+        VQ_EVENT_GIVE();
+        jpk_release();
+        VQ_EVENT(VR_CODE);
+        return;
+    }
     ++jva_counts[rh.phase].traffic.release;
     vs_give(jvt_attn_keys[rq.visited-1u].bytes);
 }

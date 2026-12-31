@@ -2,7 +2,8 @@
 
 Same arguments as packed_retention_build.py, which does everything else, plus
 --control to leave the reader out and --read-order DESCRIPTION.json (written by
-expert_order.py) to read experts from that card area. The scratch buffer is the only linked address
+expert_order.py) to read experts from that card area, and --events to log one
+decode token (queue_events.py). The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
 and save window alone, which packed_retention_build.py checks.
@@ -12,6 +13,7 @@ from pathlib import Path
 import re
 import sys
 
+import queue_events
 import joint_guest_build as guest
 import joint_wave_v8
 import packed_retention_build
@@ -57,10 +59,15 @@ def main():
         order = json.loads(Path(sys.argv[at+1]).read_text())
         del sys.argv[at:at+2]
 
+    events = "--events" in sys.argv
+    if events:
+        sys.argv.remove("--events")
+
     def build(*, adapt, **kwargs):
         def source(unit, data):
             data = count_hits(unit, bind_scratch(unit, adapt(unit, data)), control)
-            return data if control else joint_wave_v8.apply(unit, data, order)
+            data = data if control else joint_wave_v8.apply(unit, data, order)
+            return queue_events.apply(unit, data) if events else data
         return original(adapt=source, **kwargs)
 
     guest.build.build = build

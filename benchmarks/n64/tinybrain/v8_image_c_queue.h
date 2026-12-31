@@ -33,6 +33,16 @@ _Static_assert(!(VQ_SLOTS&(VQ_SLOTS-1)),"queue length must be a power of two");
 #define VQ_ADMITTED v8c_admitted
 #endif
 #define VQ_AT(i) ((i)&(VQ_SLOTS-1))
+/* An event build (queue_events.inc) defines these hooks. */
+#ifndef VQ_EVENT
+#define VQ_EVENT(code) ((void)0)
+#define VQ_EVENT_ONE(code,value) ((void)0)
+#define VQ_EVENT_LOOK(count) ((void)0)
+#define VQ_EVENT_STATE(state,code) ((void)0)
+#define VQ_EVENT_CLEAR(state) ((void)0)
+#define VQ_EVENT_GIVE() ((void)0)
+#define VQ_EVENT_STEP(ticks) ((void)0)
+#endif
 
 struct vq_sd_item { uint32_t lba,source,after; uint16_t sectors; };
 struct vq_pi_item { void *ram; uint32_t source,bytes,sd,need; };
@@ -56,6 +66,7 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
     v8c_roll_refresh(c,now);
     if (vq.sd_posted!=vq.sd_done) {
         v8c_roll_observe(c,0,false);
+        VQ_EVENT_LOOK(v8c_roll.head-vq.base-vq.sd_done);
         vq.sd_done=v8c_roll.head-vq.base;
     }
     while (vq.sd_posted!=vq.sd_put && vq.sd_posted-vq.sd_done<63u) {
@@ -63,7 +74,11 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
         if (s->after>vq.pi_done) break;
         v8c_roll_post(c,s->lba,s->sectors,s->source,false);
         vq.sd_posted=vq.sd_posted+1;
+        VQ_EVENT_CLEAR(vr_card);
+        VQ_EVENT(VR_CARD_POST);
     }
+    VQ_EVENT_STATE(vr_card,vq.sd_posted==vq.sd_put ? VR_CARD_EMPTY :
+                   vq.sd_posted-vq.sd_done>=63u ? VR_CARD_FULL : VR_CARD_PAGE);
     unsigned stall=VQ_EMPTY;
     if (vq.pi_done!=vq.pi_put) {
         const struct vq_pi_item *p=&vq.pi[VQ_AT(vq.pi_done)];
@@ -77,6 +92,8 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
             vq.since=issued;
             vq.busy=true;
             dma_read_raw_async(p->ram,p->source,p->bytes);
+            VQ_EVENT(VR_PI_START);
+            VQ_EVENT_CLEAR(vr_pi);
             c->first_pi=*PI_STATUS;
             /* A short read may already be over; only an error is fatal. */
             if (c->first_pi&4u) v8c_retain(c,291);
@@ -88,6 +105,7 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
     vq.idle[vq.stall]+=t-vq.since;
     vq.since=t;
     vq.stall=stall;
+    VQ_EVENT_STATE(vr_pi,VR_PI_EMPTY+stall);
 }
 
 /* The SDK clears the PI interrupt before it calls this. */
@@ -96,6 +114,7 @@ static void vq_irq(void)
     struct v8_image_c *c=vq.owner;
     if (!c || !vq.busy || (*PI_STATUS&3u)) return;
     uint32_t t=v8c_clock();
+    VQ_EVENT(VR_PI_END);
     if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,292);
     v8c_tune(V8C_BOOT);
     c->last_mode=v8c_peek(c,V8C_MODE);
@@ -118,8 +137,14 @@ static inline void vq_kick(void)
     if (!vq.busy) {
         uint32_t t=v8c_clock();
         ++vq.kicks;
+#ifdef T64_EVENTS
+        uint32_t posted=vq.sd_posted;
+#endif
         vq_step(c,t);
         vq.step_ticks+=v8c_clock()-t;
+#ifdef T64_EVENTS
+        if (vq.busy || vq.sd_posted!=posted) VQ_EVENT_STEP(v8c_clock()-t);
+#endif
     }
     enable_interrupts();
 }
@@ -154,6 +179,7 @@ static inline bool vq_sd(uint32_t lba,uint32_t sectors,uint32_t source,uint32_t 
     vq.sd[VQ_AT(vq.sd_put)]=(struct vq_sd_item){lba,source,after,sectors};
     MEMORY_BARRIER();                   /* entry before count: vq_irq reads both */
     vq.sd_put=vq.sd_put+1;
+    VQ_EVENT_ONE(VR_CARD_APPEND,sectors);
     return true;
 }
 static inline bool vq_pi(void *ram,uint32_t source,uint32_t bytes,uint32_t sd,uint32_t need)
@@ -165,6 +191,7 @@ static inline bool vq_pi(void *ram,uint32_t source,uint32_t bytes,uint32_t sd,ui
     vq.pi[VQ_AT(vq.pi_put)]=(struct vq_pi_item){ram,source,bytes,sd,need};
     MEMORY_BARRIER();
     vq.pi_put=vq.pi_put+1;
+    VQ_EVENT_ONE(VR_PI_APPEND,bytes/16u|(sd ? 0x8000u : 0));
     return true;
 }
 
@@ -176,6 +203,7 @@ static inline void vq_wait(uint32_t i)
     if (i>=vq.pi_put) v8c_retain(c,296);
     uint32_t t=v8c_clock();
     ++vq.late;
+    VQ_EVENT(VR_WAIT);
     while (vq.pi_done<=i) {
         vq_poll();
         if (v8c_clock()-t>TICKS_FROM_MS(1000)) v8c_retain(c,297);
