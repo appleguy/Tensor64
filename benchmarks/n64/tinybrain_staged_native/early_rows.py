@@ -33,10 +33,8 @@ static void vs_fill(void)
                 f"            if (rh.phase==1) for (unsigned i=0;i<{PER_BATCH}u && er_more();++i) {{}}\n        }}\n        vq_poll();\n")
     data = edit(data, "    vs.tail=vq.pi_put;                  /* vs_pi() would find these packets' places overwritten */\n    vs_stop();\n",
                 """    vs.tail=vq.pi_put;                  /* vs_pi() would find these packets' places overwritten */
-    const unsigned early=er_next;
     while (er_next!=RH_N) if (!er_more()) vq_poll();
     vs_stop();
-    debugf("TBDS,ROWS,early=%u\\n",early);
     if (rh.filled || rh.visited) v8c_retain(&controller,232);
     rh.filled=HP_COUNT;
 """)
