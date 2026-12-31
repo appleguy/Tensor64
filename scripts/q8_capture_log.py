@@ -1110,6 +1110,7 @@ PLAIN_GUESTS = {
     "tinybrain-t64kl-layc": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
     "tinybrain-sd-jumps5": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-joins": ("TBZJ", "TBZJ,END,joins=29,samples=60,diff=0,drain=1,release=1", None),
+    "tinybrain-register-timing": ("REGT", "REGT,END,ok=1,errors=0,expected=53437632,error=0", None),
     "tinybrain-sd-jumps4": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps3": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps2": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
