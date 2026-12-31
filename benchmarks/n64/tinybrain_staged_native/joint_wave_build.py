@@ -46,6 +46,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
+--bounded-pi bounds cartridge word waits in the quick PI queue.
 --say-halt prints where a stopped guest failed.
 --rom-preload FILE (with --rows-gaps) uses what the ROM file already put into cartridge memory (rom_preload.py).
 --rows-gaps 1|2 reads them, and the preview's cartridge part, while the prompt's matrices leave the card idle (early_rows.py).
@@ -506,6 +507,11 @@ def main():
     quick = "--quick" in sys.argv
     if quick:
         sys.argv.remove("--quick")
+    bound_pi = "--bounded-pi" in sys.argv
+    if bound_pi:
+        sys.argv.remove("--bounded-pi")
+        if not quick:
+            raise ValueError("--bounded-pi needs --quick")
     join = "--join" in sys.argv
     if join:
         sys.argv.remove("--join")
@@ -670,6 +676,9 @@ def main():
                 data = edit(data, "        if (first<0 || first>=TB_VOCAB) bad=4;\n",
                             "        if (first<0 || first>=TB_VOCAB) bad=4;\n        vq_spans=VQ_SPAN;\n")
                 data = joint_wave_v8.pi_spans.report(data) if joint_wave_v8.COUNT_JOINS else data
+            if bound_pi and unit.name == "native.c":
+                import bounded_pi
+                data = bounded_pi.apply(data)
             if latency is not None:
                 data = data.replace("V8C_PWD0=0x000f0028u", f"V8C_PWD0=0x000f{latency:04x}u")
             if ring_plan:
