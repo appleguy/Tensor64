@@ -1,8 +1,8 @@
-/* One Q4 64-row band, summed on the RSP. Same tile as q4_strip.S, but the
- * trailers hold signed 16-bit multipliers (q4_fold.py), so each tile adds
- * alpha * (P*A + N*B) to eight 32-bit row sums and nothing returns until
- * the band ends. run_q4_fold.py links the affine tile after this driver
- * and replaces its four stores and BREAK with q4f_fold below.
+/* One Q4 64-row band, summed on the RSP. The driver of the scheduled tile in
+ * q4_words.py, which ends with that file's _fold(). The trailers hold signed
+ * 16-bit multipliers (q4_fold.py), so each tile adds
+ * 8 * alpha * (P*A + N*B) to eight 32-bit row sums and nothing returns
+ * until the band ends.
  *
  * DMEM: activation 000-20f, weight banks 210-6af and 6b0-b4f (trailers
  * included), row sums c00-cff, last tile's P multipliers d00-d0f,
@@ -121,36 +121,4 @@ q4f_idle:
     jr ra
     nop
 
-/* On entry v21:v22 = A, v23:v24 = B, t1 = bank + 1024. */
-.macro q4f_fold
-    lqv $v00, 0, 128, t1     /* P */
-    lqv $v01, 0, 144, t1     /* N, already negated */
-    lsv $v02, 0, 0, a0
-    lqv $v05, 0, 0, s4
-    lqv $v06, 0, 16, s4
-    ori t8, zero, 0xd00
-    vmudn $v31, $v22, $v00
-    vmadh $v31, $v21, $v00
-    vmadn $v31, $v24, $v01
-    vmadh $v31, $v23, $v01
-    vsar $v03, COP2_ACC_HI
-    vsar $v04, COP2_ACC_MD
-    sqv $v00, 0, 0, t8       /* the last tile's copy carries the exponent */
-    nop
-    nop
-    vmudn $v31, $v04, $v02.e0
-    vmadh $v31, $v03, $v02.e0
-    vsar $v07, COP2_ACC_HI
-    vsar $v08, COP2_ACC_MD
-    nop
-    nop
-    nop
-    vaddc $v06, $v06, $v08
-    vadd $v05, $v05, $v07
-    nop
-    nop
-    sqv $v06, 0, 16, s4
-    jr ra
-    sqv $v05, 0, 0, s4
-.endm
 .balign 32

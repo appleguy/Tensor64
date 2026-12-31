@@ -2,23 +2,17 @@
 import subprocess
 import sys
 
+import q4_words
 import run_q4_strip as strip
 
 base, runner, HERE, edit = strip.base, strip.runner, strip.HERE, strip.edit
 base.BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-q4-fold-20261230"
 runner.RULES = runner.attention.RULES.replace("attention", "q4_fold") + (
     runner.attention.RULES.replace("attention", "q4_strip"))
-STORES = """    sqv $v21,0,0,t2
-    sqv $v22,0,16,t2
-    sqv $v23,0,32,t2
-    sqv $v24,0,48,t2
-    jr ra
-    nop"""
 
 
 def microcode():
-    tile = strip.microcode().split((HERE/"q4_strip.S").read_text()+"\n", 1)[1]
-    return (HERE/"q4_fold.S").read_text()+"\n"+edit(tile, STORES, "    q4f_fold")
+    return q4_words.microcode(fold=True)
 
 
 def checks():

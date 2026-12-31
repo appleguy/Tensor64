@@ -54,7 +54,11 @@ def _body(begin, end, first=False):
             yield f"sqv $v{20+i}, 0, {-128+(i-1)*16}, t1"
 
 
-def _tail():
+MINS = (12, 13, 14, 15, 16, 17, 19, 23)
+
+
+def _scaled():
+    """The last six pairs and the sum of scaled dots, left as v01:v00 = P << 3."""
     # Last group has no successor. Use its scalar slots to read the
     # first three saved dots and scale bytes instead of crossing the bank.
     dest = [(0, 1), (8, 9), (16, 17), (2, 3), (4, 5), (6, 7), (10, 11), (21, 22)]
@@ -64,9 +68,8 @@ def _tail():
         return f"lpv $v{23+g}, 0, {8*g}, t7"
     # v23..v30 hold scales until the corresponding high MAC. In
     # particular the last two scales are live across the last min loads.
-    mins = (12, 13, 14, 15, 16, 17, 19, 23)
     def minimum(g):
-        return f"lpv $v{mins[g]}, 0, {64+8*g}, t7"
+        return f"lpv $v{MINS[g]}, 0, {64+8*g}, t7"
 
     loads = dot(0)+dot(1)+dot(2)+[scale(i) for i in range(8)]
     last = []
@@ -97,6 +100,10 @@ def _tail():
     # Use separate HI and MD temporaries so each VSAR can retire.
     yield "vsar $v00, COP2_ACC_MD"
     yield "vsar $v01, COP2_ACC_HI"
+
+
+def _tail():
+    yield from _scaled()
     yield "vmudl $v31, $v00, $v20.e1"
     yield "vmadm $v31, $v01, $v20.e1"
     yield "vsar $v02, COP2_ACC_MD"
@@ -110,7 +117,7 @@ def _tail():
     # scaled by 256, so use the existing 256 constant for its shift.
     stores = iter(words(2,3,0))
     for i in range(8):
-        yield ("vmadh" if i else "vmudh")+f" $v31, $v{mins[i]}, $v18.e{i}"
+        yield ("vmadh" if i else "vmudh")+f" $v31, $v{MINS[i]}, $v18.e{i}"
         if i >= 3:
             yield next(stores)
     for op in ("vsar $v04, COP2_ACC_MD", "vsar $v05, COP2_ACC_HI",
@@ -124,12 +131,34 @@ def _tail():
     yield "nop"
 
 
-def microcode():
+def _fold():
+    """Add alpha * (P*A + N*B) to eight row sums at s4 (q4_fold.S drives this)."""
+    yield from _scaled()
+    loads = iter(("lqv $v24, 0, 128, t7", "lqv $v25, 0, 144, t7", "lsv $v26, 0, 0, a0",
+                  "lqv $v27, 0, 0, s4", "lqv $v28, 0, 16, s4", "ori t8, zero, 0xd00"))
+    for i in range(8):
+        yield ("vmadh" if i else "vmudh")+f" $v31, $v{MINS[i]}, $v18.e{i}"
+        yield from (op for op in (next(loads, None),) if op)
+    # N comes out times 256. Bring it to P's factor of 8 instead of
+    # shifting both, which also keeps three more bits of each product.
+    yield from ("vsar $v04, COP2_ACC_MD", "vsar $v05, COP2_ACC_HI",
+                "vmudl $v31, $v04, $v20.e1", "vmadm $v31, $v05, $v20.e1",
+                "vsar $v06, COP2_ACC_MD", "vsar $v07, COP2_ACC_LO",
+                "vmudn $v31, $v00, $v24", "sqv $v24, 0, 0, t8",
+                "vmadh $v31, $v01, $v24", "vmadn $v31, $v07, $v25", "vmadh $v31, $v06, $v25",
+                "vsar $v08, COP2_ACC_HI", "vsar $v09, COP2_ACC_MD",
+                "vmudn $v31, $v09, $v26.e0", "vmadh $v31, $v08, $v26.e0",
+                "vsar $v10, COP2_ACC_HI", "vsar $v11, COP2_ACC_MD",
+                "vaddc $v28, $v28, $v11", "vadd $v27, $v27, $v10",
+                "sqv $v28, 0, 16, s4", "jr ra", "sqv $v27, 0, 0, s4")
+
+
+def microcode(fold=False):
     """Pass to joint_payload_v8.q4s_assembly as for qi, with the new length."""
     # Preserve every Q4S release, halt, and transfer instruction. Keep the
     # uploaded table usable by the stock Q4 owner. Substitute two elements
     # locally in registers. The third element is already 256.
-    driver = (HERE/"q4_strip.S").read_text()
+    driver = (HERE/("q4_fold.S" if fold else "q4_strip.S")).read_text()
     start = """.globl affine_entry
 affine_entry:
     lw t0, 0xfc0(zero)
@@ -148,6 +177,8 @@ affine_entry:
     lqv $v16, 0, 0, t0
     lqv $v17, 0, 16, t0
 """
+    if fold:
+        start = start.replace("    lw t2, 0xfc8(zero)\n", "").replace("8192", "2048")
     def asm(seq):
         return "".join(f"    {op}\n" for op in seq)
     prefix = [_weight(i) for i in range(4)]
@@ -155,7 +186,7 @@ affine_entry:
     return (driver+"\n"+start+asm(prefix)+asm(_body(0,10,first=True))+
             ".balign 8\nq4w_turn:\n"+asm(_body(10,16))+
             "    vsar $v21, COP2_ACC_HI\n    vsar $v22, COP2_ACC_MD\n"+
-            asm(_body(0,10))+asm(_tail())+".balign 8\n")
+            asm(_body(0,10))+asm(_fold() if fold else _tail())+".balign 8\n")
 
 
 def consumer(source):

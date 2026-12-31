@@ -57,9 +57,9 @@ static void qf_reference(const uint8_t *band, unsigned slabs, int e)
             const int64_t n=(int16_t)qf_be(band+t*1184+1168+2*k);
             int64_t alpha=lroundf(ldexpf(prepared.alpha[s],a));
             alpha=alpha>32767 ? 32767 : alpha<-32767 ? -32767 : alpha;
-            sum+=(int32_t)((((p*oracle[t][0][k]+n*oracle[t][1][k])>>16)*alpha)>>16);
+            sum+=(int32_t)(((8*(p*oracle[t][0][k]+n*oracle[t][1][k])>>16)*alpha)>>16);
         }
-        qf_exact[r]=ldexpf((float)sum,32-e-a);
+        qf_exact[r]=ldexpf((float)sum,29-e-a);
     }
 }
 

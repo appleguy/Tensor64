@@ -45,7 +45,7 @@ static void q4f_model(const struct tb_pk_input *input, const uint8_t *packet,
         tb_pk_test_tile(input,i/Q4S_TILES,tile,raw);
         for (unsigned k=0;k<TB_PK_LANES;++k) {
             const int16_t p=(int16_t)read_be(tile+1152+2*k), n=(int16_t)read_be(tile+1168+2*k);
-            const int64_t t=((int64_t)raw_word(raw,k)*p+(int64_t)raw_word(raw+16,k)*n)>>16;
+            const int64_t t=8*((int64_t)raw_word(raw,k)*p+(int64_t)raw_word(raw+16,k)*n)>>16;
             sum[(i%Q4S_TILES)*TB_PK_LANES+k]+=(int32_t)((t*alpha[i/Q4S_TILES])>>16);
             last[k]=(uint16_t)p;
         }
@@ -127,8 +127,8 @@ void tb_pk_q4f_convert(unsigned slot, float *out)
     const int32_t *sum=q4f_return[slot].sum;
     int e=0;
     for (unsigned k=0;k<8;++k) e|=(q4f_return[slot].last[k]&1)<<k;
-    /* sum = value * 2^(e + a - 32) */
-    const int unit=127+32-e-q4f_exp[slot];
+    /* sum = value * 2^(e + a - 29) */
+    const int unit=127+29-e-q4f_exp[slot];
     const uint32_t bits=unit>0 ? (uint32_t)unit<<23 : 0;
     float scale;
     memcpy(&scale,&bits,sizeof scale);
