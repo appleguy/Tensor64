@@ -148,6 +148,56 @@ static inline void vq_post(struct v8_image_c *c,const struct vq_sd_item *s)
     vq_word(V8R_TAIL,(++v8c_roll.posted)&63u);
     ++c->stages;
 }
+#ifdef VQ_DMA_POST
+/* Called only inside vq_step, with interrupts masked and PI idle at boot timing.
+ * Consume the write's interrupt here. The fast handler counts payload reads. */
+static __attribute__((noinline)) void vq_send_jobs(struct v8_image_c *c,const uint32_t *data,
+                                                    unsigned slot,unsigned count)
+{
+    volatile uint32_t *pi=(volatile uint32_t *)0xa4600000u;
+    MEMORY_BARRIER();
+    pi[0]=(uint32_t)(uintptr_t)data;
+    pi[1]=V8R_RING+16u*slot;
+    pi[2]=16u*count-1u;
+    v8c_idle(c);
+    *PI_STATUS=2;
+}
+
+/* The first credit is already checked. Never hold up an empty card queue
+ * or wait for more work. A filler occupies a real slot but has no SD number. */
+static unsigned vq_post_ready(struct v8_image_c *c)
+{
+    const uint32_t begin=vq.sd_posted, done=v8c_roll.head, tail=v8c_roll.posted;
+    unsigned n=vq.sd_put-begin;
+    if (n>4) n=4;
+    if (n>63u-(tail-done)) n=63u-(tail-done);
+    if (tail==done) n=1;
+    unsigned i=1;
+    while (i<n && vq.sd[VQ_AT(begin+i)].after<=vq.pi_done) ++i;
+    if (i==1) {
+        vq_post(c,&vq.sd[VQ_AT(begin)]);
+        return 1;
+    }
+    n=i;
+    /* Place these four cache lines in the space reserved by --shift-data. */
+    static _Alignas(16) uint32_t jobs[4][4] __attribute__((section(".data")));
+    for (i=0;i<n;++i) {
+        const struct vq_sd_item *s=&vq.sd[VQ_AT(begin+i)];
+        jobs[i][0]=((s->sectors-1u)<<4)|5u|VQ_JOIN;
+        jobs[i][1]=s->source-0x10000000u;
+        jobs[i][2]=s->sectors*512u;
+        jobs[i][3]=s->lba;
+    }
+    data_cache_hit_writeback(jobs,16u*n);
+    const unsigned slot=tail&63u, room=64u-slot;
+    vq_send_jobs(c,jobs[0],slot,n<room?n:room);
+    if (n>room) vq_send_jobs(c,jobs[room],0,n-room);
+    v8c_roll.posted=tail+n;
+    vq_word(V8R_TAIL,(tail+n)&63u);
+    c->stages+=n;
+    return n;
+}
+#endif
 #else
 static inline void vq_arm(uint32_t now) { (void)now; }
 #endif
@@ -229,6 +279,15 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
     while (vq.sd_posted!=vq.sd_put && vq.sd_posted-vq.sd_done<63u) {
         const struct vq_sd_item *s=&vq.sd[VQ_AT(vq.sd_posted)];
         if (s->after>vq.pi_done) break;
+#if defined(VQ_QUICK) && defined(VQ_DMA_POST)
+        if (v8c_roll.posted-v8c_roll.head>=63u) break;
+        unsigned count=vq_post_ready(c);
+        do {
+            vq.sd_posted=vq.sd_posted+1;
+            VQ_EVENT_CLEAR(vr_card);
+            VQ_EVENT(VR_CARD_POST);
+        } while (--count);
+#else
 #ifdef VQ_QUICK
         vq_post(c,s);
 #else
@@ -237,6 +296,7 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
         vq.sd_posted=vq.sd_posted+1;
         VQ_EVENT_CLEAR(vr_card);
         VQ_EVENT(VR_CARD_POST);
+#endif
     }
 #ifdef VQ_FILLER
     struct vq_sd_item extra;

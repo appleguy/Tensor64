@@ -47,6 +47,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
 --bounded-pi bounds quick PI queue waits through prefill only.
+--dma-post writes up to four ready SD descriptors per PI DMA while the card is busy.
 --say-halt prints where a stopped guest failed.
 --rom-preload FILE (with --rows-gaps) uses what the ROM file already put into cartridge memory (rom_preload.py).
 --rows-gaps 1|2 reads them, and the preview's cartridge part, while the prompt's matrices leave the card idle (early_rows.py).
@@ -508,6 +509,11 @@ def main():
     if quick:
         sys.argv.remove("--quick")
     bound_pi = "--bounded-pi" in sys.argv
+    dma_post = "--dma-post" in sys.argv
+    if dma_post:
+        sys.argv.remove("--dma-post")
+        if not quick:
+            raise ValueError("--dma-post needs --quick")
     if bound_pi:
         sys.argv.remove("--bounded-pi")
         if not quick:
@@ -649,6 +655,8 @@ def main():
                 data = "#define VQ_JOIN 0x1000u\n" + data
             if quick and unit.name == "native.c":
                 data = "#define VQ_QUICK 1\n" + data
+                if dma_post:
+                    data = "#define VQ_DMA_POST 1\n" + data
             if gap and unit.name == "native.c":
                 data = f"#define VQ_LOOK_GAP {gap}u\n" + data
             if prompt and unit.name == "native.c":
