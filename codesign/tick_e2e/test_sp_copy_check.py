@@ -50,7 +50,8 @@ class Rules(unittest.TestCase):
     def test_landing(self):
         self.assertTrue(check(HEAD + [lqv(272), 13]).fails)
         self.assertFalse(check(HEAD + [lqv(0), 13]).fails)
-        self.assertFalse(check(HEAD + [0] * 10 + [lqv(272), 13]).fails)
+        self.assertTrue(check(HEAD + [0] * 20 + [lqv(272), 13]).fails)
+        self.assertFalse(check(HEAD + [0] * 21 + [lqv(272), 13]).fails)
 
     def test_margins(self):
         early = check(HEAD + [lqv(272), 13]).early
