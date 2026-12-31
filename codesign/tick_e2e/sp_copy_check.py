@@ -5,6 +5,8 @@ Rule 1 (confirmed on the console, flow-u against flow-x, Dec 31): the instructio
 after a write of DMA_READ or DMA_WRITE must not write DMA_SPADDR; the running copy may take it.
 Rule 2 (documented by n64brew and libdragon, NOT measured yet): DMA_FULL clears about 10 cycles
 before the running copy has landed. A load of its last bytes right after the wait reads old data.
+A third wait is known: DMA_SPADDR read and compared with a place inside the queued copy, which it can
+only reach once the running copy is over (n64brew: reads give the running copy's place; NOT measured yet).
 Assumed: 8 bytes land a cycle, in order; the program runs at its fastest (one scalar instruction a
 cycle, vector instructions free). Both make the check strict.
 
@@ -89,6 +91,8 @@ def scalar(w, r):
         return rt, (a | imm if op == 13 else a ^ imm) if known else None
     if op == 15:
         return rt, imm << 16
+    if op == 11 and a == 'place':
+        return rt, ('below', imm)
     if op in (10, 11):
         lhs = a if op == 11 or not known else (a ^ 1 << 31) - (1 << 31)
         return rt, int(lhs < (sx(imm) if op == 10 else sx(imm) & M)) if known else None
@@ -169,7 +173,7 @@ def check(words, base=0):
                 running, pending = (copy, pending) if running is None else (running, copy)
                 length = 1
         elif c0:
-            regs[c0[1]] = {STATUS: 'status', FULL: 'full', BUSY: 'busy'}.get(c0[2])
+            regs[c0[1]] = {STATUS: 'status', FULL: 'full', BUSY: 'busy', SPADDR: 'place'}.get(c0[2])
         else:
             wrote = scalar(w, regs)
             if wrote:
@@ -186,7 +190,14 @@ def check(words, base=0):
             return (pc, regs, sp, None, None, length, land)
         if pending is None:
             return state
-        if running[0] == READ:
+        if flag[0] == 'below':
+            (_, at, size), (_, to, more) = running, pending
+            if None in (at, size, to, more) or not (at + size <= flag[1] and to < flag[1] < to + more):
+                rep.unproven[3, i] = f'{name(i)} waits for DMA_SPADDR to reach 0x{flag[1]:03x}, which does not prove the running copy over'
+                return state
+            if running[0] == READ:
+                land = (at, size, 3 + (flag[1] - to) // BEAT, 'place')
+        elif running[0] == READ:
             if None in running[1:]:
                 rep.unproven[2, i] = f'{name(i)} waits on DMA_FULL for a copy whose place or size is not proven'
             else:
@@ -236,7 +247,7 @@ def check(words, base=0):
                 continue
         else:
             target = i + 1 + sx(w)
-            flag = next((x for x in (a, b) if x in ('full', 'busy')), None)
+            flag = next((x for x in (a, b) if x in ('full', 'busy') or isinstance(x, tuple)), None)
             if flag and op in (4, 5):
                 clear, again = (target, i + 2) if op == 4 else (i + 2, target)
                 paths = [(clear, flag), (again, None)]
@@ -337,10 +348,10 @@ def main(path, margins=False):
             open_points += 1
             print(f'  NOT PROVEN: {text}')
         if margins:
-            for flag in ('full', 'busy'):
+            for flag in ('full', 'place', 'busy'):
                 rows = sorted((need, i) for (f, i), need in rep.early.items() if f == flag)[:3]
                 for need, i in rows:
-                    print(f'  margin: +0x{i * 4:03x} is right while DMA_{flag.upper()} clears at most {need} cycles early')
+                    print(f'  margin: +0x{i * 4:03x} is right while {'DMA_SPADDR moves on' if flag == 'place' else f'DMA_{flag.upper()} clears'} at most {need} cycles early')
             for gap, i, reg in sorted((g, i, reg) for (i, reg), g in rep.gaps.items())[:3]:
                 print(f"  margin: +0x{i * 4:03x} writes {'DMA_SPADDR' if reg == SPADDR else 'DMA_RAMADDR'} {gap} instructions after a copy length")
             for text in list(rep.open.values())[:12]:

@@ -52,6 +52,20 @@ class Rules(unittest.TestCase):
         self.assertFalse(check(HEAD + [lqv(0), 13]).fails)
         self.assertFalse(check(HEAD + [0] * 10 + [lqv(272), 13]).fails)
 
+    def test_margins(self):
+        early = check(HEAD + [lqv(272), 13]).early
+        self.assertEqual(early['full', len(HEAD)], 5)
+        self.assertEqual(check(HEAD + [0] * 6 + [lqv(272), 13]).early['full', len(HEAD) + 6], 11)
+        self.assertTrue(check(HEAD[:9] + [lqv(272), 13]).open)
+
+    def test_place_in_the_queued_copy(self):
+        def wait(limit):                            # mfc0 $4, DMA_SPADDR; sltiu; bnez back; nop
+            return HEAD[:9] + [0x40040000, 0x2c840000 | limit, 0x1480fffd, 0, lqv(272), 13]
+        good = check(wait(0x2c0))
+        self.assertFalse(good.fails or good.unproven or good.open)
+        self.assertEqual(good.early['place', 13], 21)
+        self.assertTrue(check(wait(0x100)).unproven)
+
     def test_unproven_is_said(self):
         self.assertTrue(check([mtc0(5, 2), mtc0(5, 2)] + HEAD[9:] + [lqv(0), 13]).unproven)
 
