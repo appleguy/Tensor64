@@ -25,10 +25,11 @@ static bool vs_landing(const void *,unsigned);
 void *tbmd_packet(void) { return landing0; }
 static struct { unsigned active,layer,slot,count,next,limit,started; unsigned char batch[24],slot_by_expert[24];
     unsigned joined[24],released[24]; } mr_wave;
-static unsigned mr_ready[MR_COUNT],mr_base[MR_COUNT],mr_size[MR_COUNT];
+static unsigned mr_ready[MR_COUNT],mr_reserved[MR_COUNT],mr_base[MR_COUNT],mr_size[MR_COUNT];
 static unsigned char mf_length[MR_COUNT];
 static struct { unsigned base,size; } mf_down[MR_COUNT];
 static struct { unsigned phase,visited; } rh;
+static const unsigned mr_start[]={0,24,48};
 enum { MRP_LAYERS=2, RQ_BANDS=8, HP_COUNT=9, JPK_HIT=1 };
 struct jvt_packet { uint32_t lba,source,bytes; };
 static struct jvt_packet jvt_attn_keys[RQ_BANDS],jvt_head_keys[HP_COUNT];
@@ -105,11 +106,24 @@ static void card(void) {
 }
 """
 
+# The reader's own event marks the moment between dropping guesses and going on.
+HOOKS = r"""
+enum { VR_ROUTED=1, VR_FILL, VR_CODE, VR_TAKE, VR_GIVE, VR_RESIDENT, VR_WAIT, VR_PI_START, VR_PI_END, VR_CARD_POST };
+static void event(int);
+#define VQ_EVENT(code) event(code)
+#define VQ_EVENT_ONE(code,value) ((void)0)
+#define VQ_EVENT_LOOK(count) ((void)0)
+#define VQ_EVENT_STATE(state,code) ((void)0)
+#define VQ_EVENT_CLEAR(state) ((void)0)
+#define VQ_EVENT_GIVE() ((void)0)
+#define VQ_EVENT_STEP(ticks) ((void)0)
+"""
+
 DRIVE = r"""
 /* The packets in the order of use: first sector's content, bytes. */
-static struct { unsigned tag,bytes; const unsigned char *ram; } due[4096];
-static unsigned dues,used;
-static void add(unsigned tag,unsigned bytes) { assert(dues<4096); due[dues].tag=tag; due[dues++].bytes=bytes; }
+static struct { unsigned tag,bytes; const unsigned char *ram; bool dead; } due[4096];
+static unsigned dues,used,origin;       /* queue position of the phase's first */
+static void add(unsigned tag,unsigned bytes) { assert(dues<4096); due[dues].tag=tag; due[dues].dead=false; due[dues++].bytes=bytes; }
 static bool kept(unsigned i) { return vs_head_ready && vs_head_home(i); }
 static void add_dense(unsigned from,unsigned to) {
     for (unsigned i=from;i<to;i++) if (i>=RQ_BANDS ? !kept(i-RQ_BANDS) : !jpk_by_index[i]) {
@@ -119,12 +133,14 @@ static void add_dense(unsigned from,unsigned to) {
 }
 static unsigned most;
 static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
-    unsigned at=started++;
+    unsigned at=vq.pi_done-origin;
+    ++started;
+    assert(!due[at].dead);
     const unsigned char *to=ram;
     assert(at<dues && tuple==V8C_PWD0 && !pi_status && vs_landing(ram,n) &&
            n==due[at].bytes && !((uintptr_t)ram&15));
     /* No packet that is not used yet may lie there, nor a block that stays. */
-    for (unsigned i=used;i<at;i++) assert(to+n<=due[i].ram || to>=due[i].ram+due[i].bytes);
+    for (unsigned i=used;i<at;i++) assert(due[i].dead || to+n<=due[i].ram || to>=due[i].ram+due[i].bytes);
     for (unsigned i=0;i<VS_HEADS && vs_head_ready;i++)
         assert(to+n<=vs_heads[i].bytes || to>=vs_heads[i].bytes+65536);
     due[at].ram=to;
@@ -135,49 +151,94 @@ static void dma_read_raw_async(void *ram,unsigned a,unsigned n) {
     pi_status=1; pi_end=tick+n*46875/50000;
 }
 static void use(const void *p,unsigned work) {
-    assert(used<started && p==due[used].ram);
+    while (used<dues && due[used].dead) ++used;
+    assert(used+origin<vq.pi_done && p==due[used].ram);
     for (unsigned t=0;t<work;t+=50) v8c_clock();
     ++used;
 }
 static unsigned rnd(unsigned n) { static unsigned s=7; s=s*1103515245u+12345u; return (s>>16)%n; }
+/* Guesses for the coming wave: each right with chance `sure` in 4. */
+static unsigned char order[24],guessed[VS_GUESSES];
+static unsigned sure,early_at,early_kept,early_dead,early_undone;
+static bool early;
+static void add_experts(unsigned layer,const unsigned char *e,unsigned from,unsigned to) {
+    for (unsigned at=from;at<to;at++) {
+        struct mrd_transfer p;
+        assert(mrd_lookup(layer,e[at/28],at%28,&p));
+        add(p.lba,p.padded);
+    }
+}
+static bool in_wave(unsigned e,unsigned experts) {
+    for (unsigned i=0;i<experts;i++) if (order[i]==e) return true;
+    return false;
+}
+static void plan(unsigned layer,unsigned experts) {
+    for (unsigned i=0;i<24;i++) order[i]=i;
+    for (unsigned i=0;i<24;i++) { unsigned j=rnd(24),t=order[i]; order[i]=order[j]; order[j]=t; }
+    early=false;
+    if (!VS_EARLY || rh.phase<2) return;
+    unsigned right=0;
+    for (unsigned k=0;k<VS_GUESSES;k++)
+        guessed[k]=rnd(4)<sure ? order[right++] : order[23-k];
+    early_at=dues;
+    add_experts(layer,guessed,0,VS_GUESSES*28);
+    early=vs_early(layer,guessed);
+    assert(early);
+}
+/* The routing is known and the reader has dropped what is wrong. */
+static void settled(void) {
+    if (!early) return;
+    unsigned put=vq.pi_put-origin,live=0,experts=mr_wave.limit/28;
+    assert(put>=early_at && put<=dues);
+    for (unsigned i=early_at;i<put;i++) {
+        due[i].dead=!in_wave(guessed[(i-early_at)/28],experts);
+        if (due[i].dead) ++early_dead; else { ++live; ++early_kept; }
+    }
+    early_undone+=dues-put;
+    dues=put;
+    add_experts(mr_wave.layer,mr_wave.batch,live,mr_wave.limit);
+    add_dense(mr_wave.layer ? RQ_BANDS : 4,mr_wave.layer ? RQ_BANDS+HP_COUNT : RQ_BANDS);
+}
+static void event(int code) { if (code==VR_ROUTED) settled(); }
 static void wave(unsigned layer,unsigned experts,unsigned work) {
     memset(&mr_wave,0,sizeof mr_wave);
     mr_wave.active=1; mr_wave.layer=layer; mr_wave.slot=layer*24; mr_wave.count=24;
     mr_wave.limit=experts*28;
-    for (unsigned i=0;i<24;i++) mr_wave.slot_by_expert[i]=mr_wave.batch[i]=(i*7+layer)%24;
-    for (unsigned i=0;i<24;i++) { unsigned j=rnd(24),t=mr_wave.batch[i]; mr_wave.batch[i]=mr_wave.batch[j]; mr_wave.batch[j]=t; }
-    for (unsigned at=0;at<mr_wave.limit;at++) {
-        struct mrd_transfer p;
-        assert(mrd_lookup(layer,mr_wave.batch[at/28],at%28,&p));
-        add(p.lba,p.padded);
-    }
-    if (vs_running()) add_dense(layer ? RQ_BANDS : 4,layer ? RQ_BANDS+HP_COUNT : RQ_BANDS);
+    for (unsigned i=0;i<24;i++) mr_wave.slot_by_expert[i]=(i*7+layer)%24;
+    memcpy(mr_wave.batch,order,24);
+#ifdef SWAP
+    if (early && sure==4) { mr_wave.batch[0]=order[1]; mr_wave.batch[1]=order[0]; }
+#endif
+    if (!early) add_experts(layer,order,0,mr_wave.limit);
+    if (vs_running() && !early) add_dense(layer ? RQ_BANDS : 4,layer ? RQ_BANDS+HP_COUNT : RQ_BANDS);
     unsigned puts=vq.pi_put,reads=current.reads;
     vs_begin();
-    assert(puts==0 || vs.first==puts);
+    assert(puts==0 || early || vs.first==puts);
     for (unsigned at=0;at<mr_wave.limit;at++) {
         owner=at%28<16 ? 5 : 7;
         use(vs_read(mr_wave.batch[at/28],at%28),work);
         vs_release();
     }
     vs_end();
-    if (!vs_running()) assert(!pi_irq && started==dues);
+    if (!vs_running()) assert(!pi_irq && vq.pi_done==origin+dues);
     assert(current.reads-reads==16*experts);
     for (unsigned i=0;i<experts;i++) {
         unsigned e=mr_wave.batch[i],id=mr_wave.slot_by_expert[e],s=mr_wave.slot+id;
         assert(mr_wave.released[id]==(1u<<28)-1);
         assert(mr_wave.joined[id]==(((1u<<mf_length[s])-1)|(mf_down[s].base ? 1u<<16 : 0)));
         mr_ready[s]=e;
+        assert(mr_reserved[s]==e);
     }
     mr_wave.active=0;
     jvs_boundary();
 }
-static void attention(unsigned layer,unsigned work) {
+static void attention(unsigned layer,unsigned experts,unsigned work) {
     owner=3;
     if (rh.phase>1 && !layer) { rq.visited=0; add_dense(0,4); }
     for (unsigned role=0;role<2;role++) {
-        if (rh.phase<2) { assert(!vs_attention(layer,role,2)); continue; }
+        if (rh.phase<2) { if (!role) plan(layer,experts); assert(!vs_attention(layer,role,2)); continue; }
         assert(vs_attention(layer,role,2) && vs_running());
+        if (!role) plan(layer,experts);
         for (unsigned i=0;i<2;i++) {
             unsigned at=rq.visited;
             const void *p=vs_attention_read();
@@ -195,7 +256,9 @@ static void output(unsigned work) {
         vs_head_release();
     }
     vs_head_end();
-    assert(!vs_running() && !pi_irq && started==dues && used==dues);
+    assert(!vs_running() && !pi_irq && vq.pi_done==origin+dues);
+    while (used<dues && due[used].dead) ++used;
+    assert(used==dues && !ve.open);
     jvs_boundary();
 }
 #ifdef T64_READ_ORDER
@@ -203,18 +266,22 @@ enum { FIRST=1 };
 #else
 enum { FIRST=0 };
 #endif
+static unsigned all_kept,all_dead,all_undone;
 int main(void) {
     controller=(struct v8_image_c){.active=true,.acquired=true};
-    for (layout=FIRST;layout<2;layout++) for (sd_rate=20;sd_rate<=1300;sd_rate+=1280)
+    for (sure=0;sure<(VS_EARLY ? 5 : 1);sure++) for (layout=FIRST;layout<2;layout++) for (sd_rate=20;sd_rate<=1300;sd_rate+=1280)
         for (unsigned work=100;work<=40000;work*=20) {
             irq=pi_irq=pi_status=on=head=tail=sd_end=irq_off=in_irq=pi_raised=0;
             tuple=V8C_BOOT; mode=0x5b00; handler=0;
             v8c_roll=(struct v8c_roll_state){0};
+            memset(&ve,0,sizeof ve); memset(ve_total,0,sizeof ve_total); early_kept=early_dead=early_undone=0;
             memset(&vs,0,sizeof vs); memset(&vq,0,sizeof vq); memset(vs_total,0,sizeof vs_total);
             memset(cart,0,sizeof cart);
             unsigned at=0x10800200u;
             for (unsigned i=0;i<48;i++) {
                 unsigned r=i%24;
+                mr_reserved[i/24*24+r]=0;
+                for (unsigned e=0;e<24;e++) if ((e*7+i/24)%24==r) mr_reserved[i]=e;
                 mf_length[i]=r<3 ? 16 : r==23 ? 0 : 2; mr_ready[i]=MR_EMPTY;
                 mr_base[i]=at; mr_size[i]=r<3 ? 458752 : r==23 ? 114688 : 57344; at+=mr_size[i]+512;
                 mf_down[i].base=r<2 ? at : 0; mf_down[i].size=down_sectors(i/24)*512;
@@ -234,10 +301,11 @@ int main(void) {
             v8c_roll_begin_pi(&controller,landing0,65536,hp_second,V8R_SIZE);
             hits=fills=misses=0;
             for (rh.phase=1;rh.phase<=6;rh.phase++) {
-                dues=used=started=0;
+                dues=used=started=0; origin=vq.pi_put;
                 for (unsigned l=0;l<2;l++) {
-                    attention(l,work);
-                    wave(l,rh.phase==1 ? 24 : 4+rnd(8),work);
+                    unsigned experts=rh.phase==1 ? 24 : 4+rnd(8);
+                    attention(l,experts,work);
+                    wave(l,experts,work);
                 }
                 output(work);
             }
@@ -245,10 +313,13 @@ int main(void) {
             vs_close();
             v8c_roll_finish(&controller);
             assert(!controller.failure && !handler);
+            assert(!VS_EARLY || (early_kept+early_dead && (sure!=0 || !early_kept) && (sure!=4 || !early_dead)));
+            all_kept+=early_kept; all_dead+=early_dead; all_undone+=early_undone;
             printf("order %u sd %u work %u: ",layout,sd_rate,work);
             vs_report(2);
         }
     assert(most>=(VS_LANDINGS>2 ? 7 : 3));      /* small packets share a block */
+    assert(!VS_EARLY || (all_kept && all_dead && all_undone));
     puts("ok");
 }
 """
@@ -261,9 +332,15 @@ class TestWave(unittest.TestCase):
 static uint32_t vo_first[2];
 static uint16_t vo_step[2];
 """):
-            for landings, heads in ((2, 0), (4, 0), (4, 2), (8, 2)):
-                with self.subTest(read_order=bool(area), landings=landings, heads=heads):
-                    self.run_token(f"#define VS_LANDINGS {landings}u\n#define VS_HEADS {heads}u\n" + area)
+            for landings, heads, early in ((2, 0, 0), (4, 0, 0), (4, 2, 0), (8, 2, 0), (2, 0, 16), (4, 2, 16), (4, 2, 50), (4, 2, 112)):
+                with self.subTest(read_order=bool(area), landings=landings, heads=heads, early=early):
+                    self.run_token(f"#define VS_LANDINGS {landings}u\n#define VS_HEADS {heads}u\n"
+                                   f"#define VS_EARLY {early}u\n" + area + HOOKS)
+
+    def test_wrong_order(self):
+        """A plan that does not run the right guess first is refused."""
+        with self.assertRaises(AssertionError):
+            self.run_token("#define VS_LANDINGS 4u\n#define VS_HEADS 2u\n#define VS_EARLY 16u\n#define SWAP 1\n" + HOOKS)
 
     def run_token(self, area):
         head, rest = queue.MODEL.split("#define PAGES")

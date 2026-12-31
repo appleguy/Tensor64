@@ -11,7 +11,8 @@ ticks between two looks at a late card read. --landings N gives the queue N RDRA
 buffers of 64 KB (2 or 4 tested; 4 needs the memory --rsp frees) that small blocks
 share, --heads N keeps N output blocks of 64 KB in RDRAM, --act-table takes the
 activation from a table (activation_table.py), --fast-loops shortens the CPU's float
-loops (fast_loops.py). --prompt ID,ID,... replaces the
+loops (fast_loops.py), --early N reads up to N packets of guessed experts during
+attention (router_hint.py). --prompt ID,ID,... replaces the
 compiled prompt. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -27,6 +28,7 @@ import fast_loops
 import queue_events
 import queue_fold
 import queue_rsp
+import router_hint
 import joint_guest_build as guest
 import joint_imem_v8
 import joint_wave_v8
@@ -117,6 +119,13 @@ def main():
     loops = "--fast-loops" in sys.argv
     if loops:
         sys.argv.remove("--fast-loops")
+    early = 0
+    if "--early" in sys.argv:
+        at = sys.argv.index("--early")
+        early = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
+        if not (loops and "--rsp" in sys.argv):
+            raise ValueError("--early needs --rsp and --fast-loops")
     heads = 0
     if "--heads" in sys.argv:
         at = sys.argv.index("--heads")
@@ -142,6 +151,7 @@ def main():
             data = queue_fold.apply(unit, data, packed, order) if fold else data
             data = activation_table.apply(unit, data) if chords else data
             data = fast_loops.apply(unit, data) if loops else data
+            data = router_hint.apply(unit, data, early) if early else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":

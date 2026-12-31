@@ -3,8 +3,14 @@
  * the output head. The CPU appends PI reads and card reads to the PI queue
  * (v8_image_c_queue.h), which starts them from the PI interrupt. Attention and
  * head need no routing, so they are appended right behind the wave before them.
- * In the prompt only the waves come through here. A card read joins neighbours on the card while they fit one page, so
- * the original layout and the read-order layout both work.
+ * In the prompt only the waves come through here.
+ *
+ * With VS_EARLY, vs_early() appends the first packets of guessed experts behind a
+ * layer's attention, before its routing is known. The card pages are idle then, so
+ * this takes no memory. Right guesses run first; vs_settle() drops the others.
+ *
+ * A card read joins neighbours on the card while they fit one page, so the original
+ * layout and the read-order layout both work.
  *
  * Two 56 KB pages lie in the drained scratch window. Each of the others takes
  * the place of two neighbouring resident pairs of the lowest ranks (vs_slots),
@@ -19,8 +25,14 @@ _Static_assert(VS_LOW+VS_PAGE<=V8C_CART+V8C_MAX*512u-4u &&
                VS_HIGH-4u>=V8C_CART+V8C_MAX*512u+4u &&
                VS_HIGH+VS_PAGE+4u<=0x12020000u,"wave pages overlap a guard");
 
+#ifndef VS_EARLY
+#define VS_EARLY 0
+#endif
+enum { VS_GUESSES=4 };
 static struct {
     unsigned batch,band,page,used,count;    /* append position */
+    unsigned layer;                         /* of the experts being appended */
+    const unsigned char *order;             /* the experts */
     uint32_t first,prior,last[VS_PAGES],source[VS_PAGES],size[VS_PAGES],guard[4];
     uint32_t ring,tail,from[VQ_SLOTS];      /* landings: next byte, oldest packet in them, starts */
     unsigned dense,dense_end;               /* attention, then head: append position */
@@ -31,6 +43,16 @@ static struct vs_total {
     uint32_t cards,packets,late,irqs,kicks;
     uint64_t idle[VQ_STALLS],busy,wait,step;
 } vs_total[JP_PHASES+1],vs_mark;
+
+static struct {
+    bool open;                              /* the experts being appended are guesses */
+    unsigned char guess[VS_GUESSES];
+    unsigned right;                         /* bit k: guess k was right */
+    uint32_t first;                         /* its first PI read */
+    unsigned char owner[VQ_SLOTS],dead[VQ_SLOTS];
+    struct { uint32_t prior,last,bytes; unsigned page,used; bool paged; } card[VQ_SLOTS];   /* state before a card read */
+} ve;
+static struct { uint32_t waves,right,kept,dropped,undone; } ve_total[JP_PHASES+1];
 
 static struct vs_total vs_sample(void)
 {
@@ -45,6 +67,16 @@ static unsigned vs_slot(unsigned expert)
     unsigned id=expert<MRD_EXPERTS ? mr_wave.slot_by_expert[expert] : MR_EMPTY;
     if (id>=mr_wave.count || mr_wave.slot+id>=MR_COUNT) v8c_retain(&controller,240);
     return mr_wave.slot+id;
+}
+
+/* A decode token knows every expert's slot before its routing. */
+static unsigned vs_place(unsigned expert)
+{
+    if (!ve.open) return vs_slot(expert);
+    for (unsigned slot=mr_start[vs.layer];slot<mr_start[vs.layer+1];slot++)
+        if (mr_reserved[slot]==expert) return slot;
+    v8c_retain(&controller,247);
+    return 0;
 }
 
 /* The packet's place in cartridge memory, or zero if it always comes from SD. */
@@ -65,7 +97,7 @@ static uint32_t vs_home(unsigned slot,unsigned ordinal,const struct mrd_transfer
 static uint32_t vs_lba(unsigned expert,const struct mrd_transfer *p)
 {
 #ifdef T64_READ_ORDER
-    return vo_first[mr_wave.layer]+expert*vo_step[mr_wave.layer]+p->offset/512u;
+    return vo_first[vs.layer]+expert*vo_step[vs.layer]+p->offset/512u;
 #else
     (void)expert;
     return p->lba;
@@ -154,13 +186,20 @@ static void vs_fill(void)
     if (!vs_fill_dense()) return;
     while (vs.batch<vs.count) {
         if (vq.pi_put-vq.released>VQ_SLOTS-VS_JOIN || vq.sd_put-vq.sd_posted>=VQ_SLOTS) return;
-        unsigned expert=mr_wave.batch[vs.batch],slot=vs_slot(expert);
+        if (ve.open && vs.batch*MRD_PACKETS+vs.band>=VS_EARLY) return;
+        unsigned expert=vs.order[vs.batch],slot=vs_place(expert);
         struct mrd_transfer p[VS_JOIN];
-        if (!mrd_lookup(mr_wave.layer,expert,vs.band,p)) v8c_retain(&controller,241);
+        if (!mrd_lookup(vs.layer,expert,vs.band,p)) v8c_retain(&controller,241);
         uint32_t home=vs_home(slot,vs.band,p),source=home,bytes=p[0].padded,ready=0;
         unsigned n=1;
         if (!home || mr_ready[slot]!=expert) {
             uint32_t room=VS_WIDE,after=0;
+            if (VS_EARLY) {
+                ve.card[VQ_AT(vq.sd_put)].page=vs.page;
+                ve.card[VQ_AT(vq.sd_put)].used=vs.used;
+                ve.card[VQ_AT(vq.sd_put)].prior=vs.prior;
+                ve.card[VQ_AT(vq.sd_put)].paged=!home;
+            }
             if (!home) {
                 if (vs.used+bytes>vs.size[vs.page]) {
                     vs.page=(vs.page+1)%VS_PAGES;
@@ -171,7 +210,7 @@ static void vs_fill(void)
             }
             if (room>VS_SECTORS*512u) room=VS_SECTORS*512u;
             for (;n<VS_JOIN && vs.band+n<MRD_PACKETS;n++) {
-                if (!mrd_lookup(mr_wave.layer,expert,vs.band+n,p+n))
+                if (!mrd_lookup(vs.layer,expert,vs.band+n,p+n))
                     v8c_retain(&controller,241);
                 if (vs_lba(expert,p+n)!=vs_lba(expert,p)+bytes/512u || bytes+p[n].padded>room ||
                     vs_home(slot,vs.band+n,p+n)!=(home ? home+bytes : 0)) break;
@@ -181,23 +220,115 @@ static void vs_fill(void)
                 source=vs.source[vs.page]+vs.used;
                 after=vs.prior;
                 vs.used+=bytes;
+                if (VS_EARLY) ve.card[VQ_AT(vq.sd_put)].last=vs.last[vs.page];
                 vs.last[vs.page]=vq.pi_put+n;
             }
             if (!vq_sd(vs_lba(expert,p),bytes/512u,source,after)) v8c_retain(&controller,241);
             jvs_bytes+=bytes;
+            if (VS_EARLY) ve.card[VQ_AT(vq.sd_put-1u)].bytes=bytes;
             ready=vq.sd_put;
         }
         for (unsigned i=0;i<n;i++) {
+            if (ve.open) ve.owner[VQ_AT(vq.pi_put)]=(unsigned char)vs.batch;
             if (!vs_pi(source,p[i].padded,ready)) v8c_retain(&controller,241);
             source+=p[i].padded;
         }
         if ((vs.band+=n)==MRD_PACKETS) { vs.band=0; ++vs.batch; }
         vq_poll();
-        if (vs.token && vs.batch==vs.count) {
+        if (vs.token && !ve.open && vs.batch==vs.count) {
             vs.dense_end+=vs.dense_end<RQ_BANDS ? RQ_BANDS/MRP_LAYERS : HP_COUNT;
             vs_fill_dense();
         }
     }
+}
+
+/* Packets of wrong guesses at the head of the queue give their landings back. */
+static void vs_skip(bool wait)
+{
+    if (!VS_EARLY) return;
+    while (vq.released!=vq.pi_put && ve.dead[VQ_AT(vq.released)] && (wait || vq.pi_done!=vq.released)) {
+        vq_wait(vq.released);
+        ve.dead[VQ_AT(vq.released)]=0;
+        ++vs.first;
+        vq_release();
+    }
+}
+
+/* Is a decode token under way, with its last wave done? */
+bool vs_early_open(void) { return VS_EARLY && vs.token && !vs.live && !ve.open && vs.dense==vs.dense_end; }
+
+/* Start on the experts a layer will probably need, best guess first, behind its
+ * attention. False: not now. */
+bool vs_early(unsigned layer,const unsigned char *guess)
+{
+    if (!vs_early_open() || vs.held || layer>=MRP_LAYERS || vs.batch!=vs.count) return false;
+    for (unsigned k=0;k<VS_GUESSES;k++) ve.guess[k]=guess[k];
+    ve.open=true;
+    ve.first=vq.pi_put;
+    vs.layer=layer;
+    vs.order=ve.guess;
+    vs.count=VS_GUESSES;
+    vs.batch=vs.band=0;
+    VQ_EVENT(VR_FILL);
+    vs_fill();
+    VQ_EVENT(VR_CODE);
+    return true;
+}
+
+/* The guesses that wait for this layer's routing; the plan must run them first. */
+unsigned vs_guesses(unsigned layer,unsigned char *guess)
+{
+    if (!ve.open) return 0;
+    if (layer!=vs.layer) v8c_retain(&controller,247);
+    for (unsigned k=0;k<VS_GUESSES;k++) guess[k]=ve.guess[k];
+    return VS_GUESSES;
+}
+
+static bool ve_dead(uint32_t i)
+{
+    bool dead=!(ve.right>>ve.owner[VQ_AT(i)]&1u);
+    ve.dead[VQ_AT(i)]=dead;
+    return dead;
+}
+
+/* The routing is known: keep what is right and was begun, and go on from there. */
+static void vs_settle(void)
+{
+    struct v8_image_c *c=&controller;
+    unsigned right=0;
+    ve.right=0;
+    for (unsigned k=0;k<VS_GUESSES;k++)
+        for (unsigned j=0;j<vs.count;j++)
+            if (mr_wave.batch[j]==ve.guess[k]) {
+                /* The plan runs right guesses first, in the order of the guesses. */
+                if (j!=right++) v8c_retain(c,247);
+                ve.right|=1u<<k;
+            }
+    uint32_t put=vq.pi_put,cards=vq.sd_put;
+    vq_cut(ve.first,ve_dead);
+    uint32_t live=0;
+    for (uint32_t i=ve.first;i!=vq.pi_put;++i) live+=!ve.dead[VQ_AT(i)];
+    ve_total[rh.phase].waves++;
+    ve_total[rh.phase].right+=right;
+    ve_total[rh.phase].kept+=live;
+    ve_total[rh.phase].dropped+=vq.pi_put-ve.first-live;
+    ve_total[rh.phase].undone+=put-vq.pi_put;
+    while (cards!=vq.sd_put) {
+        unsigned at=VQ_AT(--cards);
+        if (ve.card[at].paged) vs.last[vs.page]=ve.card[at].last;
+        vs.page=ve.card[at].page;
+        vs.used=ve.card[at].used;
+        vs.prior=ve.card[at].prior;
+        jvs_bytes-=ve.card[at].bytes;
+    }
+    if (put!=vq.pi_put) {
+        vs.ring=vs.from[VQ_AT(vq.pi_put)];
+        vs.tail=vq.pi[VQ_AT(vq.pi_put)].need;
+    }
+    ve.open=false;
+    vs.first=ve.first;
+    vs.batch=live/MRD_PACKETS;
+    vs.band=live%MRD_PACKETS;
 }
 
 static const uint32_t vs_guards[4]={VS_LOW-4u,VS_LOW+VS_PAGE,VS_HIGH-4u,VS_HIGH+VS_PAGE};
@@ -262,6 +393,7 @@ static bool vs_running(void) { return vs.token; }
 static void *vs_take(void)
 {
     if (vs.held || !MR_SP_JOINED) v8c_retain(&controller,243);
+    vs_skip(true);
     vq_wait(vq.released);
     VQ_EVENT(VR_TAKE);
     vs.held=true;
@@ -284,6 +416,7 @@ static void vs_give(unsigned bytes)
         for (unsigned j=s->offset;j<s->stride;j+=16) SC_LINE(ram+tile*s->stride+j);
     vs.held=false;
     vq_release();
+    vs_skip(false);
     VQ_EVENT(VR_FILL);
     vs_fill();
     VQ_EVENT(VR_CODE);
@@ -300,10 +433,14 @@ static void vs_begin(void)
         vs_start();
         for (unsigned i=0;i<vs.count;i++) mr_guard(c,vs_slot(mr_wave.batch[i]),true);
     }
-    if (vq.released!=vq.pi_put || vs.dense!=vs.dense_end) v8c_retain(c,242);
+    if (vq.released!=(ve.open ? ve.first : vq.pi_put) || vs.dense!=vs.dense_end) v8c_retain(c,242);
     vs.live=true;
     vs.first=vq.pi_put;
     vs.batch=vs.band=0;
+    if (ve.open) vs_settle();
+    vs.layer=mr_wave.layer;
+    vs.order=mr_wave.batch;
+    vs_skip(false);
     mr_wave.started=true;
     VQ_EVENT(VR_ROUTED);
     vs_fill();
@@ -468,6 +605,9 @@ static void vs_report(unsigned phases)
                (unsigned long long)t->idle[VQ_EMPTY],(unsigned long long)t->idle[VQ_CARD],
                (unsigned long long)t->idle[VQ_LANDING],(unsigned long long)t->wait,
                (unsigned long long)t->step);
+        const __typeof__(ve_total[0]) *e=&ve_total[i];
+        if (VS_EARLY) debugf(TAG ",EARLY,i=%u,waves=%u,right=%u,kept=%u,dropped=%u,undone=%u\n",i,(unsigned)e->waves,
+                             (unsigned)e->right,(unsigned)e->kept,(unsigned)e->dropped,(unsigned)e->undone);
     }
 #ifdef V8C_ROLL_RETRY
     debugf(TAG ",SDRETRY,errors=%u,slow=%u,lba=%u,ticks=%u\n",

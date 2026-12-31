@@ -11,7 +11,8 @@
  *   SD read s may be posted once `after` PI reads have ended (page is free).
  *   PI read p may start once SD read `sd`-1 is complete (sd 0: resident) and
  *   the CPU has released `need` packets (landing is free).
- * Packets are consumed and released in queue order.
+ * Packets are consumed and released in queue order. One that is no longer wanted
+ * keeps its place with length zero (vq_cut) and passes without a transfer.
  *
  * Rules for the guest:
  * - Between vq_open and vq_close the queue owns PI and LIST. The older readers
@@ -68,6 +69,7 @@ static struct {
 static inline void vq_step(struct v8_image_c *c,uint32_t now)
 {
     v8c_roll_refresh(c,now);
+    while (vq.pi_done!=vq.pi_put && !vq.pi[VQ_AT(vq.pi_done)].bytes) vq.pi_done=vq.pi_done+1;
     if (vq.sd_posted!=vq.sd_done) {
         v8c_roll_observe(c,0,false);
         VQ_EVENT_LOOK(v8c_roll.head-vq.base-vq.sd_done);
@@ -198,6 +200,21 @@ static inline bool vq_pi(void *ram,uint32_t source,uint32_t bytes,uint32_t sd,ui
     vq.pi_put=vq.pi_put+1;
     VQ_EVENT_ONE(VR_PI_APPEND,bytes/16u|(sd ? 0x8000u : 0));
     return true;
+}
+
+/* Take back card reads that were not posted, and the PI reads from the first one
+ * that needs such a card read. `dead(i)` names PI reads nobody will use: those not
+ * yet started are not made. Every PI read from `from` on is asked about once. */
+static inline void vq_cut(uint32_t from,bool (*dead)(uint32_t))
+{
+    disable_interrupts();
+    uint32_t started=vq.pi_done+(vq.busy ? 1u : 0u),cut=started;
+    while (cut!=vq.pi_put && vq.pi[VQ_AT(cut)].sd<=vq.sd_posted) ++cut;
+    vq.pi_put=cut;
+    vq.sd_put=vq.sd_posted;
+    for (uint32_t i=from;i!=cut;++i)
+        if (dead(i) && i-started<VQ_SLOTS) vq.pi[VQ_AT(i)].bytes=0;
+    enable_interrupts();
 }
 
 /* Wait for PI read i (counted from vq_open) and return its landing. */
