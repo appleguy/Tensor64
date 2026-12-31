@@ -50,6 +50,10 @@ typedef struct {
     };
     float gate[HD_HEADS], rope_cos[ROPE_HALF], rope_sin[ROPE_HALF];
     int token, pos, prev, prev2;
+#ifdef HD_BESIDE
+    struct { int16_t alpha[4]; int exp; } pre[3];   /* per input of this matrix, once */
+    unsigned pre_done;                              /* bit per slice */
+#endif
 } HdToken;
 
 static HdToken single;                       /* hd_step's */
@@ -154,6 +158,64 @@ static bool jobs_failed;
 
 static struct { unsigned band, token; } job_next, job_last;    /* to start, to finish */
 
+#ifdef HD_BESIDE
+/* The next job's start in two parts (console only). Everything that does not need a halted RSP is
+ * done while the job before it runs; the alphas and the write-back of an input's codes once per
+ * input rather than once per band. */
+static bool hd_block_held(unsigned block);      /* hd_need() of it would free nothing */
+static struct { bool on; const void *packet; } staged;
+
+static void job_stage(bool running)
+{
+    HdToken *t = &pass[job_next.token];
+    const unsigned slice = matrix == M_DOWN ? job_next.band % 3 : 0;
+    const unsigned block = matrix_at + job_next.band, bytes = slice == 2 ? BAND768 : BAND512;
+    if (!staged.on) {
+        if (!(t->pre_done & 1u << slice)) {
+            const struct tb_pk_input *in = slice ? &t->down.in2[slice - 1] : &t->in;
+            const unsigned slabs = in->cols / 256;
+            memset(t->pre[slice].alpha, 0, sizeof t->pre[slice].alpha);
+            t->pre[slice].exp = q4f_alpha(in, slabs, t->pre[slice].alpha);
+            data_cache_hit_writeback(in->act.q4, slabs * TB_PK_Q4_ACT);
+            t->pre_done |= 1u << slice;
+        }
+        /* The slot's last job is converted: no line of it may be written back over the RSP's data. */
+        data_cache_hit_invalidate(&q4f_return[jobs_started & 1], sizeof q4f_return[0]);
+        staged.on = true;
+        staged.packet = NULL;
+    }
+    if (!staged.packet && (!running || hd_block_held(block))) staged.packet = hd_need(block, bytes);
+}
+
+static bool job_start(void)
+{
+    HdToken *t = &pass[job_next.token];
+    const unsigned slice = matrix == M_DOWN ? job_next.band % 3 : 0;
+    const struct tb_pk_input *in = slice ? &t->down.in2[slice - 1] : &t->in;
+    const unsigned slot = jobs_started & 1;
+    job_stage(false);
+    if (!wait_sp(SP_STATUS_HALTED | DMA_MASK, SP_STATUS_HALTED)) return false;
+    if (s.sp.loaded != CODE_Q4F) {
+        if (!tb_pk_q4f_start(&s.sp, in, staged.packet, slice == 2 ? BAND768 : BAND512, slot)) return false;
+    } else {
+        const int16_t *alpha = t->pre[slice].alpha;
+        q4f_exp[slot] = t->pre[slice].exp;
+        SP_DMEM[Q4F_ALPHA / 4] = (uint32_t)(uint16_t)alpha[0] << 16 | (uint16_t)alpha[1];
+        SP_DMEM[Q4F_ALPHA / 4 + 1] = (uint32_t)(uint16_t)alpha[2] << 16;
+        SP_DMEM[CONFIG / 4] = PhysicalAddr(staged.packet);
+        SP_DMEM[CONFIG / 4 + 1] = PhysicalAddr(in->act.q4);
+        SP_DMEM[CONFIG / 4 + 2] = PhysicalAddr(&q4f_return[slot]);
+        SP_DMEM[CONFIG / 4 + 3] = in->cols / 256;
+        SP_DMEM[CONFIG / 4 + 4] = 0;
+        MEMORY_BARRIER();
+        start_tile(0);
+    }
+    staged.on = false;
+    jobs_started++;
+    if (++job_next.token == pass_n) { job_next.token = 0; job_next.band++; }
+    return true;
+}
+#else
 static bool job_start(void)
 {
     HdToken *t = &pass[job_next.token];
@@ -170,6 +232,7 @@ static bool job_start(void)
     if (++job_next.token == pass_n) { job_next.token = 0; job_next.band++; }
     return true;
 }
+#endif
 
 /* All 256 bytes are about to be written: take the lines without reading them. */
 static void claim_row64(float *to)
@@ -207,6 +270,9 @@ static void jobs_step(bool block)
     if (jobs_failed || jobs_done == jobs_posted) return;
     if (running) {
         if (!tb_pk_q4f_done()) {
+#ifdef HD_BESIDE
+            if (jobs_started < jobs_posted) job_stage(true);
+#endif
             if (!block) return;
             const uint32_t t0 = HD_TICKS();
             if (!tb_pk_q4f_join(&s.sp, jobs_done & 1)) { jobs_failed = true; return; }
@@ -224,9 +290,17 @@ static void jobs_step(bool block)
         PROF(PROF_CONVERT);
         job_finish();
         PROF_END();
+#ifdef HD_BESIDE
+        if (jobs_started < jobs_posted && !jobs_failed) job_stage(true);   /* for the job after */
+#endif
     }
 }
 static void jobs_pump(void) { jobs_step(false); }
+#ifdef HD_BESIDE
+#define HD_PUMP() jobs_pump()
+#else
+#define HD_PUMP() ((void)0)
+#endif
 static bool jobs_wait(unsigned n)
 {
     jobs_pump();
@@ -242,6 +316,10 @@ static void matrix_start(int layer, unsigned which)
     jobs_posted = jobs_started = jobs_done = 0;
     memset(&job_next, 0, sizeof job_next);
     memset(&job_last, 0, sizeof job_last);
+#ifdef HD_BESIDE
+    staged.on = false;
+    for (unsigned i = 0; i < pass_n; i++) pass[i].pre_done = 0;
+#endif
 }
 static void jobs_post_all(void);
 /* One more token's input is ready. */
@@ -886,6 +964,7 @@ static bool layer_run(HdState *st, int layer)
         for (HdToken *t = pass; t < end; t++) {
             if (!jobs_wait(++due)) return false;
             qk_head(st, t, layer, at, s.norm + N_K);
+            HD_PUMP();
             keep_k(st, t->pos, layer, hd, t->w + at);
         }
     }
@@ -904,6 +983,7 @@ static bool layer_run(HdState *st, int layer)
             float *v = t->w + 2 * HD_HIDDEN + at;
             if (n > 1 && !jobs_wait(++due)) return false;
             canon_head(st, t, layer, 2 * HD_HIDDEN + at);
+            HD_PUMP();
             if (layer == 0)
                 memcpy(t->v_first + at, v, HD_HEAD * 4);
             else {
@@ -915,6 +995,7 @@ static bool layer_run(HdState *st, int layer)
                 }
             }
             keep_v(st, t->pos, layer, hd, v);
+            HD_PUMP();
         }
     }
     PROF_TO(PROF_SCORES);

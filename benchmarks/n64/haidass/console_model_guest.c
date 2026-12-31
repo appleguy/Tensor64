@@ -295,6 +295,19 @@ const void *hd_need(unsigned block, size_t bytes)
     return data;
 }
 
+#ifdef HD_BESIDE
+/* A block of the transfer in use: asking for it again moves nothing on. */
+static bool hd_block_held(unsigned block)
+{
+#ifdef HD_STREAM
+    return xfers && xfer_of[block] != NO_XFER && xfer_of[block] == use_at;
+#else
+    (void)block;
+    return false;
+#endif
+}
+#endif
+
 #ifdef HD_TOP2
 #include "top_console.h"
 #endif
@@ -375,7 +388,7 @@ static void fill_ram(unsigned first, unsigned end)
 /* A measurement build: where the CPU is while the RSP stands still. A timer takes the interrupted
  * address every 199 us of the prompt; tools symbolise the printed buckets of 32 bytes. */
 enum { PC_BUCKETS = 16384 };
-static uint16_t pc_idle[PC_BUCKETS];
+static uint16_t pc_idle[PC_BUCKETS], pc_pending[PC_BUCKETS];   /* pending: a job was ready to start */
 static uint32_t pc_samples, pc_stopped;
 static void pc_sample(int overflow)
 {
@@ -385,6 +398,7 @@ static void pc_sample(int overflow)
     if (!(*SP_STATUS & SP_STATUS_HALTED) || (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_IO_BUSY))) return;
     pc_stopped++;
     pc_idle[(pc - 0x80000000u) / 32 % PC_BUCKETS]++;
+    if (jobs_started < jobs_posted) pc_pending[(pc - 0x80000000u) / 32 % PC_BUCKETS]++;
 }
 #endif
 
@@ -426,6 +440,8 @@ static int step(const char *kind, int index, const int *tokens, int n, bool outp
         say("TBHD,PCSUM,samples=%lu,idle=%lu\n", (unsigned long)pc_samples, (unsigned long)pc_stopped);
         for (int i = 0; i < PC_BUCKETS; i++)
             if (pc_idle[i]) say("TBHD,PC,%08lx,%u\n", (unsigned long)(0x80000000u + 32u * i), pc_idle[i]);
+        for (int i = 0; i < PC_BUCKETS; i++)
+            if (pc_pending[i]) say("TBHD,PCP,%08lx,%u\n", (unsigned long)(0x80000000u + 32u * i), pc_pending[i]);
     }
 #endif
     if (next < 0) hd_die("hd_step", index);
