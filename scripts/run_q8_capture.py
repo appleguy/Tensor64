@@ -7,6 +7,7 @@ Each ends where it finishes, including on timeout or failure. No implicit park.
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import contextlib
 import datetime as dt
 import json
@@ -1034,6 +1035,34 @@ def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
     return logs.verify(fixture, data, **kwargs)
 
 
+class CaptureReads:
+    """Observe reads in the streamed runner, leaving the Mac's serial driver intact."""
+
+    _read_tail = None
+
+    def trace_capture_reads(self):
+        # Keep only sizes and arrival times, never packet contents.
+        self._read_tail = deque(maxlen=64)
+        self._read_total = 0
+
+    def capture_timeout_info(self):
+        buf = self._rxbuf
+        expected = None
+        if len(buf) >= 8 and buf[:3] in (b"CMP", b"ERR", b"PKT"):
+            expected = 8 + int.from_bytes(buf[4:8], "big")
+        return dict(monotonic_ns=time.monotonic_ns(), total_bytes=self._read_total,
+                    buffered_bytes=len(buf), expected_frame_bytes=expected,
+                    reads_ns_bytes=list(self._read_tail))
+
+    def _read_into_buffer(self, deadline):
+        before = len(self._rxbuf)
+        super()._read_into_buffer(deadline)
+        size = len(self._rxbuf) - before
+        if size and self._read_tail is not None:
+            self._read_total += size
+            self._read_tail.append((time.monotonic_ns(), size))
+
+
 class Wire:
     """One admitted RawSC64Serial link including boot, text and readback."""
 
@@ -1491,6 +1520,8 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill
         fill_sdram(wire, fill, receipt["fill"])
     checkpoint("warm_boot")
     wire.listening = True
+    if hasattr(wire.link, "trace_capture_reads"):
+        wire.link.trace_capture_reads()
     wire.exchange(b"X", REBOOT)
     checkpoint("capture")
     if target in DECISION_FIXTURES:
@@ -1962,6 +1993,9 @@ def run(args, *, session, serial, revision, physical=False,
     except BaseException as exc:
         receipt.update(status="failed", state="unverified" if wire is None else "unresolved",
                        error=f"{type(exc).__name__}: {exc}")
+        if (isinstance(exc, TimeoutError) and receipt["phase"] == "capture"
+                and wire is not None and hasattr(wire.link, "capture_timeout_info")):
+            receipt["usb_timeout"] = wire.link.capture_timeout_info()
         if (target in ("tinybrain-inventory", "tinybrain-paths") and wire is not None and receipt["phase"] == "capture"
                 and receipt["error"] == "ValueError: wrong or unsuccessful guest terminal"):
             receipt["failed_log_zhash"] = digest(bytes(wire.text))
@@ -2300,7 +2334,10 @@ def main(argv=None, *, source_revision=None):
     import sc64_lock
     sc64_live.guard()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    receipt = run(args, session=sc64_lock.sc64_session, serial=sc64_live.RawSC64Serial,
+    class CaptureSerial(CaptureReads, sc64_live.RawSC64Serial):
+        pass
+
+    receipt = run(args, session=sc64_lock.sc64_session, serial=CaptureSerial,
                   revision={"transport": revision, "runner": source_revision or revision},
                   physical=True)
     print(json.dumps(receipt, indent=2))
