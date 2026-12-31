@@ -50,7 +50,7 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
+if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"], ["--pv"], ["--p4"], ["--q4t"], ["--p3"], ["--hd"], ["--p2"], ["--st"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
@@ -65,6 +65,7 @@ if sys.argv[1:] in (["--full"], ["--dense"], ["--order"], ["--fold"], ["--top"],
              "--hd": ("/T64/HAIDASS.BIN", 105089024, "bb0e9521fe71b8c54d1ad9aed1972cba0985e4a6e1bc6e196c10ee115093dc7a"),
              "--p3": ("/T64/TB28P3.BIN", 21592576, "404622f7503995b0298f2fa866c78eeec71db366befdb282242cda96021a8d15"),
              "--q4t": ("/T64/TB28Q4T.BIN", 217939968, "2ed35af960650e412c1b418c623ff303f780a7d5cc7801777a60750a4948f1a4"),
+             "--p4": ("/T64/TB28P4.BIN", 22258176, "9319d126161461cd7f365f4008576e461d18d9905cadc92e93fc5e2aa2b1ed50"),
              "--pv": ("/T64/TB28PV.BIN", 22923776, "029f9bf0c1603416558daee32ba9572bcaeef4d780035cbb56bf97bb1157a170")}
     if sys.argv[1] in later:
         name, size, pin = later[sys.argv[1]]
@@ -81,7 +82,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --up or no arguments")
+    raise ValueError("expected --full, --dense, --order, --fold, --top, --pv, --st, --p2, --hd, --p3, --q4t, --p4, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
