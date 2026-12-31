@@ -210,10 +210,15 @@ static inline void vq_cut(uint32_t from,bool (*dead)(uint32_t))
     disable_interrupts();
     uint32_t started=vq.pi_done+(vq.busy ? 1u : 0u),cut=started;
     while (cut!=vq.pi_put && vq.pi[VQ_AT(cut)].sd<=vq.sd_posted) ++cut;
+    VQ_EVENT_ONE(VR_CUT,(vq.sd_put-vq.sd_posted)<<8|(vq.pi_put-cut));
     vq.pi_put=cut;
     vq.sd_put=vq.sd_posted;
     for (uint32_t i=from;i!=cut;++i)
-        if (dead(i) && i-started<VQ_SLOTS) vq.pi[VQ_AT(i)].bytes=0;
+        if (dead(i)) {
+            bool ahead=i-started<VQ_SLOTS;
+            if (ahead) vq.pi[VQ_AT(i)].bytes=0;
+            VQ_EVENT_ONE(VR_DEAD,(ahead ? 0x8000u : 0)|(cut-i));
+        }
     enable_interrupts();
 }
 

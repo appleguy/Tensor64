@@ -12,7 +12,8 @@ buffers of 64 KB (2 or 4 tested; 4 needs the memory --rsp frees) that small bloc
 share, --heads N keeps N output blocks of 64 KB in RDRAM, --act-table takes the
 activation from a table (activation_table.py), --fast-loops shortens the CPU's float
 loops (fast_loops.py), --early N reads up to N packets of guessed experts during
-attention (router_hint.py). --prompt ID,ID,... replaces the
+attention (router_hint.py), --pages N takes N pairs of resident slots as card pages of
+112 KB (4). --prompt ID,ID,... replaces the
 compiled prompt. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -119,6 +120,11 @@ def main():
     loops = "--fast-loops" in sys.argv
     if loops:
         sys.argv.remove("--fast-loops")
+    pages = 4
+    if "--pages" in sys.argv:
+        at = sys.argv.index("--pages")
+        pages = int(sys.argv[at+1])
+        del sys.argv[at:at+2]
     early = 0
     if "--early" in sys.argv:
         at = sys.argv.index("--early")
@@ -146,7 +152,7 @@ def main():
     def build(*, adapt, **kwargs):
         def source(unit, data):
             data = count_hits(unit, bind_scratch(unit, adapt(unit, data)), control)
-            data = data if control else joint_wave_v8.apply(unit, data, order, landings, heads)
+            data = data if control else joint_wave_v8.apply(unit, data, order, landings, heads, pages)
             data = queue_rsp.apply(unit, data) if rsp else data
             data = queue_fold.apply(unit, data, packed, order) if fold else data
             data = activation_table.apply(unit, data) if chords else data

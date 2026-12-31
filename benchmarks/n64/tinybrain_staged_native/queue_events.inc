@@ -9,7 +9,8 @@
 enum { VR_PAD, VR_OP, VR_END, VR_ROUTED, VR_CARD_APPEND, VR_PI_APPEND, VR_CARD_POST,
        VR_CARD_DONE, VR_PI_START, VR_PI_END, VR_PI_EMPTY, VR_PI_CARD, VR_PI_LANDING,
        VR_CARD_EMPTY, VR_CARD_PAGE, VR_CARD_FULL, VR_WAIT, VR_TAKE, VR_RESIDENT, VR_GIVE,
-       VR_FILL, VR_CODE, VR_BLOCK, VR_STEP, VR_ATTEND, VR_KV, VR_PROBE, VR_CODES };
+       VR_FILL, VR_CODE, VR_BLOCK, VR_STEP, VR_ATTEND, VR_KV, VR_PROBE, VR_CUT, VR_DEAD,
+       VR_CODES };
 _Static_assert(VR_CODES<=32,"event code");
 /* The log lies in attention history rows this run never reaches: 2,816 words of
  * each head's keys from position VR_ROW on, last layer first. */

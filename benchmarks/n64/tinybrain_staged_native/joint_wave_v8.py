@@ -88,9 +88,9 @@ static bool v8c_xp_landing(void *ram)
     return data
 
 
-def patch(data, order=None, landings=2, heads=0):
+def patch(data, order=None, landings=2, heads=0, pages=4):
     data = more_landings(data, landings, heads)
-    slots = page_slots(data)
+    slots = page_slots(data, pages)
     text, length = table(data, "mf_length")
     bases, base = table(data, "mr_base")
     sizes, size = table(data, "mr_size")
@@ -188,7 +188,7 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
                 + "\nstatic void sc_report(unsigned end)\n")
 
 
-def apply(unit, data, order=None, landings=2, heads=0):
-    return patch(data, order, landings, heads) if unit.name == "native.c" else data
+def apply(unit, data, order=None, landings=2, heads=0, pages=4):
+    return patch(data, order, landings, heads, pages) if unit.name == "native.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

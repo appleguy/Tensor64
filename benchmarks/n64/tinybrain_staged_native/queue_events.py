@@ -10,6 +10,9 @@ Values of the codes that have any. Spans are in ticks after decoding.
   STEP         span of a queue step that ordinary code ran (it ends here)
   BLOCK        spans back to the first RSP start and to the last halt seen, then
                the block's sums: RSP busy, CPU waiting for RSP, for SP DMA, folding
+A wrong guess leaves the log: decode() removes the reads that were taken back
+before they started. One that did run becomes DROPPED with its number k; it has no
+TAKE or GIVE.
 The k-th CARD_* and PI_* event of a kind belongs to the k-th read of the token.
 TAKE and GIVE are the first and last use of the next PI block in queue order;
 RESIDENT is a block that never leaves RDRAM. A PI block's landing alternates.
@@ -24,7 +27,7 @@ from mixed_direct_build import edit
 HERE = Path(__file__).resolve().parent
 CODES = re.search(r"enum \{ VR_PAD,(.*?)VR_CODES", (HERE / "queue_events.inc").read_text(), re.S)
 CODES = ["PAD"] + re.findall(r"VR_(\w+)", CODES.group(1))
-VALUES = {"OP": 1, "CARD_APPEND": 1, "PI_APPEND": 1, "CARD_DONE": 1, "STEP": 1, "BLOCK": 6}
+VALUES = {"OP": 1, "CARD_APPEND": 1, "PI_APPEND": 1, "CARD_DONE": 1, "STEP": 1, "CUT": 1, "DEAD": 1, "BLOCK": 6}
 
 KERNELS = """
 extern unsigned vr_on;
@@ -97,6 +100,32 @@ def apply(unit, data):
     return part(data) if part else data
 
 
+def settle(events):
+    """Remove the reads that a cut took back; name those that ran for nothing."""
+    out, cards, packets, before = [], [], [], []
+    for event in events:
+        t, name, v = event
+        if name == "CARD_APPEND":
+            cards.append(event)
+        elif name == "PI_APPEND":
+            packets.append(event)
+        elif name == "CUT":
+            gone = [cards.pop() for _ in range(v[0] >> 8)] + [packets.pop() for _ in range(v[0] & 255)]
+            out = [e for e in out if not any(e is g for g in gone)]
+            before = list(packets)
+            continue
+        elif name == "DEAD":
+            dead = before[len(before) - (v[0] & 0x7fff)]
+            if v[0] >> 15:
+                packets = [e for e in packets if e is not dead]
+                out = [e for e in out if e is not dead]
+                continue
+            event = (t, "DROPPED", dead)
+        out.append(event)
+    return [(t, n, [next(k for k, e in enumerate(packets) if e is v)]) if n == "DROPPED" else (t, n, v)
+            for t, n, v in out]
+
+
 def decode(text):
     """The header, and the events as (ticks from the token's start, name, values)."""
     head = re.search(r"TBDS,EVENTS,(\S+)", text)
@@ -127,7 +156,7 @@ def decode(text):
             v = [(v[0] & 0x7fff) * 16, v[0] >> 15]
         if name != "PAD":
             out.append((t * unit, name, v))
-    return head, out
+    return head, settle(out)
 
 
 def main():
