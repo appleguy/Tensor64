@@ -145,7 +145,9 @@ int main(int argc, char **argv)
             /* Free running. */
             tracing = 0;
             hd_init(&st, configs[c]);
-            for (int i = 0; i < n; i++) { stamp++; best = hd_step(&st, prompt[i], NULL); }
+            static _Alignas(16) char work[33 * 24576];
+            stamp++;
+            best = hd_prompt(&st, prompt, n, work, sizeof work / hd_token_bytes(), true);
             printf("REPLY %s %d", labels[c], pi);
             for (int g = 0; g < 32 && best >= 0; g++) {
                 printf(" %d", best);

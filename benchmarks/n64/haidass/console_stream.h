@@ -21,6 +21,7 @@
 #define HD_SLOT_BYTES 42624u           /* two blocks of 21,312 B or 18,944 B */
 #endif
 #define NO_XFER 0xffffu
+#define PROMPT_SLOTS 4u                /* while the prompt's tokens use the rest of the ring */
 
 #define AHEAD 4u                       /* cartridge slots for blocks coming from the card */
 #define AHEAD_SECTORS 74u              /* two blocks of 18,944 B */
@@ -50,6 +51,9 @@ static uint32_t row_last_job;
 static volatile bool rows_here;        /* every row asked for has landed */
 static uint8_t *ring;
 static volatile uint32_t posted, landed, stream_fault;
+static volatile unsigned slots_open = PROMPT_SLOTS, slots_wanted = PROMPT_SLOTS;
+static unsigned slot_next;
+static uint8_t slot_of[32];            /* by sequence number */
 static volatile bool stream_busy, stream_run;
 static uint32_t current;               /* sequence number of the transfer in use; older slots are free */
 static uint32_t stream_waits, stream_wait_ticks;
@@ -59,6 +63,11 @@ static void ahead_ask(void)
 {
     const unsigned t = card_xfer[card_asked % card_xfers], n = xfer[t].bytes / 512;
     v8c_tune(V8C_BOOT);
+    if (v8c_clock() - fast_since > TICKS_FROM_MS(4000)) {    /* it expires after 10.7 s */
+        if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) stream_fault = 3;
+        v8c_poke(&card, V8C_MODE, 0x53430006u);
+        fast_since = v8c_clock();
+    }
     ahead_job[card_asked % AHEAD] = tail;
     job_queue(xfer[t].sector, n, ahead_base + card_asked % AHEAD * AHEAD_SECTORS * 512);
     v8c_poke(&card, V8L_TAIL_REG, tail & 63);
@@ -118,7 +127,7 @@ static unsigned xfer_after(unsigned t)
 /* Interrupts off, or inside the handler. */
 static void stream_post(void)
 {
-    if (!stream_run || stream_busy || posted - current >= HD_SLOTS) return;
+    if (!stream_run || stream_busy || posted - current >= slots_open) return;
     const unsigned t = post_at;
     uint32_t offset = xfer[t].offset;
     sending_card = !offset;
@@ -126,7 +135,13 @@ static void stream_post(void)
         if (!ahead_ready()) { stream_holds++; return; }   /* asked again by stream_need */
         offset = ahead_base + card_sent++ % AHEAD * AHEAD_SECTORS * 512;
     }
-    uint8_t *slot = xfer[t].own ? xfer[t].own : ring + posted % HD_SLOTS * HD_SLOT_BYTES;
+    if (slot_next == slots_open) {             /* the ring grows only where it wraps */
+        if (slots_open != slots_wanted) slots_open = slots_wanted;
+        else slot_next = 0;
+    }
+    slot_of[posted % 32] = slot_next;
+    uint8_t *slot = xfer[t].own ? xfer[t].own : ring + slot_next * HD_SLOT_BYTES;
+    slot_next++;
 #ifdef HD_CHECK
     data_cache_writeback_invalidate_all();     /* the check reads every block */
 #endif
@@ -257,7 +272,7 @@ static const void *stream_need(unsigned block)
         stream_wait_ticks += v8c_clock() - start;
     }
     if (xfer[t].own) return xfer[t].own;
-    return ring + current % HD_SLOTS * HD_SLOT_BYTES + inner[block] * 512u;
+    return ring + slot_of[current % 32] * HD_SLOT_BYTES + inner[block] * 512u;
 }
 
 /* The CPU is done with a layer's own buffer: 8 KB of cache is quicker to clear than 39 KB is to walk. */
@@ -265,6 +280,13 @@ static void stream_forget(const void *data, size_t bytes)
 {
     (void)bytes;
     if (data == small_buffer[0] || data == small_buffer[1]) data_cache_writeback_invalidate_all();
+}
+
+/* The prompt's tokens are done with their part of the ring. */
+void hd_work_free(void)
+{
+    data_cache_writeback_invalidate_all();     /* none of their data may be written back over a slot */
+    slots_wanted = HD_SLOTS;
 }
 
 /* t64-gateware (Claude Opus 5.6), session f146a6ae-666e-4c2f-916f-4e250e36756a */

@@ -1,6 +1,7 @@
 /* Haidass-2.0-146M in the N64's number formats. No malloc, double or stdio. */
 #ifndef HAIDASS_FIXED_H
 #define HAIDASS_FIXED_H
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -71,5 +72,13 @@ int hd_step(HdState *st, int token, float *logits);
 /* Pass as logits for a prompt token whose next token is not needed: the output
  * layer is skipped and hd_step returns 0. */
 #define HD_NO_OUTPUT ((float *)1)
+/* Runs n tokens (a prompt) through each layer together, so every weight block is
+ * read once: up to `room` tokens at a time in `work` (hd_token_bytes() each,
+ * 16-byte aligned). Returns the next token after the last one; `output` false
+ * skips the output layer. The work memory is free again when the platform's
+ * hd_work_free() is called, just before the output layer. */
+int hd_prompt(HdState *st, const int *tokens, int n, void *work, int room, bool output);
+void hd_work_free(void);
+size_t hd_token_bytes(void);
 size_t hd_scratch_bytes(void);
 #endif

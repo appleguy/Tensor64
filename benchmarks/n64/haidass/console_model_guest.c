@@ -356,7 +356,8 @@ static void fill_ram(unsigned first, unsigned end)
 }
 
 /* One token; notes its time and where it went. */
-static int step(const char *kind, int index, int token, bool output)
+/* One answer token, or the whole prompt (n tokens). */
+static int step(const char *kind, int index, const int *tokens, int n, bool output)
 {
     memset(cost, 0, sizeof cost);
     rsp_wait_ticks = 0;
@@ -370,13 +371,19 @@ static int step(const char *kind, int index, int token, bool output)
     stream_output = output;
 #endif
     const uint64_t t0 = get_ticks();
-    const int next = hd_step(&state, token, output ? NULL : HD_NO_OUTPUT);
+#ifdef HD_STREAM
+    const int next = n == 1 ? hd_step(&state, *tokens, output ? NULL : HD_NO_OUTPUT)
+                            : hd_prompt(&state, tokens, n, ring + PROMPT_SLOTS * HD_SLOT_BYTES,
+                                        (HD_SLOTS - PROMPT_SLOTS) * HD_SLOT_BYTES / hd_token_bytes(), output);
+#else
+    const int next = hd_step(&state, *tokens, output ? NULL : HD_NO_OUTPUT);
+#endif
     const uint32_t out_ticks = output ? TICKS_READ() - output_start : 0;
     const uint64_t total = get_ticks() - t0;
     if (next < 0) hd_die("hd_step", index);
     cost[0].rsp = rsp_wait_ticks;    /* the CPU's waits, not the RSP's work */
     const uint64_t whole[2] = {total - out_ticks, out_ticks};
-    say("TBHD,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, token, next,
+    say("TBHD,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, tokens[n - 1], next,
            (unsigned long long)(total / (TICKS_PER_SECOND / 1000)), (unsigned long)card_sectors);
     for (int b = 0; b < 2; b++) {
         const uint64_t cpu = whole[b] - cost[b].pi - cost[b].card - cost[b].rsp;
@@ -389,8 +396,8 @@ static int step(const char *kind, int index, int token, bool output)
     say("\n");
 #ifdef HD_PROF
     static const char *const names[] = {"norm", "prepare", "gates", "q", "k", "scores", "v", "o", "act", "up", "down", "convert"};
-    if (index == 1 && *kind == 'A') {
-        say("TBHD,PROF_US");
+    if (index == 1 || n > 1) {
+        say("TBHD,PROF_US,%s", kind);
         for (int i = 0; i < PROF_N; i++) say(",%s=%lu", names[i], (unsigned long)(prof[i] / (TICKS_PER_SECOND / 1000000)));
         say("\n");
     }
@@ -472,12 +479,16 @@ int main(void)
            (unsigned long)ram_blocks, (unsigned long)ram_bytes);
 
     int next = -1;
-    for (int i = 0; i < PROMPT; i++) next = step("P", i, prompt[i], i == PROMPT - 1);
+#ifdef HD_STREAM
+    next = step("P", PROMPT - 1, prompt, PROMPT, true);
+#else
+    for (int i = 0; i < PROMPT; i++) next = step("P", i, prompt + i, 1, i == PROMPT - 1);
+#endif
     int answer[ANSWER], count = 0;
     while (count < ANSWER) {
         answer[count++] = next;
         if (next == 0 || next == 36801 || next == 36802 || count == ANSWER) break;
-        next = step("A", count, next, true);
+        next = step("A", count, &next, 1, true);
     }
 
     stream_pause();
