@@ -45,7 +45,7 @@ class Program:
                 work["reads"] = [gates[local]]
             source = row.get("source_cost")
             if source is not None:
-                work.pop("work_us")
+                work.pop("work_us", None)
                 work["host_cost"] = source
             if "history_rows" in row:
                 work.pop("work_us")
@@ -101,7 +101,29 @@ def wave_program(wave, previous_sector, lead):
             deps = [last]
         prog.add(f"arrival{i}","fence",deps,produces=[f"weights{i}"])
 
-    if wave["hold"] and wave.get("held_program"):
+    if wave.get("stream_program"):
+        if wave["hold"] or any(packet.get("program") or packet["cpu"] for packet in packets):
+            raise ValueError("stream program owns its packet work")
+        rows = wave["stream_program"]
+        inputs = {row["id"]:row["input_packet"] for row in rows if "input_packet" in row}
+        if set(inputs.values()) != set(range(len(packets))):
+            raise ValueError("stream program needs a consumer for every packet")
+        releases = wave["stream_releases"]
+        if len(releases) != len(packets) or set(releases) - {row["id"] for row in rows}:
+            raise ValueError("stream program needs one valid last use per packet")
+        gates = {name:f"weights{i}" for name,i in inputs.items()}
+        prog.insert("stream",rows,pre,gates)
+        if "stream_posts" in wave:
+            posts = wave["stream_posts"]
+            if len(posts) != len(wave["reads"]) or set(posts) - {row["id"] for row in rows}:
+                raise ValueError("stream program needs one valid post per read")
+            for i,issue in enumerate(posts,1):
+                prog.rows[f"post{i}"]["after"].append(f"stream/{issue}")
+        for name,i in inputs.items():
+            prog.rows[f"stream/{name}"]["after"].append(f"arrival{i}")
+        for i,last in enumerate(releases):
+            prog.add(f"release{i}","fence",[f"stream/{last}"])
+    elif wave["hold"] and wave.get("held_program"):
         rows = wave["held_program"]
         inputs = {row["id"]:row["input_packet"] for row in rows if "input_packet" in row}
         if set(inputs.values()) != set(range(len(packets))):
