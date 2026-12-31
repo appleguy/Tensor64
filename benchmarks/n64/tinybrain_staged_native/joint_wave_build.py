@@ -28,6 +28,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
 --keep and --last set how many rows the output layer's second and third steps score (1536 and 64).
 --head-clock times the parts of the output layer (a line HEADCLOCK a part, after the reply).
+--rows-early loads the output layer's rows during the prompt (early_rows.py).
+--wide-router packs the routers eight rows at a time, with the same bits.
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
@@ -57,6 +59,7 @@ import router_hint
 import hot_text
 import late_bands
 import overlap
+import early_rows
 import preview_head
 import top_bits_head
 import short_index
@@ -284,6 +287,12 @@ def main():
     if "--head-clock" in sys.argv:
         sys.argv.remove("--head-clock")
         preview_head.CLOCK = True
+    wide_router = "--wide-router" in sys.argv
+    if wide_router:
+        sys.argv.remove("--wide-router")
+    rows_early = "--rows-early" in sys.argv
+    if rows_early:
+        sys.argv.remove("--rows-early")
     if "--fast-rows" in sys.argv:
         sys.argv.remove("--fast-rows")
         preview_head.FAST = True
@@ -351,6 +360,8 @@ def main():
             data = fast_loops.apply(unit, data) if loops else data
             data = router_hint.apply(unit, data, early) if early else data
             data = preview_head.apply(unit, data, preview, stream) if preview else data
+            data = early_rows.apply(unit, data, preview) if rows_early else data
+            data = "#define TB_PK_RT_WIDE 1\n" + data if wide_router and unit.name == "packed_kernels.c" else data
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data

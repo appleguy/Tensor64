@@ -66,11 +66,65 @@ static int16_t rt_quant(float x, float bias)
     return (int16_t)signed_half(u & 65535u);
 }
 
+#ifdef TB_PK_RT_WIDE
+static inline uint32_t rt_word_le(const uint8_t *p)
+{
+    uint32_t w = *(const rt_word *)(const void *)p;
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    w = (w>>8 & 0xff00ffu) | (w & 0xff00ffu)<<8;
+    w = w>>16 | w<<16;
+#endif
+    return w;
+}
+
+/* The same codes, eight rows side by side: one line of dst at a time. The
+ * rows are 3,072 bytes apart, so their lines do not meet in the data cache. */
+static bool rt_pack_wide(struct tb_pk_router *dst, const uint8_t *le)
+{
+    int first = 0;
+    for (unsigned g = 0; g < 3; ++g) {
+        float bias[8];
+        for (unsigned r = 0; r < 8; ++r) {
+            uint32_t peak = 0, bad = 0;
+            const uint8_t *p = le + r*3072;
+            for (unsigned i = 0; i < 768; ++i, p += 4) {
+                uint32_t m = rt_word_le(p) & 0x7fffffffu;
+                bad |= m-1u < 0x2d7fffffu;
+                if (peak < m) peak = m;
+            }
+            if (bad || peak > 0x477fe000u) return false;
+            int s = rt_step(peak);
+            if (g+r) dst->step[g*8+r] = s;
+            else first = s;
+            bias[r] = rt_bias(s);
+        }
+        const float b0 = bias[0], b1 = bias[1], b2 = bias[2], b3 = bias[3],
+                    b4 = bias[4], b5 = bias[5], b6 = bias[6], b7 = bias[7];
+        int16_t *out = dst->w[g][0];
+        for (const uint8_t *p = le, *end = le+3072; p != end; p += 4, out += 8) {
+#define RT_ONE(r) out[r] = rt_quant(rt_float(rt_word_le(p + r*3072)), b##r)
+            RT_ONE(0); RT_ONE(1); RT_ONE(2); RT_ONE(3);
+            RT_ONE(4); RT_ONE(5); RT_ONE(6); RT_ONE(7);
+#undef RT_ONE
+        }
+        le += 8*3072;
+    }
+    dst->step[0] = first;
+#ifndef TB_PK_HOST_TEST
+    data_cache_hit_writeback(dst, sizeof *dst);
+#endif
+    return true;
+}
+#endif
+
 bool tb_pk_router_pack(struct tb_pk_router *dst, const uint8_t *le)
 {
     if (!dst) return false;
     dst->step[0] = 2; /* invalid until every row is ready */
     if (!le) return false;
+#ifdef TB_PK_RT_WIDE
+    if (!((uintptr_t)le & 3)) return rt_pack_wide(dst, le);
+#endif
     int first = 0;
     for (unsigned r = 0; r < 24; ++r, le += 3072) {
         uint32_t peak = 0;
