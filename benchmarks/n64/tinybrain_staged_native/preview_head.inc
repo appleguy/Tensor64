@@ -1,30 +1,70 @@
 /* The output layer in two steps: all rows by a small preview that stays in RDRAM, the best
  * PV_KEEP rows by the top two bits of their weights, the best PV_LAST of those as shipped. preview_head.py explains it and makes both. */
-enum { PV_ROWS=32000, PV_KEEP=1536, PV_LAST=64, PV_LIST=3072, PV_PACKET=16*1328, PV_PACKETS=PV_ROWS/256,
-       PV_TURN=PV_PACKETS*PV_PACKET, PV_TABLES=PV_TURN+98304, PV_ROW=632, PV_SHORT=248, PV_CHUNK=32, PV_PEAK=80 };
+enum { PV_ROWS=32000, PV_COLUMNS=128, PV_KEEP=3072, PV_LAST=64, PV_LIST=5120, PV_PACKET=16*688, PV_PACKETS=PV_ROWS/256,
+       PV_TURN=PV_PACKETS*PV_PACKET, PV_TABLES=PV_TURN+PV_COLUMNS*384, PV_ROW=632, PV_SHORT=248, PV_CHUNK=32, PV_PEAK=80 };
 
-/* Bring the k greatest of n keys to the front; the least of them. */
-static int32_t pv_select(int32_t *key,unsigned n,unsigned k)
+/* The best rows so far. A count of the scores by their top ten bits gives the limit after every
+ * packet, so nothing is sorted; of the rows that share the last ten bits any may be dropped. */
+enum { PV_BUCKETS=1024, PV_FINE=6 };
+struct pv_best {
+    int32_t key[PV_LIST];                       /* score, then the lower token */
+    uint16_t many[PV_BUCKETS];
+    unsigned n,above,low,offers;                /* keys; those of bucket `low` or more */
+};
+static void pv_trim(struct pv_best *b)
 {
-    unsigned low=0,high=n-1;
-    while (low<high) {
-        const int32_t a=key[low],b=key[(low+high)/2],c=key[high];
-        const int32_t pivot=a>b ? (b>c ? b : a>c ? c : a) : (a>c ? a : b>c ? c : b);
-        unsigned i=low,j=high;
-        for (;;) {
-            while (key[i]>pivot) ++i;
-            while (key[j]<pivot) --j;
-            if (i>=j) break;
-            const int32_t t=key[i];
-            key[i++]=key[j];
-            key[j--]=t;
-        }
-        /* key[low..j] >= pivot >= key[j+1..high], or key[j] is the pivot itself */
-        if (k-1<=j) high=j; else low=j+1;
+    const int32_t low=(int32_t)b->low-PV_BUCKETS/2;
+    unsigned over=b->above-PV_KEEP,n=0;
+    if (b->above<=PV_KEEP) over=0;
+    b->above-=over;
+    b->many[b->low]=(uint16_t)(b->many[b->low]-over);
+    for (unsigned i=0;i<b->n;++i) {
+        const int32_t key=b->key[i],at=key>>(16+PV_FINE);
+        if (at<low) continue;
+        if (at==low && over) { --over; continue; }
+        b->key[n++]=key;
     }
-    int32_t least=key[0];
-    for (unsigned i=1;i<k;++i) if (key[i]<least) least=key[i];
-    return least;
+    b->n=n;
+}
+/* 256 scores and their flags, first row `token`; the new limit. */
+static int pv_offer(struct pv_best *b,const int16_t *score,const uint16_t *flags,unsigned token)
+{
+    unsigned n=b->n,above=b->above,low=b->low;
+    for (unsigned g=0;g<16;++g,score+=16,token+=16)
+        for (unsigned f=flags[g],k=0;f;f>>=1,++k) {
+            if (!(f&1u)) continue;
+            const int s=score[k];
+            const unsigned at=(unsigned)(s+32768)>>PV_FINE;
+            if (at<low) continue;
+            b->key[n++]=s*65536+(int32_t)(0xffffu-token-k);
+            ++b->many[at];
+            ++above;
+        }
+    while (above-b->many[low]>=PV_KEEP && above>=b->many[low]) above-=b->many[low++];
+    b->offers+=n-b->n;
+    b->n=n;
+    b->above=above;
+    b->low=low;
+    if (n>PV_LIST-256) pv_trim(b);
+    return (int)(low<<PV_FINE)-32768;
+}
+
+/* The k greatest of n values, with their keys, in a heap whose least is in front. */
+struct pv_top { int32_t value,key; };
+static void pv_highest(struct pv_top *top,unsigned k,const int32_t *value,const int32_t *key,unsigned n)
+{
+    for (unsigned i=0;i<k;++i) top[i]=(struct pv_top){INT32_MIN,0};
+    for (unsigned i=0;i<n;++i) {
+        const int32_t v=value[i];
+        if (v<=top[0].value) continue;
+        unsigned at=0;
+        for (unsigned c;(c=2*at+1)<k;at=c) {
+            if (c+1<k && top[c+1].value<top[c].value) ++c;
+            if (top[c].value>=v) break;
+            top[at]=top[c];
+        }
+        top[at]=(struct pv_top){v,key[i]};
+    }
 }
 #ifndef PV_HOST
 extern void data_cache_hit_writeback_invalidate(volatile void *, unsigned long);
@@ -43,10 +83,11 @@ static struct pv_work {
     _Alignas(64) uint8_t row[2][PV_CHUNK][PV_ROW];
     _Alignas(64) struct pv_sum sum[2][PV_CHUNK];
     _Alignas(64) int16_t score[2][288];
-    _Alignas(64) uint16_t turned[32][3][2][8];
-    _Alignas(64) int32_t key[PV_LIST];
+    _Alignas(64) uint16_t turned[PV_COLUMNS/8][3][2][8];
+    _Alignas(64) struct pv_best best;
     union { float value; int32_t bits; } got[PV_KEEP];
-    int32_t order[PV_KEEP],last[PV_LAST];
+    struct pv_top top[PV_LAST];
+    int32_t last[PV_LAST];
 } *const pv=(struct pv_work *)buffer;
 _Static_assert(sizeof *pv<=sizeof buffer && sizeof(struct pv_sum)==24,"output layer scratch");
 unsigned short tb_top_rank[128];
@@ -55,15 +96,15 @@ unsigned tb_top_tokens,tb_top_offers;
 /* Codes for the preview from the state's own codes. */
 static bool pv_turn(int8_t *q,int *al,int *beta)
 {
-    const float *middle=(const float *)(pv_store+PV_TABLES),*scale=middle+256,*gain=scale+768;
+    const float *middle=(const float *)(pv_store+PV_TABLES),*scale=middle+PV_COLUMNS,*gain=scale+3*PV_COLUMNS;
     if (!tb_pv_rotate(&packed_sp,projection_input,pv_store+PV_TURN,pv->turned[0][0][0])) return false;
-    float y[256],offset[3],peak=0.0f;
+    float y[PV_COLUMNS],offset[3],peak=0.0f;
     for (unsigned slab=0;slab<3;++slab) {
         int sum=0;
         for (unsigned j=0;j<256;++j) sum+=projection_input->act.q6[slab].code[j];
         offset[slab]=(float)(16384*sum);
     }
-    for (unsigned k=0;k<256;++k) {
+    for (unsigned k=0;k<PV_COLUMNS;++k) {
         float v=-middle[k];
         for (unsigned slab=0;slab<3;++slab) {
             const uint16_t (*part)[8]=(const uint16_t (*)[8])pv->turned[k/8][slab];
@@ -76,7 +117,7 @@ static bool pv_turn(int8_t *q,int *al,int *beta)
     }
     if (!(peak>0.0f)) return false;
     const float step=peak*(1.0f/PV_PEAK),inverse=1.0f/step;
-    for (unsigned k=0;k<256;++k) {
+    for (unsigned k=0;k<PV_COLUMNS;++k) {
         const float v=y[k]*inverse;
         q[k]=(int8_t)(int)(v<0.0f ? v-0.5f : v+0.5f);
     }
@@ -86,28 +127,24 @@ static bool pv_turn(int8_t *q,int *al,int *beta)
     return true;
 }
 
-/* Scores of all rows; the PV_KEEP best keys (score, then the lower token) end in front. */
+/* Scores of all rows; the PV_KEEP best keys end in front, in the order of the rows. */
 static bool pv_scan(void)
 {
-    unsigned n=0;
+    struct pv_best *b=&pv->best;
     int limit=-32768;
+    memset(b->many,0,sizeof b->many);
+    b->n=b->above=b->low=b->offers=0;
     for (unsigned i=0;i<=PV_PACKETS;++i) {
         if (i<PV_PACKETS && !tb_pv_scan(&packed_sp,pv_store+i*PV_PACKET,pv->score[i&1],limit)) return false;
         if (i) {
             const int16_t *score=pv->score[(i-1)&1];
-            const uint16_t *flags=(const uint16_t *)score+256;
-            for (unsigned b=0,token=(i-1)*256;b<16;++b,score+=16,token+=16)
-                for (unsigned f=flags[b],k=0;f;f>>=1,++k)
-                    if (f&1u) pv->key[n++]=score[k]*65536+(int32_t)(0xffffu-token-k);
-            if (n>PV_LIST-256 || i==PV_PACKETS) {
-                tb_top_offers+=n;
-                limit=(int)(pv_select(pv->key,n,PV_KEEP)>>16);
-                n=PV_KEEP;
-            }
+            limit=pv_offer(b,score,(const uint16_t *)score+256,(i-1)*256);
         }
         if (i<PV_PACKETS && !tb_pv_wait(&packed_sp,pv->score[i&1],544)) return false;
     }
-    return true;
+    pv_trim(b);
+    tb_top_offers+=b->offers;
+    return b->n==PV_KEEP;
 }
 
 /* pv->got: scores of n rows by their shipped weights, or by the top two bits of those. PI
@@ -144,15 +181,14 @@ static bool pv_exact(const int32_t *keys,unsigned n,bool brief)
 static int pv_choose(void)
 {
     hp_rows_open(pv->row,sizeof pv->row);
-    if (!pv_exact(pv->key,PV_KEEP,true)) return -1;
+    if (!pv_exact(pv->best.key,PV_KEEP,true)) return -1;
     for (unsigned i=0;i<PV_KEEP;++i) {          /* integers in the order of the scores */
         const int32_t b=pv->got[i].bits;
-        pv->got[i].bits=pv->order[i]=b<0 ? (int32_t)(0x80000000u-(uint32_t)b) : b;
+        pv->got[i].bits=b<0 ? (int32_t)(0x80000000u-(uint32_t)b) : b;
     }
-    const int32_t least=pv_select(pv->order,PV_KEEP,PV_LAST);
-    unsigned n=0;
-    for (unsigned i=0;i<PV_KEEP && n<PV_LAST;++i) if (pv->got[i].bits>=least) pv->last[n++]=pv->key[i];
-    if (n!=PV_LAST || !pv_exact(pv->last,PV_LAST,false)) return -1;
+    pv_highest(pv->top,PV_LAST,&pv->got[0].bits,pv->best.key,PV_KEEP);
+    for (unsigned i=0;i<PV_LAST;++i) pv->last[i]=pv->top[i].key;
+    if (!pv_exact(pv->last,PV_LAST,false)) return -1;
     hp_rows_close();
     float most=pv->got[0].value;
     int32_t best=pv->last[0];                   /* key; its low half falls as the token rises */
@@ -164,7 +200,7 @@ static int pv_choose(void)
         }
     }
     unsigned rank=0;
-    for (unsigned i=0;i<PV_KEEP;++i) rank+=pv->key[i]>best;
+    for (unsigned i=0;i<PV_KEEP;++i) rank+=pv->best.key[i]>best;
     if (tb_top_tokens<sizeof tb_top_rank/sizeof *tb_top_rank) tb_top_rank[tb_top_tokens]=(unsigned short)rank;
     ++tb_top_tokens;
     return (int)(0xffffu-(unsigned)(best&0xffff));
@@ -172,7 +208,7 @@ static int pv_choose(void)
 
 static int output_head(const float *x)
 {
-    int8_t q[256];
+    int8_t q[PV_COLUMNS];
     int token=-1,al,beta;
     if (hp_open()) hp_close();
     else {

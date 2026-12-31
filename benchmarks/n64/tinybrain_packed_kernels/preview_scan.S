@@ -11,48 +11,38 @@ entry:
     addiu t0, zero, 0x240
     lqv $v20, 0, 0, t0
     lqv $v21, 0, 16, t0
-    addiu s2, zero, 0x700
+    addiu s2, zero, 0x6d0
     addiu s3, zero, 0xc30
     addiu a0, zero, 0xe30
     vxor $v31, $v31, $v31
-    sll s4, s4, 1
     vor $v30, $v31, $v20.e3
     vor $v27, $v31, $v20.e4
     vxor $v28, $v28, $v28
     vxor $v29, $v29, $v29
     mtc0 s2, COP0_DMA_SPADDR
     mtc0 s0, COP0_DMA_RAMADDR
-    addiu t9, zero, 655
+    addiu t9, zero, 687
     mtc0 t9, COP0_DMA_READ
 block:
-    move s5, zero
-    move s6, zero
-    addiu s7, zero, 0x200
-tile:
     mfc0 t9, COP0_DMA_BUSY
     nop
-    bnez t9, tile
+    bnez t9, block
     nop
     addiu s4, s4, -1
     beqz s4, 1f
-    xori s8, s2, 3728
-    srl t9, s8, 7
-    andi t9, t9, 16
-    addiu s0, s0, 672
-    subu s0, s0, t9
+    xori s8, s2, 3920
+    addiu s0, s0, 688
     mtc0 s8, COP0_DMA_SPADDR
     mtc0 s0, COP0_DMA_RAMADDR
-    addiu t9, t9, 655
+    addiu t9, zero, 687
     mtc0 t9, COP0_DMA_READ
 1:
-    move t0, s6
+    move t0, zero
     move t1, s2
     addiu t6, s2, 1
-    move t5, s7
+    addiu t5, zero, 0x200
     addiu t4, s2, 528
     addiu t3, zero, 7
-    addiu s6, s6, 256
-    addiu s7, s7, 32
     addiu t2, s2, 513
     lqv $v23, 0, 0, t1
     lqv $v11, 0, 48, t1
@@ -196,27 +186,21 @@ group_loop:
     nop
     addiu t6, t6, 64
     addiu t5, t5, 4
-    sll t9, s5, 4
-    addiu a1, t9, 0xe50
+    addiu a1, zero, 0xe50
     lqv $v00, 0, 0, t2
     lbv $v00, 15, -1, t2
-    nop
-    nop
+    addiu a2, s2, 656
+    addiu a3, s2, 672
     sqv $v00, 0, 0, a1
-    addiu s5, s5, 1
-    addiu t9, zero, 2
-    bne s5, t9, tile
     move s2, s8
-    addiu a1, zero, 0xe50
-    addiu t7, zero, 0xc20
     vmulf $v00, $v28, $v21.e0
     lqv $v01, 0, 0, a1
     vmulf $v02, $v29, $v21.e0
-    lpv $v03, 0, 0, t7
+    lpv $v03, 0, 0, a3
     vxor $v28, $v28, $v28
-    lqv $v04, 0, 16, a1
+    lqv $v04, 0, 0, a2
     vxor $v29, $v29, $v29
-    lpv $v05, 0, 8, t7
+    lpv $v05, 0, 8, a3
     vmudh $v31, $v00, $v01
     vmadh $v31, $v03, $v21.e1
     vsar $v06, COP2_ACC_HI

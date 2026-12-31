@@ -44,22 +44,22 @@ class Preview(unittest.TestCase):
 
     def test_scan_blocks(self):
         rng = np.random.default_rng(2)
-        code, scale = rng.integers(0, 4, (3, 16, 256)), rng.integers(-128, 128, (3, 16, 16))
+        code, scale = rng.integers(0, 4, (3, 16, 128)), rng.integers(-128, 128, (3, 16, 8))
         m, bias = rng.integers(-32768, 32768, (3, 16)), rng.integers(-128, 128, (3, 16))
         with self.assertRaises(ValueError):
             pv.pack_scan(code, scale, m | 1, bias)
-        m[:, 7::8] &= ~15
+        m[:, 7] &= ~15
         out = pv.pack_scan(code, scale, m, bias).astype(int)
-        for t in range(2):
-            tile = out[:, 656 * t:]
-            for r in range(16):
-                for c in range(128):
-                    group, pair = c // 4, c % 4 // 2
-                    byte = tile[:, 16 * group + 2 * (r % 8) + pair + (r < 8)]
-                    value = (byte >> 4 if r > 7 else byte & 15) >> 2 * (c % 2) & 3
-                    want = code[:, r, 128 * t + c] ^ (2 if r > 7 and c % 2 else 0)
-                    self.assertEqual(value.tolist(), want.tolist(), (t, r, c))
-        self.assertEqual((out[:, 1312:] & 255).tolist(), (bias & 255).tolist())
+        for r in range(16):
+            for c in range(128):
+                group, pair = c // 4, c % 4 // 2
+                byte = out[:, 16 * group + 2 * (r % 8) + pair + (r < 8)]
+                value = (byte >> 4 if r > 7 else byte & 15) >> 2 * (c % 2) & 3
+                want = code[:, r, c] ^ (2 if r > 7 and c % 2 else 0)
+                self.assertEqual(value.tolist(), want.tolist(), (r, c))
+                self.assertEqual(out[:, 528 + 16 * (c // 16) + r].tolist(), (scale[:, r, c // 16] & 255).tolist())
+        self.assertEqual((out[:, 656:672:2] << 8 | out[:, 657:672:2]).tolist(), (m[:, 8:] & 0xffff).tolist())
+        self.assertEqual((out[:, 672:] & 255).tolist(), (bias & 255).tolist())
 
     def test_fit(self):
         """States from a small space: the best row must be near the top of the preview."""
@@ -79,27 +79,43 @@ class Preview(unittest.TestCase):
         self.assertLess(worst, 768)
         self.assertLess(p["beta"], 32768)
 
-    def test_select(self):
-        """The guest's partial sort against numpy."""
+    def test_best(self):
+        """The guest's list of the best rows and its heap against numpy."""
         with tempfile.TemporaryDirectory(dir=os.environ.get("T64_SCRATCH")) as scratch:
-            source, library = Path(scratch) / "select.c", Path(scratch) / "select.so"
-            source.write_text("#include <stdint.h>\n#define PV_HOST\n#define static\n"
+            source, library = Path(scratch) / "best.c", Path(scratch) / "best.so"
+            source.write_text("#include <stdint.h>\n#include <string.h>\n#define PV_HOST\n#define static\n"
                               + (HERE / "preview_head.inc").read_text())
             subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Werror", "-O1", "-o", library, source], check=True)
-            select = ctypes.CDLL(str(library)).pv_select
-            select.restype = ctypes.c_int32
+            lib = ctypes.CDLL(str(library))
+            size = 4 * 5120 + 2 * 1024 + 16
             rng = np.random.default_rng(4)
-            for i in range(400):
-                n = int(rng.integers(1, 2049))
-                k = int(rng.integers(1, n + 1))
-                key = rng.integers(-9 if i % 2 else -2**31, 9 if i % 2 else 2**31, n).astype(np.int32)
+            for i in range(60):
+                scale = (40, 700, 5000, 1e6)[i % 4]
+                score = np.clip(rng.normal(size=pv.ROWS) * scale, -32768, 32767).astype(np.int16)
                 if i % 5 == 0:
-                    key.sort()
-                want = np.sort(key)[::-1]
-                least = select(key.ctypes.data_as(ctypes.c_void_p), n, k)
-                self.assertEqual(least, want[k - 1])
-                self.assertEqual(np.sort(key[:k])[::-1].tolist(), want[:k].tolist())
-                self.assertEqual(np.sort(key)[::-1].tolist(), want.tolist())
+                    score.sort()
+                best, limit = np.zeros(size // 4, np.int32), -32768
+                at = best.ctypes.data_as(ctypes.c_void_p)
+                for first in range(0, pv.ROWS, 256):
+                    s = score[first:first + 256].copy()
+                    flags = np.packbits((s >= limit).reshape(16, 16), axis=1, bitorder="little").copy()
+                    limit = lib.pv_offer(at, s.ctypes.data_as(ctypes.c_void_p), flags.ctypes.data_as(ctypes.c_void_p), first)
+                lib.pv_trim(at)
+                self.assertEqual(int(best[5120 + 512]), pv.KEEP)
+                key = best[:pv.KEEP]
+                token = 65535 - (key & 65535)
+                self.assertEqual(len(set(token.tolist())), pv.KEEP)
+                self.assertEqual((key >> 16).tolist(), score[token].tolist())
+                least = np.sort(score)[-pv.KEEP]
+                self.assertTrue(set(np.flatnonzero(score >> 6 > least >> 6).tolist()) <= set(token.tolist()))
+                self.assertEqual(int((key >> 22).min()), int(least >> 6))
+                value = rng.integers(-2**31 + 1, 2**31, pv.KEEP).astype(np.int32)
+                top = np.zeros((64, 2), np.int32)
+                lib.pv_highest(top.ctypes.data_as(ctypes.c_void_p), 64, value.ctypes.data_as(ctypes.c_void_p),
+                               key.copy().ctypes.data_as(ctypes.c_void_p), pv.KEEP)
+                order = np.argsort(value)[-64:]
+                self.assertEqual(sorted(top[:, 0].tolist()), value[order].tolist())
+                self.assertEqual(set(top[:, 1].tolist()), set(key[order].tolist()))
 
 
 if __name__ == "__main__":

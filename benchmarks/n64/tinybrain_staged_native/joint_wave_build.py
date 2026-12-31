@@ -18,12 +18,16 @@ there (preview_head.py). --overlap starts each Q4 band's RSP job before the CPU 
 finished the band before it (overlap.py). --top-bits LBA scores all rows from two bits a
 weight in the cartridge, then the best 32 as shipped (top_bits_head.py; with --heads). --trim
 leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 reads the next token's
-first attention bands while the preview is scored; 2 also guesses its first experts (start_ahead.py). --prompt ID,ID,... replaces the
+first attention bands while the preview is scored; 2 also guesses its first experts (start_ahead.py).
+--late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
+--value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
+links the code that runs for each band together (hot_text.py). --prompt ID,ID,... replaces the
 compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
 and save window alone, which packed_retention_build.py checks.
 """
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -35,11 +39,14 @@ import queue_events
 import queue_fold
 import queue_rsp
 import router_hint
+import hot_text
+import late_bands
 import overlap
 import preview_head
 import top_bits_head
 import start_ahead
 import trim_reads
+import value_rsp
 import joint_guest_build as guest
 import joint_imem_v8
 import joint_wave_v8
@@ -164,6 +171,17 @@ def main():
         del sys.argv[at:at + 2]
         if ahead not in (1, 2) or not preview:
             raise ValueError("--ahead takes 1 or 2 and needs --preview")
+    late = "--late" in sys.argv
+    if late:
+        sys.argv.remove("--late")
+    value = "--value-rsp" in sys.argv
+    if value:
+        sys.argv.remove("--value-rsp")
+        if "--overlap" not in sys.argv:
+            raise ValueError("--value-rsp needs --overlap")
+    lean = "--lean" in sys.argv
+    if lean:
+        sys.argv.remove("--lean")
     trim = "--trim" in sys.argv
     if trim:
         sys.argv.remove("--trim")
@@ -207,6 +225,9 @@ def main():
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
+            data = late_bands.apply(unit, data) if late else data
+            data = value_rsp.apply(unit, data) if value else data
+            data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
             if sd100 and unit.name == "native.c":
@@ -228,6 +249,8 @@ def main():
             if fold:
                 queue_fold.prepare(*args)
         kwargs["prepare_embed"] = prepare
+        if lean:
+            kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"))
         return original(adapt=source, **kwargs)
 
     guest.build.build = build

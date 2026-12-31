@@ -1,4 +1,4 @@
-"""The output layer in two steps: a small preview table in RDRAM, then the best 1,536 rows by two bits a
+"""The output layer in two steps: a small preview table in RDRAM, then the best 3,072 rows by two bits a
 weight and the best 64 of those as shipped.
 
 joint_wave_build.py --preview LBA reads the output layer from the card file at LBA, made by
@@ -9,9 +9,10 @@ STATES is a directory of state-*.f32: inputs of the output layer (n x 768 floats
 same model gave on sample prompts. They say which directions matter; no weight changes, and
 the final scores use the shipped codes only.
 
-The preview is W ~ T P + bias: P takes a state to 256 numbers, T holds 32,000 x 256 two-bit
+The preview is W ~ T P + bias: P takes a state to 128 numbers, T holds 32,000 x 128 two-bit
 codes. The fit minimises the error of the scores over the states (a low-rank shortlist as in
-SVD-softmax, Shim et al., NeurIPS 2017, weighted by the states' covariance).
+SVD-softmax, Shim et al., NeurIPS 2017, weighted by the states' covariance); a few rounds
+then refit P to the rounded codes and the codes to P.
 
 File: ROW_SECTORS sectors with the rows, 630 bytes each, in the place of the packed Q6 rows on
 the card and in cartridge memory; then the preview (`Preview` below), which stays in RDRAM.
@@ -26,11 +27,11 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parent / "tinybrain_packed_kernels"
-ROWS, COLUMNS, KEEP = 32000, 256, 1536
+ROWS, COLUMNS, KEEP = 32000, 128, 3072
 ROW, ROW_SECTORS = 630, 39385
-BLOCK, SCAN = 1328, ROWS // 16 * 1328
-ROTATION = 256 * 768 // 2
-TABLES = 4 * (256 + 768 + 4)
+BLOCK, SCAN = 688, ROWS // 16 * 688
+ROTATION = COLUMNS * 768 // 2
+TABLES = 4 * (COLUMNS + 3 * COLUMNS + 4)
 PREVIEW = SCAN + ROTATION + TABLES
 SECTORS = ROW_SECTORS + -(-PREVIEW // 512)
 RH_LBA = 15668224 + 468224 + 1505       # checked against the guest's own value in native()
@@ -63,34 +64,33 @@ def pack_rows(low, top, scale, m):
 
 
 def pack_scan(code, scale, m, bias):
-    """code (n, 16, 256) of 0-3, scale (n, 16, 16), m, bias (n, 16) -> (n, 1328) bytes.
+    """code (n, 16, 128) of 0-3, scale (n, 16, 8), m, bias (n, 16) -> (n, 688) bytes.
 
-    Two tiles of 128 columns: 512 bytes of codes, 16 of row factors, 128 of scales. Four
-    columns of 16 rows are 16 bytes, shifted by half a byte: rows 8-15 fill the high halves
-    of bytes 0-15 and rows 0-7 the low halves of bytes 1-16. Rows 8-15 have odd columns
-    less 2, as two's complement. The last low half shares its byte with the eighth row
-    factor, whose low four bits must be 0. Then a signed bias byte a row."""
+    512 bytes of codes, 16 of the factors of rows 0-7, 128 of scales, 16 of the factors of
+    rows 8-15, then a signed bias byte a row. Four columns of 16 rows are 16 bytes, shifted
+    by half a byte: rows 8-15 fill the high halves of bytes 0-15 and rows 0-7 the low halves
+    of bytes 1-16. Rows 8-15 have odd columns less 2, as two's complement. The last low half
+    shares its byte with the factor of row 7, whose low four bits must be 0."""
     n = len(code)
-    if (m[:, 7::8] & 15).any():
-        raise ValueError("the eighth row factor of a tile has low bits")
+    if (m[:, 7] & 15).any():
+        raise ValueError("the eighth row factor has low bits")
     top = code.astype(np.uint8).copy()
     top[:, 8:, 1::2] ^= 2
     out = np.zeros((n, BLOCK), np.uint8)
-    for t in range(2):
-        w = top[:, :, 128 * t:128 * t + 128].reshape(n, 16, 32, 4)
-        pair = w[..., 0::2] | w[..., 1::2] << 2
-        line, at = np.zeros((n, 513), np.uint8), 16 * np.arange(32)
-        for i in range(8):
-            line[:, at + 2 * i] |= pair[:, 8 + i, :, 0] << 4
-            line[:, at + 2 * i + 1] |= pair[:, i, :, 0] | pair[:, 8 + i, :, 1] << 4
-            line[:, at + 2 * i + 2] |= pair[:, i, :, 1]
-        factor, tile = m[:, 8 * t:8 * t + 8] & 0xffff, out[:, 656 * t:656 * t + 656]
-        tile[:, :513] = line
-        tile[:, 512] |= (factor[:, 7] & 0xf0).astype(np.uint8)
-        tile[:, 513:528:2] = factor >> 8
-        tile[:, 514:528:2] = factor[:, :7] & 255
-        tile[:, 528:] = (scale[:, :, 8 * t:8 * t + 8].transpose(0, 2, 1).reshape(n, 128) & 255).astype(np.uint8)
-    out[:, 1312:] = (bias & 255).astype(np.uint8)
+    w = top.reshape(n, 16, 32, 4)
+    pair, at = w[..., 0::2] | w[..., 1::2] << 2, 16 * np.arange(32)
+    for i in range(8):
+        out[:, at + 2 * i] |= pair[:, 8 + i, :, 0] << 4
+        out[:, at + 2 * i + 1] |= pair[:, i, :, 0] | pair[:, 8 + i, :, 1] << 4
+        out[:, at + 2 * i + 2] |= pair[:, i, :, 1]
+    factor = m & 0xffff
+    out[:, 512] |= (factor[:, 7] & 0xf0).astype(np.uint8)
+    out[:, 513:528:2] = factor[:, :8] >> 8
+    out[:, 514:528:2] = factor[:, :7] & 255
+    out[:, 528:656] = (scale.transpose(0, 2, 1).reshape(n, 128) & 255).astype(np.uint8)
+    out[:, 656:672:2] = factor[:, 8:] >> 8
+    out[:, 657:672:2] = factor[:, 8:] & 255
+    out[:, 672:] = (bias & 255).astype(np.uint8)
     return out
 
 
@@ -120,24 +120,58 @@ def two_bits(table):
     return q.reshape(n, k).astype(np.uint8), np.round(s[..., 0] / factor[:, None]).astype(np.int64), factor
 
 
-def fit(weights, states, reg=.1, balance=.5, offset=0.0, share=1.0):
-    """The preview of `weights` (rows, 768) for inputs like `states`, as integers and scales. `offset` is added to each row's scores;
-    `share` (a number a row) says how much a row's error counts."""
+def rescale(code, want, metric, scale):
+    """The best scale of each group of 16 columns for these codes, the other groups held."""
+    q = code - 1.53125
+    for _ in range(2):
+        for a in range(q.shape[1] // 16):
+            i = slice(16 * a, 16 * a + 16)
+            table = q * np.repeat(scale, 16, 1)
+            part = q[:, i] @ metric[i, i]
+            rest = want[:, i] - table @ metric[:, i] + table[:, i] @ metric[i, i]
+            scale[:, a] = (rest * q[:, i]).sum(1) / (part * q[:, i]).sum(1)
+    return scale
+
+
+def refit(target, basis, code, scale, rounds):
+    """target ~ table @ basis.T with the table's codes and scales: basis and table in turn, each best for the other."""
+    code, scale = code.astype(np.float32), scale.astype(np.float32)
+    for _ in range(rounds):
+        table = (code - 1.53125) * np.repeat(scale, 16, 1)
+        basis = np.linalg.solve(table.T.astype(np.float64) @ table, table.T @ target).T.astype(np.float32)
+        metric, want = basis.T @ basis, target @ basis
+        scale = rescale(code, want, metric, scale)
+        each = np.repeat(scale, 16, 1)
+        table = (code - 1.53125) * each
+        for j in range(table.shape[1]):
+            best = table[:, j] + (want[:, j] - table @ metric[:, j]) / metric[j, j]
+            code[:, j] = np.clip(np.round(best / each[:, j] + 1.53125), 0, 3)
+            table[:, j] = (code[:, j] - 1.53125) * each[:, j]
+        scale = rescale(code, want, metric, scale)
+    return basis, code.astype(np.uint8), scale
+
+
+def fit(weights, states, reg=.03, balance=.5, offset=0.0, rounds=3):
+    """The preview of `weights` (rows, 768) for inputs like `states`, as integers and scales. `offset` is added to each row's scores."""
     mean = states.mean(0)
     z = (states - mean).astype(np.float64)
     c = z.T @ z / len(z)
     c += reg * np.trace(c) / 768 * np.eye(768)
     e, q = np.linalg.eigh(c)
     root, inverse = q * np.sqrt(e) @ q.T, q / np.sqrt(e) @ q.T
-    _, v = np.linalg.eigh(root @ ((weights * np.reshape(share, (-1, 1))).T.astype(np.float64) @ weights) @ root)
+    target = (weights @ root).astype(np.float32)
+    _, v = np.linalg.eigh(target.T.astype(np.float64) @ target)
     v = v[:, ::-1][:, :COLUMNS]
-    table = weights @ (root @ v)
+    table = target @ v
     size = np.sqrt((table**2).mean(0))**(balance - 1)
     code, scale, factor = two_bits((table * size).astype(np.float32))
+    basis, code, scale = refit(target, v / size, code, scale * factor[:, None], rounds)
+    factor = np.abs(scale).max(1) / 127
+    scale = np.round(scale / factor[:, None]).astype(np.int64)
     unit = factor.max() / 32767
     m = np.round(factor / unit).astype(np.int64)
-    m[7::8] = np.minimum(m[7::8] + 8 & ~15, 32752)
-    turn = (inverse @ v / size).T.reshape(COLUMNS, 3, 256)
+    m[7::16] = np.minimum(m[7::16] + 8 & ~15, 32752)
+    turn = (inverse @ basis).T.reshape(COLUMNS, 3, 256)
     best = None
     for part in (.6, .7, .8, .9, 1):
         s = np.abs(turn).max(2, keepdims=True) * part / 7
@@ -171,7 +205,7 @@ def rotate(turn, turn_scale, middle, q, alpha):
     return (np.einsum("ksc,sc->ks", turn.reshape(-1, 3, 256), q) * turn_scale * alpha).sum(1) - middle
 
 
-def fit_twice(weights, states, reg=.1):
+def fit_twice(weights, states, reg=.03):
     """fit(), then again with each row's mean error over `states` added to its scores."""
     p, true = fit(weights, states, reg), states @ weights.T
     part, code, some = [], (p["code"] - 1.53125) * np.repeat(p["scale"], 16, 1) * p["m"][:, None], slice(0, None, 13)
@@ -188,7 +222,7 @@ def fit_twice(weights, states, reg=.1):
 
 def pack_preview(p):
     f = lambda x: np.asarray(x, ">f4").tobytes()
-    data = (pack_scan(p["code"].reshape(-1, 16, COLUMNS), p["scale"].reshape(-1, 16, 16), p["m"].reshape(-1, 16),
+    data = (pack_scan(p["code"].reshape(-1, 16, COLUMNS), p["scale"].reshape(-1, 16, COLUMNS // 16), p["m"].reshape(-1, 16),
                       p["bias"].reshape(-1, 16)).tobytes() + pack_rotation(p["turn"]).tobytes()
             + f(p["middle"]) + f(p["turn_scale"]) + f([p["gain"], p["beta"], 0, 0]))
     if len(data) != PREVIEW:
@@ -274,6 +308,9 @@ void hp_rows_close(void)
 def native(data, lba, skip=0, store=SECTORS - ROW_SECTORS, before="", after=""):
     """The card file: rows, `skip` sectors that `before` reads, then `store` sectors for RDRAM."""
     from mixed_direct_build import edit
+    # libdragon keeps 64 KB for the stack; 2.5 KB is the most seen in use. The display needs the heap.
+    data = edit(data, "int main(void)\n{\n    struct jl_session life={0};\n",
+                "int main(void)\n{\n    struct jl_session life={0};\n    __heap_top+=32768;\n")
     data = edit(data, "static uint32_t vf_card(struct v8_image_c *c,uint32_t lba,uint32_t sectors)\n{\n",
                 "static uint32_t vf_card(struct v8_image_c *c,uint32_t lba,uint32_t sectors)\n{\n"
                 f"    if (lba-{RH_LBA}u<{ROW_SECTORS}u) return lba-{RH_LBA}u+{lba}u;\n")

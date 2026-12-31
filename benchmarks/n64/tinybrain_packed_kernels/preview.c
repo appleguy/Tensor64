@@ -1,5 +1,5 @@
 /* Output layer with its first pass in RDRAM: four RSP programs, one after the other.
- *   preview_rotate.S  256 sums of 768 input codes times 4-bit codes, in three parts
+ *   preview_rotate.S  128 sums of 768 input codes times 4-bit codes, in three parts
  *   preview_scan.S    16-bit scores of 256 rows from 2-bit codes, and which reach a limit
  *   preview_rows.S    exact integer sums of single rows of the shipped six-bit weights
  *   preview_short.S   the same rows by the top two bits of their weights, at half the time
@@ -55,16 +55,16 @@ bool tb_pv_rotate(struct tb_pk_sp *sp, const struct tb_pk_input *input, const vo
     if (!pv_begin(sp, CODE_PV_ROTATE, pv_rotate_words, sizeof pv_rotate_words, 1536)) return false;
     data_cache_hit_writeback(masks, sizeof masks);
     if (!transfer(0xe80, masks, sizeof masks, false)) return false;
-    pv_start(codes, out, 96);
-    return tb_pv_wait(sp, out, 3072);
+    pv_start(codes, out, 48);
+    return tb_pv_wait(sp, out, 1536);
 }
 
-/* q: 256 codes of at most 80. Score = sum x al / 2^15 x row factor + bias x beta, see scan() in the model. */
+/* q: 128 codes of at most 80. Score = sum x al / 2^15 x row factor + bias x beta, see scan() in the model. */
 bool tb_pv_scan_begin(struct tb_pk_sp *sp, const int8_t *q, int al, int beta)
 {
     static const int16_t constants[8] = {0x3003, (int16_t)0xc00c, 2048, 1, (int16_t)0x8000, 32, 0, 0};
     int16_t *c = pv_input.half, *b = pv_input.half + 256;
-    for (unsigned g = 0; g < 16; ++g) {
+    for (unsigned g = 0; g < 8; ++g) {
         int even = 0, odd = 0;
         for (unsigned j = 0; j < 8; ++j, q += 2, c += 2) {
             c[0] = (int16_t)(16 * q[0]);
