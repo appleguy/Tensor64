@@ -1077,6 +1077,20 @@ PLAIN_GUESTS = {
 }
 
 
+GENERIC_PREFIX = None
+
+
+def verify_generic(data, prefix):
+    text = unpad(data).decode("utf-8", errors="replace")
+    if not text.endswith("\n"):
+        raise ValueError("incomplete final line")
+    rows = [line.lstrip("\0") for line in text.splitlines()]
+    ends = [line for line in rows if line.startswith(prefix)]
+    if len(ends) != 1:
+        raise ValueError("missing or duplicate generic terminal")
+    return {"terminal": ends[0], "mode": "plain"}
+
+
 def verify_plain(fixture, lines):
     tag, end, ids = PLAIN_GUESTS[fixture]
     rows = [line.lstrip("\0") for line in lines]
@@ -1090,6 +1104,8 @@ def verify_plain(fixture, lines):
 
 
 def terminals(fixture):
+    if fixture == "generic-plain" and GENERIC_PREFIX:
+        return ()
     if fixture in PLAIN_GUESTS:
         tag, end, _ = PLAIN_GUESTS[fixture]
         return (end,) if end else tuple(
@@ -1312,6 +1328,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         raise ValueError("split diagnosis requires the reducer fixture")
     if rejected_inventory and fixture not in ("tinybrain-inventory", "tinybrain-paths"):
         raise ValueError("expected a rejected inventory")
+    if fixture == "generic-plain" and GENERIC_PREFIX:
+        return verify_generic(data, GENERIC_PREFIX)
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
         raise ValueError("guest fault in log")

@@ -872,7 +872,7 @@ def load_image(fixture, path):
     image = path.read_bytes()
     if len(image) != length or digest(image) != wanted:
         raise ValueError("wrong ROM bytes")
-    if fixture != "idle" and (b"T64STATUS1" not in image or b"T64WORK1" not in image):
+    if fixture not in ("idle", "generic-plain") and (b"T64STATUS1" not in image or b"T64WORK1" not in image):
         raise ValueError("missing workload status marker")
     return image
 
@@ -1051,6 +1051,8 @@ class Wire:
             while (end := self.text.find(b"\n", offset)) != -1:
                 row = self.text[offset:end].lstrip(b"\0").rstrip(b"\r")
                 offset = end + 1
+                if fixture == "generic-plain" and row.startswith(logs.GENERIC_PREFIX.encode()):
+                    return verify_log(fixture, self.text, rom_zhash=rom_zhash)
                 if row == ready:
                     if aux_sent:
                         raise ValueError("duplicate ring READY")
@@ -1182,7 +1184,7 @@ def sd_answer(raw, fixture="tinybrain-answer"):
 
 
 def capture_terminal(target, result):
-    if target in DECISION_FIXTURES:
+    if target == "generic-plain" or target in DECISION_FIXTURES:
         return result["terminal"]
     if target in logs.ANSWER_ENDS or target in ("tinybrain-fast-close", "pi-crossing", "tinybrain-inventory",
                                                "tinybrain-paths", *logs.STAGED_SERIES_TAGS):
@@ -1726,15 +1728,17 @@ def main(argv=None, *, source_revision=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     replay = sub.add_parser("replay", help="offline only, no device or lock")
-    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_FRESH_AUX_TAGS.keys() | logs.PLAIN_GUESTS.keys())
+    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_FRESH_AUX_TAGS.keys() | logs.PLAIN_GUESTS.keys() | {"generic-plain"})
     replay.add_argument("log", help="recorded USB text, or - for a local stream")
     replay.add_argument("--rom", type=Path, help="also check the local operator image")
+    replay.add_argument("--zhash", help="generic image full zhash")
+    replay.add_argument("--end-prefix", help="generic guest terminal prefix")
     replay.add_argument("--diagnose-splits", action="store_true",
                         help="report a rejected reducer's timer residuals without accepting them")
     for action in ("capture", "restore"):
         command = sub.add_parser(action, help="operator only, requires separate authorization")
         if action == "capture":
-            command.add_argument("fixture", choices=sorted(set(IMAGES) - {"idle"}))
+            command.add_argument("fixture", choices=sorted((set(IMAGES) - {"idle"}) | {"generic-plain"}))
         else:
             command.set_defaults(fixture="idle")
         prior = command.add_mutually_exclusive_group(required=action == "restore")
@@ -1759,12 +1763,23 @@ def main(argv=None, *, source_revision=None):
                                help="idle only after guest completion and host SRAM digest timeout")
             prior.add_argument("--after-silent-checkpoint", type=Path,
                                help="return to idle after reviewed second checkpoint screenshot timeout")
+        command.add_argument("--zhash", help="generic image full zhash")
+        command.add_argument("--end-prefix", help="generic guest terminal prefix")
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
         command.add_argument("--timeout", type=int, choices=range(1, 28801), metavar="SECONDS", default=60)
         command.add_argument("--trace", action="store_true", help="also save the cartridge record page to trace.bin while a plain guest runs")
     args = parser.parse_args(argv)
+    if args.fixture == "generic-plain":
+        if not args.rom or not args.zhash or not re.fullmatch(r"[0-9a-f]{64}", args.zhash):
+            parser.error("generic-plain requires --rom and a full lowercase --zhash")
+        if not args.end_prefix or not re.fullmatch(r"[A-Za-z0-9_,=-]{1,96}", args.end_prefix):
+            parser.error("generic-plain requires a printable --end-prefix")
+        if not 0 < args.rom.stat().st_size <= ROM_LIMIT:
+            parser.error("generic ROM size outside supported window")
+        IMAGES[args.fixture] = (args.rom.stat().st_size, args.zhash)
+        logs.GENERIC_PREFIX = args.end_prefix
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
     limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
         "tinybrain-joint-whole-v6-lookahead": 28800,
