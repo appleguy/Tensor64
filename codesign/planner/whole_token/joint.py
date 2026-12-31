@@ -1,0 +1,444 @@
+#!/usr/bin/env python3
+"""Joint CP-SAT prototype for legacy whole-token descriptions."""
+import argparse
+from dataclasses import asdict
+import json
+import math
+from pathlib import Path
+
+from ortools.sat.python import cp_model
+
+NS_PER_US = 1000
+SECTOR = 512
+
+
+def read_inputs(description_path, machine_path):
+    """The only format adapter. Future inputs are workload.v1/layout.v1."""
+    description = json.loads(description_path.read_text())
+    machine = json.loads(machine_path.read_text())
+    if "stages" not in description:
+        raise ValueError("expected a legacy whole-token description")
+    # Timed legacy descriptions contribute work, and the machine prices I/O.
+    description.pop("bus_MBps", None)
+    description.pop("bus_start_us", None)
+    if "build" not in description and "bus_MBps" not in machine:
+        raise ValueError("the legacy machine file must specify bus_MBps")
+    return description, machine
+
+
+def bounded_status(status):
+    return status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+
+
+def service(model, total, volume, rate, fixed, largest, name):
+    """Floored fixed-point service compatible with fractional resident bytes."""
+    if not rate:
+        return
+    # Transfer coefficients in thousandths of a nanosecond per byte.
+    rate_cost = math.floor(NS_PER_US * 1000 / rate)
+    starts = model.new_int_var(0, volume, f"{name}.starts")
+    # One operation can be in flight when a recorded window opens.
+    model.add((starts + 1) * largest >= total)
+    return rate_cost * total, math.floor(fixed * NS_PER_US) * starts
+
+
+def certificate(planner, workloads, conservative=False, linked=True):
+    """Relax layouts, retaining cold-volume accounting across window cuts.
+
+    A window may start with a fractional subset. Moving bytes into it is
+    charged, even when they are prefetched for future windows.
+    """
+    model = cp_model.CpModel()
+    budgets = planner.MC
+    ram = budgets["memory"]["rdram_total"]
+    cart = budgets["cart"]["total"]
+    machine_limits = budgets.get("certificate", {})
+    speed = machine_limits.get("low_cost", {}) if conservative else {}
+    pi_rate = speed.get("pi_rate_MBps") if conservative else max(p.rate_MBps for p in planner.PRICE.pi.values())
+    sd_rate = speed.get("sd_rate_MBps") if conservative else max(p.rate_MBps for p in planner.PRICE.sd.values())
+    pi_fixed = speed.get("pi_start_us", 0) if conservative else min(p.fixed_us for p in planner.PRICE.pi.values())
+    # SD descriptor chains can share a physical command. Without a certified
+    # maximum started-run size, zero is the only safe minimum per descriptor.
+    sd_largest = machine_limits.get("sd_max_started_run_bytes")
+    sd_fixed = speed.get("sd_start_us", 0) if conservative else min(p.fixed_us for p in planner.PRICE.sd.values())
+    pi_largest = machine_limits.get("pi_max_transfer_bytes", ram)
+    compute_scale = speed.get("inline_compute_scale", 0) if conservative else 1
+    if compute_scale < 0 or compute_scale > 1:
+        raise ValueError("inline compute scale must be in [0, 1]")
+    rows = []
+    candidates = {}
+    for step in workloads:
+        # An explicit legacy RAM home may be computed data, with no PI
+        # obligation. Omit these payloads even if some could be weights.
+        use = {b["name"]: b["bytes"] for s in step for b in s["blocks"] if b.get("home") != "ram"}
+        rows.append(use)
+        for name, size in use.items():
+            if name in candidates and candidates[name] != size:
+                raise ValueError(f"inconsistent object size: {name}")
+            candidates[name] = size
+    volume = sum(candidates.values()) * len(rows)
+    bottom = []
+    for device, budget, rate, fixed, largest in (
+        ("PI", ram, pi_rate, pi_fixed, pi_largest),
+        ("SD", ram + cart, sd_rate, sd_fixed if sd_largest else 0, sd_largest or max(1, volume)),
+    ):
+        if not rate:
+            bottom.append((device, None))
+            continue
+        # Exclude objects whose first use is already past, keeping only live
+        # names. Allow prefetch of objects before their first use.
+        last = {n: max(i for i, row in enumerate(rows) if n in row) for n in candidates}
+        prior = {}
+        fills = []
+        for i, uses in enumerate(rows):
+            resident = {}
+            for name, size in candidates.items():
+                if last[name] < i:
+                    continue
+                at_start = model.new_int_var(0, size, f"{device}.{name}.{i}.initial")
+                fill = model.new_int_var(0, size, f"{device}.{name}.{i}.fill")
+                if linked and i:
+                    model.add(at_start <= prior[name][0] + prior[name][1])
+                if name in uses:
+                    model.add(at_start + fill >= size)
+                resident[name] = (at_start, fill)
+                fills.append(fill)
+            model.add(sum(a for a, _ in resident.values()) <= budget)
+            prior = resident
+        payload = model.new_int_var(0, volume, f"{device}.bytes")
+        model.add(payload == sum(fills))
+        payload_cost, starts_cost = service(model, payload, volume, rate, fixed, largest, device)
+        bottom.append((device, payload_cost + 1000 * starts_cost))
+
+    def work(stage, unit):
+        return math.floor(compute_scale * NS_PER_US *
+                          (stage[f"pre_{unit}"] + sum(b[unit] for b in stage["blocks"])))
+
+    fixed = {
+        "CPU": sum(work(s, "cpu") for stages in workloads for s in stages),
+        "RSP": sum(work(s, "rsp") for stages in workloads for s in stages),
+        # The legacy stage barriers wait for both engines. Assume that even
+        # prefix work could overlap, and make no ordering claim within a stage.
+        "stage compute": sum(max(work(s, "cpu"), work(s, "rsp")) for stages in workloads for s in stages),
+    }
+    bounds = {key: value / NS_PER_US / 1000 for key, value in fixed.items()}
+    for key, expression in bottom:
+        if expression is None:
+            bounds[key] = None
+            continue
+        model.minimize(expression)
+        solver = cp_model.CpSolver()
+        solver.parameters.num_workers = 1
+        solver.parameters.max_time_in_seconds = 2
+        status = solver.solve(model)
+        if not bounded_status(status):
+            bounds[key] = None
+            continue
+        bounds[key] = math.floor(solver.best_objective_bound) / 1_000_000_000
+    winner = max(fixed.keys() | {key for key, value in bounds.items() if value is not None},
+                 key=lambda key: bounds[key])
+    return {"ms": bounds[winner], "resource": winner, "resources_ms": bounds,
+            "missing_low_cost_classes": (["inline compute"] if not compute_scale else []) +
+            [key for key, value in bounds.items() if value is None]}
+
+
+def upper_schedule(planner, seconds, seed, seed_choice):
+    """Static homes, ordered PI/SD engines and explicit SD group selection.
+
+    Legacy inputs give no physical card extents, so keep their declared block
+    order. Every emitted schedule is independently packed and replayed.
+    """
+    model = cp_model.CpModel()
+    stages, blocks = planner.S, planner.B
+    horizon = math.ceil(sum(b["cpu"] + b["rsp"] + planner.PRICE.transfer(b).occupancy(b["bytes"]) +
+                            planner.PRICE.read(stages[b["stage"]]).occupancy(b["bytes"], True)
+                            for b in blocks) + sum(s["pre_cpu"] + s["pre_rsp"] for s in stages)) + 1
+    clocks = {}
+
+    def clock(name):
+        var = model.new_int_var(0, horizon, name)
+        clocks[name] = var
+        return var
+
+    ram_room = planner.RAM[1] - planner.RAM[0] - planner.ramfix
+    cart_room = sum(hi - lo for lo, hi in planner.CART) - planner.cartfix
+    max_command = planner.MC["sd"]["max_command_bytes"]
+    slots = model.new_int_var(1, ram_room // planner.SLOT, "landing_count")
+    pages = model.new_int_var(0, cart_room // max_command, "page_count")
+    homes = {}
+    for b in blocks:
+        if b["name"] in homes:
+            continue
+        modes = {tag: model.new_bool_var(f"{b['name']}.{tag}") for tag in ("ram", "cart", "card")}
+        model.add_exactly_one(modes.values())
+        if b.get("home"):
+            model.add(modes[b["home"]] == 1)
+        homes[b["name"]] = b, modes
+    model.add(sum(math.ceil(b["bytes"] / 16) * 16 * m["ram"] for b, m in homes.values()) +
+              slots * planner.SLOT <= ram_room)
+    # A maximum-size page is a conservative packing choice for the incumbent.
+    model.add(sum(math.ceil(b["bytes"] / SECTOR) * SECTOR * m["cart"] for b, m in homes.values()) +
+              pages * max_command <= cart_room)
+    n = len(blocks)
+    sd_end = [clock(f"sd.end.{i}") for i in range(n)]
+    pi_end = [clock(f"pi.end.{i}") for i in range(n)]
+    pi_free = [clock(f"pi.free.{i}") for i in range(n)]
+    use_end = [clock(f"use.end.{i}") for i in range(n)]
+    stage_end = {stage["op"]: clock(f"stage.end.{i}") for i, stage in enumerate(stages)}
+    stage_index = {stage["op"]: i for i, stage in enumerate(stages)}
+    incoming = [[] for _ in blocks]
+    groups = []
+    card_live, landing_live = [], []
+    card_free = [clock(f"sd.free.{i}") for i in range(n + 1)]
+    model.add(card_free[0] == 0)
+    for i, b in enumerate(blocks):
+        model.add(card_free[i + 1] >= card_free[i])
+        if b.get("home") in ("ram", "cart"):
+            continue
+        total = 0
+        members = []
+        stage = stages[b["stage"]]
+        gate = b.get("known_after") or stage.get("known_after")
+        for j in range(i, n):
+            next_block = blocks[j]
+            if next_block["stage"] != b["stage"]:
+                break
+            if next_block.get("home") in ("ram", "cart"):
+                continue
+            if ((next_block.get("known_after") or stage.get("known_after")) != gate or
+                    next_block.get("known_at") != b.get("known_at") or
+                    (j != i and not next_block.get("joins", True))):
+                break
+            total += math.ceil(next_block["bytes"] / SECTOR) * SECTOR
+            if total > max_command:
+                break
+            members.append(j)
+            presence = model.new_bool_var(f"read.{i}.{j}")
+            at, end = clock(f"read.begin.{i}.{j}"), clock(f"read.end.{i}.{j}")
+            length = math.ceil(planner.PRICE.read(stage).occupancy(total, True))
+            model.add(end == at + length).only_enforce_if(presence)
+            model.add(at >= card_free[i]).only_enforce_if(presence)
+            if gate in stage_end and stage_index[gate] < b["stage"]:
+                model.add(at >= stage_end[gate]).only_enforce_if(presence)
+            if "known_at" in b:
+                model.add(at >= math.ceil(b["known_at"])).only_enforce_if(presence)
+            model.add(card_free[j + 1] >= end).only_enforce_if(presence)
+            duration = clock(f"page.duration.{i}.{j}")
+            card_live.append(model.new_optional_interval_var(at, duration, pi_end[j], presence, f"page.{i}.{j}"))
+            groups.append((tuple(members), presence, length))
+            for k in members:
+                incoming[k].append(presence)
+                model.add(sd_end[k] == end).only_enforce_if(presence)
+    model.add_cumulative(card_live, [1] * len(card_live), pages)
+    i = 0
+    prior_stage = 0
+    for stage_no, stage in enumerate(stages):
+        cpu = prior_stage + math.ceil(stage["pre_cpu"])
+        rsp = cpu + math.ceil(stage["pre_rsp"])
+        for b in stage["blocks"]:
+            _, home = homes[b["name"]]
+            model.add(sum(incoming[i]) == home["card"])
+            stream = home["card"] + home["cart"]
+            price = planner.PRICE.transfer(b)
+            transfer = math.ceil(price.occupancy(b["bytes"]))
+            handover = math.ceil(price.handover_us)
+            pi_start = clock(f"pi.start.{i}")
+            prev_pi = pi_free[i - 1] if i else 0
+            model.add(pi_start >= prev_pi).only_enforce_if(home["ram"].Not())
+            model.add(pi_end[i] == pi_start + transfer).only_enforce_if(home["ram"].Not())
+            model.add(pi_free[i] == pi_end[i] + handover * stream).only_enforce_if(home["ram"].Not())
+            model.add(pi_free[i] == prev_pi).only_enforce_if(home["ram"])
+            model.add(pi_start >= sd_end[i]).only_enforce_if(home["card"])
+            gate = b.get("known_after") or stage.get("known_after")
+            if gate in stage_end and stage_index[gate] < stage_no:
+                model.add(pi_start >= stage_end[gate]).only_enforce_if(home["ram"].Not())
+            if "known_at" in b:
+                model.add(pi_start >= math.ceil(b["known_at"])).only_enforce_if(home["ram"].Not())
+            work_start = clock(f"work.start.{i}")
+            model.add(work_start >= rsp)
+            model.add(work_start >= pi_end[i]).only_enforce_if(home["ram"].Not())
+            model.add(use_end[i] == work_start + math.ceil(b["rsp"]))
+            model.add(use_end[i] >= cpu)
+            next_cpu = clock(f"cpu.end.{i}")
+            model.add_max_equality(next_cpu, [cpu, work_start])
+            cpu = next_cpu + math.ceil(b["cpu"])
+            rsp = use_end[i]
+            duration = clock(f"landing.duration.{i}")
+            landing_live.append(model.new_optional_interval_var(pi_start, duration, rsp,
+                                                                home["ram"].Not(), f"landing.{i}"))
+            i += 1
+        model.add_max_equality(stage_end[stage["op"]], [cpu, rsp])
+        prior_stage = stage_end[stage["op"]]
+    model.add_cumulative(landing_live, [1] * len(landing_live), slots)
+    # Elapsed time, then priced CPU work. Inline kernel work is invariant
+    # here, so only start preparation and IRQs can break an elapsed tie.
+    starts = sum(1 - homes[b["name"]][1]["ram"] for b in blocks) + sum(p for _, p, _ in groups)
+    start_cpu = round(planner.MC.get("cpu_us_per_start", 0) * NS_PER_US) if not planner.D.get("work_source") else 0
+    irq_cpu = [round((planner.PRICE.transfer(b).irq_us or 0) * NS_PER_US) for b in blocks]
+    cpu = start_cpu * starts + sum(cost * (1 - homes[b["name"]][1]["ram"])
+                                    for b, cost in zip(blocks, irq_cpu))
+    # Keep the remaining tie deterministic in intent even where CPU costs
+    # are absent. There can be at most one PI and one SD start per use.
+    starts_max = 2 * n
+    cpu_max = start_cpu * starts_max + sum(irq_cpu)
+    model.minimize((prior_stage * (cpu_max + 1) + cpu) * (3 * n + 1) + starts)
+    if seed:
+        seed_homes, seed_far, _ = seed
+        seed_far = set(seed_far)
+        initial = {b["name"]: "ram" if i in seed_homes else "card" if i in seed_far else "cart"
+                   for i, b in enumerate(blocks)}
+        for name, (_, modes) in homes.items():
+            for mode, lit in modes.items():
+                model.add_hint(lit, mode == initial[name])
+        # Seed with wide legal commands and serial, non-overlapping work.
+        # The replay uses its own times and can exploit the allocated ring.
+        model.add_hint(slots, seed_choice[0])
+        model.add_hint(pages, seed_choice[2] if seed_far else 0)
+
+        def hint(name, value):
+            model.add_hint(clocks[name], value)
+
+        widest = {}
+        for members, _, length in groups:
+            if all(k in seed_far for k in members):
+                widest[members[0]] = (members, length)
+        used = set()
+        selected = {}
+        for i in sorted(seed_far):
+            if i not in used:
+                members, length = widest[i]
+                selected[i] = (members, length)
+                used.update(members)
+        for members, presence, _ in groups:
+            model.add_hint(presence, members[0] in selected and selected[members[0]][0] == members)
+        tick = card_tail = pi_tail = i = 0
+        read_for = {}
+        last_read = {}
+        hint("sd.free.0", 0)
+        for stage_no, stage in enumerate(stages):
+            cpu = tick + math.ceil(stage["pre_cpu"])
+            rsp = cpu + math.ceil(stage["pre_rsp"])
+            for b in stage["blocks"]:
+                ready = max(rsp, cpu, math.ceil(b.get("known_at", 0)))
+                mode = initial[b["name"]]
+                stream = mode != "ram"
+                pi_start = max(ready, pi_tail)
+                if mode == "card":
+                    if i in selected:
+                        members, length = selected[i]
+                        read_start = max(pi_start, card_tail)
+                        card_tail = read_start + length
+                        last_read[members[-1]] = (i, read_start)
+                        hint(f"read.begin.{i}.{members[-1]}", read_start)
+                        hint(f"read.end.{i}.{members[-1]}", card_tail)
+                        for member in members:
+                            read_for[member] = card_tail
+                            hint(f"sd.end.{member}", card_tail)
+                    pi_start = max(pi_start, read_for[i])
+                if stream:
+                    price = planner.PRICE.transfer(b)
+                    pi_end_at = pi_start + math.ceil(price.occupancy(b["bytes"]))
+                    pi_tail = pi_end_at + math.ceil(price.handover_us)
+                    hint(f"pi.start.{i}", pi_start)
+                    hint(f"pi.end.{i}", pi_end_at)
+                    if i in last_read:
+                        first, read_start = last_read[i]
+                        hint(f"page.duration.{first}.{i}", pi_end_at - read_start)
+                    ready = pi_end_at
+                rsp = ready + math.ceil(b["rsp"])
+                hint(f"work.start.{i}", ready)
+                hint(f"use.end.{i}", rsp)
+                hint(f"cpu.end.{i}", ready)
+                cpu = ready + math.ceil(b["cpu"])
+                hint(f"pi.free.{i}", pi_tail)
+                hint(f"sd.free.{i + 1}", card_tail)
+                if stream:
+                    hint(f"landing.duration.{i}", rsp - pi_start)
+                i += 1
+            tick = max(cpu, rsp)
+            hint(f"stage.end.{stage_no}", tick)
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = seconds
+    solver.parameters.num_workers = 4
+    status = solver.solve(model)
+    if not bounded_status(status):
+        return solver.status_name(status), None
+    selected = {members[0]: len(members) for members, p, _ in groups if solver.value(p)}
+    assignment = {name: next(tag for tag, lit in choices.items() if solver.value(lit))
+                  for name, (_, choices) in homes.items()}
+    return solver.status_name(status), dict(slots=solver.value(slots), pages=solver.value(pages),
+                                           page_bytes=max_command, groups=selected, homes=assignment)
+
+
+def solve(planner, description, machine, args):
+    planner.configure(description, machine)
+    nominal = certificate(planner, [planner.S])
+    low = certificate(planner, [planner.S], conservative=True)
+    linked = certificate(planner, [planner.S] * args.repeat)
+    unlinked = certificate(planner, [planner.S] * args.repeat, linked=False)
+    seed_choice = tuple(args.seed[:3]) + ("first", args.seed[3])
+    state, decision = upper_schedule(planner, args.seconds, planner.place(*seed_choice[:4]), seed_choice)
+    from_cp = None
+    if decision:
+        groups = decision["groups"]
+        choice = (decision["slots"], max(groups.values(), default=1), decision["pages"], "first", 1)
+        from_cp = planner.run(choice, True, layout=decision)
+    # The live planner owns the address pack, permits replay of a known
+    # incumbent during a time limit, and checks either outcome independently.
+    backup = planner.run(seed_choice, True)
+    good = [(kind, attempt) for kind, attempt in (("CP-SAT", from_cp), ("seed", backup))
+            if attempt and len(attempt) == 9 and isinstance(attempt[1], tuple)]
+    if not good:
+        raise ValueError(f"no checked incumbent: CP-SAT {state}, replay {backup[:2]}")
+    basis, best = min(good, key=lambda pair: (pair[1][1][0], pair[1][1][1]["cpu"]))
+    choice, result, homes, transfers, reads, ram, _, _, uses = best
+    geometry = ram["geometry"]
+    def name(key):
+        return f"{key[0]}:{key[1]}"
+
+    encoded_geometry = asdict(geometry)
+    for lease in encoded_geometry["leases"]:
+        for endpoint in ("start", "end"):
+            if not math.isfinite(lease[endpoint]):
+                del lease[endpoint]
+    plan = {"homes": [[space, addr, size, name(key)] for space, addr, size, key in homes],
+            "transfers": [dict(t, name=name(t["name"])) for t in transfers],
+            "reads": [dict(r, names=[name(key) for key in r["names"]]) for r in reads],
+            "uses": [dict(u, name=name(u["name"])) for u in uses],
+            "memory": {space: [[*w, ""] for w in windows]
+                       for space, windows in geometry.windows.items()},
+            "choice": choice, "layout_basis": "packed", "geometry": encoded_geometry}
+    geometry.check_schedule(plan)
+    return {"model": description["model"], "phase": "later token", "inline_compute": True,
+            "replay_ms": ram["elapsed_ms"], "measured_ms": description.get("measured_ms"),
+            "nominal": nominal, "low": low, "gap_ms": ram["elapsed_ms"] - nominal["ms"],
+            "incumbent": basis, "cp_status": state, "cp_replay_ms": (from_cp[1][0]
+                          if from_cp and len(from_cp) == 9 and isinstance(from_cp[1], tuple) else None),
+            "cp_rejection": from_cp[1] if from_cp and isinstance(from_cp[1], str) else None,
+            "busy_ms": result[1],
+            "reply_bound_linked_ms": linked["ms"], "reply_bound_unlinked_ms": unlinked["ms"],
+            "reply_steps": args.repeat, "plan": plan}
+
+
+def main(planner=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("description", type=Path)
+    parser.add_argument("machine", type=Path)
+    parser.add_argument("--seed", type=int, nargs=4, metavar=("LANDINGS", "GROUP", "PAGES", "OVERLAP"),
+                        required=True)
+    parser.add_argument("--seconds", type=float, default=12)
+    parser.add_argument("--repeat", type=int, default=1, help="repeat the timed sample for a carry-over check")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error("repeat must be positive")
+    if planner is None:
+        import plan as planner
+    description, machine = read_inputs(args.description, args.machine)
+    result = solve(planner, description, machine, args)
+    args.output.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False) + "\n")
+    print(json.dumps({name: value for name, value in result.items() if name != "plan"}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

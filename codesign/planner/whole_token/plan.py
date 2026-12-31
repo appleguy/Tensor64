@@ -7,16 +7,34 @@ import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor
 from concurrent.futures import ProcessPoolExecutor
 from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
 from prices import BuildPrices, PHASES
-with open(sys.argv[1]) as f: D = json.load(f)
-with open(sys.argv[2]) as f: MC = json.load(f)
-PRICE = BuildPrices(D, MC)
-RAM=RDRAM; CART=[tuple(w) for w in D.get('cart_windows',[(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]; T=3; SEC=512
-S=D['stages']; B=[dict(b,stage=k) for k,s in enumerate(S) for b in s['blocks']]; N=len(B); up=lambda z,a:-(-z//a)*a; SLOT=up(max(b['bytes'] for b in B),16)
-ramfix=sum(up(x['bytes'],16) for x in D['ram_fixed']); cartfix=sum(up(x['bytes'],SEC) for x in D['cart_fixed'])
+T = 3
+SEC = 512
+RAM = RDRAM
+
+def up(z, align):
+    return -(-z // align) * align
+
+def configure(description, machine):
+    global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL
+    D, MC = description, machine
+    PRICE = BuildPrices(D, MC)
+    CART = [tuple(w) for w in D.get('cart_windows', [(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]
+    S = D['stages']
+    B = [dict(block, stage=i) for i, stage in enumerate(S) for block in stage['blocks']]
+    N = len(B)
+    SLOT = up(max(block['bytes'] for block in B), 16)
+    ramfix = sum(up(item['bytes'], 16) for item in D['ram_fixed'])
+    cartfix = sum(up(item['bytes'], SEC) for item in D['cart_fixed'])
+    HOMES = D.get('homes')
+    SCALE = {}
+    POOL = {item['name']: item for item in D.get('pool', [])}
+
+if len(sys.argv) > 2 and os.path.basename(sys.argv[0]) == 'plan.py':
+    with open(sys.argv[1]) as description, open(sys.argv[2]) as machine:
+        configure(json.load(description), json.load(machine))
+
 def spread(ids,k):
     ids=list(ids); return [ids[int((j+.5)*len(ids)/k)] for j in range(k)] if k else []
-HOMES=D.get('homes'); SCALE={}                                                           # homes chosen before (runs.py): {'ram': [names], 'cart': {name: address}, 'landing': bytes, 'pages': [window]}; the rest of the pool is on the card. SCALE: card time by stage, to ask what a stage's reads are worth
-POOL={p['name']:p for p in D.get('pool',[])}                                            # every block of the model with its mean uses a token; a stage block names its entry in `pool`
 def shelve(slots,join,pages,where):
     """homes for the whole pool from sizes and use rates alone, so the token being scored cannot steer them. Always-used blocks: RDRAM by the rule, else cartridge. Others: most used first (listed order breaks ties), cartridge, then card"""
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(SLOT,SEC); free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT; h={}
@@ -193,18 +211,27 @@ def placement(slots, join, pages, where, rs, far, pagez):
     return g, hm, ra, ca, first
 
 
-def run(a, emit=False):
+def run(a, emit=False, layout=None):
     try:
         slots, join, pages, _, _ = a
         if min(slots, join) <= 0 or pages < 0:
             raise PlacementError('invalid landing count, command width or page count')
-        return _run(a, emit)
+        return _run(a, emit, layout)
     except PlacementError as problem:
         return a, f'refused: {problem}'
 
 
-def _run(a,emit=False):
-    slots,join,pages,where,overlap=a; p=place(*a[:4])
+def _run(a,emit=False,layout=None):
+    slots,join,pages,where,overlap=a
+    if layout is None:
+        p = place(*a[:4])
+    else:
+        if HOMES or POOL:
+            raise PlacementError('joint override requires a recorded block description')
+        assigned = layout['homes']
+        p = ({i for i,b in enumerate(B) if assigned[b['name']] == 'ram'},
+             [i for i,b in enumerate(B) if assigned[b['name']] == 'card'],
+             layout['page_bytes'])
     if p is None: return a,None
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
     g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez)
@@ -235,7 +262,10 @@ def _run(a,emit=False):
                         page = q % len(g.pages)
                         page_at, capacity = g.pages[page]
                         grp=1
-                        while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
+                        if layout is None:
+                            while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
+                        else:
+                            grp = layout['groups'][i]
                         for j in range(grp): read_done.add(base+j)
                         z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
@@ -294,6 +324,8 @@ def _run(a,emit=False):
                for phase in PHASES})
     if os.environ.get('BREAK'): tr[5]['start']-=2000
     g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads))
+    ra['geometry'] = g
+    ra['elapsed_ms'] = ms
     result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
     return (a,result,hm,tr,reads,ra,ca,far,uses) if emit else (a,result)
 
