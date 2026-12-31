@@ -232,8 +232,8 @@ class FrontReader(unittest.TestCase):
         root=Path(os.environ["T64_FRONT_ROOT"]).resolve()
         base=root/"ordinary1"/"solve"/"bundle.json"
         desc=json.loads((base.parent/json.loads(base.read_text())["inputs"]["model-description"]).read_text())
-        plan=json.loads((root/"FULL-MEMORY-USB.json").read_text())
-        cart=plan["cases"][plan["conditional_case_id"]]["cart"]
+        plan=json.loads(Path(os.getenv("T64_FRONT_PLAN",root/"FULL-MEMORY-USB.json")).read_text())
+        cart=plan["cases"][plan.get("conditional_case_id",plan["selected_case_id"])]["cart"]
         lo,hi=placement.USB_WINDOW
         for interval in (None,(lo-512,hi),(lo,hi+512),(lo+512,hi)):
             with self.assertRaises(ValueError):

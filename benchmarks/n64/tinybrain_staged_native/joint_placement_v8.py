@@ -54,7 +54,8 @@ def _model(description):
 
 
 FRONT = "tinybrain-front-rank-slots-v1"
-USB_WINDOW = (0x13900000, 0x13fe0000)
+USB_WINDOW = (0x13810000, 0x13fe0000)
+ROM_APERTURE = (CART, CART+WINDOWS[0][0])
 USB_FLANKS = ((0x13800000, USB_WINDOW[0]), (USB_WINDOW[1], 0x14000000))
 
 
@@ -135,6 +136,11 @@ def _front(doc, description, grant_path=None, *, bounded_tx=None):
         if bounded_tx is not None and (supplied is None or span(supplied)!=span(bounded_tx)):
             raise ValueError("external grant differs from bounded TX request")
         bounded_tx = supplied
+    # A sized ROM hands the rest of its aperture to the experts. The final link
+    # still has to show that the image fits the excluded part.
+    allowed = [(a,b) for a,b in allowed if a != ROM_APERTURE[1]] + [
+        (min([ROM_APERTURE[1]]+[hi for lo,hi in map(span,doc["exclusions"]) if lo == ROM_APERTURE[0]]),
+         CART+WINDOWS[0][1])]
     if bounded_tx is not None:
         usb = [pair for pair in map(span, grant["windows"]) if
                pair[0] < USB_FLANKS[1][1] and USB_FLANKS[0][0] < pair[1]]
