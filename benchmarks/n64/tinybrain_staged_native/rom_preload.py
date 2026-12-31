@@ -7,16 +7,18 @@ the part of its first-pass table that stays in cartridge memory and the attentio
 same for every prompt. Nothing in the image comes from prompts (owner, 12-31): expert n lies in
 place n of its layer. The prompt still picks which experts get the long places; one that is
 already in a place of the right size is not read again. A header after the last block carries a
-number of this layout, the expert of each place and one word of its first band, which the program
-compares at the start: a place that an earlier reply has filled with something else counts as
-empty after a reset. Without the header the program reads everything from the card as before."""
+number of this layout, the expert of each place and sums over one word in every STEP bytes, one for
+the fixed blocks and one for each place. The program compares them at the start, because the header
+outlives a reset and other programs: if a fixed block was overwritten nothing counts as there, and a
+place filled with something else counts as empty. Then the card is read as before."""
 import json
 import re
 import sys
 import zlib
 
 BASE, LIMIT, SLOTS = 0x10000000, 0x13fe0000, 288
-HEAD = 8+5*SLOTS        # number, word's offset, a word and an expert's number for each place
+HEAD = 8+5*SLOTS        # number, the fixed blocks' sum, a sum and an expert's number for each place
+STEP = 8192             # the smallest block a program puts anywhere but between others is 27 KB
 
 STATE = """
 /* What the ROM file brought (rom_preload.py). */
@@ -123,18 +125,39 @@ def apply(data, out, rows):
     if head+HEAD > LIMIT:
         raise ValueError(f"--rom-preload: the last block ends at {head:#x}, no room before {LIMIT:#x}")
     plan["head"] = head
+    spans = []
+    for a, b in sorted((at, at+n*512) for _, n, at in plan["fixed"]):
+        if spans and spans[-1][0]+spans[-1][1] == a:
+            spans[-1][1] += b-a
+        else:
+            spans.append([a, b-a])
+    plan["spans"], plan["step_bytes"] = spans, STEP
     plan["number"] = number = zlib.crc32(json.dumps(plan).encode()) | 1
     out.write_text(json.dumps(plan))
     data = edit(data, "static void mr_session(struct v8_image_c *c, bool check)\n{\n", STATE+f"""
+static uint32_t rom_sum(struct v8_image_c *c, uint32_t s, uint32_t at, uint32_t bytes)
+{{
+    for (uint32_t i=0;i<bytes;i+={STEP}u) s=s*0x01000193u^v8c_peek(c,at+i);
+    return s;
+}}
+
 static void rom_open(struct v8_image_c *c)
 {{
+    static const uint32_t fixed[][2]={{{",".join(f"{{{a:#x}u,{n}u}}" for a, n in spans)}}};
     const uint32_t at={head:#x}u;
     rom_there=v8c_peek(c,at)=={number:#x}u;
-    const uint32_t offset=rom_there ? v8c_peek(c,at+4) : 0;
+    if (rom_there) {{
+        uint32_t s=0;
+        for (unsigned i=0;i<{len(spans)}u;i++) s=rom_sum(c,s,fixed[i][0],fixed[i][1]);
+        rom_there=s==v8c_peek(c,at+4);
+    }}
     for (unsigned i=0;i<{SLOTS}u;i++) {{
-        const uint32_t home=mf_length[i] ? mr_base[i] : mf_down[i].base;
         rom_expert[i]=rom_there ? v8c_peek(c,at+{8+4*SLOTS}+(i&~3u))>>(24-8*(i&3u))&255u : MR_EMPTY;
-        rom_ready[i]=rom_there && home && v8c_peek(c,home+offset)==v8c_peek(c,at+8+4*i);
+        rom_ready[i]=false;
+        if (!rom_there || !(mf_length[i] || mf_down[i].base)) continue;
+        uint32_t s=rom_sum(c,0,mr_base[i],27648u*mf_length[i]);
+        if (mf_down[i].base) s=rom_sum(c,s,mf_down[i].base,mf_down[i].size);
+        rom_ready[i]=s==v8c_peek(c,at+8+4*i);
     }}
 }}
 
@@ -174,16 +197,21 @@ def contents(plan):
 
 
 def header(plan, chosen, read):
-    """`read(place)`: a word of the image. The word's offset is one at which all places differ within a layer."""
-    homes = [base if length else down for base, length, down, _ in plan["slots"]]
-    for offset in range(0, 4096, 4):
-        words = [read(h+offset) if h else 0 for h in homes]
-        if all(len(set(w := [x for x, h in zip(words[l:l+24], homes[l:l+24]) if h])) == len(w)
-               for l in range(0, SLOTS, 24)):
-            break
-    else:
-        raise ValueError("no offset tells the experts apart")
-    return b"".join(x.to_bytes(4, "big") for x in (plan["number"], offset, *words))+bytes(chosen)
+    """`read(place)`: a word of the image."""
+    def add(s, at, size):
+        for i in range(0, size, plan["step_bytes"]):
+            s = s*0x01000193 % 2**32 ^ read(at+i)
+        return s
+
+    fixed = 0
+    for at, size in plan["spans"]:
+        fixed = add(fixed, at, size)
+    sums = [add(add(0, base, length*27648), down, size) for base, length, down, size in plan["slots"]]
+    for first in range(0, SLOTS, 24):
+        used = [s for s, (_, length, _, size) in zip(sums[first:first+24], plan["slots"][first:first+24]) if length or size]
+        if len(set(used)) != len(used):
+            raise ValueError("two experts of a layer have the same sum")
+    return b"".join(x.to_bytes(4, "big") for x in (plan["number"], fixed, *sums))+bytes(chosen)
 
 
 if __name__ == "__main__":
