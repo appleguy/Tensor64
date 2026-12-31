@@ -507,6 +507,7 @@ IMAGES = {
     "tinybrain-full-flowan-s07": (802816, "82a2b2f14e6d10e234c61f5784477fc03a3f126cb24b634516692ab332d00a28"),
     "tinybrain-full-flowan-s08": (802816, "1dc7ba7feb6edce23b0e21621297f652264aa95d436ba0e1f28b71790d26010e"),
     "tinybrain-full-flowan-s09": (802816, "7261348bff41615ed4e50e6f20be068c392ccc6cf0ead652f3c2bc04b9d2d6fa"),
+    "tinybrain-full-flowan-s10": (802816, "31b3102d8786dbb7e39ec70fc3c9e104cb6a2bd2180a0a3fa24d5a51f1c60ebb"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-haidass-check": (327680, "b7957a3b4cf9eb8e7f90056bf0380bc824c25cad758b1353ba31d395a9472b51"),
