@@ -76,7 +76,7 @@ def run(a,emit=False):
     busf=cardf=rspf=cpuf=0.; ring=slots*SLOT; ptr=0; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; smallat=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
     n=-1; stage_end={}
     for t in range(T):
-        read_done=set(); group_done=set(); read_idx={}; group_start={}
+        read_done=set(); group_done=set(); read_idx={}
         for k,s in enumerate(S):
             start=max(cpuf,rspf)                                                            # a stage needs all of the stage before
             if k==need and t: start=max(start,smallat)
@@ -90,19 +90,18 @@ def run(a,emit=False):
                         # group is consecutive far blocks in the same stage, up to join
                         base=fidx[i]
                         grp=1
-                        while grp<join and base+grp<len(far) and B[far[base+grp]]['stage']==B[i]['stage']: grp+=1
+                        while grp<join and base+grp<len(far) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after'): grp+=1      # one read, one gate
                         for j in range(grp): read_done.add(base+j)
                         g=q%pages; z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[g],gate_end); y=x+card(z); cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],to=('page',g),bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
-                        for j in range(grp): read_idx[far[base+j]]=len(reads)-1; group_start[far[base+j]]=base
+                        for j in range(grp): read_idx[far[base+j]]=len(reads)-1
                     z=up(b['bytes'],16); ptr=0 if ptr+z>ring else ptr; f=ptr; ptr+=z                    # landings are one ring of bytes; a transfer waits for what it overwrites
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
                     x=max(busf,freed,r['end'] if r else 0.,gate_end); y=x+bus(b['bytes']); busf=y; at=y; stat['bus']+=y-x
                     if i in fs:
                         group_done.add(i)
-                        start=group_start.get(i)
-                        if start is not None and all(far[k] in group_done for k in range(start, start+join) if k<len(far) and B[far[k]]['stage']==B[i]['stage']):
-                            if r: r['released']=y
-                            pg[(q-1)%pages]=y
+                        if r and all(x[1] in group_done for x in r['names']):
+                            r['released']=y
+                            pg[r['to'][1]]=y
                 if overlap: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
                 else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']
