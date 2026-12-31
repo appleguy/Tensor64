@@ -6,6 +6,7 @@ goes through joint_wave_build.py. The compiler drops the readers it replaces.
 from pathlib import Path
 import re
 
+import pi_spans
 from mixed_direct_build import edit
 
 HERE = Path(__file__).resolve().parent
@@ -68,6 +69,9 @@ static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
 
 
 FIT = 65536     # --fit-landings: 55,296, two Q4 bands, three of an expert's short ones or one V packet
+
+
+SPAN = 1        # --spans N: neighbouring reads that may go in one transfer (pi_spans.py)
 
 
 def more_landings(data, count, heads):
@@ -191,8 +195,13 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
                 "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
     return edit(data, "static void sc_report(unsigned end)\n",
-                (read_order(order) if order else "") + (TB / "v8_image_c_queue.h").read_text() + edit((HERE / "joint_wave_v8.inc").read_text(), "VS_PAGE=57344,", f"VS_PAGE={page},")
+                (read_order(order) if order else "") + queue_header() + edit((HERE / "joint_wave_v8.inc").read_text(), "VS_PAGE=57344,", f"VS_PAGE={page},")
                 + "\nstatic void sc_report(unsigned end)\n")
+
+
+def queue_header():
+    text = (TB / "v8_image_c_queue.h").read_text()
+    return pi_spans.apply(text, SPAN) if SPAN > 1 else text
 
 
 def apply(unit, data, order=None, landings=2, heads=0, pages=4):

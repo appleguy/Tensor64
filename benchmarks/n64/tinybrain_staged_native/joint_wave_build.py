@@ -34,6 +34,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --flow multiplies the output matrix one position at a time, the attention's arithmetic behind it (with --beside).
 --direct-experts runs the live experts in a plain loop instead of building and checking a plan per layer.
 --quick-folds sums the Q6 parts and the attention results two at a time (with --flow).
+--spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py).
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
 --band-loop [8|5|2] runs a packed Q4 band as one software pipeline of whole tiles (q4_band*.S, same sums);
 the number is how many of a tile's eight groups mask each weight vector by itself.
@@ -260,6 +261,10 @@ def main():
     if "--fit-landings" in sys.argv:
         sys.argv.remove("--fit-landings")
         joint_wave_v8.FIT = 55296
+    if "--spans" in sys.argv:
+        at = sys.argv.index("--spans")
+        joint_wave_v8.SPAN = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
     if "--shift-data" in sys.argv:
         at = sys.argv.index("--shift-data")
         late_bands.SHIFT = int(sys.argv[at + 1])
