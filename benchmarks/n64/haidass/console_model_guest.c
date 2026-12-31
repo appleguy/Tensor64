@@ -22,6 +22,11 @@
 #define JOB 256u
 #define RAM_SPARE 8192u
 #define BLOCK_MAX (260 * 512)
+#if defined(HD_TOP2) && !defined(HD_PLAIN)
+#define USE_TOP 1
+#else
+#define USE_TOP 0
+#endif
 
 struct cost { uint64_t pi, card, rsp; };
 static struct cost cost[2];        /* 0 = body, 1 = output layer */
@@ -47,8 +52,8 @@ static const int prompt[] = {28, 1498, 314, 63, 17750, 92, 30, 11231, 199, 1584,
 enum { PROMPT = sizeof prompt / sizeof *prompt, ANSWER = 12 };
 
 static struct v8_image_c card;
-static uint32_t where[HD_BLOCKS], size[HD_BLOCKS], cached[HD_BLOCKS];  /* cached: cart offset or 0 */
-static uint8_t *in_ram[HD_BLOCKS];                                     /* whole block in RDRAM, or NULL */
+static uint32_t where[HD_TOP_BLOCKS], size[HD_TOP_BLOCKS], cached[HD_TOP_BLOCKS];  /* cached: cart offset or 0 */
+static uint8_t *in_ram[HD_TOP_BLOCKS];                                 /* whole block in RDRAM, or NULL */
 static _Alignas(16) uint8_t block_buffer[BLOCK_MAX];
 static _Alignas(16) uint8_t index_buffer[8 * 512];
 static unsigned tail;
@@ -80,8 +85,11 @@ static void print_notes(void)
     }
 }
 
+static void stream_pause(void);
+
 static void __attribute__((noreturn)) hd_die(const char *what, unsigned a)
 {
+    stream_pause();
     const uint32_t list = card.active ? v8c_peek(&card, V8C_LIST) : 0;
     if (list_on) {
         v8c_poke(&card, V8C_LIST, 0);
@@ -151,6 +159,17 @@ static void card_to_cart(uint32_t sector, uint32_t count, uint32_t offset)
     }
 }
 
+static void list_wait(uint32_t sector)
+{
+    const uint32_t start = v8c_clock();
+    for (;;) {
+        const uint32_t status = v8c_peek(&card, V8C_LIST);
+        if (status & 0x40000000u) hd_die("list_error", sector);
+        if (((status >> 16) & 63) == tail && !(status & 0x8000u)) break;
+        if (v8c_clock() - start > TICKS_FROM_MS(5000)) hd_die("list_timeout", sector);
+    }
+}
+
 /* One queued job at a time, blocking. */
 static void list_read(uint32_t sector, uint32_t count, uint32_t offset)
 {
@@ -163,13 +182,7 @@ static void list_read(uint32_t sector, uint32_t count, uint32_t offset)
         v8c_poke(&card, slot + 12, HD_LBA + sector);
         tail = (tail + 1) & 63;
         v8c_poke(&card, V8L_TAIL_REG, tail);
-        const uint32_t start = v8c_clock();
-        for (;;) {
-            const uint32_t status = v8c_peek(&card, V8C_LIST);
-            if (status & 0x40000000u) hd_die("list_error", sector);
-            if (((status >> 16) & 63) == tail && !(status & 0x8000u)) break;
-            if (v8c_clock() - start > TICKS_FROM_MS(5000)) hd_die("list_timeout", sector);
-        }
+        list_wait(sector);
         sector += n; count -= n; offset += n * 512;
     }
 }
@@ -212,17 +225,17 @@ static void check_block(unsigned block, const uint8_t *data, uint32_t offset, ui
 }
 #endif
 
-const void *hd_need(unsigned block, size_t bytes)
-{
-    if (block == HD_B_NORM) { in_output = 1; output_start = TICKS_READ(); }
-    if (block >= HD_BLOCKS || bytes > size[block] || bytes > BLOCK_MAX) hd_die("block", block);
-    if (block == HD_B_NGIDX) return index_buffer;
-    if (in_ram[block]) {
-#ifdef HD_CHECK
-        check_block(block, in_ram[block], 0, (bytes + 511) / 512 * 512);
+#ifdef HD_STREAM
+#include "console_stream.h"
+#else
+static void stream_pause(void) {}
 #endif
-        return in_ram[block];
-    }
+
+/* The first `bytes` of a block, in RDRAM or read into `into`. */
+static const uint8_t *fetch(unsigned block, size_t bytes, uint8_t *into)
+{
+    if (in_ram[block]) return in_ram[block];
+    stream_pause();
     const uint32_t sectors = (bytes + 511) / 512;
     uint32_t offset = cached[block];
     if (!offset) {
@@ -233,22 +246,49 @@ const void *hd_need(unsigned block, size_t bytes)
         offset = LANDING;
     }
     const uint32_t t1 = TICKS_READ();
-    pi_copy(block_buffer, offset, sectors * 512);
+    pi_copy(into, offset, sectors * 512);
     cost[in_output].pi += (uint32_t)(TICKS_READ() - t1);
-#ifdef HD_CHECK
-    check_block(block, block_buffer, offset, sectors * 512);
-#endif
-    return block_buffer;
+    return into;
 }
+
+const void *hd_need(unsigned block, size_t bytes)
+{
+    if (block == HD_B_NORM) { stream_pause(); in_output = 1; output_start = TICKS_READ(); }
+    if (block >= HD_BLOCKS || bytes > size[block] || bytes > BLOCK_MAX) hd_die("block", block);
+    if (block == HD_B_NGIDX) return index_buffer;
+#ifdef HD_STREAM
+    if (xfers && xfer_of[block] != NO_XFER) {
+        const uint32_t before = stream_wait_ticks;
+        const uint8_t *streamed = stream_need(block);
+        cost[0].pi += stream_wait_ticks - before;
+#ifdef HD_CHECK
+        check_block(block, streamed, 0, (bytes + 511) / 512 * 512);
+#endif
+        return streamed;
+    }
+#endif
+    const uint8_t *data = fetch(block, bytes, block_buffer);
+#ifdef HD_CHECK
+    check_block(block, data, data == block_buffer ? cached[block] ? cached[block] : LANDING : 0,
+                (bytes + 511) / 512 * 512);
+#endif
+    return data;
+}
+
+#ifdef HD_TOP2
+#include "top_console.h"
+#endif
 
 static void load_table(void)
 {
     card_to_cart(0, 1, LANDING);
     pi_copy(block_buffer, LANDING, 512);
-    if (memcmp(block_buffer, "HDF1", 4) || *(uint32_t *)(block_buffer + 4) != HD_BLOCKS)
-        hd_die("header", *(uint32_t *)(block_buffer + 4));
-    for (unsigned i = 0; i < HD_BLOCKS; i += 512 / 32 * JOB / 4) {
-        const unsigned n = HD_BLOCKS - i < 1024 ? HD_BLOCKS - i : 1024;
+    const uint32_t count = *(uint32_t *)(block_buffer + 4);
+    /* A file with the first-pass blocks also serves the plain scan. */
+    if (memcmp(block_buffer, "HDF1", 4) || (count != HD_TOP_BLOCKS && (count != HD_BLOCKS || USE_TOP)))
+        hd_die("header", count);
+    for (unsigned i = 0; i < count; i += 1024) {
+        const unsigned n = count - i < 1024 ? count - i : 1024;
         card_to_cart(1 + i / 16, (n + 15) / 16, LANDING);
         pi_copy(block_buffer, LANDING, (n + 15) / 16 * 512);
         for (unsigned j = 0; j < n; j++) {
@@ -355,11 +395,24 @@ int main(void)
     for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++) keep(b);
     const unsigned body_left = left_blocks;
     const uint64_t body_left_bytes = left_bytes;
+    if (USE_TOP)
+        for (unsigned b = HD_B_TOP; b < HD_TOP_BLOCKS; b++) keep(b);
     for (unsigned c = 0; c < HD_EMB_CHUNKS; c++) keep(HD_B_EMB8 + c);
     flush_run();
-    hd_init(&state, HD_ALL8);
+    hd_init(&state, HD_ALL8 | (USE_TOP ? HD_TOP : 0));
+#ifdef HD_TOP2
+    top_load_scales();
+#endif
+#ifdef HD_STREAM
+    ring = memalign(16, HD_SLOTS * HD_SLOT_BYTES);
+    if (!ring) hd_die("ring", HD_SLOTS * HD_SLOT_BYTES);
+#endif
     fill_ram(HD_B_LAYER, HD_BLOCKS);
+    if (USE_TOP) fill_ram(HD_B_TOP, HD_TOP_BLOCKS);
     fill_ram(HD_B_EMB8, HD_B_EMB8 + HD_EMB_CHUNKS);
+#ifdef HD_STREAM
+    stream_plan();
+#endif
     /* The cache covers the words finish() guards; record their loaded values. */
     card.guard[0] = v8c_peek(&card, V8C_CART - 4);
     card.guard[1] = v8c_peek(&card, V8C_CART + V8C_MAX * 512);
@@ -391,13 +444,24 @@ int main(void)
         next = step("A", count, next, true);
     }
 
+    stream_pause();
     v8c_poke(&card, V8C_LIST, 0);
     wait_ms(5);
     v8c_poke(&card, V8C_MODE, 0x53430000u);
     if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b00) hd_die("mode_off", 0);
     list_on = false;
     v8c_poke(&card, RECORDER, 0);
+#ifdef HD_TOPCHECK
+    say("TBHD,TOPCHECK,packets=%lu,differ=%lu\n", (unsigned long)top_compared, (unsigned long)top_differ);
+#endif
+#ifdef HD_TOPVERIFY
+    say("TBHD,TOPVERIFY,outputs=%lu,misses=%lu\n", (unsigned long)top_checks, (unsigned long)top_misses);
+#endif
     const int rc = v8_image_c_finish(&card);
+#ifdef HD_STREAM
+    say("TBHD,STREAM,transfers=%u,landed=%lu,waits=%lu,wait_ms=%lu\n", xfers, (unsigned long)landed,
+        (unsigned long)stream_waits, (unsigned long)(stream_wait_ticks / (TICKS_PER_SECOND / 1000)));
+#endif
     say("TBHD,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
     for (int i = 0; i < count; i++) say("%d%s", answer[i], i + 1 < count ? "," : "\n");
     print_notes();                 /* one packet per line: the USB log pads packets with zeros */

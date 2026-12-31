@@ -3,7 +3,7 @@
 file is the card, served read only from sector CARD_LBA. The run ends when the
 guest prints ",END," or ",FAIL,".
 
-    console_run.py MAC_ROM LOG [SECONDS]
+    console_run.py MAC_ROM LOG [SECONDS [CARD_FILE]]
 """
 import base64
 import subprocess
@@ -25,8 +25,9 @@ for line in sys.stdin.buffer:
 """
 
 
-def main(rom, log, seconds="90"):
-    server = "import base64;exec(base64.b64decode('%s'))" % base64.b64encode(SERVER.encode()).decode()
+def main(rom, log, seconds="90", card=CARD):
+    code = SERVER.replace(repr(CARD), repr(card))
+    server = "import base64;exec(base64.b64decode('%s'))" % base64.b64encode(code.encode()).decode()
     with open(log, "wb") as out:
         emulator = subprocess.Popen(["fleet-ssh", "-C", EMULATOR, "mac.local", "./imagec", rom, seconds],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=out)

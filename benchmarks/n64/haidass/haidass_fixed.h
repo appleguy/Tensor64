@@ -37,6 +37,16 @@ enum {
  * valid until the next call. The console version waits for a card read. */
 const void *hd_need(unsigned block, size_t bytes);
 
+/* The two-step output scan. The first-pass blocks follow the plain file's blocks,
+ * one for each 256 rows; HD_TOP in the state's flags selects the path. */
+enum { HD_TOP = 8, HD_TOPN = 128, HD_B_TOP = HD_BLOCKS, HD_TOP_BLOCKS = HD_BLOCKS + HD_EMB_CHUNKS,
+       HD_TOP_BYTES = 41984 };
+#ifdef HD_TOP2
+/* Supplied by the platform: the first pass over every row, then the best HD_TOPN
+ * rows' 8-bit values (HD_HIDDEN bytes each), scales and ids, ids ascending. */
+int hd_top_rows(const float *x, const int8_t **rows, const float **scales, const int **ids);
+#endif
+
 typedef struct {
     int flags, pos, prev, prev2, failed;
     float canon1[HD_LAYERS][HD_QKV], canon2[HD_LAYERS][HD_QKV];

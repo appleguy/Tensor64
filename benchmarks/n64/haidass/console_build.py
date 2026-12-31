@@ -17,6 +17,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 K = HERE.parent / "tinybrain_packed_kernels"
 sys.path.insert(0, str(K))
 import run_q4_fold as fold  # noqa: E402
+sys.path.insert(0, str(HERE))
+import gen_top  # noqa: E402
 
 base, runner, strip = fold.base, fold.runner, fold.strip
 ROOT = "/Volumes/NVM/T64-build/haidass-n64-20261231"
@@ -25,6 +27,8 @@ INCLUDE = base.INCLUDE
 
 def source(path, folders):
     def one(match):
+        if match[1] == "top_model.h":
+            return gen_top.PRELUDE + gen_top.c_model(gen_top.variant())
         if match[1].endswith(("sc64aux.h", "crash_recovery.h", "t64_status.h")):
             return source(path.parent / match[1], folders)
         for folder in (path.parent, *folders):
@@ -41,13 +45,18 @@ def main(name, guest, headers=None, lba=None, *defines):
     folders = [HERE, K] + ([pathlib.Path(headers)] if headers else [])
     runner.make_extra("q4_fold", fold.microcode())
     runner.make_extra("q4_strip", strip.microcode())
+    attention = fold.runner.attention.RULES
+    runner.RULES += attention.replace("attention", "top4")
+    runner.make_extra("top4", gen_top.variant())
     base.make("kernels", (f"#define HD_LBA {int(lba)}u\n" if lba else "")
               + "".join(f"#define {d}\n" for d in defines)
               + source(pathlib.Path(guest).resolve(), folders))
     base.make("check", "typedef int haidass_unused;\n")
     base.make("embed", (K / "embed.S").read_text()
               + '\n#define TB_PK_Q4S_BIN "obj/q4_strip.bin"\n' + (K / "q4_strip_embed.S").read_text()
-              + '\n#define TB_PK_Q4F_BIN "obj/q4_fold.bin"\n' + (K / "q4_fold_embed.S").read_text())
+              + '\n#define TB_PK_Q4F_BIN "obj/q4_fold.bin"\n' + (K / "q4_fold_embed.S").read_text()
+              + '\n.section .rodata\n.balign 16\n.globl top4_code, top4_end\n'
+              + 'top4_code:\n.incbin "obj/top4.bin"\ntop4_end:\n')
     for target, sdk in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
                         ("status", "common/t64_status.c")):
         base.make(target, subprocess.check_output(

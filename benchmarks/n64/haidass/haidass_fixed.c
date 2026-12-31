@@ -17,6 +17,9 @@ static float *float_k, *float_v;
 void hd_set_float_kv(float *k, float *v) { float_k = k; float_v = v; }
 #endif
 
+#ifdef HD_TOPVERIFY
+void hd_top_checked(int two_step, int full);
+#endif
 #define EPS 1e-5f
 enum { HD_EOD = 0, HD_NGRAM_LAYER = 2, ROPE_HALF = 16,
        BAND512 = 2 * 8 * 1184, BAND768 = 3 * 8 * 1184 };
@@ -280,6 +283,26 @@ static int head_logits(const HdState *st, const float *x, float *logits)
     int16_t xc[HD_HIDDEN];
     const float xs = quant16(x, HD_HIDDEN, xc);
     (void)st;
+#ifdef HD_TOP2
+    int top_best = -1;
+    if ((st->flags & HD_TOP) && !logits) {
+        const int8_t *rows;
+        const float *scales;
+        const int *ids;
+        const int n = hd_top_rows(x, &rows, &scales, &ids);
+        for (int i = 0; i < n; i++) {
+            const float score = (float)dot16x8(xc, rows + i * HD_HIDDEN, HD_HIDDEN) * xs * scales[i];
+            if (score > best_score) { best_score = score; best = ids[i]; }
+        }
+#ifndef HD_TOPVERIFY
+        return best;
+#else
+        top_best = best;
+        best = 0;
+        best_score = -INFINITY;
+#endif
+    }
+#endif
     for (int c = 0; c < HD_EMB_CHUNKS; c++) {
         const int8_t *rows = 0;
         const float *scales = 0;
@@ -308,6 +331,9 @@ static int head_logits(const HdState *st, const float *x, float *logits)
     }
 #ifdef HD_HEAD_HOOK
     hd_head_hook(x, best);
+#endif
+#ifdef HD_TOPVERIFY
+    if (top_best >= 0) hd_top_checked(top_best, best);
 #endif
     return best;
 }
