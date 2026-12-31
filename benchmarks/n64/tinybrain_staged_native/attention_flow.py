@@ -5,6 +5,8 @@ end. The RSP multiplies them with one position after the other; behind those twe
 next two positions: results to floats, input codes, value codes, softmax. The attention's own short RSP
 jobs, eight per position, run together between two positions. Every value has the same operations in
 the same order as without the option."""
+import re
+
 from mixed_direct_build import edit
 
 KERNELS = """
@@ -276,6 +278,42 @@ def alternate_experts(unit, data):
             for (unsigned i = 0; i < n; ++i) batches[i] = by[i & 1 ? n - 1 - i / 2 : i / 2];
         }
 """ + key)
+
+
+PAGE_ORDER = (0x13d2c200, 0x12000800, 0x13c1ba00, 0x13b18c00, 0x13a15e00, 0x12010400, 0x138f7c00, 0x12dd4600)
+
+
+def page_order(unit, data):
+    """--page-order: while the prompt is read, the card pages take turns in the order t64-sim's layout search found.
+
+    Later tokens keep their order. A build whose pages lie elsewhere is refused. The reader starts drained, so
+    every page is free when the order changes."""
+    if unit.name != "native.c":
+        return data
+    base = [int(v.strip().rstrip("u"), 0) for v in
+            re.search(r"mr_base\[MRP_STORAGE\]=\{([^}]*)\}", data).group(1).split(",")]
+    slots = [int(v) for v in re.search(r"vs_slots\[\]=\{([^}]*)\}", data).group(1).split(",")]
+    now = [0x12000800, 0x12010400] + [base[s] for s in slots]
+    if sorted(now) != sorted(PAGE_ORDER):
+        raise ValueError("--page-order: the card pages are " + " ".join(f"{v:#x}" for v in now))
+    turn = ",".join(str(now.index(v)) for v in PAGE_ORDER)
+    data = edit(data, "    for (unsigned i=0;i<4;i++) vs.guard[i]=v8c_peek(c,vs_guards[i]);\n    /* From here",
+                f"""    static const uint8_t turn[VS_PAGES]={{{turn}}};
+    static uint32_t home[VS_PAGES],room[VS_PAGES];
+    static unsigned order_of;           /* phase the order was set for, plus one */
+    if (!order_of) for (unsigned i=0;i<VS_PAGES;i++) home[i]=vs.source[i],room[i]=vs.size[i];
+    unsigned first_token=rh.phase==1;
+    if (order_of!=1+first_token) {{
+        if (vq.pi_put!=vq.released) v8c_retain(c,242);
+        for (unsigned i=0;i<VS_PAGES;i++) {{
+            unsigned p=first_token ? turn[i] : i;
+            vs.source[i]=home[p]; vs.size[i]=room[p];
+        }}
+        vs.prior=0; vs.used=VS_WIDE; vs.page=VS_PAGES-1; order_of=1+first_token;
+    }}
+    for (unsigned i=0;i<4;i++) vs.guard[i]=v8c_peek(c,vs_guards[i]);
+    /* From here""")
+    return data
 
 
 FOLD = """

@@ -27,6 +27,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --batch N posts N card reads per stop of the bus where it can (VQ_BATCH).
 --sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
 --keep and --last set how many rows the output layer's second and third steps score (1536 and 64).
+--cpu-yield none|integer|memory enables foreground worker slices (requires --overlap).
+--sd-retry asks a card image that repeats failed reads to do so (sd_card_retry.py).
 --head-clock times the parts of the output layer (a line HEADCLOCK a part, after the reply).
 --rows-early loads the output layer's rows during the prompt (early_rows.py).
 --wide-router packs the routers eight rows at a time, with the same bits.
@@ -37,6 +39,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --value-inline runs the V bands with both sums of a tile inlined (value_rsp2.S, same sums).
 --spans N sends up to N neighbouring PI reads as one transfer (pi_spans.py). --count-joins says how many joined, and why others did not.
 --alternate-experts runs the prompt's experts by turns, most positions then fewest (with --direct-experts).
+--page-order gives the prompt's card pages the turns t64-sim's search found (beside --alternate-experts).
 --down-rsp lets the RSP fetch the activations of the Q6 down blocks (q6_down_rsp.py).
 --claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
@@ -197,6 +200,22 @@ def main():
     control = "--control" in sys.argv
     if control:
         sys.argv.remove("--control")
+    card_retry = "--sd-retry" in sys.argv
+    if card_retry:
+        sys.argv.remove("--sd-retry")
+        if control:
+            raise ValueError("--sd-retry needs the wave queue")
+        import sd_card_retry
+    cpu_mode = None
+    if "--cpu-yield" in sys.argv:
+        at = sys.argv.index("--cpu-yield")
+        if at + 1 == len(sys.argv) or sys.argv[at + 1] not in ("none", "integer", "memory"):
+            raise ValueError("--cpu-yield takes none, integer or memory")
+        cpu_mode = sys.argv[at + 1]
+        del sys.argv[at:at + 2]
+        if control or "--overlap" not in sys.argv:
+            raise ValueError("--cpu-yield requires the queued --overlap build")
+        import cpu_yield
     order = None
     if "--read-order" in sys.argv:
         at = sys.argv.index("--read-order")
@@ -358,6 +377,9 @@ def main():
     alternate = "--alternate-experts" in sys.argv
     if alternate:
         sys.argv.remove("--alternate-experts")
+    page_order = "--page-order" in sys.argv
+    if page_order:
+        sys.argv.remove("--page-order")
     down_rsp = "--down-rsp" in sys.argv
     if down_rsp:
         sys.argv.remove("--down-rsp")
@@ -472,6 +494,7 @@ def main():
             data = attention_flow.apply(unit, data) if flow else data
             data = attention_flow.direct_experts(unit, data) if direct else data
             data = attention_flow.alternate_experts(unit, data) if alternate else data
+            data = attention_flow.page_order(unit, data) if page_order else data
             data = attention_flow.quick_folds(unit, data) if folds else data
             data = attention_flow.short_chores(unit, data) if short else data
             data = cache_claims.apply(unit, data) if claim else data
@@ -531,7 +554,9 @@ def main():
                 data = joint_wave_v8.pi_spans.report(data) if joint_wave_v8.COUNT_JOINS else data
             if latency is not None:
                 data = data.replace("V8C_PWD0=0x000f0028u", f"V8C_PWD0=0x000f{latency:04x}u")
-            return queue_events.apply(unit, data) if events else data
+            data = queue_events.apply(unit, data) if events else data
+            data = sd_card_retry.apply(unit, data) if card_retry else data
+            return cpu_yield.apply(unit, data, cpu_mode, tight) if cpu_mode else data
         before = kwargs.pop("prepare_embed")
 
         def prepare(*args):
