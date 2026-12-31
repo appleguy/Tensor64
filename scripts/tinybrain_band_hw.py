@@ -22,6 +22,9 @@ if FULL:
 if os.environ.get("T64_Q4_ORDER") == "fold":
     MAPPER = Path("/Users/tech/T64-build/sc64-map-fold-20261230/sc64-map-band")
     MAPPER_HASH = "9cf04073f658e5e29dcf3c43d829050050c673445b60f10752b8be3c57dee236"
+if os.environ.get("T64_Q4_ORDER") == "top":
+    MAPPER = Path("/Users/tech/T64-build/sc64-map-top-20261230/sc64-map-band")
+    MAPPER_HASH = "d46fc25e638f23d25127c074d2e61c7322855ff8eaebb3da7b811231f0ecf1c6"
 
 # Save baseline HW accepted after the Dec 30 power cut
 # (router-rh048-postcut-preserve-20261230/capture.json).

@@ -28,6 +28,8 @@ Q4_FILES = {
           "/Volumes/NVM/T64-build/t64-q4-read-order-20261230.bin"),
     "fold": ("/T64/TB28FLD.BIN", 223887360, "483c9c512c527110135700ac50a90667be81e5d6b8fdf0ad1ba9678312c827ab",
              "/Volumes/NVM/T64-build/t64-q4-fold-order-20261230.bin"),
+    "top": ("/T64/TB28TOP.BIN", 20165120, "b9be1ed41b79c8ae2542c2c6b3348b94b49e0ead5bea9e07da4f8fd15e907d43",
+            "/Volumes/NVM/T64-build/t64-q4-top-bits-20261230.bin"),
 }
 Q4_ORDER = os.environ.get("T64_Q4_ORDER")
 if Q4_ORDER:
