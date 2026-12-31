@@ -331,61 +331,25 @@ def quick_folds(unit, data):
 """)
 
 
-DOWN = """
-/* The inputs of an expert's down matrix, coded in two halves as soon as the up results are there. */
-extern bool tb_pk_prepare_part(struct tb_pk_input *, bool, const float *, unsigned);
-static struct { const float *x; uint8_t coded, done; bool q6; } down_in[TILE];
-static uint8_t down_slot[TILE];
-static bool down_piece(unsigned i) {
-    const unsigned part = down_in[i].coded++;
-    return tb_pk_prepare_part(&projection_input[i], down_in[i].q6, down_in[i].x + 256 * part, part);
-}
-static bool down_rest(unsigned i) {
-    while (down_in[i].coded < HIDDEN / 256) if (!down_piece(i)) return false;
-    return true;
-}
-"""
-
-
-def down_ahead(unit, data):
-    """--down-ahead (with --flow): code the down inputs behind the up jobs."""
-    if unit.name == "packed_kernels.c":
-        return edit(data, "bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,\n                   const float *vector, unsigned cols)\n{",
-                    """/* Half a down input (512 columns). */
-bool tb_pk_prepare_part(struct tb_pk_input *to, bool q6, const float *x, unsigned slab)
-{
-    to->cols = 0;
-    to->fixed[slab] = false;
-    if (!(q6 ? fl_prepare_q6(to->act.q6[slab].code, to->act.q6[slab].correction, &to->alpha[slab], x) :
-          fl_prepare_q4(to->act.q4[slab], &to->alpha[slab], x))) return false;
-    to->format = q6 ? TB_PK_Q6_HALF : TB_PK_Q4;
-    if (slab == 1) to->cols = 512;
-    return true;
-}
-bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,
-                   const float *vector, unsigned cols)
-{""")
+def short_chores(unit, data):
+    """--short-chores (with --flow): scale a finished position in three parts, so that a part fits behind one RSP job."""
     if unit.name != "tinybrain.c":
         return data
-    data = edit(data, "static bool input_ready[TILE];\n", "static bool input_ready[TILE];\n" + DOWN.lstrip())
-    data = edit(data, "        act_band(s->ffn.gate + row, s->ffn.up + row);\n",
-                "        act_band(s->ffn.gate + row, s->ffn.up + row);\n        down_in[down_slot[t]].done = (uint8_t)(block + 1);\n")
-    data = edit(data, "        input_ready[i] = tb_pk_prepare(&projection_input[i], inputs.format, inputs.jobs[i].in, inputs.cols);\n",
-                "        if (inputs.cols == HIDDEN && down_in[i].x == inputs.jobs[i].in) {\n"
-                "            input_ready[i] = down_piece(i) && down_in[i].coded == HIDDEN / 256;\n            return;\n        }\n"
-                "        input_ready[i] = tb_pk_prepare(&projection_input[i], inputs.format, inputs.jobs[i].in, inputs.cols);\n")
-    data = edit(data, "if (!input_ready[i] && !(input_ready[i]=tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;",
-                "if (!input_ready[i] && !(input_ready[i]=down && down_in[i].x==jobs[i].in ? down_rest(i) :\n"
-                "                tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols))) goto fault;")
-    data = edit(data, "        for (unsigned i=0;i<count;i++) input_ready[i]=false;\n",
-                "        for (unsigned i=0;i<count;i++) input_ready[i]=down && down_in[i].x==jobs[i].in && down_in[i].coded==HIDDEN/256;\n")
-    data = edit(data, "    if (!code_input(t)) return false;\n    ov_after = op->role == V8A_GATE",
-                "    if (op->role == V8A_GATE && !op->row_start) {\n"
-                "        down_in[i] = (__typeof__(*down_in)){.x = tile[t].ffn.up, .q6 = down_type((int)((const struct layer *)ctx - layers)) == Q6_K};\n"
-                "        down_slot[t] = (uint8_t)i;\n    }\n"
-                "    if (!code_input(t)) return false;\n    ov_after = op->role == V8A_GATE")
-    return edit(data, "    if (!tb_pk_q4f_done()) chore();\n    return true;\n",
-                "    if (tb_pk_q4f_done()) return true;\n"
-                "    for (unsigned j = 0; j < batch->count; ++j)\n"
-                "        if (down_in[j].coded < down_in[j].done / 4) return down_piece(j);\n"
-                "    chore();\n    return true;\n")
+    data = edit(data, """    const int t = chores.list[chores.scale++ & 63];
+    norm_scale(t, norm_next, norm_sum[t]);
+    norm_have[t] = norm_next_id + 1;
+""", """    static unsigned part;
+    static float inv;
+    const int t = chores.list[chores.scale & 63];
+    if (!part) {
+        code_at[t] = 0;
+        inv = 1.0f / sqrtf(norm_sum[t] / D + 1.0e-5f);
+    }
+    fl_norm(tile[t].residual + 256 * part, (const float *)norm_next + 256 * part, tile[t].x + 256 * part, 256, inv);
+    if (++part < D / 256) return;
+    part = 0;
+    norm_inverse = inv;
+    norm_have[t] = norm_next_id + 1;
+    ++chores.scale;
+""")
+    return data
