@@ -862,6 +862,7 @@ PLAIN_GUESTS = {
     # Full check: gateware/sd100/receipt.py on the retained usb.log.
     "tinybrain-sd100-pi2": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
     "tinybrain-sd100-pi": ("TBZP", "TBZP,END,rate=2,mask=255,drain=1,release=1", None),
+    "tinybrain-haidass-a": ("HDB", "HDB,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
     "tinybrain-sd-jumps5": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps4": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps3": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
