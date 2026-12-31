@@ -150,6 +150,8 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
     charged, even when they are prefetched for future windows.
     ram_bytes: RDRAM that may hold weights; default all of it (any program).
     """
+    if getattr(planner, "D", {}).get("landing_at_entry"):
+        raise ValueError("a replay cut with carried landings has no joint certificate")
     first = first_token_certificate(first_token) if first_token is not None else None
     if first is not None and not workloads:
         return first
@@ -590,6 +592,8 @@ def upper_schedule(planner, seconds, seed, seed_choice):
 
 
 def solve(planner, description, machine, args):
+    if description.get("landing_at_entry"):
+        raise ValueError("joint search needs a clean landing ring")
     planner.configure(description, machine)
     nominal = certificate(planner, [planner.S])
     low = certificate(planner, [planner.S], conservative=True)

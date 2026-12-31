@@ -117,6 +117,7 @@ def check(plan, eps=1e-6):
     Optional cpu=dict(chain=[(from, to)] processor taken by the token itself, work=[dict(name, job=("transfers" or "reads", index), us, gate_time, pieces=[(from, to)])]); a transfer's `step` is the
     processor time that starts it. Preparation must fit in free time and end before its job starts.
     A transfer with guess=True may start before the need is known; a wrong one has use None and only takes bus time and its landing.
+    Optional initial_landings occupy RDRAM from the cut (time zero) through release.
     released: when the landing bytes may be written again. gate_time: when the need for this use is known. Every violation is returned as text."""
     bad = []; inside = lambda space, a, b: any(x <= a and b <= y for x, y, _ in plan["memory"][space]); big = 1e18
     for s, a, z, n in plan["homes"]:
@@ -126,6 +127,16 @@ def check(plan, eps=1e-6):
     for r in plan["reads"]:
         if not inside("cart", r["to"], r["to"] + r["bytes"]): bad.append(f"read {r['names'][0]} lands outside usable cart")
         cart.append((r["to"], r["to"] + r["bytes"], r["start"], r["released"], f"read {r['names'][0]}"))
+    initial = {}
+    for t in plan.get("initial_landings", ()):
+        k = t["use"]
+        if type(k) is not int or not 0 <= k < len(plan["uses"]) or k in initial:
+            bad.append(f"invalid entry landing use {k}")
+            continue
+        initial[k] = t
+        if t["bytes"] <= 0 or not inside("ram", t["to"], t["to"] + t["bytes"]):
+            bad.append(f"entry landing of use {k} outside usable ram")
+        ram.append((t["to"], t["to"] + t["bytes"], 0, t["released"], f"entry landing {k}"))
     for t in plan["transfers"]:
         if not inside("ram", t["to"], t["to"] + t["bytes"]): bad.append(f"transfer {t['name']} lands outside usable ram")
         ram.append((t["to"], t["to"] + t["bytes"], t["start"], t["released"], f"transfer {t['name']}"))
@@ -147,8 +158,17 @@ def check(plan, eps=1e-6):
     for k, u in enumerate(plan["uses"]):
         if u["last"] < u["first"] - eps: bad.append(f"use {k} ends before it starts")
         if u["first"] < u["gate_time"] - eps: bad.append(f"use {k} before its gate")
-        if ("ram", u["name"]) in here or ("program", u["name"]) in here: continue      # used in place
         t = came.get(k)
+        if k in initial:
+            seed = initial[k]
+            if (t is not None or seed["name"] != u["name"] or u["first"] < -eps
+                    or ("cart",u["name"]) not in here
+                    or ("ram",u["name"]) in here or ("program",u["name"]) in here):
+                bad.append(f"invalid entry landing for use {k}")
+            if seed["released"] < u["last"] - eps:
+                bad.append(f"entry landing of use {k} is given away before its last use")
+            continue
+        if ("ram", u["name"]) in here or ("program", u["name"]) in here: continue      # used in place
         if t is None: bad.append(f"use {k} of {u['name']} has no transfer"); continue
         if t["name"] != u["name"]: bad.append(f"use {k} gets the wrong block")
         if t["end"] > u["first"] + eps: bad.append(f"use {k} of {u['name']} before its transfer ends")

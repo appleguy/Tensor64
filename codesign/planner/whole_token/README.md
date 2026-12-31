@@ -50,6 +50,17 @@ as layout_basis: packed on emit. A linked ROM can have different addresses.
 Emit and score use the same geometry and schedule checks. Existing fixed-home
 adapters must pass the actual build map before they can obtain a checked score.
 
+### One-token replay cuts
+
+For a recorded cut with packets already in the landing ring, set
+`score_once: true` and `landing_at_entry: {first_slot, packets}`. The slot
+is a zero-based index in linked ring order. The packet names are a nonempty
+prefix of the described block stream, in completed PI order and backed by
+cartridge homes. Their byte ranges use ordinary ring packing, remain leased
+through their last consumer, and incur no PI work in the cut. The snapshot
+covers completed landings. Pass the linked ring's choices to `plan.run`.
+Joint search and its clean-ring certificate do not cover replay cuts.
+
 ### Build-bound prices and phase results
 
 A description can name its ROM/layout/timing configuration as a build key.

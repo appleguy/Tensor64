@@ -236,6 +236,34 @@ def run(a, emit=False, layout=None):
         return a, f'refused: {problem}'
 
 
+def entry_landings(geometry, resident, card):
+    """An explicit queue snapshot supplies only already landed prefix packets."""
+    entry = D.get("landing_at_entry")
+    if entry is None:
+        return 0, {}
+    names = entry["packets"]
+    ring = geometry.landing
+    first_slot = entry["first_slot"]
+    if (not D.get("score_once") or not HOMES or not names
+            or type(first_slot) is not int or not 0 <= first_slot < len(ring.blocks)
+            or names != [block["name"] for block in B[:len(names)]]
+            or ring.queue_depth is not None and len(names) > ring.queue_depth):
+        raise PlacementError("entry landings need a linked, one-shot prefix within queue capacity")
+    pointer = first_slot * ring.stride
+    if any(i in resident or i in card for i in range(len(names))):
+        raise PlacementError("entry landings must name cart-backed packets")
+    if any(job["resource"] in ("PI", "SD")
+           for stage in S[:B[len(names)-1]["stage"]+1] for job in stage.get("program", ())):
+        raise PlacementError("fixed device work precedes consumption of the entry landings")
+    packets = {}
+    for i in range(len(names)):
+        pointer, address, size = ring.reserve(pointer, B[i]["bytes"])
+        if any(address < older + width and older < address + size for older,width in packets.values()):
+            raise PlacementError("entry landings overwrite an unconsumed packet")
+        packets[i] = address, size
+    return pointer, packets
+
+
 def _run(a,emit=False,layout=None):
     slots,join,pages,where,overlap=a
     if layout is None or HOMES or POOL:
@@ -251,7 +279,9 @@ def _run(a,emit=False,layout=None):
     ring = g.landing
     if D.get('small_read'):
         raise PlacementError('small_read needs address, page lease and use events')
-    cardf=rspf=cpuf=0.; ptr=0; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
+    ptr, entry = entry_landings(g, rs, fs)
+    initial = []
+    cardf=rspf=cpuf=0.; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
     n=-1; stage_end={}; queued=[]
     phases = []
     pi_busy, handovers, irqs = [], [], []
@@ -295,7 +325,7 @@ def _run(a,emit=False,layout=None):
             i0=sum(len(x['blocks']) for x in S[:k])
             for i in range(i0,i0+len(s['blocks'])):
                 b=B[i]; n+=1; at=0.; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
-                if i not in rs:
+                if i not in rs and i not in entry:
                     if i in fs and fidx[i] not in read_done:
                         # group is consecutive far blocks in the same stage, up to join
                         base=fidx[i]
@@ -375,7 +405,14 @@ def _run(a,emit=False,layout=None):
                 else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
-                if i not in rs:
+                if i in entry:
+                    address, width = entry[i]
+                    initial.append(dict(use=n, name=uses[-1]["name"], to=address,
+                                        bytes=width, released=y))
+                    live.append((address,address+width,y))
+                    if ring.queue_depth is not None:
+                        queued.append(y)
+                elif i not in rs:
                     # Reuse waits until the final modeled consumer of this landing.
                     live.append((f,f+z,y))
                     if ring.queue_depth is not None:
@@ -409,12 +446,18 @@ def _run(a,emit=False,layout=None):
     st.update({phase + '_ms': round(sum(us for label,us in phases if label == phase)/1e3,3)
                for phase in PHASES})
     if os.environ.get('BREAK'): tr[5]['start']-=2000
-    g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads))
+    g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads,initial_landings=initial))
+    if initial:
+        ra["initial_landings"] = initial
     ra['geometry'] = g
     ra['elapsed_ms'] = ms
     ra['stage_times_ms'] = stage_times
     if emit:
         pi_idle.append(("final consumer", min(pi_free, end), end))
+        ra["pi_idle_intervals_us"] = tuple(
+            (cause, max(lo, begin), min(hi, end))
+            for cause, lo, hi in pi_idle if max(lo, begin) < min(hi, end)
+        )
         ra["pi_idle_ms"] = {
             cause: clipped((lo, hi) for label, lo, hi in pi_idle if label == cause)
             for cause in sorted({label for label, _, _ in pi_idle})
@@ -429,7 +472,8 @@ if __name__=='__main__':
     jobs = [job for stage in S for job in stage.get("program", ())]
     R += sum(job["work_us"] for job in jobs if job["resource"] == "RSP")
     C += sum(job["work_us"] for job in jobs if job["resource"] == "CPU")
-    bus_floor = sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B)
+    carried = len(D.get('landing_at_entry', {}).get('packets', ()))
+    bus_floor = sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B[carried:])
     bus_floor += sum(PRICE.transfer(dict(name=job['id'], pi_class=job['pi_class'])).occupancy(
         job['bytes']/job['starts'])*job['starts'] for job in jobs if job['resource'] == 'PI')
     print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {bus_floor/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
@@ -451,5 +495,7 @@ if __name__=='__main__':
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
         json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
+          **({"initial_landings": [dict(x, name=B[x["use"]]["name"]) for x in ra["initial_landings"]]}
+             if "initial_landings" in ra else {}),
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])

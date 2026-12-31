@@ -104,10 +104,11 @@ class Geometry:
 
     def check_schedule(self, plan):
         """Use the same physical allocations when scoring and when exporting."""
-        for transfer in plan["transfers"]:
+        for transfer in (*plan["transfers"], *plan.get("initial_landings", ())):
             if not _inside([(a, a+self.landing.fit) for a in self.landing.blocks],
                            transfer["to"], transfer["bytes"]):
                 raise PlacementError("PI destination crosses its landing block")
+        for transfer in plan["transfers"]:
             if not _inside(self.windows["cart"], transfer["source"], transfer["bytes"]):
                 raise PlacementError("PI source outside the cartridge")
         for read in plan["reads"]:
