@@ -57,6 +57,7 @@ the number is how many of a tile's eight groups mask each weight vector by itsel
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
+--slab-pairs unrolls Q4 and Q6 input packing by two. Requires --fast-loops.
 --prompt-span keeps one queue across adjacent cold Q, K and V matrices. Requires --prompt-queue --overlap.
 --fast-scan unrolls the seven preview score groups and schedules the final scale loads.
 --fast-rows reads the output layer's rows with the PI registers written in place.
@@ -445,6 +446,11 @@ def main():
     prompt_queue = "--prompt-queue" in sys.argv
     if prompt_queue:
         sys.argv.remove("--prompt-queue")
+    slab_pairs = "--slab-pairs" in sys.argv
+    if slab_pairs:
+        sys.argv.remove("--slab-pairs")
+        if not loops:
+            raise ValueError("--slab-pairs needs --fast-loops")
     prompt_span = "--prompt-span" in sys.argv
     if prompt_span:
         sys.argv.remove("--prompt-span")
@@ -639,6 +645,9 @@ def main():
                 data = long_reply.apply(data, len(prompt[:first]), hint=bool(early),
                                         rest=prompt[first:])
             data = fixed_opening.apply(unit, data, opening) if opening else data
+            if slab_pairs:
+                import slab_pairs as packing
+                data = packing.apply(unit, data, 2)
             if prompt_span:
                 import qkv_queue
                 data = qkv_queue.apply(unit, data)
