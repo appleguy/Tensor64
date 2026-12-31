@@ -31,6 +31,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --rows-early loads the output layer's rows during the prompt (early_rows.py).
 --wide-router packs the routers eight rows at a time, with the same bits.
 --keep-angles computes a position's rotation angles once, not once a layer.
+--flow multiplies the output matrix one position at a time, the attention's arithmetic behind it (with --beside).
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
@@ -65,6 +66,7 @@ import late_bands
 import overlap
 import early_rows
 import preview_head
+import attention_flow
 import prompt_attention
 import top_bits_head
 import short_index
@@ -304,6 +306,9 @@ def main():
     beside = "--beside" in sys.argv
     if beside:
         sys.argv.remove("--beside")
+    flow = "--flow" in sys.argv
+    if flow:
+        sys.argv.remove("--flow")
     quick_exp = "--quick-exp" in sys.argv
     if quick_exp:
         sys.argv.remove("--quick-exp")
@@ -389,6 +394,7 @@ def main():
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
             data = prompt_attention.beside(unit, data) if beside else data
+            data = attention_flow.apply(unit, data) if flow else data
             data = prompt_attention.quick_exp(data) if quick_exp and unit.name == "tinybrain.c" else data
             data = start_ahead.apply(unit, data, ahead) if ahead else data
             data = stream_head.apply(unit, data, stream) if stream else data
