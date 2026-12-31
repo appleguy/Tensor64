@@ -49,6 +49,14 @@ def test_seeded_error_is_caught(name, f):
     assert h.check(change(f)), name
 
 
+def test_guessed_transfer():
+    """a transfer may run before the need is known only when it is marked as a guess, and its use still waits"""
+    def late(p): p["gates"].append((2, 35.)); p["uses"][3].update(gate=1, gate_time=35.)
+    p = change(late); assert h.check(p)
+    p["transfers"][2]["guess"] = True; assert h.check(p) == []; assert verify_schedule(*h.graph(p)) > 0
+    p["uses"][3].update(gate_time=38.); assert h.check(p)
+
+
 def prepared():
     """the same plan with its preparation on one processor: free where no chain entry lies; each transfer takes a 1 us step to start"""
     p = plan(); w = lambda n, job, us, gate, *pieces: dict(name=n, job=job, us=us, gate_time=gate, pieces=list(pieces))

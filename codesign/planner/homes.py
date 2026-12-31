@@ -116,6 +116,7 @@ def check(plan, eps=1e-6):
     transfers=[dict(name, use, source, bytes, to, start, end, released)], reads=[dict(names, uses, to, bytes, start, end, released, guess)]).
     Optional cpu=dict(chain=[(from, to)] processor taken by the token itself, work=[dict(name, job=("transfers" or "reads", index), us, gate_time, pieces=[(from, to)])]); a transfer's `step` is the
     processor time that starts it. Preparation must fit in free time and end before its job starts.
+    A transfer with guess=True may start before the need is known; a wrong one has use None and only takes bus time and its landing.
     released: when the landing bytes may be written again. gate_time: when the need for this use is known. Every violation is returned as text."""
     bad = []; inside = lambda space, a, b: any(x <= a and b <= y for x, y, _ in plan["memory"][space]); big = 1e18
     for s, a, z, n in plan["homes"]:
@@ -149,7 +150,7 @@ def check(plan, eps=1e-6):
         if t["name"] != u["name"]: bad.append(f"use {k} gets the wrong block")
         if t["end"] > u["first"] + eps: bad.append(f"use {k} of {u['name']} before its transfer ends")
         if t["released"] < u["last"] - eps: bad.append(f"landing of use {k} is given away before its last use")
-        if t["start"] < u["gate_time"] - eps: bad.append(f"transfer {k} before its gate")
+        if t["start"] < u["gate_time"] - eps and not t.get("guess"): bad.append(f"transfer {k} before its gate")
         h = here.get(("cart", u["name"]))
         if h and t["source"] == h[0]: 
             if t["bytes"] > h[1] - h[0]: bad.append(f"transfer {k} reads past its home")
@@ -200,7 +201,8 @@ def graph(plan, ticks=46.875):
     for k, u in enumerate(plan["uses"]):
         need = {f"use{k-1}"} if k else set()
         if k in came:
-            t = came[k]; w = ({f"pi{last}"} if last is not None else set()) | ({f"sd{read[k]}"} if k in read else set()) | ({f"gate{u['gate']}"} if u["gate"] is not None else set())
+            t = came[k]; w = ({f"pi{last}"} if last is not None else set()) | ({f"sd{read[k]}"} if k in read else set()) | ({f"gate{u['gate']}"} if u["gate"] is not None and not t.get("guess") else set())
+            if t.get("guess"): need.add(f"gate{u['gate']}")                      # a guessed block may be here early, but its use still waits
             add(f"pi{k}", "bus transfer", w, ("pi",), t["start"], t["end"]); need.add(f"pi{k}"); last = k
         add(f"use{k}", "compute", need, ("compute",), u["first"], u["last"])
     for k, w in enumerate(plan.get("cpu", {}).get("work", ())):
