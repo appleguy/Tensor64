@@ -1,0 +1,279 @@
+/* Stage B: the whole model on the console. Weights live in cartridge memory;
+ * what does not fit is read from the card (queued list reads) every token.
+ * Plain blocking loader. HD_LBA is the file's first card sector. */
+#include "q4_fold.c"
+#include "../sc64aux.h"
+#include <malloc.h>
+#include "../tinybrain/v8_image_c.h"
+
+#ifndef HD_LBA
+#define HD_LBA 15668224u
+#endif
+#define RECORDER 0x1fff0058u
+#define V8L_TAIL_REG 0x1fff0054u
+#define V8L_RING_REG 0x1fff0800u
+#define CART_BASE 0x10000000u
+#define LANDING 0x00060000u        /* offsets from CART_BASE; the ROM must end below this */
+#define CACHE 0x000a0000u
+#define CACHE_END 0x03fe0000u      /* above: save area and ISViewer */
+#define JOB 256u
+#define RAM_SPARE 8192u
+#define BLOCK_MAX (260 * 512)
+
+struct cost { uint64_t pi, card, rsp; };
+static struct cost cost[2];        /* 0 = body, 1 = output layer */
+static int in_output;
+static uint32_t output_start, card_sectors;
+
+static bool hd_timed_project(struct tb_pk_sp *sp, const struct tb_pk_input *input,
+                             const void *packet, size_t bytes, unsigned rows, float *out)
+{
+    const uint32_t t0 = TICKS_READ();
+    if (rows != 64 || !tb_pk_q4f_start(sp, input, packet, bytes, 0) || !tb_pk_q4f_join(sp, 0))
+        return false;
+    cost[in_output].rsp += (uint32_t)(TICKS_READ() - t0);
+    tb_pk_q4f_convert(0, out);
+    return true;
+}
+#define tb_pk_project_q4_fold hd_timed_project
+#include "haidass_fixed.c"
+
+static const int prompt[] = {28, 1498, 314, 63, 17750, 92, 30, 11231, 199, 1584, 308, 263, 3532,
+                             280, 5988, 31, 28, 1498, 314, 63, 499, 92, 10718, 28, 1498, 314, 63,
+                             17750, 92, 30, 549, 8231, 199};
+enum { PROMPT = sizeof prompt / sizeof *prompt, ANSWER = 12 };
+
+static struct v8_image_c card;
+static uint32_t where[HD_BLOCKS], size[HD_BLOCKS], cached[HD_BLOCKS];  /* cached: cart offset or 0 */
+static uint8_t *in_ram[HD_BLOCKS];                                     /* whole block in RDRAM, or NULL */
+static _Alignas(16) uint8_t block_buffer[BLOCK_MAX];
+static _Alignas(16) uint8_t index_buffer[8 * 512];
+static unsigned tail;
+static HdState state;
+
+static void __attribute__((noreturn)) hd_die(const char *what, unsigned a)
+{
+    debugf("HDB,FAIL,%s,%u,sd=%08lx\n", what, a, (unsigned long)card.last_sd);
+    for (;;) sc64aux_poll();
+}
+
+static void pi_copy(void *ram, uint32_t offset, uint32_t bytes)
+{
+    data_cache_hit_writeback_invalidate(ram, bytes);
+    v8c_tune(V8C_PWD0);
+    v8c_idle(&card);
+    dma_read_raw_async(ram, CART_BASE + offset, bytes);
+    v8c_idle(&card);
+    *PI_STATUS = 2;
+    MEMORY_BARRIER();
+    v8c_idle(&card);
+    v8c_tune(V8C_BOOT);
+}
+
+/* Ordinary commands, setup only: file sectors into cartridge memory. */
+static void card_to_cart(uint32_t sector, uint32_t count, uint32_t offset)
+{
+    while (count) {
+        const uint32_t n = count < JOB ? count : JOB;
+        if (!v8c_command(&card, 'I', HD_LBA + sector, 0) ||
+            !v8c_command(&card, 's', CART_BASE + offset, n))
+            hd_die("read", sector);
+        sector += n; count -= n; offset += n * 512;
+    }
+}
+
+/* One queued job at a time, blocking. */
+static void list_read(uint32_t sector, uint32_t count, uint32_t offset)
+{
+    while (count) {
+        const uint32_t n = count < JOB ? count : JOB;
+        const uint32_t slot = V8L_RING_REG + 16 * tail;
+        v8c_poke(&card, slot, ((n - 1) << 4) | 5);
+        v8c_poke(&card, slot + 4, offset);
+        v8c_poke(&card, slot + 8, n * 512);
+        v8c_poke(&card, slot + 12, HD_LBA + sector);
+        tail = (tail + 1) & 63;
+        v8c_poke(&card, V8L_TAIL_REG, tail);
+        const uint32_t start = v8c_clock();
+        for (;;) {
+            const uint32_t status = v8c_peek(&card, V8C_LIST);
+            if (status & 0x40000000u) hd_die("list_error", sector);
+            if (((status >> 16) & 63) == tail && !(status & 0x8000u)) break;
+            if (v8c_clock() - start > TICKS_FROM_MS(5000)) hd_die("list_timeout", sector);
+        }
+        sector += n; count -= n; offset += n * 512;
+    }
+}
+
+const void *hd_need(unsigned block, size_t bytes)
+{
+    if (block == HD_B_NORM) { in_output = 1; output_start = TICKS_READ(); }
+    if (block >= HD_BLOCKS || bytes > size[block] || bytes > BLOCK_MAX) hd_die("block", block);
+    if (block == HD_B_NGIDX) return index_buffer;
+    if (in_ram[block]) return in_ram[block];
+    const uint32_t sectors = (bytes + 511) / 512;
+    uint32_t offset = cached[block];
+    if (!offset) {
+        const uint32_t t0 = TICKS_READ();
+        list_read(where[block], sectors, LANDING);
+        cost[in_output].card += (uint32_t)(TICKS_READ() - t0);
+        card_sectors += sectors;
+        offset = LANDING;
+    }
+    const uint32_t t1 = TICKS_READ();
+    pi_copy(block_buffer, offset, sectors * 512);
+    cost[in_output].pi += (uint32_t)(TICKS_READ() - t1);
+    return block_buffer;
+}
+
+static void load_table(void)
+{
+    card_to_cart(0, 1, LANDING);
+    pi_copy(block_buffer, LANDING, 512);
+    if (memcmp(block_buffer, "HDF1", 4) || *(uint32_t *)(block_buffer + 4) != HD_BLOCKS)
+        hd_die("header", *(uint32_t *)(block_buffer + 4));
+    for (unsigned i = 0; i < HD_BLOCKS; i += 512 / 32 * JOB / 4) {
+        const unsigned n = HD_BLOCKS - i < 1024 ? HD_BLOCKS - i : 1024;
+        card_to_cart(1 + i / 16, (n + 15) / 16, LANDING);
+        pi_copy(block_buffer, LANDING, (n + 15) / 16 * 512);
+        for (unsigned j = 0; j < n; j++) {
+            const uint32_t *entry = (const uint32_t *)(block_buffer + 32 * j);
+            where[i + j] = entry[5];
+            size[i + j] = entry[6];
+        }
+    }
+}
+
+static uint32_t used, run_sector, run_count, run_offset, left_blocks;
+static uint64_t left_bytes;
+static uint32_t ram_blocks, ram_bytes;
+
+static void flush_run(void)
+{
+    if (run_count) card_to_cart(run_sector, run_count, run_offset);
+    run_count = 0;
+}
+
+static void keep(unsigned block)
+{
+    const uint32_t sectors = (size[block] + 511) / 512;
+    if (!sectors || cached[block]) return;
+    if (CACHE + (used + sectors) * 512 > CACHE_END) {
+        left_blocks++;
+        left_bytes += size[block];
+        return;
+    }
+    cached[block] = CACHE + used * 512;
+    if (run_count && run_sector + run_count != where[block]) flush_run();
+    if (!run_count) { run_sector = where[block]; run_offset = cached[block]; }
+    run_count += sectors;
+    used += sectors;
+}
+
+/* Fill free RDRAM with blocks that would otherwise come from the card every token. */
+static void fill_ram(unsigned first, unsigned end)
+{
+    for (unsigned b = first; b < end; b++) {
+        const uint32_t bytes = (size[b] + 511) / 512 * 512;
+        heap_stats_t heap;
+        sys_get_heap_stats(&heap);
+        if (!bytes || cached[b] || (uint32_t)(heap.total - heap.used) < bytes + RAM_SPARE) continue;
+        uint8_t *ram = memalign(16, bytes);
+        if (!ram) return;
+        card_to_cart(where[b], bytes / 512, LANDING);
+        pi_copy(ram, LANDING, bytes);
+        in_ram[b] = ram;
+        ram_blocks++;
+        ram_bytes += bytes;
+    }
+}
+
+/* One token; prints its time and where it went. */
+static int step(const char *kind, int index, int token, bool output)
+{
+    memset(cost, 0, sizeof cost);
+    in_output = 0;
+    card_sectors = 0;
+    const uint64_t t0 = get_ticks();
+    const int next = hd_step(&state, token, output ? NULL : HD_NO_OUTPUT);
+    const uint32_t out_ticks = output ? TICKS_READ() - output_start : 0;
+    const uint64_t total = get_ticks() - t0;
+    if (next < 0) hd_die("hd_step", index);
+    const uint64_t whole[2] = {total - out_ticks, out_ticks};
+    debugf("HDB,%s,%d,in=%d,next=%d,total_ms=%llu,card_sectors=%lu", kind, index, token, next,
+           (unsigned long long)(total / (TICKS_PER_SECOND / 1000)), (unsigned long)card_sectors);
+    for (int b = 0; b < 2; b++) {
+        const uint64_t cpu = whole[b] - cost[b].pi - cost[b].card - cost[b].rsp;
+        debugf(",%s:pi=%llu/card=%llu/rsp=%llu/cpu=%llu", b ? "output" : "body",
+               (unsigned long long)(cost[b].pi / (TICKS_PER_SECOND / 1000)),
+               (unsigned long long)(cost[b].card / (TICKS_PER_SECOND / 1000)),
+               (unsigned long long)(cost[b].rsp / (TICKS_PER_SECOND / 1000)),
+               (unsigned long long)(cpu / (TICKS_PER_SECOND / 1000)));
+    }
+    debugf("\n");
+    return next;
+}
+
+int main(void)
+{
+    debug_init_isviewer();
+    sc64aux_init(NULL);
+    if (v8_image_c_begin(&card)) hd_die("begin", card.failure);
+    v8c_poke(&card, RECORDER, 0x00004f47u);
+    load_table();
+    if (size[HD_B_NGIDX] > sizeof index_buffer) hd_die("index", size[HD_B_NGIDX]);
+    const uint32_t index_sectors = (size[HD_B_NGIDX] + 511) / 512;
+    card_to_cart(where[HD_B_NGIDX], index_sectors, LANDING);
+    pi_copy(index_buffer, LANDING, index_sectors * 512);
+    cached[HD_B_NGIDX] = LANDING;
+
+    const uint64_t load0 = get_ticks();
+    keep(HD_B_NORM);               /* read every token and tiny */
+    keep(HD_B_PROJ8);
+    for (unsigned b = HD_B_LAYER; b < HD_BLOCKS; b++) keep(b);
+    const unsigned body_left = left_blocks;
+    const uint64_t body_left_bytes = left_bytes;
+    for (unsigned c = 0; c < HD_EMB_CHUNKS; c++) keep(HD_B_EMB8 + c);
+    flush_run();
+    hd_init(&state, HD_ALL8);
+    fill_ram(HD_B_LAYER, HD_BLOCKS);
+    fill_ram(HD_B_EMB8, HD_B_EMB8 + HD_EMB_CHUNKS);
+    /* The cache covers the words finish() guards; record their loaded values. */
+    card.guard[0] = v8c_peek(&card, V8C_CART - 4);
+    card.guard[1] = v8c_peek(&card, V8C_CART + V8C_MAX * 512);
+    debugf("HDB,LOAD,ms=%llu,cached_bytes=%lu,body_blocks_on_card=%u,body_bytes_on_card=%llu,"
+           "output_blocks_on_card=%lu\n",
+           (unsigned long long)((get_ticks() - load0) / (TICKS_PER_SECOND / 1000)),
+           (unsigned long)used * 512, body_left, (unsigned long long)body_left_bytes,
+           (unsigned long)(left_blocks - body_left));
+
+    v8c_poke(&card, V8C_MODE, 0x53430006u);
+    if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) hd_die("mode", 0);
+    v8c_poke(&card, V8C_LIST, 0x5353);
+    if (v8c_peek(&card, V8C_LIST) != 0x80000000u) hd_die("list_open", 0);
+
+    heap_stats_t heap;
+    sys_get_heap_stats(&heap);
+    debugf("HDB,RAM,rdram=%d,free=%d,state=%u,scratch=%u,blocks=%lu,block_bytes=%lu\n", get_memory_size(),
+           heap.total - heap.used, (unsigned)sizeof state, (unsigned)hd_scratch_bytes(),
+           (unsigned long)ram_blocks, (unsigned long)ram_bytes);
+
+    int next = -1;
+    for (int i = 0; i < PROMPT; i++) next = step("P", i, prompt[i], i == PROMPT - 1);
+    int answer[ANSWER], count = 0;
+    while (count < ANSWER) {
+        answer[count++] = next;
+        if (next == 0 || next == 36801 || next == 36802 || count == ANSWER) break;
+        next = step("A", count, next, true);
+    }
+
+    v8c_poke(&card, V8C_LIST, 0);
+    wait_ms(5);
+    v8c_poke(&card, V8C_MODE, 0x53430000u);
+    if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b00) hd_die("mode_off", 0);
+    v8c_poke(&card, RECORDER, 0);
+    const int rc = v8_image_c_finish(&card);
+    debugf("HDB,END,finish=%d,failure=%lu,ids=", rc, (unsigned long)card.failure);
+    for (int i = 0; i < count; i++) debugf("%d%s", answer[i], i + 1 < count ? "," : "\n");
+    for (;;) sc64aux_poll();
+}

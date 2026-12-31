@@ -390,8 +390,11 @@ int hd_step(HdState *st, int token, float *logits)
         for (int i = 0; i < HD_HIDDEN; i++) s.h[i] += s.out[i];
     }
 
-    rmsnorm(s.h, hd_need(HD_B_NORM, HD_HIDDEN * 4), s.xn, HD_HIDDEN);
-    const int next = head_logits(st, s.xn, logits);
+    int next = 0;
+    if (logits != HD_NO_OUTPUT) {
+        rmsnorm(s.h, hd_need(HD_B_NORM, HD_HIDDEN * 4), s.xn, HD_HIDDEN);
+        next = head_logits(st, s.xn, logits);
+    }
     st->prev2 = st->prev;
     st->prev = token;
     st->pos = pos + 1;

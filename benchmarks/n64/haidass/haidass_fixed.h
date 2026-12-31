@@ -56,5 +56,8 @@ void hd_init(HdState *st, int flags);
 /* Runs one token and returns the greedy next token, or -1 on failure.
  * logits (HD_VOCAB floats) may be NULL. Token 0 ends a document. */
 int hd_step(HdState *st, int token, float *logits);
+/* Pass as logits for a prompt token whose next token is not needed: the output
+ * layer is skipped and hd_step returns 0. */
+#define HD_NO_OUTPUT ((float *)1)
 size_t hd_scratch_bytes(void);
 #endif
