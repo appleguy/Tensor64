@@ -12,7 +12,25 @@ bus=lambda z:STEP+z/RATE; card=lambda z,j=True:sd['fixed_us']+(sd['jump_us'] if 
 ramfix=sum(up(x['bytes'],16) for x in D['ram_fixed']); cartfix=sum(up(x['bytes'],SEC) for x in D['cart_fixed'])
 def spread(ids,k):
     ids=list(ids); return [ids[int((j+.5)*len(ids)/k)] for j in range(k)] if k else []
+POOL={p['name']:p for p in D.get('pool',[])}                                            # every block of the model with its mean uses a token; a stage block names its entry in `pool`
+def shelve(slots,join,pages,where):
+    """homes for the whole pool from sizes and use rates alone, so the token being scored cannot steer them. Always-used blocks: RDRAM by the rule, else cartridge. Others: most used first (listed order breaks ties), cartridge, then card"""
+    room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(SLOT,SEC); free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT; h={}
+    if room<0: return None
+    always=[p for p in POOL.values() if p['uses']>=1]; order={'first':always,'last stage':always[::-1],'spread':spread(always,max(1,min(len(always),int(room//max(p['bytes'] for p in always)))))+always}[where]
+    for p in order:
+        if p['name'] not in h and up(p['bytes'],16)+8<=room: h[p['name']]='ram'; room-=up(p['bytes'],16)+8
+    for p in always:
+        if p['name'] not in h: h[p['name']]='cart'; free-=up(p['bytes'],SEC)
+    if free<0: return None
+    for p in sorted((p for p in POOL.values() if p['uses']<1),key=lambda p:-p['uses']):
+        z=up(p['bytes'],SEC); h[p['name']]='cart' if z<=free else 'card'; free-=z if z<=free else 0
+    return h,pagez
 def place(slots,join,pages,where):
+    if POOL:
+        p=shelve(slots,join,pages,where)
+        if p is None: return None
+        at=[p[0][b['pool']] for b in B]; return {i for i,x in enumerate(at) if x=='ram'},[i for i,x in enumerate(at) if x=='card'],p[1]
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(max([b['bytes'] for b in B if b.get('home')=='card'] or [SLOT]),SEC); size=lambda i:up(B[i]['bytes'],16)+8
     if room<0: return None
     # unique blocks by name: first occurrence decides home; repeats share it
@@ -90,7 +108,7 @@ def run(a,emit=False):
                         # group is consecutive far blocks in the same stage, up to join
                         base=fidx[i]
                         grp=1
-                        while grp<join and base+grp<len(far) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after'): grp+=1      # one read, one gate
+                        while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after'): grp+=1      # one read, one gate
                         for j in range(grp): read_done.add(base+j)
                         g=q%pages; z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[g],gate_end); y=x+card(z); cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],to=('page',g),bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
@@ -118,6 +136,8 @@ def run(a,emit=False):
     uniq_rs={first[n] for n in (B[i]['name'] for i in rs)}
     ramt=[(('fix',x['name']),up(x['bytes'],16)) for x in D['ram_fixed']]+[(('slot',0),slots*SLOT)]+[(('b',i),B[i]['bytes']) for i in uniq_rs]
     ca_items=[(('page',g),pagez) for g in range(pages if far else 0)]+[(('fix',x['name']),x['bytes']) for x in D['cart_fixed']]+[(('b',i),B[i]['bytes']) for i in first.values() if i not in uniq_rs and first[B[i]['name']] not in fs]
+    if POOL:                                                                              # the rest of the model needs its place too
+        h=shelve(slots,join,pages,where)[0]; used={b['pool'] for b in B}; ramt+=[(('rest',n),POOL[n]['bytes']) for n in h if h[n]=='ram' and n not in used]; ca_items+=[(('rest',n),POOL[n]['bytes']) for n in h if h[n]=='cart' and n not in used]
     ra,l1=homes.pack(ramt,[RAM],16,0); ca,l2=homes.pack(ca_items,CART,SEC,0)
     if l1 or l2: return a,f'does not fit: {len(l1)} RDRAM, {len(l2)} cartridge'
     for r in reads: r['to']=ca[r['to']]
@@ -129,7 +149,7 @@ def run(a,emit=False):
             first_in_read=reads[x['far'][0]]['names'][0][1]
             gs=fidx[first_in_read]
             x['source']=reads[x['far'][0]]['to']+sum(B[far[fk]]['bytes'] for fk in range(gs, fidx[x['i']]))
-    hm=[('ram',ra[k],z,k) for k,z in ramt if k[0]!='slot']+[('cart',ca[k],B[k[1]]['bytes'] if k[0]=='b' else next(x['bytes'] for x in D['cart_fixed'] if x['name']==k[1]),k) for k in ca if k[0]!='page']
+    hm=[('ram',ra[k],z,k) for k,z in ramt if k[0]!='slot']+[('cart',ca[k],B[k[1]]['bytes'] if k[0]=='b' else POOL[k[1]]['bytes'] if k[0]=='rest' else next(x['bytes'] for x in D['cart_fixed'] if x['name']==k[1]),k) for k in ca if k[0]!='page']
     # resident repeats use their first occurrence's home in the check
     for u in uses:
         if u['name'][0]=='b' and u['name'][1] in rs and first[B[u['name'][1]]['name']] != u['name'][1]:
@@ -155,5 +175,5 @@ if __name__=='__main__':
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
         json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=a[0]*SLOT,pages=[ca['page',g] for g in range(a[2])] if far else [],
-          homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]=='fix' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
+          homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])

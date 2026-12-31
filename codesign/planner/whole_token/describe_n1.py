@@ -42,8 +42,8 @@ for k,x in enumerate(L):
     for i in x['items']:
         n=size[i][0]; g=ready.get(i,0); late+=g>=k
         while n>0: z=min(n,CH); bl.append(dict(name=f'load {i}.{len(bl)}',bytes=z,rsp=0.,cpu=0.,home='cart',**({'known_after':f'launch {min(g,k)-1}'} if min(g,k)>0 else {}))); n-=z
-    if not bl: bl=[dict(name=f'work {k}',bytes=16,rsp=0.,cpu=0.,home='ram')]
+    if not bl: S.append(dict(op=f'launch {k}',pre_cpu=x['cpu'],pre_rsp=x['rsp'],blocks=[])); continue
     bl[-1]['rsp']=x['rsp']; bl[-1]['cpu']=x['cpu']; S.append(dict(op=f'launch {k}',pre_cpu=0.,pre_rsp=0.,blocks=bl))
 B=[b for s in S for b in s['blocks']]
-json.dump(dict(model='N1, recorded token at position 55',measured_ms=456.3,stages=S,ram_fixed=[],cart_fixed=[]),open(sys.argv[1],'w'),indent=0)
+json.dump(dict(model='N1, recorded token at position 55',measured_ms=456.3,stages=S,ram_fixed=[dict(name='all but the 82 places',bytes=8388608-82*41312)],cart_fixed=[]),open(sys.argv[1],'w'),indent=0)
 print(len(S),'stages',len(B),'blocks; MB over the bus',round(sum(b['bytes'] for b in B if b['home']=='cart')/1e6,2),'(replay moved',round(m.moved/1e6,2),') RSP',round(sum(b['rsp'] for b in B)/1e3,1),'CPU',round(sum(b['cpu'] for b in B)/1e3,1),'replay',round(m.now,1),'stalls',{k:round(v,1) for k,v in m.stall.items()},'freed late',late)
