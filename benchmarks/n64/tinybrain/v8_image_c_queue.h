@@ -188,16 +188,33 @@ static inline void vq_start(struct v8_image_c *c)
     vq_arm(issued);
 }
 
+#ifdef VQ_FILLER
+/* A card read nobody waits for, made only when the next queued one must wait for its page.
+ * It has no number: it moves the base when it ends. */
+static bool VQ_FILLER(struct vq_sd_item *);
+static struct { uint32_t at; bool open; } vq_extra;
+#endif
+
 /* PI idle at boot timing, PI interrupt masked. */
 static inline void vq_step(struct v8_image_c *c,uint32_t now)
 {
     v8c_roll_refresh(c,now);
     vq_pass();
+#ifdef VQ_FILLER
+    if (vq.sd_posted!=vq.sd_done || vq_extra.open) {
+#else
     if (vq.sd_posted!=vq.sd_done) {
+#endif
 #ifdef VQ_QUICK
         vq_look(c);
 #else
         v8c_roll_observe(c,0,false);
+#endif
+#ifdef VQ_FILLER
+        if (vq_extra.open && v8c_roll.head-vq.base>vq_extra.at) {
+            vq_extra.open=false;
+            ++vq.base;
+        }
 #endif
         VQ_EVENT_LOOK(v8c_roll.head-vq.base-vq.sd_done);
         vq.sd_done=v8c_roll.head-vq.base;
@@ -214,6 +231,14 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
         VQ_EVENT_CLEAR(vr_card);
         VQ_EVENT(VR_CARD_POST);
     }
+#ifdef VQ_FILLER
+    struct vq_sd_item extra;
+    if (vq.sd_posted==vq.sd_done && !vq_extra.open && vq.pi_done!=vq.pi_put && VQ_FILLER(&extra)) {
+        vq_post(c,&extra);
+        vq_extra.at=vq.sd_posted;
+        vq_extra.open=true;
+    }
+#endif
     VQ_EVENT_STATE(vr_card,vq.sd_posted==vq.sd_put ? VR_CARD_EMPTY :
                    vq.sd_posted-vq.sd_done>=63u ? VR_CARD_FULL : VR_CARD_PAGE);
     unsigned stall=VQ_EMPTY;
@@ -470,6 +495,13 @@ static inline void vq_drain(void)
 {
     struct v8_image_c *c=vq.owner;
     uint32_t t=v8c_clock(),pages=vq.sd_put+vq.base-v8c_roll.joined;
+#ifdef VQ_FILLER
+    while (vq_extra.open) {
+        if (!vq.busy) vq_kick();
+        if (v8c_clock()-t>TICKS_FROM_MS(1000)) v8c_retain(c,299);
+    }
+    pages=vq.sd_put+vq.base-v8c_roll.joined;
+#endif
     if (vq.released!=vq.pi_put) v8c_retain(c,299);
     while (vq.busy || vq.sd_posted!=vq.sd_put || vq.sd_done!=vq.sd_put) {
         if (!vq.busy) vq_kick();
