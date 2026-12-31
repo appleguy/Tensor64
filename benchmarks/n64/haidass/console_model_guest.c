@@ -58,6 +58,8 @@ static HdState state;
  * run beside the card list: keep lines here and print them once the list is off. */
 static char note[16384];
 static unsigned noted;
+static bool list_on;
+static uint32_t fast_since;           /* when the cartridge's fast mode was last written */
 
 static void __attribute__((format(printf, 1, 2))) say(const char *format, ...)
 {
@@ -77,8 +79,6 @@ static void print_notes(void)
         line += n;
     }
 }
-
-static bool list_on;
 
 static void __attribute__((noreturn)) hd_die(const char *what, unsigned a)
 {
@@ -116,6 +116,15 @@ static void wait_start(void)
 static void pi_copy(void *ram, uint32_t offset, uint32_t bytes)
 {
     data_cache_hit_writeback_invalidate(ram, bytes);
+    if (!list_on) {                /* PWD0 reads need the cartridge's fast mode; it stays on with the list */
+        v8c_poke(&card, V8C_MODE, 0x53430006u);
+        if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) hd_die("fast", offset);
+    } else if (v8c_clock() - fast_since > TICKS_FROM_MS(4000)) {
+        /* Fast mode expires after 2^30 cartridge clocks (10.7 s); PWD0 reads then return garbage. */
+        if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) hd_die("fast_lost", offset);
+        v8c_poke(&card, V8C_MODE, 0x53430006u);
+        fast_since = v8c_clock();
+    }
     v8c_tune(V8C_PWD0);
     v8c_idle(&card);
     dma_read_raw_async(ram, CART_BASE + offset, bytes);
@@ -124,6 +133,10 @@ static void pi_copy(void *ram, uint32_t offset, uint32_t bytes)
     MEMORY_BARRIER();
     v8c_idle(&card);
     v8c_tune(V8C_BOOT);
+    if (!list_on) {
+        v8c_poke(&card, V8C_MODE, 0x53430000u);
+        if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b00) hd_die("fast_off", offset);
+    }
 }
 
 /* Ordinary commands, setup only: file sectors into cartridge memory. */
@@ -161,12 +174,55 @@ static void list_read(uint32_t sector, uint32_t count, uint32_t offset)
     }
 }
 
+#ifdef HD_CHECK
+/* Diagnostic: every block must read the same as the first time. On a mismatch,
+ * read it again and stop with both versions' first differing word. */
+static uint32_t first_sum[HD_BLOCKS], checked;
+static uint8_t seen[HD_BLOCKS];
+static _Alignas(16) uint8_t again[BLOCK_MAX];
+
+static uint32_t sum_words(const void *data, uint32_t bytes)
+{
+    const uint32_t *w = data;
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < bytes / 4; i++) sum = (sum << 1 | sum >> 31) + w[i];
+    return sum;
+}
+
+static void check_block(unsigned block, const uint8_t *data, uint32_t offset, uint32_t bytes)
+{
+    const uint32_t sum = sum_words(data, bytes);
+    checked++;
+    if (!seen[block]) { seen[block] = 1; first_sum[block] = sum; return; }
+    if (sum == first_sum[block]) return;
+    say("TBHD,DIFF,block=%u,offset=%08lx,bytes=%lu,read=%lu,pos=%d,in_ram=%d\n", block, (unsigned long)offset,
+        (unsigned long)bytes, (unsigned long)checked, state.pos, offset == 0);
+    if (offset) {
+        pi_copy(again, offset, bytes);
+        unsigned differ = 0, first = 0, last = 0;
+        for (unsigned i = 0; i < bytes / 4; i++)
+            if (((uint32_t *)again)[i] != ((const uint32_t *)data)[i]) { if (!differ++) first = i; last = i; }
+        say("TBHD,AGAIN,same_as_first=%d,words_differ=%u,first=%u,last=%u\n",
+            sum_words(again, bytes) == first_sum[block], differ, first, last);
+        for (unsigned i = first; differ && i <= last && i < first + 12; i++)
+            say("TBHD,WORD,%u,bad=%08lx,again=%08lx\n", i, (unsigned long)((const uint32_t *)data)[i],
+                (unsigned long)((uint32_t *)again)[i]);
+    }
+    hd_die("block_changed", block);
+}
+#endif
+
 const void *hd_need(unsigned block, size_t bytes)
 {
     if (block == HD_B_NORM) { in_output = 1; output_start = TICKS_READ(); }
     if (block >= HD_BLOCKS || bytes > size[block] || bytes > BLOCK_MAX) hd_die("block", block);
     if (block == HD_B_NGIDX) return index_buffer;
-    if (in_ram[block]) return in_ram[block];
+    if (in_ram[block]) {
+#ifdef HD_CHECK
+        check_block(block, in_ram[block], 0, (bytes + 511) / 512 * 512);
+#endif
+        return in_ram[block];
+    }
     const uint32_t sectors = (bytes + 511) / 512;
     uint32_t offset = cached[block];
     if (!offset) {
@@ -179,6 +235,9 @@ const void *hd_need(unsigned block, size_t bytes)
     const uint32_t t1 = TICKS_READ();
     pi_copy(block_buffer, offset, sectors * 512);
     cost[in_output].pi += (uint32_t)(TICKS_READ() - t1);
+#ifdef HD_CHECK
+    check_block(block, block_buffer, offset, sectors * 512);
+#endif
     return block_buffer;
 }
 
@@ -312,6 +371,7 @@ int main(void)
 
     v8c_poke(&card, V8C_MODE, 0x53430006u);
     if ((v8c_peek(&card, V8C_MODE) >> 16) != 0x5b06) hd_die("mode", 0);
+    fast_since = v8c_clock();
     v8c_poke(&card, V8C_LIST, 0x5353);
     list_on = true;
     if (v8c_peek(&card, V8C_LIST) != 0x80000000u) hd_die("list_open", 0);

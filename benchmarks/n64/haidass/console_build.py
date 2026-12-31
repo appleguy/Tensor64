@@ -3,7 +3,7 @@
 tinybrain_packed_kernels (read only). One C file, plus optional generated
 headers that it includes by name.
 
-    console_build.py NAME GUEST.c [HEADER_DIR [LBA]]
+    console_build.py NAME GUEST.c [HEADER_DIR [LBA [DEFINE...]]]
 
 HEADER_DIR may be "". LBA is the first card sector of the weight file; without
 it the ROM is for the emulator.
@@ -34,7 +34,7 @@ def source(path, folders):
     return INCLUDE.sub(one, path.read_text())
 
 
-def main(name, guest, headers=None, lba=None):
+def main(name, guest, headers=None, lba=None, *defines):
     base.BUILD = f"{ROOT}/{name}"
     base.SDK = "/Users/tech/.local/share/n64-toolchain"
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", base.BUILD + "/obj")
@@ -42,6 +42,7 @@ def main(name, guest, headers=None, lba=None):
     runner.make_extra("q4_fold", fold.microcode())
     runner.make_extra("q4_strip", strip.microcode())
     base.make("kernels", (f"#define HD_LBA {int(lba)}u\n" if lba else "")
+              + "".join(f"#define {d}\n" for d in defines)
               + source(pathlib.Path(guest).resolve(), folders))
     base.make("check", "typedef int haidass_unused;\n")
     base.make("embed", (K / "embed.S").read_text()
