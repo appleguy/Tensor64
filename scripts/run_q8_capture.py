@@ -144,6 +144,7 @@ IMAGES = {
     "tinybrain-full-events": (770048, "0dddd86a1362d44861abcdd21cfb6356718259c49449f9c0f0f11c1020b9004c"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
+    "tinybrain-sd-jumps": (294912, "8df640758e9fc2fc72e18f4c3310c685d11bd57f77a3038161b5df5bfee58e15"),
     "tinybrain-sd100": (294912, "bc98f97add9f93f6f919cf490971fbeceebf4fdebc8620ba3e781e89a5ab3bef"),
     "tinybrain-joint-whole-v6-q6d-b50-serial-head": (753664, "08de7a95aec68ddea8a36b51fd645ac60b740b614b3dd5e136bb19186078f9c0"),
     "tinybrain-joint-whole-v6-q6d-b50-dense-view": (753664, "6a5298dee9c2b8e4540645610ae5baf1a60497abf6345f87d9077d3ec6f58513"),
