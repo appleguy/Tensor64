@@ -85,12 +85,10 @@ def core(data):
     """Name the attention arithmetic, which runs on the CPU inside one operator."""
     codes = f"extern void vr_event(unsigned);\nenum {{ EV_ATTEND={CODES.index('ATTEND')}, EV_KV={CODES.index('KV')}, EV_CODE={CODES.index('CODE')} }};\n"
     data = edit(data, "        attend(layer, i);\n", "        vr_event(EV_ATTEND);\n        attend(layer, i);\n        vr_event(EV_CODE);\n")
-    codes += """uint16_t *vr_room(unsigned part)
-{
-    unsigned l=LAYERS-1-part/8,h=part/2%4;
-    return part&1 ? TB_HISTORY_ROW(values,l,h,40) : TB_HISTORY_ROW(keys,l,h,40);
-}
-"""
+    # Eight positions of bytes, or one of halfwords, start a row of packed or FP16 keys.
+    room = ("(uint16_t *)kv_rows[LAYERS-1-part/4].key[part%4][5]" if "kv_rows[LAYERS]" in data
+            else "TB_HISTORY_ROW(keys,LAYERS-1-part/4,part%4,40)")
+    codes += f"uint16_t *vr_room(unsigned part) {{ return {room}; }}\n"
     return edit(data, "static int attention_rows(", codes + "static int attention_rows(")
 
 

@@ -33,6 +33,10 @@ _Static_assert(!(VQ_SLOTS&(VQ_SLOTS-1)),"queue length must be a power of two");
 #define VQ_ADMITTED v8c_admitted
 #endif
 #define VQ_AT(i) ((i)&(VQ_SLOTS-1))
+/* Least Count ticks between two looks at LIST while PI waits for the card. */
+#ifndef VQ_LOOK_GAP
+#define VQ_LOOK_GAP 0u
+#endif
 /* An event build (queue_events.inc) defines these hooks. */
 #ifndef VQ_EVENT
 #define VQ_EVENT(code) ((void)0)
@@ -151,6 +155,7 @@ static inline void vq_kick(void)
 
 static inline void vq_poll(void)
 {
+    if (VQ_LOOK_GAP && !vq.busy && vq.stall==VQ_CARD && v8c_clock()-vq.since<VQ_LOOK_GAP) return;
     if (!vq.busy && (vq.pi_done!=vq.pi_put || vq.sd_posted!=vq.sd_put)) vq_kick();
 }
 

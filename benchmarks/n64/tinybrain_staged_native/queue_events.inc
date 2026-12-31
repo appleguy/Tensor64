@@ -11,9 +11,9 @@ enum { VR_PAD, VR_OP, VR_END, VR_ROUTED, VR_CARD_APPEND, VR_PI_APPEND, VR_CARD_P
        VR_CARD_EMPTY, VR_CARD_PAGE, VR_CARD_FULL, VR_WAIT, VR_TAKE, VR_RESIDENT, VR_GIVE,
        VR_FILL, VR_CODE, VR_BLOCK, VR_STEP, VR_ATTEND, VR_KV, VR_PROBE, VR_CODES };
 _Static_assert(VR_CODES<=32,"event code");
-/* The log lies in attention history rows this run never reaches: 5,632 words of
- * each head and plane from position VR_ROW on, last layer first. */
-enum { VR_ROW=40, VR_ROOM=(128-VR_ROW)*64, VR_WORDS=16*VR_ROOM, VR_PHASE=3 };
+/* The log lies in attention history rows this run never reaches: 2,816 words of
+ * each head's keys from position VR_ROW on, last layer first. */
+enum { VR_ROW=40, VR_ROOM=(128-VR_ROW)*32, VR_WORDS=24*VR_ROOM, VR_PHASE=3 };
 unsigned vr_on;
 extern uint16_t *vr_room(unsigned);
 static uint16_t *vr_next;
