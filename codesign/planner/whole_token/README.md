@@ -22,3 +22,30 @@ This tests the order, card, bus and landing model. It does not test block times:
 - **CPU is the second goal.** Plans within 0.1 ms of the best count as equal, and the one with least CPU work wins. `cpu_us_per_start` in the machine file charges each cartridge and card read. A recorded description's own CPU times may already hold some of that, so use the sum to compare plans, not as the token's CPU time.
 
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3
+
+### Linked address input for fixed homes
+
+A fixed homes layout must supply geometry from the build. The ram and cart
+entries are arrays of half-open allowed address windows, in cached KSEG0
+and PI address space respectively. Exclude allocator headers and guard bytes
+with windows or reserved leases. The geometry contains:
+
+- landing: blocks (one base per guest ring block in ring order), stride
+  (logical bytes between blocks), fit (writable bytes per block), alignment
+  (packet advancement granularity), queue_depth (guest fence).
+- pages: [physical_base, writable_bytes] for each SD page, in guest order.
+- resident: block name to {address, bytes, start?} for all fixed RDRAM
+  homes, including those this token never references.
+- leases: {space, address, bytes, name, start?, end?} for other allocations
+  and guards. Omitted bounds mean the reservation is live indefinitely in
+  that direction. Lease milestones are 0 (prefill), 1 (first decode), and
+  2 (second decode onward). Reuse at an exact boundary is allowed.
+
+The legacy homes.landing value is the logical ring length and must agree
+with count times stride. The homes.cart map covers the pool's fixed cart
+addresses. A steady replay defaults to replay_epoch: 2. A descriptor for an
+earlier epoch must declare it. Loading a cold resident requires input events.
+Packed candidates are checked against the address windows and identified
+as layout_basis: packed on emit. A linked ROM can have different addresses.
+Emit and score use the same geometry and schedule checks. Existing fixed-home
+adapters must pass the actual build map before they can obtain a checked score.

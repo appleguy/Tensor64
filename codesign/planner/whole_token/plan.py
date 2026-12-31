@@ -5,8 +5,11 @@ Choices searched: transfer slots in RDRAM, blocks a card read, card pages, which
 t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import json,sys,os,itertools; sys.path.insert(0,'/Volumes/sNVM/workspaces/Tensor64/repo/codesign/planner'); import homes
 from concurrent.futures import ProcessPoolExecutor
-D=json.load(open(sys.argv[1])); MC=json.load(open(sys.argv[2])); sd={**MC['sd'],**MC['sd']['clocks']['100']}; RATE=D.get('bus_MBps',MC.get('bus_MBps',49.75)); STEP=D.get('bus_start_us',MC['pi']['min_start_us'])   # a recorded build may carry its own measured bus price
-RAM=(0x80000400,0x80800000); CART=[tuple(w) for w in D.get('cart_windows',[(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]; T=3; SEC=512
+from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
+with open(sys.argv[1]) as f: D = json.load(f)
+with open(sys.argv[2]) as f: MC = json.load(f)
+sd={**MC['sd'],**MC['sd']['clocks']['100']}; RATE=D.get('bus_MBps',MC.get('bus_MBps',49.75)); STEP=D.get('bus_start_us',MC['pi']['min_start_us'])   # a recorded build may carry its own measured bus price
+RAM=RDRAM; CART=[tuple(w) for w in D.get('cart_windows',[(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]; T=3; SEC=512
 S=D['stages']; B=[dict(b,stage=k) for k,s in enumerate(S) for b in s['blocks']]; N=len(B); up=lambda z,a:-(-z//a)*a; SLOT=up(max(b['bytes'] for b in B),16)
 bus=lambda z:STEP+z/RATE; card=lambda z,j=True:sd['fixed_us']+(sd['jump_us'] if j else 0)+z/sd['rate_MBps']
 ramfix=sum(up(x['bytes'],16) for x in D['ram_fixed']); cartfix=sum(up(x['bytes'],SEC) for x in D['cart_fixed'])
@@ -18,14 +21,34 @@ def shelve(slots,join,pages,where):
     """homes for the whole pool from sizes and use rates alone, so the token being scored cannot steer them. Always-used blocks: RDRAM by the rule, else cartridge. Others: most used first (listed order breaks ties), cartridge, then card"""
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(SLOT,SEC); free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT; h={}
     if room<0: return None
-    always=[p for p in POOL.values() if p['uses']>=1]; order={'first':always,'last stage':always[::-1],'spread':spread(always,max(1,min(len(always),int(room//max(p['bytes'] for p in always)))))+always}[where]
+    for name,p in POOL.items():
+        forced = p.get('home')
+        if forced == 'ram':
+            room -= up(p['bytes'],16)+8
+        if forced == 'cart':
+            free -= up(p['bytes'],SEC)
+        if forced:
+            h[name] = forced
+    if min(room,free) < 0:
+        return None
+    always = [p for p in POOL.values() if p['uses'] >= 1 and p['name'] not in h]
+    count = min(len(always),max(1,room//max((p['bytes'] for p in always),default=1)))
+    order = {'first':always,'last stage':always[::-1],
+             'spread':spread(always,count)+always}[where]
     for p in order:
-        if p['name'] not in h and up(p['bytes'],16)+8<=room: h[p['name']]='ram'; room-=up(p['bytes'],16)+8
+        if p['name'] not in h and up(p['bytes'],16)+8 <= room:
+            h[p['name']] = 'ram'
+            room -= up(p['bytes'],16)+8
     for p in always:
-        if p['name'] not in h: h[p['name']]='cart'; free-=up(p['bytes'],SEC)
-    if free<0: return None
-    for p in sorted((p for p in POOL.values() if p['uses']<1),key=lambda p:-p['uses']):
-        z=up(p['bytes'],SEC); h[p['name']]='cart' if z<=free else 'card'; free-=z if z<=free else 0
+        if p['name'] not in h:
+            h[p['name']] = 'cart'
+            free -= up(p['bytes'],SEC)
+    if free < 0:
+        return None
+    for p in sorted((p for p in POOL.values() if p['name'] not in h),key=lambda p:-p['uses']):
+        z = up(p['bytes'],SEC)
+        h[p['name']] = 'cart' if z <= free else 'card'
+        free -= z if z <= free else 0
     return h,pagez
 def place(slots,join,pages,where):
     if HOMES:
@@ -55,7 +78,7 @@ def place(slots,join,pages,where):
     rest_u=[i for i in uniq_list if i not in rs_u and forced.get(i)!='cart']
     free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT
     # non-forced placement: original spread / last stage / first over unique blocks
-    cand=[i for i in rest_u if forced.get(i) not in ('ram','cart')]
+    cand=[i for i in rest_u if i not in forced]
     if cand:
         end=[i for i in cand if S[B[i]['stage']]['blocks'][0]['cpu']<50]
         order={'spread':None,'last stage':end[::-1]+cand,'first':cand}[where]
@@ -63,16 +86,22 @@ def place(slots,join,pages,where):
         for i in dict.fromkeys(order):
             if size(i)<=room: rs_u.add(i); room-=size(i)
     rest=[i for i in uniq_list if i not in rs_u]
-    need=sum(up(B[i]['bytes'],SEC) for i in rest)-free
-    full=[i for i in rest if up(B[i]['bytes'],SEC)==up(SLOT,SEC) or forced.get(i)=='card']
-    k=up(max(0,-(-need//up(SLOT,SEC))),join)
-    if k>len(full):                                                                         # too few blocks of the largest size: any size may go to the card, by the mean size
-        full=[i for i in rest if forced.get(i)!='cart']; k=min(len(full)//join*join,up(-(-need*len(full)//sum(up(B[i]['bytes'],SEC) for i in full))+join,join))
-    if k:
-        g=[full[j:j+join] for j in range(0,len(full)-join+1,join)]; far_u=[i for q in spread(g,min(len(g),k//join)) for i in q]
-    # forced card blocks that are not full-size are still card-resident
-    for i in uniq_list:
-        if forced.get(i)=='card' and i not in far_u: far_u.append(i)
+    if free < 0:
+        return None
+    far_u = [i for i in rest if forced.get(i) == 'card']
+    occupied = sum(up(B[i]['bytes'], SEC) for i in rest if i not in far_u)
+    need = occupied - free
+    if need > 0:
+        candidates = [i for i in rest if i not in forced]
+        # Prefer full groups in read order, but smaller blocks can finish a fit.
+        groups = [candidates[j:j+join] for j in range(0, len(candidates), join)]
+        for group in spread(groups, len(groups)):
+            if need <= 0:
+                break
+            far_u.extend(group)
+            need -= sum(up(B[i]['bytes'], SEC) for i in group)
+        if need > 0:
+            return None
     # a far block is read from card, not resident: drop it from rs
     rs_u.difference_update(far_u)
     # expand unique sets to all occurrences
@@ -91,13 +120,100 @@ def place(slots,join,pages,where):
         if cur: groups.append(cur)
         far=[i for q in groups for i in q]
     return rs,far,pagez
-def run(a,emit=False):
+def placement(slots, join, pages, where, rs, far, pagez):
+    """Assign addresses before producing events. Fixed layouts need a build map."""
+    first = {}
+    for i, block in enumerate(B):
+        first.setdefault(block['name'], i)
+    resident = {first[B[i]['name']] for i in rs}
+    streamed = {first[B[i]['name']] for i in far}
+    if HOMES:
+        m = HOMES.get('geometry')
+        if m is None:
+            raise PlacementError('fixed homes require linked RDRAM and cartridge geometry')
+        windows = {k: [tuple(w) for w in m[k]] for k in ('ram', 'cart')}
+        l = m['landing']
+        ring = Landing(tuple(l['blocks']), l['stride'], l['fit'], l['alignment'], l['queue_depth'])
+        if slots != len(ring.blocks) or HOMES['landing'] != ring.ring_bytes:
+            raise PlacementError('fixed landing count or ring size disagrees with the build')
+        pg = tuple(tuple(p) for p in m['pages'])
+        if pages != len(pg):
+            raise PlacementError('fixed page count disagrees with the build')
+        leases = [Lease.from_dict(x) for x in m['leases']]
+        ram_homes = m['resident']
+        if set(HOMES['ram']) != set(ram_homes) or set(HOMES['ram']) & set(HOMES['cart']):
+            raise PlacementError('resident names disagree with the build or also have a cart home')
+        if (set(ram_homes) | set(HOMES['cart'])) - POOL.keys():
+            raise PlacementError('fixed home refers to a block outside the pool')
+        for name, address in ram_homes.items():
+            raw = dict(address, name=name, space='ram')
+            if raw['bytes'] < POOL[name]['bytes'] or raw.get('end') is not None:
+                raise PlacementError(f'resident lease does not hold {name} through the replay')
+            if raw.get('start', 0) > D.get('replay_epoch', 2):
+                raise PlacementError(f'{name} is cold at replay start')
+            leases.append(Lease.from_dict(raw))
+        leases.extend(Lease('cart', x, POOL[n]['bytes'], n)
+                      for n, x in HOMES['cart'].items())
+        ra = {('b', i): ram_homes[B[i]['pool']]['address'] for i in resident}
+        ca = {('b', i): HOMES['cart'][B[i]['pool']] for i in first.values()
+              if i not in resident and i not in streamed}
+        hm = [('ram', x, B[i]['bytes'], ('b', i)) for (_, i), x in ra.items()]
+        hm.extend(('cart', x, B[i]['bytes'], ('b', i)) for (_, i), x in ca.items())
+    else:
+        windows = {'ram': [RAM], 'cart': CART}
+        if POOL:
+            assigned, _ = shelve(slots, join, pages, where)
+            used = {b['pool'] for b in B}
+        else:
+            assigned, used = {}, set()
+        ram_items = [(('fix', x['name']), up(x['bytes'],16)) for x in D['ram_fixed']]
+        ram_items += [(('b', i), B[i]['bytes']) for i in sorted(resident)]
+        ram_items += [(('rest', n), POOL[n]['bytes']) for n in sorted(assigned.keys()-used)
+                      if assigned[n] == 'ram']
+        cart_items = [(('fix', x['name']), x['bytes']) for x in D['cart_fixed']]
+        cart_items += [(('b', i), B[i]['bytes']) for i in first.values()
+                       if i not in resident and i not in streamed]
+        cart_items += [(('rest', n), POOL[n]['bytes']) for n in sorted(assigned.keys()-used)
+                       if assigned[n] == 'cart']
+        page_items = [(('page', j), pagez) for j in range(pages if far else 0)]
+        ra, left_ram = homes.pack(ram_items + [(('slot',0),slots*SLOT)], [RAM], 16, 0)
+        ca, left_cart = homes.pack(cart_items + page_items, CART, SEC, 0)
+        if left_ram or left_cart:
+            raise PlacementError(f'does not fit: {len(left_ram)} RDRAM, {len(left_cart)} cartridge')
+        ring = Landing((ra['slot',0],), slots*SLOT, slots*SLOT)
+        pg = tuple((ca[k], size) for k, size in page_items)
+        hm = ([('ram', ra[k], z, k) for k,z in ram_items] +
+              [('cart', ca[k], z, k) for k,z in cart_items])
+        leases = [Lease(s, a, z, str(k)) for s,a,z,k in hm]
+    g = Geometry(windows, ring, pg, tuple(leases))
+    g.validate()
+    ra.update({('slot', 0): ring.blocks[0], 'ring_bytes': ring.ring_bytes,
+               'landing_blocks': ring.blocks})
+    ca.update({('page', j): a for j,(a,_) in enumerate(pg)})
+    return g, hm, ra, ca, first
+
+
+def run(a, emit=False):
+    try:
+        slots, join, pages, _, _ = a
+        if min(slots, join) <= 0 or pages < 0:
+            raise PlacementError('invalid landing count, command width or page count')
+        return _run(a, emit)
+    except PlacementError as problem:
+        return a, f'refused: {problem}'
+
+
+def _run(a,emit=False):
     slots,join,pages,where,overlap=a; p=place(*a[:4])
     if p is None: return a,None
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
+    g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez)
+    ring = g.landing
     sp=D.get('small_read'); need=next((k for k,s in enumerate(S) if sp and s['op']==sp['needed_before']),None)
-    busf=cardf=rspf=cpuf=0.; ring=HOMES['landing'] if HOMES else slots*SLOT; ptr=0; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; smallat=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
-    n=-1; stage_end={}
+    if sp:
+        raise PlacementError('small_read needs address, page lease and use events')
+    busf=cardf=rspf=cpuf=0.; ptr=0; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; smallat=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)
+    n=-1; stage_end={}; queued=[]
     for t in range(T):
         read_done=set(); group_done=set(); read_idx={}
         for k,s in enumerate(S):
@@ -112,68 +228,50 @@ def run(a,emit=False):
                     if i in fs and fidx[i] not in read_done:
                         # group is consecutive far blocks in the same stage, up to join
                         base=fidx[i]
+                        if not g.pages:
+                            raise PlacementError('SD read has no allocated page')
+                        page = q % len(g.pages)
+                        page_at, capacity = g.pages[page]
                         grp=1
-                        while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1): grp+=1      # one read, one gate
+                        while grp<join and base+grp<len(far) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
                         for j in range(grp): read_done.add(base+j)
-                        g=q%pages; z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[g],gate_end); y=x+card(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],to=('page',g),bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
+                        z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+card(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
-                    z=up(b['bytes'],16); ptr=0 if ptr+z>ring else ptr; f=ptr; ptr+=z                    # landings are one ring of bytes; a transfer waits for what it overwrites
+                    ptr, f, z = ring.reserve(ptr, b['bytes'])
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
+                    if ring.queue_depth is not None and len(queued) >= ring.queue_depth:
+                        freed = max(freed, queued.pop(0))
                     x=max(busf,freed,r['end'] if r else 0.,gate_end); y=x+bus(b['bytes']); busf=y; at=y; stat['bus']+=y-x
                     if i in fs:
                         group_done.add(i)
                         if r and all(x[1] in group_done for x in r['names']):
                             r['released']=y
-                            pg[r['to'][1]]=y
+                            pg[r['page']]=y
                 if overlap: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
                 else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']
-                uses.append(dict(name=('b',i),first=x,last=y,gate_time=gate_end,home=None))
-                if i not in rs: live.append((f,f+z,y)); tr.append(dict(name=('b',i),use=n,i=i,far=(len(reads)-1,fidx[i]%join) if i in fs else None,bytes=b['bytes'],to=f,start=busf-bus(b['bytes']),end=busf,released=y))
+                uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
+                if i not in rs:
+                    # Reuse waits until the final modeled consumer of this landing.
+                    live.append((f,f+z,y))
+                    if ring.queue_depth is not None:
+                        queued.append(y)
+                    if r is None:
+                        source = ca['b',first[b['name']]]
+                    else:
+                        member = r['names'].index(('b',i))
+                        source = r['to'] + sum(up(n,SEC) for n in r['sizes'][:member])
+                    tr.append(dict(name=('b',first[b['name']] if r is None else i),use=n,i=i,bytes=b['bytes'],to=f,
+                                   source=source,start=busf-bus(b['bytes']),end=busf,released=y))
             stage_end[s['op']]=max(cpuf,rspf)
         e=max(cpuf,rspf); mark.append(e)
         if sp: x=max(cardf,e); smallat=cardf=x+card(sp['bytes']); stat['card']+=card(sp['bytes'])
     ms=(mark[-1]-mark[-2])/1e3; stat['cpu']+=(len(tr)+len(reads))*MC.get('cpu_us_per_start',0.); st={k:round(v/T/1e3,1) for k,v in stat.items()}; st['wait_bus']=round(wait['bus']/T/1e3,1)
-    # addresses and the independent check: each unique block name packed once, repeats share its home
-    first={}
-    for i in range(N):
-        if B[i]['name'] not in first: first[B[i]['name']]=i
-    uniq_rs={first[n] for n in (B[i]['name'] for i in rs)}
-    if HOMES:
-        if emit: return a,(round(ms,2),st,len(rs),len(far)),tr,reads,uses
-        ca,l2=homes.pack([(('page',g),pagez) for g in range(pages)],[tuple(HOMES['pages'])],SEC,0)
-        if l2: return a,'pages do not fit'
-        nm=[b['pool'] for b in B]
-        for r in reads: r['to']=ca[r['to']]
-        for x in tr: x['to']+=0x1000000000; x['source']=HOMES['cart'].get(nm[x['i']]) if x['far'] is None else reads[x['far'][0]]['to']+sum(B[z[1]]['bytes'] for z in reads[x['far'][0]]['names'][:[z[1] for z in reads[x['far'][0]]['names']].index(x['i'])])
-        hm=[('cart',HOMES['cart'][b['pool']],b['bytes'],('b',i)) for i,b in enumerate(B) if b['pool'] in HOMES['cart']]+[('ram',0x2000000000+i*0x100000,B[i]['bytes'],('b',i)) for i in rs]      # RDRAM addresses are the build's; only the landing is checked against time
-        bad=homes.check(dict(memory=dict(ram=[(0x1000000000,0x1000000000+ring,''),(0x2000000000,0x3000000000,'')],cart=[(*c,'') for c in CART]+[(*HOMES['pages'],'')]),homes=hm,uses=uses,transfers=tr,reads=reads))
-        return a,(round(ms,2),st,len(rs),len(far)) if not bad else f'refused: {len(bad)} {bad[:2]}'
-    ramt=[(('fix',x['name']),up(x['bytes'],16)) for x in D['ram_fixed']]+[(('slot',0),slots*SLOT)]+[(('b',i),B[i]['bytes']) for i in uniq_rs]
-    ca_items=[(('page',g),pagez) for g in range(pages if far else 0)]+[(('fix',x['name']),x['bytes']) for x in D['cart_fixed']]+[(('b',i),B[i]['bytes']) for i in first.values() if i not in uniq_rs and first[B[i]['name']] not in fs]
-    if POOL:                                                                              # the rest of the model needs its place too
-        h=shelve(slots,join,pages,where)[0]; used={b['pool'] for b in B}; ramt+=[(('rest',n),POOL[n]['bytes']) for n in h if h[n]=='ram' and n not in used]; ca_items+=[(('rest',n),POOL[n]['bytes']) for n in h if h[n]=='cart' and n not in used]
-    ra,l1=homes.pack(ramt,[RAM],16,0); ca,l2=homes.pack(ca_items,CART,SEC,0)
-    if l1 or l2: return a,f'does not fit: {len(l1)} RDRAM, {len(l2)} cartridge'
-    for r in reads: r['to']=ca[r['to']]
-    for x in tr:
-        x['to']+=ra['slot',0]
-        if x['far'] is None: x['source']=ca['b',first[B[x['i']]['name']]]
-        else:
-            # group start is the first far block of this read's group; recompute from the read's first name
-            first_in_read=reads[x['far'][0]]['names'][0][1]
-            gs=fidx[first_in_read]
-            x['source']=reads[x['far'][0]]['to']+sum(B[far[fk]]['bytes'] for fk in range(gs, fidx[x['i']]))
-    hm=[('ram',ra[k],z,k) for k,z in ramt if k[0]!='slot']+[('cart',ca[k],B[k[1]]['bytes'] if k[0]=='b' else POOL[k[1]]['bytes'] if k[0]=='rest' else next(x['bytes'] for x in D['cart_fixed'] if x['name']==k[1]),k) for k in ca if k[0]!='page']
-    # resident repeats use their first occurrence's home in the check
-    for u in uses:
-        if u['name'][0]=='b' and u['name'][1] in rs and first[B[u['name'][1]]['name']] != u['name'][1]:
-            u['name']=('b',first[B[u['name'][1]]['name']])
     if os.environ.get('BREAK'): tr[5]['start']-=2000
-    bad=homes.check(dict(memory=dict(ram=[(*RAM,'')],cart=[(*c,'') for c in CART]),homes=hm,uses=uses,transfers=tr,reads=reads))
-    if bad: return a,f'refused: {len(bad)} {bad[:2]}'
-    r=(round(ms,1),st,len(rs),len(far))
-    return (a,r,hm,tr,reads,ra,ca,far,uses) if emit else (a,r)
+    g.check_schedule(dict(homes=hm,uses=uses,transfers=tr,reads=reads))
+    result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
+    return (a,result,hm,tr,reads,ra,ca,far,uses) if emit else (a,result)
+
 EQUAL_MS=.1                                                                               # the console repeats a token to about this; plans this close are equal, and the one with least CPU work wins
 if __name__=='__main__':
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
@@ -190,6 +288,6 @@ if __name__=='__main__':
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
-        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=a[0]*SLOT,pages=[ca['page',g] for g in range(a[2])] if far else [],
+        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis='linked' if HOMES else 'packed',pages=[ca['page',g] for g in range(a[2])] if far else [],
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],
           card_order=[B[i]['name'] for i in far],use_order=[dict(name=b['name'],stage=S[b['stage']]['op'],bytes=b['bytes'],home='card' if i in set(far) else 'ram' if ('b',i) in ra else 'cart') for i,b in enumerate(B)]),open(sys.argv[3],'w'),indent=0); print('wrote',sys.argv[3])

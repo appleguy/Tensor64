@@ -136,9 +136,12 @@ def check(plan, eps=1e-6):
     here = {(s, n): (a, a + z) for s, a, z, n in plan["homes"]}; came = {t["use"]: t for t in plan["transfers"]}; landed = {}
     for r in plan["reads"]:
         at = r["to"]
-        for n, u, z in zip(r["names"], r["uses"], r["sizes"]):
-            if u is not None: landed[u] = (r, at, z, n)
-            at += z
+        for j, (n, u, z) in enumerate(zip(r["names"], r["uses"], r["sizes"])):
+            start = r["to"] + r["offsets"][j] if "offsets" in r else at
+            if start < at or start + z > r["to"] + r["bytes"]:
+                bad.append(f"read member {n} outside its ordered byte range")
+            if u is not None: landed[u] = (r, start, z, n)
+            at = start + z
         if at > r["to"] + r["bytes"]: bad.append(f"read {r['names'][0]} is longer than its space")
         if not r["guess"] and any(plan["uses"][u]["gate_time"] > r["start"] + eps for u in r["uses"] if u is not None): bad.append(f"read {r['names'][0]} starts before its need is known")
     for k, u in enumerate(plan["uses"]):
