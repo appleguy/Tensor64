@@ -36,8 +36,10 @@ class TightBands(unittest.TestCase):
             qt.pack(bytes(raw))
 
     def test_the_program_fits_its_page(self):
-        words = (HERE.parent / "tinybrain_packed_kernels" / "q4_tight_words.inc").read_text()
-        self.assertLessEqual(4 * words.count("0x"), 4096)
+        for name in ("q4_tight_words.inc", "q4_band_words.inc"):
+            words = (HERE.parent / "tinybrain_packed_kernels" / name).read_text()
+            self.assertLessEqual(4 * words.count("0x"), 4096)
+            self.assertEqual(words.count("0x") % 2, 0)
 
 
 if __name__ == "__main__":

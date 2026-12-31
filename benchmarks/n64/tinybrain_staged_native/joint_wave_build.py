@@ -35,6 +35,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --direct-experts runs the live experts in a plain loop instead of building and checking a plan per layer.
 --quick-folds sums the Q6 parts and the attention results two at a time (with --flow).
 --short-chores cuts the norm scaling behind the RSP into three parts (with --flow).
+--band-loop runs a packed Q4 band as one software pipeline of whole tiles (q4_band.S, same sums).
 --quick-exp gives the attention's softmax a short e^z.
 --beside runs the CPU's work on each 64 results behind the next RSP job (with --keep-angles).
 --prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
@@ -309,6 +310,9 @@ def main():
     beside = "--beside" in sys.argv
     if beside:
         sys.argv.remove("--beside")
+    band_loop = "--band-loop" in sys.argv
+    if band_loop:
+        sys.argv.remove("--band-loop")
     short = "--short-chores" in sys.argv
     if short:
         sys.argv.remove("--short-chores")
@@ -383,6 +387,8 @@ def main():
 
     fold = queue_fold.folded(order)
     tight = tight_bands.tight(order)
+    if band_loop and not tight:
+        raise ValueError("--band-loop needs a --tight card area")
     if tight and not (trim and lag):
         raise ValueError("a --tight card area needs --trim and --overlap")
     packed = json.loads(DESCRIPTION.read_text()) if fold else None
@@ -418,7 +424,7 @@ def main():
             data = hot_text.apply(unit, data) if lean else data
             if trim and unit.name == "native.c":
                 data = trim_reads.last_word(trim_reads.native(data))
-            data = tight_bands.apply(unit, data) if tight else data
+            data = tight_bands.apply(unit, data, band_loop) if tight else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if spare is not None and unit.name == "native.c":

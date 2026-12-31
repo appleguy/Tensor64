@@ -60,20 +60,21 @@ def native(data):
     return data.replace("VL_BAND=28416", "VL_BAND=27648")
 
 
-def kernels(data):
+def kernels(data, words="q4_tight_words.inc"):
     data = edit(data, "    [8] = {tb_pk_q4s_start,tb_pk_q4s_end,0x1000u,1376u,q4_constants,sizeof q4_constants,0xfa0u},",
                 "    [8] = {(const uint8_t *)qt_code,(const uint8_t *)qt_code+sizeof qt_code,0x1000u,sizeof qt_code,\n"
                 "           qt_constants,sizeof qt_constants,0xfa0u},")
     # The second eight lie over the alphas, which every band writes after a load.
     page = "static const _Alignas(16) uint16_t q4_constants[8] = "
-    return edit(data, page, (KERNEL / "q4_tight_words.inc").read_text() +
+    return edit(data, page, (KERNEL / words).read_text() +
                 "static const _Alignas(16) uint16_t qt_constants[16]={0x780,2048,0x3f00,0x4000,0x1000,0x400,0x100,0x40,\n"
                 "                                                     0,0,0,0,16,4,1,0};\n" + page)
 
 
-def apply(unit, data):
+def apply(unit, data, band_loop=False):
+    """band_loop: --band-loop, the band as one software pipeline (q4_band.S), same sums."""
     if unit.name == "native.c":
         return native(data)
-    return kernels(data) if unit.name == "packed_kernels.c" else data
+    return kernels(data, "q4_band_words.inc" if band_loop else "q4_tight_words.inc") if unit.name == "packed_kernels.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c
