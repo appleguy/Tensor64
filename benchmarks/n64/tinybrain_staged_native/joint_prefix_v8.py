@@ -210,8 +210,13 @@ def _front(data, placement, helpers):
         mr_join(source ? 4 : 3,hit,packet.padded);""")
     # Nominal dense cart addresses intersect the new slots. The composed
     # build defines this only after it has redirected their packed writers.
+    if placement.bounded_tx:
+        data = """#if !defined(T64_PACKED_FRONT_USB_BOUND) || T64_PACKED_FRONT_USB_BOUND != 1
+#error "conditional USB span requires matched bounded TX integration"
+#endif
+"""+data
     return """#define MRP_FULL_FRONT 1
-#ifndef T64_PACKED_FRONT_BOUND
+#if !defined(T64_PACKED_FRONT_BOUND) || T64_PACKED_FRONT_BOUND != 1
 #error "expert front requires matched packed dense storage"
 #endif
 """+data

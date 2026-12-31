@@ -15,7 +15,7 @@ import joint_placement_v8 as placement
 import joint_queue_v8 as queue
 
 
-def emit(base, front):
+def emit(base, front, grant=None):
     """Change only the placement, selector and four-page envelope in memory."""
     import planner_build
     import joint_guest_build as guest
@@ -35,6 +35,9 @@ def emit(base, front):
     choices["queue_envelope"] = str(path)
     replacements = {inputs["placement"]:json.dumps(policy), inputs["placement-policy"]:whole_selection.emit(rule),
                     inputs["kernel-choices"]:json.dumps(choices), path:json.dumps(envelope)}
+    if grant is not None:
+        grant_path = base.with_name("front-grant.json")
+        replacements[grant_path] = json.dumps(grant)
     text, raw = Path.read_text, Path.read_bytes
     def read(p, *args, **kw):
         return replacements[p.resolve()] if p.resolve() in replacements else text(p,*args,**kw)
@@ -52,6 +55,8 @@ def emit(base, front):
             patch.object(guest.build,"remote",side_effect=guard), patch.object(guest.build,"build",stop), \
             patch.dict(os.environ,{"T64_Q6D_PAIR":"1"}), contextlib.redirect_stdout(io.StringIO()):
         _,flags = planner_build.options(base)
+        if grant is not None:
+            flags = [*flags, "--placement-grant", str(grant_path)]
         with patch.object(sys,"argv",["test",*map(str,flags),"--observe",
                                       "--output","/Volumes/NVM/T64-build/host-only"]):
             try:
@@ -215,6 +220,54 @@ int main(void) {
 
 
 class FrontReader(unittest.TestCase):
+    def run_cursor(self, native):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as work:
+            exe=Path(work)/"front"
+            subprocess.run(["cc","-std=c11","-x","c","-","-o",str(exe)],input=host(native),
+                           text=True,env=dict(os.environ,TMPDIR=work),check=True)
+            subprocess.run([str(exe)],check=True)
+
+    @unittest.skipUnless(os.getenv("T64_FRONT_ROOT"),"optional conditional USB fixture")
+    def test_bounded_tx(self):
+        root=Path(os.environ["T64_FRONT_ROOT"]).resolve()
+        base=root/"ordinary1"/"solve"/"bundle.json"
+        desc=json.loads((base.parent/json.loads(base.read_text())["inputs"]["model-description"]).read_text())
+        plan=json.loads((root/"FULL-MEMORY-USB.json").read_text())
+        cart=plan["cases"][plan["conditional_case_id"]]["cart"]
+        lo,hi=placement.USB_WINDOW
+        for interval in (None,(lo-512,hi),(lo,hi+512),(lo+512,hi)):
+            with self.assertRaises(ValueError):
+                placement.front_placement(cart,desc,bounded_tx=interval)
+        front=placement.front_placement(cart,desc,bounded_tx=(lo,hi))
+        policy=Mock()
+        policy.read_text.return_value=json.dumps(front)
+        with self.assertRaisesRegex(ValueError,"independent bounded TX"):
+            placement.load(policy,description=desc)
+        arm=placement.load(policy,description=desc,bounded_tx=(lo,hi))
+        self.assertTrue(arm.bounded_tx)
+        self.assertTrue(lo < arm.slots[0].base < hi)
+        grant={key:front[key] for key in ("address_space","publication","windows","exclusions","bounded_tx")}
+        external=Mock()
+        external.read_text.return_value=json.dumps(grant)
+        self.assertEqual(arm,placement.load(policy,description=desc,grant_path=external))
+        for bad in [dict(grant,bounded_tx=[lo,hi+512]),
+                    dict(grant,windows=[*grant["windows"],[lo-512,lo]]),
+                    dict(grant,windows=[w for w in grant["windows"] if w!=[lo,hi]]),
+                    *[dict(grant,exclusions=[w for w in grant["exclusions"] if tuple(w)!=flank])
+                      for flank in placement.USB_FLANKS]]:
+            external.read_text.return_value=json.dumps(bad)
+            with self.assertRaises(ValueError):
+                placement.load(policy,description=desc,grant_path=external)
+        native=emit(base,front,grant)
+        guards=native[native.index("#define MRP_FULL_FRONT 1"):]
+        guards=guards[:guards.index("#endif",guards.index("#if !defined(T64_PACKED_FRONT_USB_BOUND)"))+6]
+        for packed,usb in ((0,0),(0,1),(1,0),(1,1)):
+            result=subprocess.run(["cc","-E","-x","c",f"-DT64_PACKED_FRONT_BOUND={packed}",
+                                   f"-DT64_PACKED_FRONT_USB_BOUND={usb}","-"],input=guards+"\n",
+                                  text=True,capture_output=True)
+            self.assertEqual(result.returncode==0,bool(packed and usb),result.stderr)
+        self.run_cursor(native)
+
     def test_queue(self):
         schedule = dict(rolling_pages=[0x12000800+i*0x8000 for i in range(4)],
                         image="packed", rolling_domain={})
@@ -256,13 +309,10 @@ class FrontReader(unittest.TestCase):
                 placement._front(front,desc,path)
         native=emit(base,front)
         self.assertIn(",QUEUE,active=",native)
-        self.assertIn("#ifndef T64_PACKED_FRONT_BOUND",native)
+        self.assertIn("#if !defined(T64_PACKED_FRONT_BOUND)",native)
         self.assertNotIn("#define T64_PACKED_FRONT_BOUND",native)
-        with tempfile.TemporaryDirectory(dir=Path.cwd()) as work:
-            exe=Path(work)/"front"
-            subprocess.run(["cc","-std=c11","-x","c","-","-o",str(exe)],input=host(native),
-                           text=True,env=dict(os.environ,TMPDIR=work),check=True)
-            subprocess.run([str(exe)],check=True)
+        self.assertNotIn("T64_PACKED_FRONT_USB_BOUND",native)
+        self.run_cursor(native)
         for change in [dict(rank=2),dict(prefix_packets=3),dict(guard_hi=0)]:
             rows=cart["expert_front_policy"]["slots"]
             old=rows[0]

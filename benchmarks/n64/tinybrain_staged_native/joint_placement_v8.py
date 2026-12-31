@@ -16,6 +16,7 @@ TARGET = "tinybrain_joint_placement"
 class V6Placement(Placement):
     front: bool = False
     sidecars: tuple = ()
+    bounded_tx: bool = False
 
     def __iter__(self):
         # Historical analysis helpers unpack this pair.
@@ -53,9 +54,11 @@ def _model(description):
 
 
 FRONT = "tinybrain-front-rank-slots-v1"
+USB_WINDOW = (0x13900000, 0x13fe0000)
+USB_FLANKS = ((0x13800000, USB_WINDOW[0]), (USB_WINDOW[1], 0x14000000))
 
 
-def front_placement(cart, description):
+def front_placement(cart, description, *, bounded_tx=None):
     """Lower the conditional geometry only. The guest binds all ranks at the router."""
     p = cart["expert_front_policy"]
     if (p["schema"] != FRONT or p["address_space"] != "pi_bus" or p["status"] != "conditional"
@@ -95,11 +98,17 @@ def front_placement(cart, description):
                windows=[[w["start"], w["end"]] for w in p["cart_windows"]],
                exclusions=cart["exclusions"] + p["cart_exclusions"],
                released=cart["exclusive_rdram_cart_released"], down_sidecar=sidecars)
-    _front(doc, description)
+    if bounded_tx is not None:
+        bounds = cart["modeled_runtime_reserved_ranges"]
+        if (span(bounded_tx) != USB_WINDOW or cart.get("conditional_usb_reclaim") != list(USB_WINDOW)
+                or (span(bounds["usb_active"]),span(bounds["save"])) != USB_FLANKS):
+            raise ValueError("bounded TX requires the exact conditional USB reservation")
+        doc["bounded_tx"] = list(USB_WINDOW)
+    _front(doc, description, bounded_tx=bounded_tx)
     return doc
 
 
-def _front(doc, description, grant_path=None):
+def _front(doc, description, grant_path=None, *, bounded_tx=None):
     if (not description or doc["front"] != FRONT or description["sector_bytes"] != 512
             or (description["layers"],description["experts"]) != (LAYERS,EXPERTS)):
         raise ValueError("unsupported V6 front")
@@ -116,14 +125,28 @@ def _front(doc, description, grant_path=None):
             raise ValueError("invalid released attention interval")
         allowed.append((a,b))
     windows = list(map(span,doc["windows"]))
-    if any(not any(a<=lo<hi<=b for a,b in allowed) for lo,hi in windows):
-        raise ValueError("front exceeds conditional expert windows")
     grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
                  windows=windows, exclusions=doc["exclusions"])
     if grant_path is not None:
         grant = json.loads(grant_path.read_text())
         if (grant["address_space"],grant["publication"]) != ("cart_pi_absolute","prefill_once_through_stop"):
             raise ValueError("different front grant")
+        supplied = grant.get("bounded_tx")
+        if bounded_tx is not None and (supplied is None or span(supplied)!=span(bounded_tx)):
+            raise ValueError("external grant differs from bounded TX request")
+        bounded_tx = supplied
+    if bounded_tx is not None:
+        usb = [pair for pair in map(span, grant["windows"]) if
+               pair[0] < USB_FLANKS[1][1] and USB_FLANKS[0][0] < pair[1]]
+        if (span(bounded_tx)!=USB_WINDOW or doc.get("bounded_tx")!=list(USB_WINDOW)
+                or windows.count(USB_WINDOW)!=1 or usb != [USB_WINDOW]
+                or not set(USB_FLANKS).issubset(map(span,grant["exclusions"]))):
+            raise ValueError("bounded TX requires an explicit USB span and reserved flanks")
+        allowed.append(USB_WINDOW)
+    elif "bounded_tx" in doc:
+        raise ValueError("missing independent bounded TX request")
+    if any(not any(a<=lo<hi<=b for a,b in allowed) for lo,hi in windows):
+        raise ValueError("front exceeds conditional expert windows")
     rows = []
     for i,s in enumerate(doc["slots"]):
         layer, rank = divmod(i,EXPERTS)
@@ -159,10 +182,10 @@ def _front(doc, description, grant_path=None):
              [dict(id=str(i),start=lo,end=hi) for i,(lo,hi) in enumerate(windows)],
              [*doc["exclusions"],*(s.allocation for s in plan.slots)],
              {str(i):s.base for i,s in sides.items()})
-    return V6Placement(plan.slots, plan.starts, plan.covered, True, tuple(sides.items()))
+    return V6Placement(plan.slots, plan.starts, plan.covered, True, tuple(sides.items()), bounded_tx is not None)
 
 
-def load(path, *, description=None, grant_path=None, paired=False):
+def load(path, *, description=None, grant_path=None, paired=False, bounded_tx=None):
     doc = json.loads(path.read_text())
     if ("selection" in doc and "groups" in doc) or ("placement" in doc and "audit" in doc):
         # A whole policy carries the chosen slot layout. Never substitute
@@ -171,7 +194,9 @@ def load(path, *, description=None, grant_path=None, paired=False):
     if "front" in doc:
         if paired:
             raise ValueError("full front requires a single checked placement")
-        return _front(doc, description, grant_path)
+        return _front(doc, description, grant_path, bounded_tx=bounded_tx)
+    if bounded_tx is not None:
+        raise ValueError("bounded TX applies only to full front")
     allowed = [(CART + lo, CART + hi) for lo, hi in WINDOWS]
     grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
                  windows=allowed, exclusions=EXCLUSIONS)
