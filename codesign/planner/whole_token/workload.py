@@ -21,7 +21,7 @@ def expand(description):
         if any(stage["op"] == name for stage in result["stages"]):
             raise ValueError("output stage names must be unique")
         stage = dict(op=name, phase="head", pre_cpu=0, pre_rsp=0, blocks=[],
-                     program=output["program"])
+                     program=output["program"], program_inputs=output.get("program_inputs", ()))
         return dict(result, stages=[*result["stages"], stage])
     scan = dict(output["scan"], phase="head")
     selection = dict(output["selection"], phase="head")
@@ -102,4 +102,44 @@ def expand_packets(description, machine):
             name = packet.get("pool")
             if name in pool and pool[name] != packet["bytes"]:
                 raise ValueError(f"packet size differs from pool entry {name}")
+    return dict(description, stages=stages)
+
+
+def expand_host_jobs(description, machine):
+    """Resolve function-call prices and input producers for ordered programs."""
+    from prices import number
+
+    stages = []
+    for stage in description["stages"]:
+        program = stage.get("program")
+        if not program or not any("host_cost" in job or "reads" in job or "produces" in job for job in program):
+            stages.append(stage)
+            continue
+        producers = dict.fromkeys(stage.get("program_inputs", ()))
+        cooked = []
+        for spec in program:
+            job = dict(spec)
+            name = job["id"]
+            if "host_cost" in job:
+                cost = job["host_cost"]
+                price = machine.get("host_costs", {}).get(cost)
+                calls = job.get("calls", 1)
+                if job["resource"] != "CPU" or "work_us" in job or type(calls) is not int or calls < 1:
+                    raise ValueError(f"{name}: host_cost requires CPU, positive calls and no inline work_us")
+                if price is None or not price.get("source"):
+                    raise ValueError(f"{name}: host price {cost!r} needs a sourced price")
+                job["work_us"] = number(price, "us_per_call") * calls
+            required = list(job.get("after", ()))
+            for value in job.get("reads", ()):
+                if value not in producers:
+                    raise ValueError(f"{name}: program input {value!r} has no earlier producer")
+                if producers[value] is not None:
+                    required.append(producers[value])
+            job["after"] = list(dict.fromkeys(required))
+            for value in job.get("produces", ()):
+                if value in producers:
+                    raise ValueError(f"{name}: program value {value!r} is already defined")
+                producers[value] = name
+            cooked.append(job)
+        stages.append(dict(stage, program=cooked))
     return dict(description, stages=stages)

@@ -1,6 +1,7 @@
 import unittest
 
 import plan
+from workload import expand_host_jobs
 
 
 class OutputTest(unittest.TestCase):
@@ -24,6 +25,19 @@ class OutputTest(unittest.TestCase):
         selected["row_count"] = 3
         with self.assertRaisesRegex(ValueError, "row count"):
             plan.configure(workload, machine)
+
+
+class HostJobTest(unittest.TestCase):
+    def test_host_job_is_priced_per_call_and_waits_for_its_input(self):
+        stage = dict(op="a", program=[
+            dict(id="make", resource="CPU", host_cost="enc", calls=3, produces=["x"]),
+            dict(id="use", resource="RSP", work_us=1, reads=["x"])])
+        machine = dict(host_costs=dict(enc=dict(us_per_call=2.5, source="probe")))
+        jobs = expand_host_jobs(dict(stages=[stage]), machine)["stages"][0]["program"]
+        self.assertEqual(jobs[0]["work_us"], 7.5)
+        self.assertEqual(jobs[1]["after"], ["make"])
+        with self.assertRaisesRegex(ValueError, "sourced price"):
+            expand_host_jobs(dict(stages=[stage]), {})
 
 
 if __name__ == "__main__":
