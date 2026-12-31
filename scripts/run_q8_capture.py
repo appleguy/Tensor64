@@ -1664,14 +1664,14 @@ def main(argv=None, *, source_revision=None):
     if getattr(args, "timeout", 0) > limit:
         parser.error(f"deadline above {limit} seconds unavailable for {args.fixture}")
     if args.action == "replay":
-        if args.fixture in DECISION_FIXTURES and not args.rom:
+        if args.fixture in DECISION_FIXTURES - logs.PLAIN_GUESTS.keys() and not args.rom:
             parser.error("decision replay requires --rom")
         if args.rom:
             if args.fixture not in IMAGES:
                 parser.error("no operator image registered for this fixture")
             load_image(args.fixture, args.rom)
         data = sys.stdin.buffer.read() if args.log == "-" else Path(args.log).read_bytes()
-        result = verify_log(args.fixture, data, rom_zhash=IMAGES[args.fixture][1] if args.rom else None, diagnose_splits=args.diagnose_splits)
+        result = verify_log(args.fixture, data, rom_zhash=IMAGES[args.fixture][1] if args.rom or args.fixture in logs.PLAIN_GUESTS else None, diagnose_splits=args.diagnose_splits)
         print(json.dumps({"evidence": "offline-replay", "result": result}, indent=2))
         return
     if not re.fullmatch("SC64[A-Za-z0-9]+", args.serial):
