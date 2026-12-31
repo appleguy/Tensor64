@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from score_run import main, receipt, score
+from score_run import later_mean, main, receipt, score
 
 
 LOG = """timestamp TBDS,PHASE,i=0,ticks=46875
@@ -156,3 +156,53 @@ class ScoreRunTest(unittest.TestCase):
         lines = score(current, self.base, queue_results=index)
         self.assertTrue(any("First vs archive" in line for line in lines))
         self.assertEqual(len(self.rows()), 2)
+
+    def test_long_reply_counts_phase_and_queue_in_their_own_windows(self):
+        for steps in (36, 59):
+            with self.subTest(steps=steps):
+                n = steps-10
+                lines = [f"TBDS,PHASE,i={i},ticks={10*46875}" for i in range(1, 11)]
+                lines += [f"TBDS,WAVEQ,i={i},busy={4*46875},wait=46875,irqs=2"
+                          for i in range(1, 12)]
+                lines += [
+                    f"TBDS,PHASE,i=11,ticks={n*20*46875}",
+                    f"TBDS,PHASE,i=12,ticks={30*46875}",
+                    f"TBDS,WAVEQ,i=12,busy={n*8*46875},wait={n*2*46875},irqs={n*3}",
+                    "TBDS,OP,i=11,op=3,wall=46875",
+                    f"TBDS,OP,i=12,op=3,wall={n*2*46875}",
+                    f"TBDS,REPLY,steps={steps}",
+                    f"TBDS,END,prompt=14,steps={steps},bad=0,drain=1,release=1",
+                ]
+                log = "\n".join(lines)
+                parsed = receipt(log)
+                tokens = parsed["tokens"]
+                self.assertNotIn("wall", tokens[11])
+                self.assertNotIn("busy", tokens[steps+1])
+                self.assertEqual(tokens[steps+1]["wall"], 30)
+                self.assertEqual(tokens[11]["busy"], 4)
+                self.assertEqual(tokens[11]["operators"][3], 1)
+                self.assertEqual(tokens["tail"]["operators"][3], n*2)
+                self.assertEqual(tokens["tail"]["counts"]["irqs"], n*3)
+                self.assertEqual(tokens["tail"]["phase_first"], 11)
+                self.assertEqual(tokens["tail"]["queue_first"], 12)
+                self.assertEqual(later_mean(tokens, "busy"), (40+n*8)/steps)
+                self.assertEqual(later_mean(tokens, "wall", steady=True), 10)
+                self.assertAlmostEqual(later_mean(tokens, "wall"), (90+n*20+30)/steps)
+                directory = self.make_run(f"long-{steps}", 10, log)
+                report = score(directory, self.base)
+                self.assertIn(f"over {steps} tokens", report[0])
+                self.assertTrue(any(f"Tail queue mean over {n} tokens" in line for line in report))
+                self.assertLessEqual(len(report), 12)
+        self.assertEqual([int(row["later_count"]) for row in self.rows()], [36, 59])
+
+    def test_reply_at_last_slot_keeps_individual_measurements(self):
+        phases = [f"TBDS,PHASE,i={i},ticks=46875" for i in range(1, 13)]
+        log = "\n".join(phases + [
+            "TBDS,WAVEQ,i=12,busy=46875,wait=0,irqs=2",
+            "TBDS,REPLY,steps=11",
+            "TBDS,END,prompt=14,steps=11,bad=0,drain=1,release=1",
+        ])
+        tokens = receipt(log)["tokens"]
+        self.assertNotIn("tail", tokens)
+        self.assertEqual(tokens[11]["wall"], 1)
+        self.assertEqual(tokens[12]["busy"], 1)

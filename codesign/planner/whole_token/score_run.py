@@ -18,6 +18,7 @@ QUEUE_RESULTS = Path("/Volumes/sNVM/Runtime/t64-console-queue/results.tsv")
 QUEUE_RUNS = Path("/Volumes/NVM/T64-build")
 COUNT_PER_MS = 46_875
 COUNTERS = ("busy", "gap", "card", "landing", "wait", "step")
+QUEUE_COUNTS = ("cards", "packets", "late", "irqs", "kicks")
 LABELS = dict(wall="token", busy="PI busy", gap="PI gap", card="card wait",
               landing="landing wait", wait="CPU wait", step="queue step",
               cpu="CPU", dense="dense", experts="experts", output="output")
@@ -32,7 +33,7 @@ CAUSES = {
     ("cpu", "work", "guest_queue_step"): "step",
     ("cpu", "work", "cpu_busy"): "cpu",
 }
-SUMMARY = re.compile(r"\b(TB[A-Z0-9]{2}),(PHASE|OP|WAVEQ|WAVE|CPU|IDS|END),([^\s]+)")
+SUMMARY = re.compile(r"\b(TB[A-Z0-9]{2}),(PHASE|OP|WAVEQ|WAVE|CPU|IDS|REPLY|END),([^\s]+)")
 DECODE = re.compile(r"^T \d+ (\d+) \d+ [0-9a-fA-F]+ ([\d.]+)$", re.M)
 COLUMNS = ("run", "build", "started_utc", "prompt", "status", "first_ms", "later_mean_ms",
            "later_count", "steady_ms", "reply_ms", "cpu_ms", "tokens_json", "forecast", "errors_ms_json")
@@ -55,15 +56,19 @@ def ms(value):
 
 def receipt(text):
     tokens = defaultdict(dict)
+    phases = defaultdict(dict)
+    queue = {}
     ops = defaultdict(dict)
     fans = {}
-    end, ids = {}, {}
+    end, ids, long_reply = {}, {}, {}
     for _, kind, fields in SUMMARY.findall(text):
         row = dict(re.findall(r"(\w+)=([^,]+)", fields))
         if kind == "END":
             end = row
         elif kind == "IDS":
             ids = row
+        elif kind == "REPLY":
+            long_reply = row
         elif "i" in row:
             i = int(row["i"])
             if kind == "WAVE":
@@ -72,23 +77,40 @@ def receipt(text):
             elif kind == "OP" and "wall" in row:
                 ops[i][int(row["op"])] = ms(row["wall"])
             elif kind == "PHASE" and "ticks" in row:
-                tokens[i]["wall"] = ms(row["ticks"])
+                phases[i]["wall"] = ms(row["ticks"])
                 if "cpu_ticks" in row:
-                    tokens[i]["cpu"] = ms(row["cpu_ticks"])
+                    phases[i]["cpu"] = ms(row["cpu_ticks"])
             elif kind == "WAVEQ":
-                tokens[i].update({key: ms(row[key]) for key in COUNTERS if key in row})
+                queue[i] = {key: ms(row[key]) for key in COUNTERS if key in row}
+                queue[i]["counts"] = {key: int(row[key]) for key in QUEUE_COUNTS if key in row}
             elif kind == "CPU" and "op" not in row:
                 # A token CPU total is distinct from the per-operator
                 # controller clocks and from the queue step counter.
                 if "cpu_ms" in row:
-                    tokens[i]["cpu"] = float(row["cpu_ms"])
+                    phases[i]["cpu"] = float(row["cpu_ms"])
                 elif "cpu_ticks" in row or "ticks" in row:
-                    tokens[i]["cpu"] = ms(row.get("cpu_ticks", row.get("ticks")))
+                    phases[i]["cpu"] = ms(row.get("cpu_ticks", row.get("ticks")))
+    steps = end.get("steps", ids.get("steps", long_reply.get("steps")))
+    steps = int(steps) if steps is not None else None
+    tail = None
+    last_phase = max((i for i, row in phases.items() if "wall" in row), default=0)
+    if long_reply and steps is not None and last_phase >= 3 and steps >= last_phase:
+        # long_reply.py overwrites the last reusable boundary before each
+        # continuing step. PHASE measures between boundaries. OP and WAVEQ
+        # accumulate in the fixed runtime slot selected by rh.phase.
+        count = steps - last_phase + 2
+        tail = dict(count=count, phase_first=last_phase-1, queue_first=last_phase)
+        tail.update(phases.pop(last_phase-1, {}))
+        phases[steps+1] = phases.pop(last_phase)
+        tail.update(queue.pop(last_phase, {}))
+        if last_phase in ops:
+            add_stages(tail, ops.pop(last_phase))
+
+    for source in (phases, queue):
+        for i, row in source.items():
+            tokens[i].update(row)
     for i, stage in ops.items():
-        tokens[i]["operators"] = stage
-        for name, numbers in PHASES.items():
-            if all(op in stage for op in numbers):
-                tokens[i][name] = sum(stage[op] for op in numbers)
+        add_stages(tokens[i], stage)
 
     if not tokens:
         # Decoder summaries have per-position milliseconds and no WAVEQ.
@@ -97,13 +119,22 @@ def receipt(text):
     for token in tokens.values():
         if "wall" in token and "wait" in token and token["wall"] >= token["wait"]:
             token["cpu_upper"] = token["wall"] - token["wait"]
+    if tail is not None:
+        tokens["tail"] = tail
 
     complete = (end.get("bad") == "0" and end.get("drain") != "0" and end.get("release") != "0"
                 if end else bool(re.search(r"^S,err=none\b", text, re.M)))
     route = tuple(fans[i] for i in sorted(fans)) if fans and sorted(fans) == list(range(len(fans))) else ()
     prompt = (int(end["prompt"]), route) if route and "prompt" in end else None
     reply = ms(ids["total"]) if "total" in ids else None
-    return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply)
+    return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply, steps=steps)
+
+
+def add_stages(row, operators):
+    row["operators"] = operators
+    for name, numbers in PHASES.items():
+        if all(op in operators for op in numbers):
+            row[name] = sum(operators[op] for op in numbers)
 
 
 def load_run(directory):
@@ -255,22 +286,32 @@ def errors(run, doc):
     return result
 
 
+def later_measure(tokens, metric, *, steady=False):
+    samples = [row[metric] for i, row in tokens.items() if i != "tail"
+               and (3 <= int(i) <= 10 if steady else int(i) > 1) and metric in row]
+    tail = {} if steady else tokens.get("tail", {})
+    # Tail values are totals, each covering count tokens in its own clock.
+    extra_count = tail["count"] if metric in tail else 0
+    return sum(samples) + tail.get(metric, 0), len(samples) + extra_count
+
+
 def later_mean(tokens, metric, *, steady=False):
-    samples = [row[metric] for i, row in tokens.items()
-               if (3 <= int(i) <= 10 if steady else int(i) > 1) and metric in row]
-    return mean(samples) if samples else None
+    amount, count = later_measure(tokens, metric, steady=steady)
+    return amount / count if count else None
 
 
 def table_row(run, forecast, delta):
     tokens = run["tokens"]
-    later = [row["wall"] for i, row in tokens.items() if i > 1 and "wall" in row]
+    amount, observed = later_measure(tokens, "wall")
+    count = observed if run["steps"] is None else run["steps"]
     first = tokens.get(1, {}).get("wall")
     reply = run["reply"]
-    if reply is None and first is not None:
-        reply = first + sum(later)
+    if reply is None and first is not None and observed == count:
+        reply = first + amount
     return dict(run=run["id"], build=run["build"], started_utc=run["started"].isoformat(),
                 prompt=prompt_key(run), status="complete" if run["complete"] else "incomplete",
-                first_ms=first, later_mean_ms=mean(later) if later else None, later_count=len(later),
+                first_ms=first, later_mean_ms=amount/count if count and observed == count else None,
+                later_count=count,
                 steady_ms=later_mean(tokens, "wall", steady=True), reply_ms=reply,
                 cpu_ms=tokens.get(1, {}).get("cpu"),
                 tokens_json=json.dumps(tokens, separators=(",", ":")), forecast=forecast,
@@ -381,6 +422,13 @@ def report(run, row, prior, delta):
         values = [f"{label(metric)} {first[metric]:,.2f}" for metric in fields if metric in first]
         if values:
             lines.append(title + " in ms — " + ", ".join(values))
+    if tail := run["tokens"].get("tail"):
+        n = tail["count"]
+        values = [f"{label(key)} {tail[key]/n:,.2f} ms" for key in COUNTERS if key in tail]
+        if "irqs" in tail.get("counts", {}):
+            values.append(f"IRQs {tail['counts']['irqs']/n:,.2f}")
+        if values:
+            lines.append(f"Tail queue mean over {n} tokens — " + ", ".join(values))
     if row["forecast"]:
         lines.append("Forecast error in ms, prediction minus console")
         grouped = defaultdict(list)
@@ -394,7 +442,8 @@ def report(run, row, prior, delta):
         ranked.sort(reverse=True)
         if ranked:
             # Keep all metrics while bounding the number of output lines.
-            width = (len(ranked)+4)//5
+            available = 12 - len(lines) - 2
+            width = (len(ranked)+available-1)//available
             for i in range(0, len(ranked), width):
                 lines.append(", ".join(cell for _, cell in ranked[i:i+width]))
         else:
@@ -405,11 +454,16 @@ def report(run, row, prior, delta):
         old = json.loads(prior["tokens_json"])
         new = run["tokens"]
         changes = []
+        prior_mean = prior["later_mean_ms"]
         for i, name in ((1, "First"), (2, "Later mean")):
             values = []
             for metric in ("wall", *COUNTERS, "cpu"):
-                a, b = ((new.get(1, {}).get(metric), old.get("1", {}).get(metric)) if i == 1 else
-                        (later_mean(new, metric), later_mean(old, metric)))
+                if i == 1:
+                    a, b = new.get(1, {}).get(metric), old.get("1", {}).get(metric)
+                elif metric == "wall":
+                    a, b = row["later_mean_ms"], float(prior_mean) if prior_mean not in ("", None) else None
+                else:
+                    a, b = later_mean(new, metric), later_mean(old, metric)
                 if a is not None and b is not None:
                     values.append(f"{label(metric)} {a-b:+.2f}")
             if i == 1 and row["reply_ms"] is not None and prior["reply_ms"] not in ("", None):
