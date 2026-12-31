@@ -37,6 +37,26 @@ L_SMALL, L_QKV, L_O, L_GATE, L_DOWN, L_COUNT = 0, 1, 25, 33, 85, 109
 BLOCKS = B_LAYER + LAYERS * L_COUNT
 
 
+def small_block(parts, console):
+    """struct small in haidass_fixed.c: gates and canon in 8 bits, norms in 16."""
+    order = ">" if console else "<"
+    *norms, canon, gate, mix = [np.asarray(p, np.float64).ravel() for p in parts]
+
+    def codes(x, limit):                       # the last axis shares a scale
+        scale = np.maximum(np.abs(x).max(-1, keepdims=True) / limit, 1e-30)
+        return np.rint(x / scale).astype(np.int64), scale[..., 0]
+    gate, gate_scale = codes(gate.reshape(8, HIDDEN), 127)
+    canon, canon_scale = codes(canon.reshape(-1, 3).T.reshape(3, 24, 64), 127)
+    norms = [codes(n, 32767) for n in norms]
+    raw = b"".join([
+        gate.reshape(8, 8, 64).transpose(1, 2, 0).astype(np.int8).tobytes(),
+        canon.astype(np.int8).tobytes(),
+        np.concatenate([n[0] for n in norms]).astype(order + "i2").tobytes(),
+        np.concatenate([gate_scale, canon_scale.ravel(), [n[1] for n in norms], mix]).astype(order + "f4").tobytes()])
+    assert len(raw) == 11320 + 32, len(raw)
+    return raw
+
+
 def tiles(q):
     """(tiles, 8 rows, 144) Q4_K blocks -> (tiles, 1184); encode_tile("q4") vectorised."""
     n = q.shape[0]
@@ -173,12 +193,10 @@ def main():
                 return np.zeros(2, np.float32)
             return tensor(pre + suffix)
 
-        small = np.concatenate([small_part(s) for s in (
-            "input_layernorm.weight", "self_attn.canon", "self_attn.q_norm.weight",
-            "self_attn.k_norm.weight", "self_attn.w_gate.weight", "self_attn.value_mix",
-            "post_attention_layernorm.weight")])
-        assert small.size == 9858
-        put(base + L_SMALL, "small", layer, fl(small))
+        put(base + L_SMALL, "small", layer, small_block([small_part(s) for s in (
+            "input_layernorm.weight", "self_attn.q_norm.weight", "self_attn.k_norm.weight",
+            "post_attention_layernorm.weight", "self_attn.canon", "self_attn.w_gate.weight",
+            "self_attn.value_mix")], console))
         for offset, name, suffix, rows in (
                 (L_QKV, "qkv", "self_attn.qkv_proj.weight", 1536),
                 (L_O, "o", "self_attn.o_proj.weight", 512),

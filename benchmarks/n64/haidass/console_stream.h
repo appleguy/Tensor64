@@ -28,7 +28,7 @@
 
 enum { MAX_XFERS = HD_BLOCKS - HD_B_LAYER + HD_TOP_BLOCKS - HD_B_TOP };
 static struct { uint32_t offset, bytes, sector; uint8_t *own; } xfer[MAX_XFERS];
-#define SMALL_BYTES 39936u
+#define SMALL_BYTES 11776u
 static _Alignas(16) uint8_t small_buffer[2][SMALL_BYTES];   /* offset 0: from the card */
 static uint16_t xfer_of[HD_TOP_BLOCKS], card_xfer[HD_BLOCKS - HD_B_LAYER];
 static uint8_t inner[HD_TOP_BLOCKS];       /* sectors from the transfer's start */
