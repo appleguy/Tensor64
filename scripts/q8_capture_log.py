@@ -734,6 +734,9 @@ _V8_FULL = ("TBDS", "TBDS,END,prompt=22,steps=7,stop=1,bad=0,drain=1,release=1",
 # RSP routing and attention: its emulator run gives these nine tokens.
 _V8_RSP = ("TBDS", "TBDS,END,prompt=22,steps=9,stop=1,bad=0,drain=1,release=1",
            "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=938,t4=6299,t5=304,t6=18238,t7=31920,t8=25,t9=7,")
+# The same with the activation read from a table: other tokens from the third later one on.
+_V8_ACT = (*_V8_RSP[:2],
+           "TBDS,IDS,prefill=2027,steps=9,stop=1,t1=329,t2=272,t3=3339,t4=1590,t5=1368,t6=4286,t7=31920,t8=25,t9=7,")
 PLAIN_GUESTS = {
     "tinybrain-full-sd100-a": _V8_FULL,
     "tinybrain-full-area-b": _V8_FULL,
@@ -744,6 +747,9 @@ PLAIN_GUESTS = {
     "tinybrain-full-all-a": _V8_RSP,
     "tinybrain-full-ev-rsp-a": _V8_RSP,
     "tinybrain-full-land-4b": _V8_RSP,
+    "tinybrain-full-fill-b": _V8_RSP,
+    "tinybrain-full-act-b": _V8_ACT,
+    "tinybrain-full-act-bad2": _V8_ACT,
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
     "tinybrain-full-events": _V8_FULL,
