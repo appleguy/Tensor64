@@ -35,6 +35,11 @@ static uint32_t output_start, card_sectors;
 
 #define HD_TICKS() TICKS_READ()
 #ifdef HD_STREAM
+#ifndef HD_NO_QUICK
+#define HD_QUICK 1
+#endif
+static void stream_resume(void);
+#define HD_BUS_FREE() stream_resume()  /* what was just fetched stays in RDRAM: read on meanwhile */
 static void stream_forget(const void *data, size_t bytes);
 #define HD_DONE_READING(data, bytes) stream_forget(data, bytes)
 #define HD_SMALL_STAYS 1

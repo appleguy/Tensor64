@@ -127,6 +127,9 @@ static void prof_to(unsigned section)
  * every few dozen microseconds, which starts the next band as soon as the last
  * one ends and then converts the finished one; jobs_wait(n) returns once the
  * first n jobs' results are in place. */
+#ifndef HD_BUS_FREE                            /* no card or bus use until the next hd_need */
+#define HD_BUS_FREE() ((void)0)
+#endif
 #ifndef HD_DONE_READING
 #define HD_DONE_READING(data, bytes) ((void)0)
 #endif
@@ -412,6 +415,7 @@ static void ngram_add(const HdState *st, HdToken *t)
     memcpy(vec, tab + at * HD_RANK, sizeof vec);
     const int8_t *proj = hd_need(HD_B_PROJ8, HD_HIDDEN * (HD_RANK + 4));
     const float *ps = (const float *)(proj + HD_HIDDEN * HD_RANK);
+    HD_BUS_FREE();
     for (int j = 0; j < HD_HIDDEN; j++) {
         int32_t sum = 0;
         for (int k = 0; k < HD_RANK; k++) sum += (int32_t)proj[j * HD_RANK + k] * vec[k];
@@ -972,6 +976,7 @@ static int pass_output(HdState *st, float *logits)
 {
     rmsnorm(pass[pass_n - 1].h, hd_need(HD_B_NORM, HD_HIDDEN * 4), s.xn, HD_HIDDEN);
     if (pass != &single) hd_work_free();
+    HD_BUS_FREE();
     return head_logits(st, s.xn, logits);
 }
 
