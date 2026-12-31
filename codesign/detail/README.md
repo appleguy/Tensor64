@@ -44,8 +44,9 @@ owns its own timing, functional bytes, and snapshot behind that socket.
 Current polls and flags are event contracts. The probe does not supply exact
 handler work or RSP pipeline timing. A memory job's named price now describes
 private time only. Use a zero-private price for a request ready at admission.
-Checkpoints use schema 2 because an in-flight grant's saved deadline already
-contains its complete physical service time.
+Checkpoints use schema 3. The snapshot preserves the grant deadline,
+any subsequent bus recovery interval, and latched observer flags. CPU jobs
+with an MMIO address emit a register read event outside the RDRAM byte count.
 
 Every device has a rational period and an independent phase. Logical time is
 integer ps, including in saved state. Restoring cancels the SystemC wake event,
@@ -56,34 +57,49 @@ functional data are outside its current scope. The memory model does not
 yet implement measured refresh, bus-turnaround or RSP/VI timing. There is
 no whole-token Tick adapter.
 
-## r7 check
+## Physical probe checks
 
-`r7.py compact` reads the existing physical receipt. `r7.py score` makes
-transient workload/layout/machine triplets, launches the SystemC entry point,
-and records errors against sample extrema. It subtracts isolated grant
-occupancy from the CPU and SP solo prices, and uses PI polling solos to
-calibrate a cartridge producer. The CPU stream has one outstanding request,
-SP requests each burst after the prior grant releases, and PI fills overlap
-drains up to the named FIFO capacity. The PI guest IRQ observation time is
-carried separately from the device completion proxy. The CPU/SP observer
-overhead under concurrency remains unresolved.
+`r7.py compact` extracts case counts and console spreads from the existing
+receipt. `r7.py score` runs the same SystemC board for each scenario.
+`november.json` supplies the independent November CPU operation and SP window
+rates. The CPU issues one addressed request at a time. A back-to-back 2 KiB
+RSP ring shares the bus with a cartridge-clock PI producer at the historical
+DOM1 setting. It ranks candidate grant rules before checking the r7 mixed
+spans. Its two recovery rules use the November SP lost service per clean CPU
+operation to test whether the extra interval behaves like a channel cost or a
+same-bank cost.
 
-`r7-scenario.json` identifies measured inputs and named assumptions. Solo
-captures set prices. The three pairs rank the rule sets before the best
-candidate is used to check the already-seen triple. The same executable writes
-unrun probe forecasts for the closest candidates. See
-`work/grounding/DETAIL.md` for results and `work/grounding/probes/NEXT-ARB.md`
-for the frozen test.
+The r7 CPU loop contains explicit MMIO reads and additional compiled issue
+work. Each register price remains an independent unknown. The check can use a
+named prior without changing the ranked rule. The original r7 PI cartridge
+profile and IRQ proxy come from its own solo windows. B/C/D prediction uses
+the final linked observer arms, including a 2 KiB PI job and a fixed register
+spin in C. See [the working result](../../../work/grounding/DETAIL.md) for
+evidence and [the frozen forecasts](../../../work/grounding/probes/OBSERVER-FORECAST.md)
+for image hashes, results and measurement boundaries.
 
-From `repo/codesign`, the checked offload command is:
+From `repo/codesign`, the x570 command runs CTest, generates a new candidate
+forecast receipt, and runs the clean ranking and r7 check separately:
 
 ```sh
-cases=$(python3 detail/r7.py compact ../../work/grounding/probes/r7-standard.observation.json) &&
-  /Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back build.log --back tests.txt -- bash verify.sh "$cases"
+cases=$(python3 -B detail/r7.py compact ../../work/grounding/probes/r7-standard.observation.json) &&
+  /Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back forecasts.json --back scores.json --back tests.txt -- bash verify.sh "$cases" --freeze-and-check
 ```
 
-The completed run puts the summary in its returned `changes/scores.json`.
-The offload runs from the derived case counts and conditions rather than
-staging the original physical capture.
+## Observer r8 follow-up
+
+`r8.py compact` accepts only the 640 A–C console samples. It checks the B
+window overlap flags. `r8.py check` uses the C SP-only interval to bracket
+command service and the B solo CPU prices as workload-specific envelopes.
+It compares conditional SP reservations and fill response recovery on A–C.
+The selected candidates get one r7 check with the effective path costs
+from A and generate a separate D forecast receipt. The November solvers
+and old forecast receipts are independent of this follow-up.
+
+```sh
+cases=$(python3 -B detail/r7.py compact ../../work/grounding/probes/r7-standard.observation.json) &&
+obs=$(python3 -B detail/r8.py compact ../../work/grounding/probes/observer-r8.log) &&
+  /Volumes/sNVM/Ops/tools/run-on x570 "$PWD/detail" --back observer-r8-scores.json --back tests.txt -- bash verify.sh "$cases" --observer-r8 "$obs"
+```
 
 Author · Codex (GPT-6) · thread 01a2cd0c-958d-7e51-b23c-8cd2cbab8b24

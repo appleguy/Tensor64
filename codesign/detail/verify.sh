@@ -18,5 +18,12 @@ ctest --test-dir build --output-on-failure > tests.txt
 if [ "$#" -gt 0 ]; then
     cases=$1
     shift
-    python3 r7.py score build/detail_run "$cases" scores.json "$@"
+    if [ "${1:-}" = "--freeze-and-check" ]; then
+        python3 -B r7.py score build/detail_run "$cases" forecasts.json --forecast-only
+        python3 -B r7.py score build/detail_run "$cases" scores.json --no-forecasts
+    elif [ "${1:-}" = "--observer-r8" ]; then
+        python3 -B r8.py check build/detail_run "$cases" "$2" observer-r8-scores.json
+    else
+        python3 -B r7.py score build/detail_run "$cases" scores.json "$@"
+    fi
 fi

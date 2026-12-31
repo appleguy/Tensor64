@@ -159,6 +159,59 @@ void checkpoint() {
     sc_start();
     require(board.observation("checkpoint")==uninterrupted,"restore changed events");
 }
+
+void observer() {
+    Board board("board");
+    auto m = machine(1);
+    m["rdram"]["cpu_sp_recovery"] = {{"read_ps",point(17)},{"write_ps",point(0)},
+                                     {"same_bank",true}};
+    m["prices"]["grant"] = {{"duration_ps",point(0)},{"memory",true}};
+    m["prices"]["status"] = {{"duration_ps",point(2)},{"memory",false}};
+    Json jobs = Json::array({request("cpu-read","grant","cpu",0x100,16),
+                             request("sp-halt","grant","rsp",0x200,16)});
+    for (const auto at : {50, 220, 230}) {
+        jobs.push_back({{"id","status-"+std::to_string(at)},{"clock","cpu"},
+                        {"at",at},{"price","status"},{"io_address",0x04040010},
+                        {"observe_flag","sp-halt"},{"latch_flag","sp-seen"},
+                        {"unless_flag","sp-seen"}});
+    }
+    board.load({{{"jobs",jobs}},Json::object(),m});
+    board.advance(110);
+    auto cut = Json::parse(board.save().dump());
+    require(cut.at("active").is_null() && cut.at("bus_available")==117,
+            "checkpoint missed the channel recovery interval");
+    sc_start();
+    require(stamp(board,"cpu-read","release")==100,"channel recovery extended CPU latency");
+    require(stamp(board,"sp-halt","grant")==117,"SP did not wait for channel recovery");
+    require(stamp(board,"status-50","mmio_read")==50,"first status read did not issue");
+    require(stamp(board,"sp-seen","latch")==222,"SP halt was not latched by the second read");
+    require(stamp(board,"status-230","skip")==230,"latched SP halt did not skip the next read");
+    const auto uninterrupted = board.observation("observer");
+    board.restore(cut);
+    sc_start();
+    require(board.observation("observer")==uninterrupted,"observer events changed after restore");
+}
+
+void reservation() {
+    Board board("board");
+    auto m = machine(1);
+    m["rdram"]["yield_to_cpu_write_bytes"] = point(16);
+    m["prices"]["grant"] = {{"duration_ps",point(0)},{"memory",true}};
+    m["prices"]["wire"] = {{"duration_ps",point(0)},{"memory",true},{"wire_cycles",point(2)}};
+    auto first = request("first","wire","rsp",0x200,128);
+    auto next = request("next","wire","rsp",0x280,128,0,{"first"});
+    first["reservation"] = next["reservation"] = "sp-burst";
+    auto cpu = request("cpu","grant","cpu",0x100,16,10);
+    board.load({{{"jobs",Json::array({first,next,cpu})}},Json::object(),m});
+    sc_start();
+    require(stamp(board,"first","release")==116,"wire price did not occupy the channel");
+    require(stamp(board,"next","grant")==116,"normal contention split the reservation");
+    cpu["request"]["direction"] = "write";
+    board.load({{{"jobs",Json::array({first,next,cpu})}},Json::object(),m});
+    sc_start();
+    require(stamp(board,"cpu","grant")==116,"queued write-back could not interrupt the reservation");
+    require(stamp(board,"next","grant")==217,"next command did not wait for write-back");
+}
 } // namespace
 
 int sc_main(int argc,char** argv) {
@@ -167,6 +220,8 @@ int sc_main(int argc,char** argv) {
     try {
         if (std::string(argv[1])=="packet") packet();
         else if (std::string(argv[1])=="checkpoint") checkpoint();
+        else if (std::string(argv[1])=="observer") observer();
+        else if (std::string(argv[1])=="reservation") reservation();
         else return 2;
         return 0;
     } catch (const std::exception& e) {

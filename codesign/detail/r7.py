@@ -1,11 +1,9 @@
-"""Calibrate private service from r7 solos, rank on pairs, and check one triple."""
+"""Build addressed probe programs for the detailed simulator."""
 import argparse
 from fractions import Fraction
 import json
-import math
 from pathlib import Path
 import subprocess
-import tempfile
 
 SOLO = ("pi27648_irq", "fill16", "sp4096")
 CALIBRATION = ("pi27648_0", "pi4096_0", "sp256", "wb", "ucr")
@@ -50,6 +48,13 @@ def pieces(base, size, burst, row_bytes):
 
 def dma_parts(case, burst, row_bytes):
     size, rounds = int(case["sp"]), int(case["sp_n"])
+    if case.get("stream"):
+        addr = int(case["sp_src"], 16)
+        for n in range(rounds):
+            base = n * size % 65536
+            yield (f"sp/{n}/read", "sp_src", "read", size,
+                   [(base + offset, width) for offset, width in pieces(addr + base, size, burst, row_bytes)])
+        return
     for pair in range(rounds):
         for direction, obj in (("read", "sp_src"), ("write", "sp_dst")):
             addr = int(case[obj], 16)
@@ -77,6 +82,8 @@ class Model:
             raise ValueError("PI FIFO capacity must be a whole number of staging blocks")
         self.bus = {key: scenario_value(scenario["rdram"], key) for key in scenario["rdram"]}
         self.row = 1 << self.bus["row_shift"]
+        self.sp_service = ("private", Fraction(0))
+        self.sp_reservation_bytes = 0
         self.offset = {key: scenario_value(scenario["launch_offsets_ps"], key)
                        for key in scenario["launch_offsets_ps"]}
         periods = dict(cpu=(32000, 3), rsp=(16000, 1), pi=(16000, 1), vi=(16000, 1),
@@ -114,6 +121,11 @@ class Model:
     def _calibrate(self):
         data, cases = self.data, self.data["cases"]
         self._price("grant", 0, "all access timing belongs to the arbiter", memory=True)
+        for name, cycles in (("sp_start", 8), ("sp_to_write", 6), ("sp_to_read", 9), ("sp_halt", 8)):
+            self._price(name, cycles * 16000, "RSP descriptor-boundary instructions in rsp_probe.S")
+        for name, cycles in (("sp_start", 10), ("sp_to_write", 7), ("sp_to_read", 10), ("sp_halt", 11)):
+            self._price(f"observer_{name}", cycles * 16000,
+                        "RSP descriptor-boundary instructions in rsp_observer.S")
         for case_id, cpu_kind, op, width in (("fill16", "fill", "read", 16),
                                              ("wb", "writeback", "write", 16),
                                              ("ucr", "uncached", "read", 4)):
@@ -123,17 +135,6 @@ class Model:
             bus = sum(self.grant_costs((base + j * width, width, op) for j in range(n)))
             private = mean_ps(data, case_id, "cpu") - bus
             self._price(f"cpu_{cpu_kind}", round(Fraction(private, n)), f"{case_id} minus solo grants", True)
-
-        sp_by_size = {}
-        for case_id in ("sp256", "sp4096"):
-            row = cases[case_id]
-            accesses = ((int(row[obj], 16) + offset, width, op)
-                        for _, obj, op, _, bursts in dma_parts(row, self.sp_burst, self.row)
-                        for offset, width in bursts)
-            private = mean_ps(data, case_id, "sp") - sum(self.grant_costs(accesses))
-            sp_by_size[int(row["sp"])] = Fraction(private, 2 * int(row["sp_n"]))
-        self.sp_private_per_byte = (sp_by_size[4096] - sp_by_size[256]) / (4096 - 256)
-        self.sp_private_fixed = sp_by_size[256] - self.sp_private_per_byte * 256
 
         pi_polls = ("pi4096_0", "pi27648_0")
         self.pi_rate = {}
@@ -160,7 +161,7 @@ class Model:
         self._price("poll_handover", mean_ps(data, "pi27648_0", "handover"), "solo poll handover")
 
     def inputs(self, case):
-        jobs, homes, scopes = [], {}, []
+        jobs, homes, scopes, counters = [], {}, [], []
 
         def job(id, price="", clock=None, after=(), **fields):
             jobs.append(dict(id=id, price=price, clock=clock, after=list(after), **fields))
@@ -169,9 +170,9 @@ class Model:
         def region(id, address, size):
             homes[id] = dict(object=id, space="rdram", address=int(address, 16), bytes=size)
 
-        def request(id, obj, offset, width, who, op, prev, price="grant", clock=None):
+        def request(id, obj, offset, width, who, op, prev, price="grant", clock=None, **fields):
             return job(id, price, clock, prev, request=dict(id=obj, object=obj, offset=offset,
-                                                           bytes=width, requester=who, direction=op))
+                                                           bytes=width, requester=who, direction=op), **fields)
 
         def scope(id, start, end):
             scopes.append(dict(id=id, start=start, end=end))
@@ -180,7 +181,7 @@ class Model:
         if count:
             interrupt = case.get("path", "1") == "1"
             prev = []
-            for i in range(2):
+            for i in range(case.get("pi_count", 2)):
                 obj = f"pi{i}"
                 start = job(f"{obj}/issue", f"{obj}_setup", "pi", prev, at=self.offset["pi"])
                 base = int(case["dst"], 16) + i * 0x11000
@@ -190,8 +191,14 @@ class Model:
                 if count > 27648:
                     byte_price = f"{obj}_wide"
                     self._price(byte_price, round(self.pi_rate[i] * basis), "extrapolated solo PI byte price")
+                if case.get("historical"):
+                    byte_price = "nov_pi_byte"
+                    self._price(byte_price, case["pi_private_ps"], "November PI idle window, DOM1 (5,4,15,0)")
+                    start = jobs[-1]["id"]
+                    jobs[-1]["price"] = ""
                 fills, drains = [], []
-                for n, (offset, width) in enumerate(pieces(base, count, self.pi_burst, self.row)):
+                for n, (offset, width) in enumerate(pieces(base, case.get("pi_prefix", count),
+                                                           self.pi_burst, self.row)):
                     # A source fill reserves a FIFO block until its RDRAM grant
                     # completes. Backpressure cannot restart elapsed cartridge work.
                     after = [fills[-1] if fills else start]
@@ -204,53 +211,108 @@ class Model:
                 end = job(f"{obj}/irq", f"{obj}_irq", "cpu", [drains[-1]]) if interrupt else drains[-1]
                 scope(f"{obj}_busy", start, drains[-1])
                 scope(obj, start, end)
-                if not i:
+                if not i and case.get("pi_count", 2)==2:
                     prev = [job("handover", "handover" if interrupt else "poll_handover", "cpu", [end])]
         size = int(case["cpu_b"])
         if size:
             kind = case["cpu_kind"] if "cpu_kind" in case else {
                 "1": "fill", "2": "writeback", "3": "uncached"
             }[case["cpu"]]
-            width = 4 if kind == "uncached" else 16
-            op = "write" if kind == "writeback" else "read"
+            width = case.get("cpu_width", 4 if kind == "uncached" else 16)
+            op = case.get("cpu_op", "write" if kind == "writeback" else "read")
             region("cpu", case["cpu_addr"], size)
             start = job("cpu/launch", at=self.offset["cpu"], clock="cpu")
             prev = start
             for offset in range(0, size, width):
+                if case.get("observer") and offset % 16 == 0:
+                    from observer import step
+                    prev = step(job, case, offset, prev)
                 prev = request(f"cpu/{offset}", "cpu", offset, width, "cpu", op, [prev],
-                               f"cpu_{kind}", "cpu")
+                               case.get("cpu_price", f"cpu_{kind}"), "cpu")
             scope("cpu", start, prev)
+            cpu_end = prev
+        elif case.get("window_ps"):
+            source = "linked 2,000,000-iteration C register spin, three instructions each" if case.get("prospective") else "November idle window"
+            self._price("window", case["window_ps"], source)
+            start = cpu_end = job("cpu/window", "window", "cpu")
+            scope("cpu", start, cpu_end)
+        if case.get("observer") and size:
+            for register in ("pi-status", "sp-status"):
+                counters.append(dict(id=register, start="cpu/launch", end=cpu_end,
+                                     kind="start", prefix="obs/", suffix=f"/{register}"))
         size = int(case["sp"])
         if size:
-            for obj in ("sp_src", "sp_dst"):
-                region(obj, case[obj], size)
+            region("sp_src", case["sp_src"], 65536 if case.get("stream") else size)
+            if not case.get("stream"):
+                region("sp_dst", case["sp_dst"], size)
             start = job("sp/launch", at=self.offset["rsp"], clock="rsp")
             prev = start
-            self._price("sp_private", round(self.sp_private_fixed + self.sp_private_per_byte * size),
-                        "difference of the r7 256 B and 4 KiB DMA-train solos after solo grants")
-            for desc, obj, op, _, bursts in dma_parts(case, self.sp_burst, self.row):
-                # The measured residual is private at the descriptor boundary.
-                # The next burst can issue only after the previous grant releases.
-                issue = job(f"{desc}/issue", "sp_private", "rsp", [prev])
-                dma_start = prev = job(f"{desc}/dma", clock="rsp", after=[issue])
+            service_kind, cycles_per_command = self.sp_service
+            command = 0
+            for n, (desc, obj, op, _, bursts) in enumerate(dma_parts(case, self.sp_burst, self.row)):
+                if case.get("stream"):
+                    # The 2048 B buffer is queued one descriptor ahead.
+                    # Private DMA pacing remains between grants in the active descriptor.
+                    prev = job(f"{desc}/dma", clock="rsp", after=[prev])
+                else:
+                    price = "sp_start" if not n else ("sp_to_write" if op=="write" else "sp_to_read")
+                    if case.get("prospective"):
+                        price = f"observer_{price}"
+                    prev = job(f"{desc}/dma", price, "rsp", [prev])
+                dma_start = prev
                 for offset, width in bursts:
-                    prev = request(f"{desc}/{offset}", obj, offset, width, "rsp", op, [prev], clock="rsp")
+                    price = case.get("sp_request_price","grant")
+                    reserve = self.sp_reservation_bytes
+                    fields = {"reservation": f"{desc}/{offset//reserve}"} if reserve else {}
+                    if cycles_per_command:
+                        cycles = round((command+1) * cycles_per_command) - round(command * cycles_per_command)
+                        price = f"rsp_{service_kind}_{cycles}"
+                        if price not in self.machine["prices"]:
+                            self._price(price, cycles * self.bus["cycle_ps"] if service_kind=="private" else 0,
+                                        "observer C isolated SP command residual", True)
+                            if service_kind=="wire":
+                                self.machine["prices"][price]["wire_cycles"] = point(cycles,
+                                    "observer C isolated SP command residual, wire-service hypothesis")
+                    command += 1
+                    prev = request(f"{desc}/{offset}", obj, offset, width, "rsp", op, [prev],
+                                   price=price, clock="rsp", **fields)
             scope("sp_last_busy", dma_start, prev)
-            scope("sp", start, prev)
-        work = dict(schema="ground.workload.v1", id=case["id"], phase="probe", jobs=jobs, scopes=scopes)
+            halt = "observer_sp_halt" if case.get("prospective") else "sp_halt"
+            prev = job("sp/halt", "" if case.get("stream") else halt, "rsp", [prev])
+            scope("sp_busy", start, prev)
+            if case.get("observer"):
+                job("obs/tail/sp-status", "mmio_sp_status", "cpu", [cpu_end] if int(case["cpu_b"]) else [],
+                    signal=prev, retry_ps=case["observer_tail_ps"],
+                    observe_flag=prev, latch_flag="obs/sp-seen", unless_flag="obs/sp-seen",
+                    io_address=0x04040010)
+                scope("sp", start, "obs/sp-seen")
+            else:
+                scope("sp", start, prev)
+        if case.get("historical"):
+            for key, requester in (("pi_bytes", "pi"), ("sp_bytes", "rsp")):
+                counters.append(dict(id=key, start="cpu/launch" if int(case["cpu_b"]) else "cpu/window",
+                                     end=cpu_end, kind="release", requester=requester, amount="bytes"))
+        work = dict(schema="ground.workload.v1", id=case["id"], phase="probe", jobs=jobs,
+                    scopes=scopes, window_counts=counters)
+        if case.get("historical"):
+            work["scopes"] = [row for row in scopes if row["id"]=="cpu"]
+            work["stop_after"] = cpu_end
         return work, dict(schema="ground.layout.v1", homes=list(homes.values())), self.machine
 
 
 def evaluate(binary, model, case, directory, counts_per_ps):
+    values = model.inputs(case)
     paths = []
-    for key, value in zip(("work", "layout", "machine"), model.inputs(case), strict=True):
+    for key, value in zip(("work", "layout", "machine"), values, strict=True):
         path = directory / f"{key}.json"
         path.write_text(json.dumps(value))
         paths.append(path)
     raw = subprocess.run([binary, *paths, "--summary"], capture_output=True, text=True)
     if raw.returncode:
         raise RuntimeError(f"{model.machine['id']}/{case['id']}: {raw.stderr}")
-    return {metric: float(counts_per_ps * duration) for metric, duration in json.loads(raw.stdout).items()}
+    counters = {row["id"] for row in values[0].get("window_counts", ())}
+    return {metric: value if metric in counters else float(counts_per_ps * value)
+            for metric, value in json.loads(raw.stdout).items()}
 
 
 def comparisons(rule, cases, data, evaluate_case):
@@ -281,42 +343,8 @@ def upcoming():
 
 
 def run(args):
-    data = json.loads(args.cases)
-    scenario = json.loads(args.scenario.read_text())
-    ratio = Fraction(data["clock_hz"], 10**12)
-    scores, ranking, forecasts = [], [], {}
-    with tempfile.TemporaryDirectory(prefix="detail-scenarios-", dir=Path.cwd()) as temp:
-        directory = Path(temp)
-        models = {rule["id"]: Model(data, scenario, rule) for rule in scenario["rules"]}
-
-        def measure(rule, cases):
-            model = models[rule]
-            return comparisons(rule, cases, data,
-                               lambda case: evaluate(args.binary, model, case, directory, ratio))
-
-        for rule in models:
-            solos = measure(rule, (*SOLO, *CALIBRATION))
-            pairs = measure(rule, PAIRS)
-            scores.extend(solos + pairs)
-            rms = 100 * math.sqrt(sum((row["error_count"] / row["console_mean"]) ** 2
-                                      for row in pairs) / len(pairs))
-            ranking.append(dict(rule=rule, rms_percent=rms,
-                                in_spread=sum(row["outside_count"] == 0 for row in pairs)))
-        ranking.sort(key=lambda row: (row["rms_percent"], row["rule"]))
-        winner = ranking[0]["rule"]
-        # Comparable models differ by at most one RMS percentage point, a
-        # reporting band only. The minimum alone gets the triple check.
-        comparable = [row["rule"] for row in ranking if row["rms_percent"] <= ranking[0]["rms_percent"] + 1]
-        if not args.pairs_only:
-            scores.extend(measure(winner, [TRIPLE]))
-        diagnostic = list(dict.fromkeys([*comparable, ranking[1]["rule"]]))
-        for rule in diagnostic:
-            forecasts[rule] = [dict(case=case, count=evaluate(args.binary, models[rule], case, directory, ratio))
-                               for case in upcoming()]
-    args.output.write_text(json.dumps(dict(source=data["source"], run=data["run"], scenario=scenario,
-                                          pair_ranking=ranking, comparable=comparable, winner=winner,
-                                          results=scores, forecasts=forecasts), indent=2) + "\n")
-
+    from reground import score
+    score(args)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -328,7 +356,9 @@ def main():
     score.add_argument("cases")
     score.add_argument("output", type=Path)
     score.add_argument("--scenario", type=Path, default=Path(__file__).with_name("r7-scenario.json"))
-    score.add_argument("--pairs-only", action="store_true", help="omit the already published triple check")
+    score.add_argument("--forecast-only", action="store_true", help="generate independent future arms")
+    score.add_argument("--no-forecasts", action="store_true", help="keep an existing frozen forecast receipt")
+    score.add_argument("--clean-receipt", type=Path, help="reuse a clean calibration receipt")
     args = parser.parse_args()
     if args.command == "compact":
         print(json.dumps(compact(json.loads(args.receipt.read_text())), separators=(",", ":")))

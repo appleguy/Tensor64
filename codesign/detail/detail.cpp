@@ -52,7 +52,9 @@ Json job_json(const Job& job) {
             {"clock",job.clock ? Json(name(*job.clock)) : Json()},
             {"request",job.request ? request_json(*job.request) : Json()},
             {"basis",{job.basis_begin,job.basis_end,job.basis_size}},
-            {"signal",job.signal},{"retry_ps",job.retry_ps}};
+            {"signal",job.signal},{"retry_ps",job.retry_ps},
+            {"observe_flag",job.observe_flag},{"latch_flag",job.latch_flag},
+            {"unless_flag",job.unless_flag},{"reservation",job.reservation},{"io_address",job.io_address}};
 }
 Job job_from(const Json& j) {
     Job job;
@@ -69,6 +71,11 @@ Job job_from(const Json& j) {
     }
     job.signal = j.value("signal", "");
     job.retry_ps = j.value("retry_ps", Ps{0});
+    job.observe_flag = j.value("observe_flag", "");
+    job.latch_flag = j.value("latch_flag", "");
+    job.unless_flag = j.value("unless_flag", "");
+    job.reservation = j.value("reservation", "");
+    job.io_address = j.value("io_address", Ps{0});
     return job;
 }
 Json event_json(const Event& e) {
@@ -116,6 +123,18 @@ void Board::load(const Input& input) {
     command_bytes_ = setting(b,"command_bytes");
     access_cycles_ = {{{setting(b,"read_miss_cycles"),setting(b,"read_hit_cycles")},
                        {setting(b,"write_miss_cycles"),setting(b,"write_hit_cycles")}}};
+    cpu_sp_recovery_ = {};
+    recovery_min_cpu_bytes_ = 0;
+    yield_to_cpu_write_bytes_ = b.contains("yield_to_cpu_write_bytes") ?
+                                setting(b,"yield_to_cpu_write_bytes") : 0;
+    recovery_same_bank_ = false;
+    if (b.contains("cpu_sp_recovery")) {
+        const auto& recovery = b.at("cpu_sp_recovery");
+        cpu_sp_recovery_ = {setting(recovery,"read_ps"),setting(recovery,"write_ps")};
+        recovery_min_cpu_bytes_ = recovery.value("min_cpu_bytes",Ps{0});
+        recovery_same_bank_ = recovery.at("same_bank");
+    }
+    bus_available_ = 0;
     arbitration_ = b.at("arbitration").at("value");
     const auto& possible = b.at("arbitration").at("allowed");
     if (std::find(possible.begin(), possible.end(), Json(arbitration_)) == possible.end() ||
@@ -125,13 +144,16 @@ void Board::load(const Input& input) {
         !command_bytes_ || command_bytes_%bytes_per_cycle_)
         throw std::invalid_argument("unsupported RDRAM scenario");
     banks_.assign(bank_mask_+1, {});
-    slots_.clear(); flags_.clear(); pending_signals_.clear(); active_.reset(); events_.clear(); prices_.clear();
+    slots_.clear(); flags_.clear(); pending_signals_.clear(); active_.reset(); previous_grant_.reset();
+    events_.clear(); prices_.clear();
+    job_ids_.clear();
     epoch_kernel_ = sc_core::sc_time_stamp().value();
     epoch_logical_ = 0;
     for (const auto& [id, row] : m.at("prices").items()) {
         const auto detail_row = row.contains("detail") ? row.at("detail") : row;
         if (detail_row.contains("duration_ps"))
-            prices_.emplace(id, Price{setting(detail_row,"duration_ps"), detail_row.at("memory")});
+            prices_.emplace(id, Price{setting(detail_row,"duration_ps"), detail_row.at("memory"),
+                detail_row.contains("wire_cycles") ? setting(detail_row,"wire_cycles") : 0});
     }
     const auto& work = input_.workload.contains("detail") ? input_.workload.at("detail") : input_.workload;
     std::map<std::string, Json> homes;
@@ -147,6 +169,7 @@ void Board::load(const Input& input) {
             for (const auto& [id, home] : entries.items()) homes.emplace(id,home);
         }
     }
+    loading_ = true;
     for (auto row : work.at("jobs")) {
         if (row.contains("request") && row["request"].contains("object")) {
             auto& req = row["request"];
@@ -160,6 +183,7 @@ void Board::load(const Input& input) {
         }
         offer(job_from(row),0);
     }
+    loading_ = false;
     arm();
 }
 
@@ -171,11 +195,13 @@ std::pair<std::size_t,std::uint64_t> Board::decode(std::uint64_t address) const 
 
 void Board::offer(Job job, Ps when) {
     if (when < now() || job.id.empty() || flags_.count(job.id) || !job.basis_size || job.basis_begin > job.basis_end ||
-        job.basis_end > job.basis_size || (!job.signal.empty() && !job.retry_ps))
+        job.basis_end > job.basis_size || (!job.signal.empty() && !job.retry_ps) ||
+        (job.observe_flag.empty()!=job.latch_flag.empty()) ||
+        (job.request && (!job.observe_flag.empty() || job.io_address)))
         throw std::invalid_argument("invalid offered work: "+job.id);
     if (!job.price.empty() && prices_.find(job.price)==prices_.end())
         throw std::invalid_argument("unpriced: "+job.price);
-    if (std::any_of(slots_.begin(), slots_.end(), [&](const auto& v){return v.job.id==job.id;}))
+    if (job_ids_.count(job.id))
         throw std::invalid_argument("duplicate job: "+job.id);
     job.at = std::max(when,job.at);
     if (job.request) {
@@ -209,13 +235,14 @@ void Board::offer(Job job, Ps when) {
             job.after = {previous};
         }
     }
+    job_ids_.insert(job.id);
     slots_.push_back(Slot{std::move(job),Status::pending,when,0,0,0,{}});
-    arm();
+    if (!loading_) arm();
 }
 
 void Board::signal(std::string key, Ps when) {
     if (when < now()) throw std::invalid_argument("flag timestamp is in the past");
-    if (std::any_of(slots_.begin(),slots_.end(),[&](const auto& slot){return slot.job.id==key;}) ||
+    if (job_ids_.count(key) ||
         !flags_.emplace(key,when).second) throw std::invalid_argument("duplicate signal");
     pending_signals_.emplace(std::move(key),when);
     arm();
@@ -228,16 +255,27 @@ bool Board::poll(const std::string& key) const {
 void Board::emit(const Slot& slot, const char* kind, const std::string& cause, Ps lo, Ps hi) {
     const auto& j = slot.job;
     const std::string k(kind);
-    const bool on_bus = k=="request" || k=="grant" || k=="release" || k=="bus_wait";
+    const bool on_bus = k=="request" || k=="grant" || k=="release" || k=="bus_wait" ||
+                        k=="channel_recovery";
+    const bool mmio = k=="work" && j.io_address;
     auto after = j.after;
     if (k=="bus_wait") after = {slot.blocker.empty() ? "unknown" : slot.blocker};
     if (k=="poll") after = {j.signal};
-    events_.push_back({lo,hi,k,cause,on_bus ? "rdram" : j.request ? t64::detail::name(j.request->requester) :
+    if (k=="sample") after = {j.observe_flag};
+    auto access = on_bus ? j.request : std::nullopt;
+    if (mmio) access = Request{j.id,"rcp",Agent::cpu,Direction::read,j.io_address,4};
+    events_.push_back({lo,hi,mmio ? "mmio_read" : k,cause,on_bus ? "rdram" : j.request ? t64::detail::name(j.request->requester) :
                        j.clock ? t64::detail::name(*j.clock) : "wall",
-                       j.id,std::move(after),on_bus ? j.request : std::nullopt});
+                       j.id,std::move(after),std::move(access)});
 }
 
-void Board::complete(Slot& s, Ps at) {
+void Board::complete(Slot& s, Ps at, bool sample) {
+    if (sample && !s.job.observe_flag.empty()) {
+        const bool seen = poll(s.job.observe_flag);
+        emit(s,"sample",seen ? "flag_visible" : "flag_clear",at,at);
+        if (seen && flags_.try_emplace(s.job.latch_flag,at).second)
+            events_.push_back({at,at,"latch","flag_visible","cpu",s.job.latch_flag,{s.job.id},std::nullopt});
+    }
     s.status = Status::done;
     if (!flags_.emplace(s.job.id, at).second) throw std::logic_error("job signal already exists");
     emit(s,"finish","signal",at,at);
@@ -247,12 +285,24 @@ void Board::complete(Slot& s, Ps at) {
 void Board::grant(Ps at) {
     std::optional<std::size_t> pick;
     bool preferred = false;
+    std::string reservation;
+    if (previous_grant_ && bus_available_==at) {
+        const auto& prior = slots_[*previous_grant_];
+        if (prior.deadline==at) reservation = prior.job.reservation;
+    }
+    if (!reservation.empty() && yield_to_cpu_write_bytes_ &&
+        std::any_of(slots_.begin(),slots_.end(),[&](const auto& s) {
+        return s.status==Status::queued && s.job.request->requester==Agent::cpu &&
+               s.job.request->direction==Direction::write &&
+               s.job.request->bytes==yield_to_cpu_write_bytes_;
+    })) reservation.clear();
     for (std::size_t i=0;i<slots_.size();++i) {
         const auto& s = slots_[i];
         if (s.status != Status::queued) continue;
         const auto [bank,row] = decode(s.job.request->address);
         const bool priority = (arbitration_=="row_hit" && banks_[bank].row==row) ||
-                              (arbitration_=="pi_first" && s.job.request->requester==Agent::pi);
+                              (arbitration_=="pi_first" && s.job.request->requester==Agent::pi) ||
+                              (!reservation.empty() && reservation==s.job.reservation);
         if (!pick || (priority && !preferred) ||
             (priority==preferred &&
              std::pair(s.queued_at,i)<std::pair(slots_[*pick].queued_at,*pick))) {
@@ -271,8 +321,21 @@ void Board::grant(Ps at) {
     // offer() splits by row, so only the first command can open a row.
     const auto commands = mul_div(s.job.request->bytes,1,command_bytes_,true);
     const auto later_access = mul_div(commands-1,access_cycles_[direction][true],1);
-    const auto cycles = add(beats,add(access_cycles_[direction][hit],later_access));
+    const auto cycles = add(prices_.at(s.job.price).wire_cycles,
+                            add(beats,add(access_cycles_[direction][hit],later_access)));
     const auto end = add(at,mul_div(cycles,bus_clock_.period_numerator,1));
+    bus_available_ = end;
+    if (s.job.request->requester==Agent::cpu && s.job.request->bytes>=recovery_min_cpu_bytes_ &&
+        cpu_sp_recovery_[direction] &&
+        std::any_of(slots_.begin(),slots_.end(),[&](const auto& contender) {
+            return contender.status==Status::queued && contender.job.request->requester==Agent::rsp &&
+                   (!recovery_same_bank_ || decode(contender.job.request->address).first==bank);
+        })) {
+        // The CPU's response has arrived. The alternate rule leaves a channel
+        // recovery interval before another master can get a grant.
+        bus_available_ = bus_clock_.edge(add(end,cpu_sp_recovery_[direction]));
+        emit(s,"channel_recovery","cpu_sp_turnaround",end,bus_available_);
+    }
     if (s.deadline < at)
         emit(s,"bus_wait","grant_clock_edge",s.deadline,at);
     banks_[bank].row = row;
@@ -293,7 +356,7 @@ std::optional<Ps> Board::next_event() const {
         switch (slot.status) {
         case Status::done: break;
         case Status::queued:
-            if (!active_) best = std::min(best,bus_clock_.edge(at));
+            if (!active_) best = std::min(best,bus_clock_.edge(std::max(at,bus_available_)));
             break;
         case Status::granted:
         case Status::private_work:
@@ -346,6 +409,7 @@ void Board::step() {
         }
         emit(s,"release","rdram_done",at,at);
         complete(s,at);
+        previous_grant_ = active_;
         active_.reset();
     }
     for (auto& s : slots_) {
@@ -376,6 +440,12 @@ void Board::step() {
             if (missing) continue;
             if (job.clock) ready = clocks_.at(static_cast<unsigned>(*job.clock)).edge(ready);
             if (ready > at) continue;
+            if (!job.unless_flag.empty() && poll(job.unless_flag)) {
+                emit(s,"skip","branch",at,at);
+                complete(s,at,false);
+                again = true;
+                continue;
+            }
             Ps span = 0;
             if (!job.price.empty()) {
                 const auto price = prices_.at(job.price).ps;
@@ -413,7 +483,7 @@ void Board::step() {
             }
         }
     } while (again);
-    if (!active_ && at==bus_clock_.edge(at)) grant(at);
+    if (!active_ && at>=bus_available_ && at==bus_clock_.edge(at)) grant(at);
     arm();
 }
 
@@ -459,21 +529,26 @@ Json Board::save() const {
     }
     for (const auto& b : banks_) banks.push_back(b.row ? Json(*b.row) : Json());
     for (const auto& e : events_) events.push_back(event_json(e));
-    return {{"version",2},{"now",now()},{"inputs",{{"workload",input_.workload},
+    return {{"version",3},{"now",now()},{"bus_available",bus_available_},{"inputs",{{"workload",input_.workload},
             {"layout",input_.layout},{"machine",input_.machine}}},{"banks",banks},{"slots",slots},{"flags",flags_},
-            {"active",active_ ? Json(*active_) : Json()},{"events",events},{"pending_signals",pending_signals_}};
+            {"active",active_ ? Json(*active_) : Json()},
+            {"previous_grant",previous_grant_ ? Json(*previous_grant_) : Json()},
+            {"events",events},{"pending_signals",pending_signals_}};
 }
 
 void Board::restore(const Json& snapshot) {
-    if (snapshot.at("version") != 2) throw std::invalid_argument("unknown checkpoint version");
+    if (snapshot.at("version") != 3) throw std::invalid_argument("unknown checkpoint version");
     const auto& files = snapshot.at("inputs");
     load({files.at("workload"),files.at("layout"),files.at("machine")});
     epoch_logical_ = snapshot.at("now");
+    bus_available_ = snapshot.at("bus_available");
     slots_.clear();
+    job_ids_.clear();
     for (const auto& j : snapshot.at("slots")) {
         slots_.push_back({job_from(j.at("job")),static_cast<Status>(j.at("status").get<int>()),
                          j.at("ready"),j.at("queued"),j.at("deadline"),j.at("issued"),
                          j.at("blocker")});
+        job_ids_.insert(slots_.back().job.id);
     }
     const auto& banks = snapshot.at("banks");
     for (std::size_t i=0;i<banks_.size();++i) {
@@ -482,6 +557,8 @@ void Board::restore(const Json& snapshot) {
     flags_ = snapshot.at("flags").get<decltype(flags_)>();
     pending_signals_ = snapshot.at("pending_signals").get<decltype(pending_signals_)>();
     if (!snapshot.at("active").is_null()) active_ = snapshot.at("active").get<std::size_t>();
+    if (snapshot.contains("previous_grant") && !snapshot.at("previous_grant").is_null())
+        previous_grant_ = snapshot.at("previous_grant").get<std::size_t>();
     for (const auto& e : snapshot.at("events")) {
         events_.push_back({e.at("lo"),e.at("hi"),e.at("kind"),e.at("cause"),e.at("resource"),
                            e.at("job"),e.at("after"),

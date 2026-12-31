@@ -8,6 +8,8 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace t64::detail {
@@ -38,6 +40,8 @@ struct Job {
     Ps at = 0;
     std::string signal;
     Ps retry_ps = 0;
+    std::string observe_flag, latch_flag, unless_flag, reservation;
+    Ps io_address = 0;
 };
 
 struct Event {
@@ -98,19 +102,27 @@ private:
         std::string blocker;
     };
     struct Bank { std::optional<std::uint64_t> row; };
-    struct Price { Ps ps; bool memory; };
+    struct Price { Ps ps; bool memory; Ps wire_cycles; };
     Input input_;
     std::array<Clock, 5> clocks_{};
     std::vector<Bank> banks_;
     std::map<std::string, Price> prices_;
     std::vector<Slot> slots_;
-    std::map<std::string, Ps> flags_, pending_signals_;
+    std::unordered_map<std::string, Ps> flags_;
+    std::map<std::string, Ps> pending_signals_;
+    std::unordered_set<std::string> job_ids_;
+    bool loading_ = false;
     std::vector<Event> events_;
-    std::optional<std::size_t> active_;
+    std::optional<std::size_t> active_, previous_grant_;
     std::uint64_t bank_shift_ = 0, bank_mask_ = 0, row_shift_ = 0;
     Clock bus_clock_{};
     Ps bytes_per_cycle_ = 0, command_bytes_ = 0;
     std::array<std::array<Ps, 2>, 2> access_cycles_{};
+    std::array<Ps, 2> cpu_sp_recovery_{};
+    Ps recovery_min_cpu_bytes_ = 0;
+    Ps yield_to_cpu_write_bytes_ = 0;
+    Ps bus_available_ = 0;
+    bool recovery_same_bank_ = false;
     std::string arbitration_;
     Ps epoch_kernel_ = 0, epoch_logical_ = 0;
     sc_core::sc_event wake_, changed_;
@@ -118,7 +130,7 @@ private:
     Ps now() const;
     void step();
     void arm();
-    void complete(Slot&, Ps);
+    void complete(Slot&, Ps, bool sample = true);
     void emit(const Slot&, const char* kind, const std::string& cause, Ps lo, Ps hi);
     void grant(Ps);
     std::pair<std::size_t, std::uint64_t> decode(std::uint64_t address) const;
