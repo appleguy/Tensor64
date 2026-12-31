@@ -38,13 +38,120 @@ def service(model, total, volume, rate, fixed, largest, name):
     return rate_cost * total, math.floor(fixed * NS_PER_US) * starts
 
 
-def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=None):
+def first_token_certificate(workload):
+    """Certify one fixed-work prompt from a priced dependency graph.
+
+    Each job has an id, a resource and optional work_ns, bytes, starts and
+    after. Transfer prices are supplied per resource. Per-job ordered_starts
+    charges extra commands only in the fixed-order path. The workload
+    minimum_starts map adds start-count minima beyond the per-job starts.
+    Use explicit order edges for each engine’s fixed sequence. Landing edges run from the
+    previous consumer's release to the producer's first overwrite. Optional
+    ordered_after edges may be dropped for the order relaxation.
+
+    The critical path relaxes constraints that the adapter does not provide,
+    including shared RAM bandwidth and unlisted launch and arbitration costs.
+    It is a bound at the supplied minimum service prices and mandatory edges.
+    """
+    from collections import Counter, defaultdict, deque
+    from fractions import Fraction
+
+    by_id = {}
+    transfer_resources = set()
+    times = {}
+    totals = Counter()
+    ordered_time = {}
+    exclusive_cpu = 0
+    for job in workload["jobs"]:
+        name, resource = job["id"], job["resource"]
+        if name in by_id:
+            raise ValueError(f"duplicate first-token job: {name}")
+        by_id[name] = job
+        work = job.get("work_ns", 0)
+        size = job.get("bytes", 0)
+        starts = job.get("starts", 0)
+        ordered_starts = job.get("ordered_starts", 0)
+        if min(work, size, starts, ordered_starts) < 0 or ((starts or ordered_starts) and not size):
+            raise ValueError(f"invalid service counts on first-token job: {name}")
+        cost = work
+        extra = 0
+        if size:
+            price = workload["prices"][resource]
+            rate = Fraction(str(price["rate_MBps"]))
+            start = price.get("start_ns", 0)
+            if rate <= 0 or start < 0:
+                raise ValueError(f"invalid first-token transfer price: {resource}")
+            transfer_resources.add(resource)
+            cost += int(size * NS_PER_US / rate) + starts * start
+            extra = ordered_starts * start
+        times[name] = cost
+        ordered_time[name] = cost + extra
+        totals[resource] += cost
+        if job.get("exclusive_cpu"):
+            if resource != "CPU":
+                raise ValueError("exclusive_cpu is valid only on CPU jobs")
+            exclusive_cpu += cost
+
+    for resource, count in workload.get("minimum_starts", {}).items():
+        if count < 0 or resource not in transfer_resources:
+            raise ValueError(f"invalid first-token start-count minimum: {resource}")
+        totals[resource] += count * workload["prices"][resource].get("start_ns", 0)
+
+    def critical_path(ordered, landings):
+        prior_end = dict.fromkeys(by_id, 0)
+        pending = {}
+        following = defaultdict(list)
+        for name, job in by_id.items():
+            edges = set(job.get("after", ()))
+            if ordered:
+                edges.update(job.get("ordered_after", ()))
+            if landings:
+                edges.update(job.get("landing_after", ()))
+            pending[name] = len(edges)
+            for prev in edges:
+                if prev not in by_id:
+                    raise ValueError(f"unknown first-token predecessor: {prev}")
+                following[prev].append(name)
+        ready = deque(name for name, degree in pending.items() if not degree)
+        visited = longest = 0
+        while ready:
+            name = ready.popleft()
+            visited += 1
+            end = prior_end[name] + (ordered_time if ordered else times)[name]
+            longest = max(longest, end)
+            for successor in following[name]:
+                prior_end[successor] = max(prior_end[successor], end)
+                pending[successor] -= 1
+                if not pending[successor]:
+                    ready.append(successor)
+        if visited != len(by_id):
+            raise ValueError("cycle in first-token dependencies")
+        return longest / 1_000_000
+
+    resources = {name: ns / 1_000_000 for name, ns in totals.items()}
+    resource = max(resources, key=resources.get, default=None)
+    floor = resources[resource] if resource else 0
+    return {
+        "ms": max(floor, critical_path(True, True)),
+        "resource": resource,
+        "resources_ms": resources,
+        "resource_floor_ms": floor,
+        "exclusive_cpu_ms": exclusive_cpu / 1_000_000,
+        "ideal_order_ms": max(floor, critical_path(False, False)),
+        "ordered_free_landings_ms": max(floor, critical_path(True, False)),
+    }
+
+
+def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=None, *, first_token=None):
     """Relax layouts, retaining cold-volume accounting across window cuts.
 
     A window may start with a fractional subset. Moving bytes into it is
     charged, even when they are prefetched for future windows.
     ram_bytes: RDRAM that may hold weights; default all of it (any program).
     """
+    first = first_token_certificate(first_token) if first_token is not None else None
+    if first is not None and not workloads:
+        return first
     model = cp_model.CpModel()
     budgets = planner.MC
     total = budgets["memory"]["rdram_total"]
@@ -139,9 +246,12 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
         bounds[key] = math.floor(solver.best_objective_bound) / 1_000_000_000
     winner = max(fixed.keys() | {key for key, value in bounds.items() if value is not None},
                  key=lambda key: bounds[key])
-    return {"ms": bounds[winner], "resource": winner, "resources_ms": bounds,
+    result = {"ms": bounds[winner], "resource": winner, "resources_ms": bounds,
             "missing_low_cost_classes": (["inline compute"] if not compute_scale else []) +
             [key for key, value in bounds.items() if value is None]}
+    if first is not None:
+        result = {"ms": result["ms"] + first["ms"], "first_token": first, "later": result}
+    return result
 
 
 def upper_schedule(planner, seconds, seed, seed_choice):
