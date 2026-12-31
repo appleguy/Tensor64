@@ -1,0 +1,93 @@
+"""Put the whole-wave expert reader (joint_wave_v8.inc) into the full-memory guest.
+
+Applied to the finished native.c, after every other edit. Off unless the build
+goes through joint_wave_build.py. The replaced per-expert reader stays compiled
+only where another caller still needs it.
+"""
+from pathlib import Path
+import re
+
+from mixed_direct_build import edit
+
+HERE = Path(__file__).resolve().parent
+TB = HERE.parent / "tinybrain"
+PAGE = 57344
+
+
+def table(data, name):
+    """The initializer list of a static unsigned array, as (match, values)."""
+    found = re.findall(rf"static const \w+ {name}\[MRP_STORAGE\]=\{{([^}}]*)\}};", data)
+    if len(found) != 1:
+        raise ValueError(f"unexpected {name} table")
+    return found[0], [int(v.strip().rstrip("u"), 0) for v in found[0].split(",")]
+
+
+def page_slots(data, count=2):
+    """Slots whose resident pair becomes a page: the lowest rank of a layer."""
+    _, size = table(data, "mr_size")
+    starts = re.search(r"static const uint32_t mr_start\[13\]=\{([^}]*)\};", data)
+    starts = [int(v) for v in starts.group(1).split(",")]
+    down = re.search(r"mf_down\[MRP_STORAGE\]=\{(.*?)\};", data).group(1)
+    with_down = {int(v) for v in re.findall(r"\[(\d+)\]=", down)}
+    last = [end - 1 for end in starts[1:]]
+    slots = [s for s in last if size[s] == PAGE and s not in with_down][:count]
+    if len(slots) != count:
+        raise ValueError("no resident pairs to use as pages")
+    return slots
+
+
+def patch(data):
+    slots = page_slots(data)
+    text, length = table(data, "mf_length")
+    for slot in slots:
+        if length[slot] != 2:
+            raise ValueError("a page slot must hold exactly one pair")
+        length[slot] = 0
+    data = edit(data, "mf_length[MRP_STORAGE]={" + text + "}",
+                "mf_length[MRP_STORAGE]={" + ",".join(map(str, length)) + "}")
+    data = edit(data, "static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const void **);",
+                f"""#define T64_WAVE_QUEUE 1
+enum {{ VS_SLOT_A={slots[0]}, VS_SLOT_B={slots[1]} }};
+static void vs_begin(void);
+static const void *vs_read(unsigned,unsigned);
+static void vs_release(void);
+static void vs_end(void);
+static void vs_close(void);
+static void vs_report(unsigned);
+static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const void **);""")
+    data = edit(data, "    enum v8x_result rc=__real_v8x_execute(p,live,&matched,&wrapped,ctx);",
+                """    vs_begin();
+    enum v8x_result rc=__real_v8x_execute(p,live,&matched,&wrapped,ctx);
+    if (rc!=V8X_OK) v8c_retain(&controller,178);
+    vs_end();""")
+    data = edit(data, "        if (!jv.kind) jvr_begin(batch);",
+                """        if (T64_WAVE_QUEUE) {
+            *payload=vs_read(batch->expert,ordinal);
+            return true;
+        }
+        if (!jv.kind) jvr_begin(batch);""")
+    data = edit(data, "    jc_release();\n    if (jv.kind==JV_RING) {",
+                """    jc_release();
+    if (T64_WAVE_QUEUE) { vs_release(); return true; }
+    if (jv.kind==JV_RING) {""")
+    data = edit(data, "    if (jv.kind==JV_RING) {\n        struct mrd_transfer packet;\n        unsigned ordinal=MRD_GATE_PACKETS+row/64u;",
+                """    if (T64_WAVE_QUEUE) return vs_read(expert,MRD_GATE_PACKETS+row/64u);
+    if (jv.kind==JV_RING) {
+        struct mrd_transfer packet;
+        unsigned ordinal=MRD_GATE_PACKETS+row/64u;""")
+    data = edit(data, "void jv_down_release(void) { jc_release(); if (",
+                "void jv_down_release(void) { jc_release(); if (T64_WAVE_QUEUE) vs_release(); else if (")
+    data = edit(data, "    return mx_bypass_roll[layer].slots[ordinal];",
+                "    return T64_WAVE_QUEUE ? ordinal&1u : mx_bypass_roll[layer].slots[ordinal];")
+    data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
+                "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
+    data = edit(data, "        jvr_report(end-1);", "        jvr_report(end-1);\n        vs_report(end-1);")
+    return edit(data, "static void sc_report(unsigned end)\n",
+                (TB / "v8_image_c_queue.h").read_text() + (HERE / "joint_wave_v8.inc").read_text()
+                + "\nstatic void sc_report(unsigned end)\n")
+
+
+def apply(unit, data):
+    return patch(data) if unit.name == "native.c" else data
+
+# Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

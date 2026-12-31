@@ -203,32 +203,37 @@ int main(void) {
 """
 
 
+def run_model(test, model):
+    """Compile the reader model with this timed card and PI, and run it."""
+    code = (HERE / "expert_list_model.c").read_text().split('#include "packed_kernels.h"')[0]
+    code = code.replace("n==28672", "n<=65536")
+    start = code.index("static uint32_t v8c_clock(void)")
+    end = code.index("static uint32_t v8c_tuple(void)")
+    code = code[:start] + code[end:]
+    tune = next(l for l in code.splitlines() if l.startswith("static void v8c_tune("))
+    lines = HOOKS.strip().splitlines()
+    code = code.replace(tune, "\n".join(lines[1:3] + lines[:1] + lines[3:]))
+    code = code.replace("static uint32_t v8c_tuple(void) {",
+                        "static uint32_t v8c_clock(void);\nstatic uint32_t v8c_tuple(void) {", 1)
+    folder = Path(os.environ.get("T64_TEST_DIR", HERE))
+    exe = folder / f"pi-queue-{os.getpid()}"
+    test.addCleanup(exe.unlink, missing_ok=True)
+    subprocess.run(["cc", "-std=c11", "-Werror", "-x", "c", "-I", str(HERE.parent / "tinybrain"),
+                    "-o", str(exe), "-"], check=True, input=code + model, text=True,
+                   env=dict(os.environ, TMPDIR=str(folder)))
+    done = subprocess.run([str(exe)], capture_output=True, text=True)
+    if os.environ.get("T64_TEST_SHOW"):
+        print(done.stdout)
+    test.assertEqual(done.returncode, 0, done.stdout[-2000:] + done.stderr[-2000:])
+    test.assertTrue(done.stdout.endswith("ok\n"))
+
+
+
 class TestQueue(unittest.TestCase):
     def test_queue(self):
-        code = (HERE / "expert_list_model.c").read_text().split('#include "packed_kernels.h"')[0]
-        code = code.replace("n==28672", "n<=65536")
-        start = code.index("static uint32_t v8c_clock(void)")
-        end = code.index("static uint32_t v8c_tuple(void)")
-        code = code[:start] + code[end:]
-        tune = next(l for l in code.splitlines() if l.startswith("static void v8c_tune("))
-        lines = HOOKS.strip().splitlines()
-        code = code.replace(tune, "\n".join(lines[1:3] + lines[:1] + lines[3:]))
-        code = code.replace("static uint32_t v8c_tuple(void) {",
-                            "static uint32_t v8c_clock(void);\nstatic uint32_t v8c_tuple(void) {", 1)
         # The card may not write a page that a PI read still needs.
-        model = MODEL.replace("static void card(void) {\n",
-                              "static void pages_free(void);\nstatic void card(void) {\n    pages_free();\n", 1)
-        folder = Path(os.environ.get("T64_TEST_DIR", HERE))
-        exe = folder / f"pi-queue-{os.getpid()}"
-        self.addCleanup(exe.unlink, missing_ok=True)
-        subprocess.run(["cc", "-std=c11", "-Werror", "-x", "c", "-I", str(HERE.parent / "tinybrain"),
-                        "-o", str(exe), "-"], check=True, input=code + model, text=True,
-                       env=dict(os.environ, TMPDIR=str(folder)))
-        done = subprocess.run([str(exe)], capture_output=True, text=True)
-        if os.environ.get("T64_TEST_SHOW"):
-            print(done.stdout)
-        self.assertEqual(done.returncode, 0, done.stdout[-2000:] + done.stderr[-2000:])
-        self.assertTrue(done.stdout.endswith("ok\n"))
+        run_model(self, MODEL.replace("static void card(void) {\n",
+            "static void pages_free(void);\nstatic void card(void) {\n    pages_free();\n", 1))
 
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

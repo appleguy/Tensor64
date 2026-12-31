@@ -201,6 +201,7 @@ static inline void vq_drain(void)
     c->armed+=pages;
     c->restored+=pages;
     v8c_roll.joined=v8c_roll.posted;
+    set_PI_interrupt(0);                /* the older readers poll */
 }
 /* After older readers used LIST: take its sequence up again. */
 static inline void vq_resume(void)
@@ -209,12 +210,15 @@ static inline void vq_resume(void)
     if (vq.busy || vq.sd_done!=vq.sd_put || vq.released!=vq.pi_put)
         v8c_retain(vq.owner,299);
     vq.base=v8c_roll.posted-vq.sd_put;
+    vq.stall=VQ_EMPTY;
+    vq.since=v8c_clock();
+    *PI_STATUS=2;
+    set_PI_interrupt(1);
 }
 static inline void vq_close(void)
 {
     struct v8_image_c *c=vq.owner;
     vq_drain();
-    set_PI_interrupt(0);
     unregister_PI_handler(vq_irq);
     vq.owner=NULL;
     v8c_roll_boundary(c);
