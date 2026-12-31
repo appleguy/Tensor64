@@ -1,10 +1,4 @@
-/* First pass of the output layer: the top two bits of the weights. Two rows share each
- * 16-bit lane, so a multiply does four weights of eight lanes; the scheduler
- * paired the instructions. One packet: 41,747 cycles in the simulator with DMA
- * contention. Data layout: ../tinybrain_staged_native/top_bits_head.py. DMEM: 0x000 coefficients,
- * 0x600 biases, 0x6c0 constants, 0x6d0 three slab factors and the threshold, 0x700 and
- * 0x990 tiles, 0xc20 scores, 0xe20 flags, 0xfc0 packet, output, blocks. The checked-in
- * words are top_bits_words.inc. */
+# scores of 16-row blocks from 2-bit codes; formats: ../tinybrain_staged_native/preview_head.py. Written by a scheduler for dual issue.
 #include <rsp.inc>
 .set noreorder
 .text
@@ -14,16 +8,14 @@ entry:
     lw s0, 0xfc0(zero)
     lw s1, 0xfc4(zero)
     lw s4, 0xfc8(zero)
-    addiu t0, zero, 0x6c0
+    addiu t0, zero, 0x240
     lqv $v20, 0, 0, t0
     lqv $v21, 0, 16, t0
     addiu s2, zero, 0x700
-    addiu s3, zero, 0xc20
-    addiu a0, zero, 0xe20
+    addiu s3, zero, 0xc30
+    addiu a0, zero, 0xe30
     vxor $v31, $v31, $v31
-    sll t1, s4, 2
     sll s4, s4, 1
-    addu s4, s4, t1
     vor $v30, $v31, $v20.e3
     vor $v27, $v31, $v20.e4
     vxor $v28, $v28, $v28
@@ -35,9 +27,7 @@ entry:
 block:
     move s5, zero
     move s6, zero
-    addiu s7, zero, 0x600
-    addiu a1, zero, 0xe40
-    addiu a2, zero, 0x6d0
+    addiu s7, zero, 0x200
 tile:
     mfc0 t9, COP0_DMA_BUSY
     nop
@@ -46,10 +36,13 @@ tile:
     addiu s4, s4, -1
     beqz s4, 1f
     xori s8, s2, 3728
-    addiu s0, s0, 656
+    srl t9, s8, 7
+    andi t9, t9, 16
+    addiu s0, s0, 672
+    subu s0, s0, t9
     mtc0 s8, COP0_DMA_SPADDR
     mtc0 s0, COP0_DMA_RAMADDR
-    addiu t9, zero, 655
+    addiu t9, t9, 655
     mtc0 t9, COP0_DMA_READ
 1:
     move t0, s6
@@ -203,76 +196,57 @@ group_loop:
     nop
     addiu t6, t6, 64
     addiu t5, t5, 4
+    sll t9, s5, 4
+    addiu a1, t9, 0xe50
     lqv $v00, 0, 0, t2
     lbv $v00, 15, -1, t2
     nop
     nop
     sqv $v00, 0, 0, a1
-    andi t9, s5, 1
-    beqz t9, next
-    addiu a1, a1, 16
-    lsv $v01, 0, 0, a2
-    addiu a2, a2, 2
-    nop
-    vmulf $v02, $v28, $v01.e0
-    vmulf $v03, $v29, $v01.e0
-    vxor $v28, $v28, $v28
-    vxor $v29, $v29, $v29
-    nop
-    sqv $v02, 0, 0, a1
-    sqv $v03, 0, 16, a1
-    addiu a1, a1, 32
-next:
     addiu s5, s5, 1
-    addiu t9, zero, 6
+    addiu t9, zero, 2
     bne s5, t9, tile
     move s2, s8
-    addiu t7, zero, 0xe40
-    lqv $v00, 0, 0, t7
-    lqv $v01, 0, 32, t7
-    lqv $v02, 0, 16, t7
-    lqv $v03, 0, 48, t7
-    lqv $v04, 0, 64, t7
-    vmudh $v31, $v01, $v00
-    lqv $v05, 0, 96, t7
-    lqv $v06, 0, 80, t7
-    lqv $v07, 0, 112, t7
-    lqv $v08, 0, 128, t7
-    vmadh $v31, $v05, $v04
-    lqv $v09, 0, 160, t7
-    lqv $v10, 0, 144, t7
-    lqv $v11, 0, 176, t7
-    nop
-    vmadh $v31, $v09, $v08
-    vsar $v12, COP2_ACC_HI
-    vsar $v13, COP2_ACC_MD
+    addiu a1, zero, 0xe50
+    addiu t7, zero, 0xc20
+    vmulf $v00, $v28, $v21.e0
+    lqv $v01, 0, 0, a1
+    vmulf $v02, $v29, $v21.e0
+    lpv $v03, 0, 0, t7
+    vxor $v28, $v28, $v28
+    lqv $v04, 0, 16, a1
+    vxor $v29, $v29, $v29
+    lpv $v05, 0, 8, t7
+    vmudh $v31, $v00, $v01
+    vmadh $v31, $v03, $v21.e1
+    vsar $v06, COP2_ACC_HI
+    vsar $v07, COP2_ACC_MD
     nop
     nop
     nop
-    vmudn $v31, $v13, $v20.e5
-    vmadh $v14, $v12, $v20.e5
+    vmudn $v31, $v07, $v20.e5
+    vmadh $v08, $v06, $v20.e5
     nop
     nop
     nop
-    vge $v31, $v14, $v21.e3
-    sqv $v14, 0, 0, s3
+    vge $v31, $v08, $v21.e3
+    sqv $v08, 0, 0, s3
     cfc2 t0, COP2_CTRL_VCC
     vnop
-    vmudh $v31, $v03, $v02
-    vmadh $v31, $v07, $v06
-    vmadh $v31, $v11, $v10
-    vsar $v15, COP2_ACC_HI
-    vsar $v16, COP2_ACC_MD
+    vmudh $v31, $v02, $v04
+    vmadh $v31, $v05, $v21.e1
+    vsar $v09, COP2_ACC_HI
+    vsar $v10, COP2_ACC_MD
     nop
     nop
     nop
-    vmudn $v31, $v16, $v20.e5
-    vmadh $v17, $v15, $v20.e5
+    vmudn $v31, $v10, $v20.e5
+    vmadh $v11, $v09, $v20.e5
     nop
     nop
     nop
-    vge $v31, $v17, $v21.e3
-    sqv $v17, 0, 16, s3
+    vge $v31, $v11, $v21.e3
+    sqv $v11, 0, 16, s3
     cfc2 t1, COP2_CTRL_VCC
     andi t0, t0, 0xff
     andi t1, t1, 0xff
@@ -282,7 +256,7 @@ next:
     addiu a0, a0, 2
     bnez s4, block
     addiu s3, s3, 32
-    addiu s3, zero, 0xc20
+    addiu s3, zero, 0xc30
     mtc0 s3, COP0_DMA_SPADDR
     mtc0 s1, COP0_DMA_RAMADDR
     addiu t9, zero, 543
@@ -295,4 +269,5 @@ last:
     break
     nop
 .balign 8
-/* Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c */
+
+# Author: t64-kernels, Claude Opus 5.6, session 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

@@ -13,8 +13,8 @@ share, --heads N keeps N output blocks of 64 KB in RDRAM, --act-table takes the
 activation from a table (activation_table.py), --fast-loops shortens the CPU's float
 loops (fast_loops.py), --early N reads up to N packets of guessed experts during
 attention (router_hint.py), --pages N takes N pairs of resident slots as card pages of
-112 KB (4). --top-bits LBA scores the output layer in two steps from the card file
-there (top_bits_head.py). --prompt ID,ID,... replaces the
+112 KB (4). --preview LBA scores the output layer in two steps from the card file
+there (preview_head.py). --prompt ID,ID,... replaces the
 compiled prompt; --long lets the reply run to 128 tokens in all. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
@@ -31,7 +31,7 @@ import queue_events
 import queue_fold
 import queue_rsp
 import router_hint
-import top_bits_head
+import preview_head
 import joint_guest_build as guest
 import joint_imem_v8
 import joint_wave_v8
@@ -135,13 +135,13 @@ def main():
         del sys.argv[at:at+2]
         if not (loops and "--rsp" in sys.argv):
             raise ValueError("--early needs --rsp and --fast-loops")
-    top = 0
-    if "--top-bits" in sys.argv:
-        at = sys.argv.index("--top-bits")
-        top = int(sys.argv[at+1])
+    preview = 0
+    if "--preview" in sys.argv:
+        at = sys.argv.index("--preview")
+        preview = int(sys.argv[at+1])
         del sys.argv[at:at+2]
-        if not (loops and queue_fold.folded(order) and "--heads" in sys.argv):
-            raise ValueError("--top-bits needs --fast-loops, --heads and a --read-order written with --fold")
+        if not (loops and queue_fold.folded(order)) or "--heads" in sys.argv:
+            raise ValueError("--preview needs --fast-loops and a --read-order written with --fold, and takes the place of --heads")
     heads = 0
     if "--heads" in sys.argv:
         at = sys.argv.index("--heads")
@@ -173,7 +173,7 @@ def main():
             data = activation_table.apply(unit, data) if chords else data
             data = fast_loops.apply(unit, data) if loops else data
             data = router_hint.apply(unit, data, early) if early else data
-            data = top_bits_head.apply(unit, data, top) if top else data
+            data = preview_head.apply(unit, data, preview) if preview else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
             if gap and unit.name == "native.c":

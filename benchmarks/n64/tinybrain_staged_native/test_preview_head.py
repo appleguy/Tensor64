@@ -1,0 +1,108 @@
+"""The two-step output layer: file formats read back, the fit's shortlist, and the guest's selection."""
+import ctypes
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+import numpy as np
+
+import preview_head as pv
+
+HERE = Path(__file__).resolve().parent
+
+
+def table(rng, rows):
+    """Q6_K blocks with random weights and scales, and factors like the published ones."""
+    blocks = rng.integers(0, 256, (rows * 3, 210), np.uint8)
+    m = rng.integers(2312, 16833, (rows, 3))
+    m = np.where(m < 16384, m & ~7, m & ~15) * rng.choice([-1, 1], (rows, 3))
+    blocks[:, 208:] = np.frombuffer((m / 2**27).astype("<f2").tobytes(), np.uint8).reshape(-1, 2)
+    return blocks
+
+
+class Preview(unittest.TestCase):
+    def test_rows(self):
+        """A row's bytes, read as the kernel reads them, give the GGUF weights."""
+        blocks = table(np.random.default_rng(1), 8)
+        low, top, scale, m = pv.split(blocks)
+        out = pv.pack_rows(low, top, scale, m)
+        self.assertEqual(out.shape, (8, pv.ROW))
+        got = np.zeros((8, 768), int)
+        for g in range(48):
+            for k in range(8):
+                a, b = out[:, 8 * g + k].astype(int), out[:, 384 + 8 * (g // 2) + k].astype(int) >> 2 * (g % 2)
+                got[:, 16 * g + k] = (a & 15) + 16 * (b & 3) - 32
+                got[:, 16 * g + 8 + k] = (a >> 4) + 16 * (b >> 4 & 3) - 32
+        from gguf.constants import GGMLQuantizationType
+        from gguf.quants import dequantize
+        step = np.repeat(np.where(scale > 127, scale.astype(int) - 256, scale), 16, 1) * np.repeat(m, 256, 1) / 2**27
+        want = dequantize(blocks, GGMLQuantizationType.Q6_K).reshape(8, 768)
+        np.testing.assert_allclose(got * step, want, rtol=1e-6)
+        self.assertEqual(np.frombuffer(out[:, 624:].tobytes(), ">i2").tolist(), m.ravel().tolist())
+
+    def test_scan_blocks(self):
+        rng = np.random.default_rng(2)
+        code, scale = rng.integers(0, 4, (3, 16, 256)), rng.integers(-128, 128, (3, 16, 16))
+        m, bias = rng.integers(-32768, 32768, (3, 16)), rng.integers(-128, 128, (3, 16))
+        with self.assertRaises(ValueError):
+            pv.pack_scan(code, scale, m | 1, bias)
+        m[:, 7::8] &= ~15
+        out = pv.pack_scan(code, scale, m, bias).astype(int)
+        for t in range(2):
+            tile = out[:, 656 * t:]
+            for r in range(16):
+                for c in range(128):
+                    group, pair = c // 4, c % 4 // 2
+                    byte = tile[:, 16 * group + 2 * (r % 8) + pair + (r < 8)]
+                    value = (byte >> 4 if r > 7 else byte & 15) >> 2 * (c % 2) & 3
+                    want = code[:, r, 128 * t + c] ^ (2 if r > 7 and c % 2 else 0)
+                    self.assertEqual(value.tolist(), want.tolist(), (t, r, c))
+        self.assertEqual((out[:, 1312:] & 255).tolist(), (bias & 255).tolist())
+
+    def test_fit(self):
+        """States from a small space: the best row must be near the top of the preview."""
+        rng = np.random.default_rng(3)
+        weights = rng.normal(size=(2048, 768)).astype(np.float32) * .05
+        states = (rng.normal(size=(300, 40)) @ rng.normal(size=(40, 768)) + .5).astype(np.float32)
+        p = pv.fit(weights, states[:200])
+        worst = 0
+        for x in states[200:]:
+            q, alpha = pv.prepare(x)
+            y = pv.rotate(p["turn"], p["turn_scale"], p["middle"], q, alpha)
+            score = (np.repeat(p["scale"], 16, 1) * (p["code"] - 1.53125)) @ y * p["m"]
+            best = int((weights @ x).argmax())
+            centred = weights @ (x - states[:200].mean(0))
+            self.assertGreater(np.corrcoef(score, centred)[0, 1], .8)
+            worst = max(worst, int((score > score[best]).sum()))
+        self.assertLess(worst, 768)
+        self.assertLess(p["beta"], 32768)
+
+    def test_select(self):
+        """The guest's partial sort against numpy."""
+        with tempfile.TemporaryDirectory(dir=os.environ.get("T64_SCRATCH")) as scratch:
+            source, library = Path(scratch) / "select.c", Path(scratch) / "select.so"
+            source.write_text("#include <stdint.h>\n#define PV_HOST\n#define static\n"
+                              + (HERE / "preview_head.inc").read_text())
+            subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Werror", "-O1", "-o", library, source], check=True)
+            select = ctypes.CDLL(str(library)).pv_select
+            select.restype = ctypes.c_int32
+            rng = np.random.default_rng(4)
+            for i in range(400):
+                n = int(rng.integers(1, 2049))
+                k = int(rng.integers(1, n + 1))
+                key = rng.integers(-9 if i % 2 else -2**31, 9 if i % 2 else 2**31, n).astype(np.int32)
+                if i % 5 == 0:
+                    key.sort()
+                want = np.sort(key)[::-1]
+                least = select(key.ctypes.data_as(ctypes.c_void_p), n, k)
+                self.assertEqual(least, want[k - 1])
+                self.assertEqual(np.sort(key[:k])[::-1].tolist(), want[:k].tolist())
+                self.assertEqual(np.sort(key)[::-1].tolist(), want.tolist())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+# Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c
