@@ -49,37 +49,59 @@ static REPORT_FN void report_write(uint32_t address,uint32_t value)
     v8c_write(address,value);
 }
 
-static void report_deadline(uint32_t start,unsigned reason)
+/* Last command at a terminal stop. The first eight stop words and their
+ * caller stay unchanged. No communication with the host on the fault path. */
+static uint32_t issued,command_age,last_u,last_scr;
+static REPORT_FN void report_stop(unsigned reason)
 {
-    if (v8c_clock()-start >= TICKS_FROM_MS(8000)) v8c_retain(&controller,reason);
+    const uint32_t detail[8]={0x55534231u,report_packet,report_bytes,issued,
+                              command_age,last_scr,last_u,v8c_clock()};
+    for (unsigned i=0;i<8;i++) {
+        stop_wait();
+        v8c_write(0x1ffe1f20u+4*i,detail[i]);
+    }
+    stop_wait();
+    v8c_retain(&controller,reason);
 }
 
-static REPORT_FN uint32_t report_ready(uint32_t start)
+static void report_deadline(uint32_t start,unsigned reason)
+{
+    if (v8c_clock()-start >= TICKS_FROM_MS(8000)) report_stop(reason);
+}
+
+/* Independent per-command timeout. If the packet deadline passes with a U
+ * already issued, finish that query before deciding whether the pipe drained. */
+static REPORT_FN uint32_t report_ready(unsigned cmd)
 {
     for (;;) {
-        uint32_t status=report_read(V8C_CMD);
-        if (!(status&0x80000000u)) return status;
-        report_deadline(start,246);
+        last_scr=report_read(V8C_CMD);
+        command_age=v8c_clock()-issued;
+        if (!(last_scr&0x80000000u)) return last_scr;
+        if (command_age>=TICKS_FROM_MS(250))
+            report_stop(0x1000u|((report_packet&15u)<<8)|cmd);
     }
 }
 
-static REPORT_FN bool report_cmd(uint32_t start,unsigned cmd,uint32_t a,uint32_t b)
+static REPORT_FN bool report_cmd(unsigned cmd,uint32_t a,uint32_t b)
 {
-    report_ready(start);
     if (cmd!='U') {
         report_write(V8C_ARG0,a);
         report_write(V8C_ARG1,b);
     }
+    issued=v8c_clock();
     report_write(V8C_CMD,cmd);
-    return !(report_ready(start)&0x40000000u);
+    return !(report_ready(cmd)&0x40000000u);
 }
 
 static REPORT_FN void report_idle(uint32_t start,unsigned reason)
 {
     for (;;) {
         report_deadline(start,reason);
-        if (!report_cmd(start,'U',0,0)) v8c_retain(&controller,244);
-        if (!(report_read(V8C_ARG0)&0x80000000u)) return;
+        if (!report_cmd('U',0,0)) report_stop(244);
+        last_u=report_read(V8C_ARG0);
+        if (!(last_u&0x80000000u)) return;
+        const uint32_t poll=v8c_clock();
+        while (v8c_clock()-poll<TICKS_FROM_US(500)) MEMORY_BARRIER();
     }
 }
 
@@ -89,18 +111,24 @@ static REPORT_FN void report_flush(void)
     const uint32_t start=v8c_clock();
     ++report_packet;
     report_mark(1);
+    issued=start;
+    last_u=0xffffffffu;
+    report_ready(0);
     report_idle(start,247);
-    if (!report_cmd(start,'C',1,1)) v8c_retain(&controller,248);
+    if (!report_cmd('C',1,1)) report_stop(248);
     const uint32_t restore=report_read(V8C_ARG1);
     const unsigned even=(report_bytes+1u)&~1u;
     if (even!=report_bytes) scratch.payload[report_bytes]=0;
     data_cache_hit_writeback(scratch.payload,even);
     report_pi();
-    dma_write_raw_async(scratch.payload,0x13800000u,even);
-    report_pi();
-    if (!report_cmd(start,'C',1,restore)) v8c_retain(&controller,249);
+    /* Match the SDK's 512-byte staging bursts, including an even tail. */
+    for (unsigned i=0;i<even;i+=512) {
+        dma_write_raw_async(scratch.payload+i,0x13800000u+i,even-i<512?even-i:512);
+        report_pi();
+    }
+    if (!report_cmd('C',1,restore)) report_stop(249);
     /* A rejected M has not taken the buffer. Only this case may retry. */
-    while (!report_cmd(start,'M',0x13800000u,0x01000000u|report_bytes)) {
+    while (!report_cmd('M',0x13800000u,0x01000000u|report_bytes)) {
         report_deadline(start,250);
         report_idle(start,250);
     }
@@ -115,7 +143,7 @@ ACCUMULATE = """
     if (reporting && type==1 && size>0) {
         const unsigned char *p=data;
         while (size>0) {
-            if (report_bytes==REPORT_PACKET) report_flush();
+            if (report_bytes+(unsigned)size>REPORT_PACKET) report_flush();
             unsigned n=REPORT_PACKET-report_bytes;
             if (n>(unsigned)size) n=size;
             memcpy(scratch.payload+report_bytes,p,n);
