@@ -30,6 +30,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --head-clock times the parts of the output layer (a line HEADCLOCK a part, after the reply).
 --rows-early loads the output layer's rows during the prompt (early_rows.py).
 --wide-router packs the routers eight rows at a time, with the same bits.
+--prompt-queue reads the prompt's attention blocks through the queue (prompt_attention.py).
 --fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
@@ -61,6 +62,7 @@ import late_bands
 import overlap
 import early_rows
 import preview_head
+import prompt_attention
 import top_bits_head
 import short_index
 import start_ahead
@@ -290,6 +292,12 @@ def main():
     wide_router = "--wide-router" in sys.argv
     if wide_router:
         sys.argv.remove("--wide-router")
+    say_halt = "--say-halt" in sys.argv
+    if say_halt:
+        sys.argv.remove("--say-halt")
+    prompt_queue = "--prompt-queue" in sys.argv
+    if prompt_queue:
+        sys.argv.remove("--prompt-queue")
     rows_early = "--rows-early" in sys.argv
     if rows_early:
         sys.argv.remove("--rows-early")
@@ -361,6 +369,9 @@ def main():
             data = router_hint.apply(unit, data, early) if early else data
             data = preview_head.apply(unit, data, preview, stream) if preview else data
             data = early_rows.apply(unit, data, preview) if rows_early else data
+            data = prompt_attention.apply(unit, data) if prompt_queue else data
+            data = prompt_attention.say_halt(data) if say_halt and unit.name == "native.c" else data
+            data = prompt_attention.say_fault(data) if say_halt and unit.name == "tinybrain.c" else data
             data = "#define TB_PK_RT_WIDE 1\n" + data if wide_router and unit.name == "packed_kernels.c" else data
             data = top_bits_head.apply(unit, data, top) if top else data
             data = overlap.apply(unit, data, events) if lag else data
