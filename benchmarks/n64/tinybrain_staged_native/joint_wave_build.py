@@ -27,6 +27,8 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --batch N posts N card reads per stop of the bus where it can (VQ_BATCH).
 --sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
 --keep and --last set how many rows the output layer's second and third steps score (1536 and 64).
+--head-clock times the parts of the output layer (a line HEADCLOCK a part, after the reply).
+--fast-rows reads the output layer's rows with the PI registers written in place.
 --short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
@@ -267,6 +269,12 @@ def main():
         at = sys.argv.index("--sdram-free")
         spare = int(sys.argv[at + 1])
         del sys.argv[at:at + 2]
+    if "--head-clock" in sys.argv:
+        sys.argv.remove("--head-clock")
+        preview_head.CLOCK = True
+    if "--fast-rows" in sys.argv:
+        sys.argv.remove("--fast-rows")
+        preview_head.FAST = True
     for option, name in (("--keep", "KEEP"), ("--last", "LAST")):
         if option in sys.argv:
             at = sys.argv.index(option)

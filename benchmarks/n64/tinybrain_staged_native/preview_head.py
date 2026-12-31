@@ -29,6 +29,8 @@ HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parent / "tinybrain_packed_kernels"
 ROWS, COLUMNS, KEEP = 32000, 256, 1536
 LAST = 64      # rows of the third step
+CLOCK = False  # time the parts of the output layer
+FAST = False   # the second and third steps from preview_rows.inc
 ROW, ROW_SECTORS = 630, 39385
 BLOCK = 5 * COLUMNS + 48
 SCAN = ROWS // 16 * BLOCK
@@ -331,7 +333,7 @@ def native(data, lba, skip=0, store=SECTORS - ROW_SECTORS, before="", after=""):
     data = edit(data, "rh.visited!=(i==1 ? 0u : 308u)", "rh.visited!=(i==2 ? 308u : 0u)")
     data = edit(data, "\nstatic void vs_close(void)\n", f"\n_Static_assert(RH_LBA=={RH_LBA} && RH_N=={ROW_SECTORS}, \"output layer\");"
                 + FETCH % dict(store=store * 512, lba=first + skip, row=ROW, first=before) + after + "\nstatic void vs_close(void)\n")
-    return edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ',
+    data = edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ',
                 """    {
         extern unsigned short tb_top_rank[128];
         extern unsigned tb_top_tokens,tb_top_offers;
@@ -342,6 +344,45 @@ def native(data, lba, skip=0, store=SECTORS - ROW_SECTORS, before="", after=""):
         debugf("TBDS,TOP,tokens=%u,offers=%u,ranks=%s\\n",tb_top_tokens,tb_top_offers,line);
     }
     debugf(TAG ",MEDIA,build=" BUILD """)
+    if FAST:
+        data = edit(data, "void hp_rows_wait(void) {", "uint32_t hp_rows_base(void) { return RH_CART; }\nvoid hp_rows_wait(void) {")
+    if CLOCK:
+        data = edit(data, '        debugf("TBDS,TOP,tokens=', '''        extern unsigned tb_pv_clock[12];
+        for (unsigned i=0;i<12u;++i) debugf("TBDS,HEADCLOCK,i=%u,ticks=%u\\n",i,tb_pv_clock[i]);
+        debugf("TBDS,TOP,tokens=''')
+    return data
+
+
+def clock(data):
+    """Ticks (46.875 MHz) by part: 0 input, 1 scan, 2 short rows, 3 their order, 4 full rows,
+    5 the choice; inside the short rows 6 waits for the bus, 7 for the RSP, 8 the RSP's
+    starts; 11 tokens."""
+    from mixed_direct_build import edit
+    for old, new in (
+            ("static bool pv_scan(void)\n{\n", "unsigned tb_pv_clock[12];\n"
+             "#define PV_NOW() ({ unsigned t_; asm volatile(\"mfc0 %0,$9\\n nop\":\"=r\"(t_)); t_; })\n"
+             "#define PV_ADD(i,since) (tb_pv_clock[i]+=PV_NOW()-(since))\nstatic bool pv_scan(void)\n{\n"),
+            *((("    while (pi[4]&3u) {}\n", "    const unsigned t0=PV_NOW();\n    while (pi[4]&3u) {}\n    PV_ADD(6,t0);\n"),
+               ("        if (c<chunks) hp_rows_wait();\n        if (c && c<=chunks && !tb_pv_wait(&packed_sp,pv->sum[(c-1)&1],sizeof pv->sum[0])) return false;\n",
+                "        const unsigned t1=PV_NOW();\n        if (c<chunks) hp_rows_wait();\n        PV_ADD(8,t1);\n        const unsigned t2=PV_NOW();\n"
+                "        if (c && c<=chunks && !tb_pv_wait(&packed_sp,pv->sum[(c-1)&1],sizeof pv->sum[0])) return false;\n        PV_ADD(7,t2);\n"),
+              ) if FAST else (
+            ("        if (c && c<=chunks &&\n", "        const unsigned t0=PV_NOW();\n        if (c && c<=chunks &&\n"),
+            ("pv->sum[(c-1)&1],PV_CHUNK)) return false;\n", "pv->sum[(c-1)&1],PV_CHUNK)) return false;\n        if (brief) PV_ADD(8,t0);\n"),
+            ("        if (c<chunks) hp_rows_wait();\n", "        const unsigned t1=PV_NOW();\n        if (c<chunks) hp_rows_wait();\n"
+             "        const unsigned t2=PV_NOW();\n        if (brief) tb_pv_clock[6]+=t2-t1;\n"),
+            ("sizeof pv->sum[0])) return false;\n", "sizeof pv->sum[0])) return false;\n        if (brief) PV_ADD(7,t2);\n"))),
+            ("    hp_rows_open(pv->row,sizeof pv->row);\n", "    unsigned t=PV_NOW();\n    hp_rows_open(pv->row,sizeof pv->row);\n"),
+            (("    for (unsigned i=0;i<PV_LAST;++i) pv->last[i]=", "    PV_ADD(2,t); t=PV_NOW();\n    for (unsigned i=0;i<PV_LAST;++i) pv->last[i]=") if FAST else
+             ("    for (unsigned i=0;i<PV_KEEP;++i) {          /* integers", "    PV_ADD(2,t); t=PV_NOW();\n    for (unsigned i=0;i<PV_KEEP;++i) {          /* integers")),
+            ("    if (!pv_exact(pv->last,PV_LAST,false)) return -1;\n    hp_rows_close();\n",
+             "    PV_ADD(3,t); t=PV_NOW();\n    if (!pv_exact(pv->last,PV_LAST,false)) return -1;\n    hp_rows_close();\n    PV_ADD(4,t); t=PV_NOW();\n"),
+            ("    ++tb_top_tokens;\n    return (int)", "    ++tb_top_tokens;\n    PV_ADD(5,t);\n    ++tb_pv_clock[11];\n    return (int)"),
+            ("    if (!pv_turn(q,&al,&beta) || !tb_pv_scan_begin(&packed_sp,q,al,beta) || !pv_scan()) goto fault;\n",
+             "    unsigned t=PV_NOW();\n    if (!pv_turn(q,&al,&beta) || !tb_pv_scan_begin(&packed_sp,q,al,beta)) goto fault;\n    PV_ADD(0,t);\n    t=PV_NOW();\n"
+             "    if (!pv_scan()) goto fault;\n    PV_ADD(1,t);\n")):
+        data = edit(data, old, new)
+    return data
 
 
 def code():
@@ -351,7 +392,13 @@ def code():
     was = "PV_KEEP=1536, PV_LAST=64,"
     if data.count(was) != 1:
         raise ValueError("list lengths in preview_head.inc")
-    return data.replace(was, f"PV_KEEP={KEEP}, PV_LAST={LAST},")
+    data = data.replace(was, f"PV_KEEP={KEEP}, PV_LAST={LAST},")
+    if FAST:
+        begin, end = "/* pv->got: scores of n rows", "    for (unsigned i=0;i<PV_LAST;++i) pv->last[i]=pv->top[i].key;\n"
+        if data.count(begin) != 1 or data.count(end) != 1:
+            raise ValueError("the row steps moved")
+        data = data[:data.index(begin)] + (HERE / "preview_rows.inc").read_text() + data[data.index(end):]
+    return clock(data) if CLOCK else data
 
 
 def core(data):
