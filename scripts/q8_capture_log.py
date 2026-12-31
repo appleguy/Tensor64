@@ -752,6 +752,7 @@ PLAIN_GUESTS = {
     "tinybrain-full-act-bad2": _V8_ACT,
     "tinybrain-full-fold-b": _V8_RSP,
     "tinybrain-full-loops-c": _V8_RSP,
+    "tinybrain-full-hint-c": _V8_RSP,
     "tinybrain-full-wide-c": _V8_FULL,
     "tinybrain-full-early-a": _V8_FULL,
     "tinybrain-full-events": _V8_FULL,
