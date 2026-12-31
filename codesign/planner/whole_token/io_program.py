@@ -1,12 +1,18 @@
 """Replay a fixed program whose callers supply resource and data dependencies."""
 
 
-def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0, intervals=None):
+from pi_overlap import finish_transfer
+
+
+def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0,
+                intervals=None, pi_probe=None, copying=()):
     """Run an already ordered graph in microseconds, with one lane per resource.
 
     Consecutive polled PI commands may be counted in a single job when no
     downstream consumer can observe their intermediate completions.
     Their byte counts and command starts remain distinct in the ledger.
+    An optional probe returns (idle, copying) service per command. Copy
+    intervals are absolute, sorted, nonoverlapping and known to the caller.
     """
     end, begun = {}, {}
     free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=max(origin, sd_free), fence=origin)
@@ -25,14 +31,23 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                 raise ValueError(f"invalid PI command counts for {name}")
             price = pi_price(job["pi_class"])
             duration = size / price.rate_MBps + count * price.fixed_us
-            work[lane] += duration
-            finish = start + duration + (count - 1) * price.handover_us
+            measured = pi_probe(job, size // count) if pi_probe else None
+            if measured is None:
+                work[lane] += duration
+                finish = start + duration + (count - 1) * price.handover_us
+                occupancy = duration / count
+                for command in range(count):
+                    lo = start + command * (occupancy + price.handover_us)
+                    hi = lo + occupancy
+                    transfers.append((lo, hi, hi + price.handover_us))
+            else:
+                lo = start
+                for _ in range(count):
+                    finish = finish_transfer(lo, *measured, copying)
+                    work[lane] += finish-lo
+                    transfers.append((lo, finish, finish + price.handover_us))
+                    lo = finish + price.handover_us
             free[lane] = finish + price.handover_us
-            occupancy = duration / count
-            for command in range(count):
-                lo = start + command * (occupancy + price.handover_us)
-                hi = lo + occupancy
-                transfers.append((lo, hi, hi + price.handover_us))
         elif lane == "SD":
             price = sd_price(job["sd_class"])
             duration = job["bytes"] / price.rate_MBps + job["starts"] * price.fixed_us
