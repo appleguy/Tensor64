@@ -46,7 +46,7 @@ first attention bands while the preview is scored; 2 also guesses its first expe
 --claim-lines spares the CPU cache work around the RSP's results (cache_claims.py, with --quick-folds).
 --opening FILE starts a chat from the stored attention history of its fixed first tokens (fixed_opening.py);
 --say-opening prints that history after a reply. --latency N sets the cartridge read latency of weight reads (40).
---bounded-pi bounds cartridge word waits in the quick PI queue.
+--bounded-pi bounds quick PI queue waits through prefill only.
 --say-halt prints where a stopped guest failed.
 --rom-preload FILE (with --rows-gaps) uses what the ROM file already put into cartridge memory (rom_preload.py).
 --rows-gaps 1|2 reads them, and the preview's cartridge part, while the prompt's matrices leave the card idle (early_rows.py).

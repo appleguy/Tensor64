@@ -1,9 +1,16 @@
-"""Keep the common PI settle path short and bound persistent BUSY with v8c_idle."""
+"""Bound prompt PI waits, then use the original decode poll loop."""
 from mixed_direct_build import edit
 
 
 def apply(data):
-    return edit(data, "static inline void vq_settle(void) { while (*PI_STATUS&3u) {} }", """
+    # Use the existing end-of-prefill transition when spans are active.
+    switch = "        vq_spans=VQ_SPAN;"
+    decode = "vq_spans!=1" if switch in data else "vq_decoding"
+    if decode == "vq_decoding":
+        end = "        if (first<0 || first>=TB_VOCAB) bad=4;"
+        data = edit(data, end, end+"\n        vq_decoding=true;")
+    prefix = "static bool vq_decoding;\n" if decode == "vq_decoding" else ""
+    return edit(data, "static inline void vq_settle(void) { while (*PI_STATUS&3u) {} }", prefix+"""
 static __attribute__((noinline,cold)) void vq_check_pi(uint32_t pi)
 {
     struct v8_image_c *c=vq.owner;
@@ -13,6 +20,10 @@ static __attribute__((noinline,cold)) void vq_check_pi(uint32_t pi)
 }
 static inline void vq_settle(void)
 {
+    if ("""+decode+""") {
+        while (*PI_STATUS&3u) {}
+        return;
+    }
     /* Let a normal IO write finish before reading Count. Preserve even a
      * transient error and keep the poll loop small at every inlined site. */
     unsigned left=16;
