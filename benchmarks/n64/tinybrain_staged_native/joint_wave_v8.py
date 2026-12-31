@@ -35,7 +35,34 @@ def page_slots(data, count=2):
     return slots
 
 
-def patch(data):
+def read_order(order):
+    """The card area of expert_order.py as C: where each layer's experts start."""
+    first, step = [], []
+    for group in order["expert_layers"]:
+        roles, sectors = group["roles"], 0
+        base = roles[group["packets"][0]["role"]]["first_lba"]
+        for packet in group["packets"]:
+            role = roles[packet["role"]]
+            if (packet["offset"] != sectors * order["sector_bytes"]
+                    or role["first_lba"] + packet["index"] * role["band_step"] != base + sectors):
+                raise ValueError(f"layer {group['layer']}: the card area is not in read order")
+            sectors += role["padded_bytes"] // order["sector_bytes"]
+        if {role["expert_step"] for role in roles.values()} != {sectors}:
+            raise ValueError(f"layer {group['layer']}: experts are not one run each")
+        first.append(base)
+        step.append(sectors)
+    area = order["read_area"]
+    lo, count = area["first_lba"], area["sectors"]
+    if min(first) < lo or max(b + s * order["experts"] for b, s in zip(first, step)) > lo + count:
+        raise ValueError("an expert lies outside the card area")
+    return f"""#define T64_READ_ORDER 1
+static const uint32_t vo_first[]={{{",".join(f"{v}u" for v in first)}}};
+static const uint16_t vo_step[]={{{",".join(map(str, step))}}};
+#define VQ_ADMITTED(lba,n) ((n) && (n)<=256u && (lba)>={lo}u && (lba)-{lo}u<={count}u-(n))
+"""
+
+
+def patch(data, order=None):
     slots = page_slots(data)
     text, length = table(data, "mf_length")
     for slot in slots:
@@ -89,11 +116,11 @@ static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const 
     data = edit(data, "        if (v8c_roll.owner) jvs_finish();",
                 "        vs_close();\n        if (v8c_roll.owner) jvs_finish();")
     return edit(data, "static void sc_report(unsigned end)\n",
-                (TB / "v8_image_c_queue.h").read_text() + (HERE / "joint_wave_v8.inc").read_text()
+                (read_order(order) if order else "") + (TB / "v8_image_c_queue.h").read_text() + (HERE / "joint_wave_v8.inc").read_text()
                 + "\nstatic void sc_report(unsigned end)\n")
 
 
-def apply(unit, data):
-    return patch(data) if unit.name == "native.c" else data
+def apply(unit, data, order=None):
+    return patch(data, order) if unit.name == "native.c" else data
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c

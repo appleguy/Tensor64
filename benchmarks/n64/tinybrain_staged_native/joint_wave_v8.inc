@@ -52,6 +52,18 @@ static uint32_t vs_home(unsigned slot,unsigned ordinal,const struct mrd_transfer
     return source;
 }
 
+/* The band's card sector. In the read-order area a band lies at the offset it
+ * has in its expert, so neighbours in use are neighbours on the card. */
+static uint32_t vs_lba(unsigned expert,const struct mrd_transfer *p)
+{
+#ifdef T64_READ_ORDER
+    return vo_first[mr_wave.layer]+expert*vo_step[mr_wave.layer]+p->offset/512u;
+#else
+    (void)expert;
+    return p->lba;
+#endif
+}
+
 /* Append as much of the wave as the queue has room for. */
 static void vs_fill(void)
 {
@@ -66,7 +78,7 @@ static void vs_fill(void)
             for (;n<3 && vs.band+n<MRD_PACKETS;n++) {
                 if (!mrd_lookup(mr_wave.layer,expert,vs.band+n,p+n))
                     v8c_retain(&controller,241);
-                if (p[n].lba!=p[0].lba+bytes/512u || bytes+p[n].padded>VS_PAGE ||
+                if (vs_lba(expert,p+n)!=vs_lba(expert,p)+bytes/512u || bytes+p[n].padded>VS_PAGE ||
                     vs_home(slot,vs.band+n,p+n)!=(home ? home+bytes : 0)) break;
                 bytes+=p[n].padded;
             }
@@ -82,7 +94,7 @@ static void vs_fill(void)
                 vs.used+=bytes;
                 vs.last[vs.page]=vq.pi_put+n;
             }
-            if (!vq_sd(p[0].lba,bytes/512u,source,after)) v8c_retain(&controller,241);
+            if (!vq_sd(vs_lba(expert,p),bytes/512u,source,after)) v8c_retain(&controller,241);
             jvs_bytes+=bytes;
             ready=vq.sd_put;
         }

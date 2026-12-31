@@ -28,6 +28,10 @@
 #define VQ_SLOTS 64u
 #endif
 _Static_assert(!(VQ_SLOTS&(VQ_SLOTS-1)),"queue length must be a power of two");
+/* A guest with a card area of its own names the check for it. */
+#ifndef VQ_ADMITTED
+#define VQ_ADMITTED v8c_admitted
+#endif
 #define VQ_AT(i) ((i)&(VQ_SLOTS-1))
 
 struct vq_sd_item { uint32_t lba,source,after; uint16_t sectors; };
@@ -145,7 +149,7 @@ static inline bool vq_sd(uint32_t lba,uint32_t sectors,uint32_t source,uint32_t 
 {
     struct v8_image_c *c=vq.owner;
     if (vq.sd_put-vq.sd_posted>=VQ_SLOTS) return false;
-    if (!v8c_admitted(lba,sectors) || (source&7u) || source<0x10000000u ||
+    if (!VQ_ADMITTED(lba,sectors) || (source&7u) || source<0x10000000u ||
         source>0x14000000u-sectors*512u) v8c_retain(c,294);
     vq.sd[VQ_AT(vq.sd_put)]=(struct vq_sd_item){lba,source,after,sectors};
     MEMORY_BARRIER();                   /* entry before count: vq_irq reads both */

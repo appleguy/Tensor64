@@ -1,11 +1,14 @@
 """A runnable full-memory build, by default with one queued reader per wave.
 
 Same arguments as packed_retention_build.py, which does everything else, plus
---control to leave the reader out. The scratch buffer is the only linked address
+--control to leave the reader out and --read-order DESCRIPTION.json (written by
+expert_order.py) to read experts from that card area. The scratch buffer is the only linked address
 baked into the generated guest. The linker supplies it here, so one --scout link
 with the stock USB module is a complete image whenever the layout leaves the USB
 and save window alone, which packed_retention_build.py checks.
 """
+import json
+from pathlib import Path
 import re
 import sys
 
@@ -48,11 +51,16 @@ def main():
     control = "--control" in sys.argv
     if control:
         sys.argv.remove("--control")
+    order = None
+    if "--read-order" in sys.argv:
+        at = sys.argv.index("--read-order")
+        order = json.loads(Path(sys.argv[at+1]).read_text())
+        del sys.argv[at:at+2]
 
     def build(*, adapt, **kwargs):
         def source(unit, data):
             data = count_hits(unit, bind_scratch(unit, adapt(unit, data)), control)
-            return data if control else joint_wave_v8.apply(unit, data)
+            return data if control else joint_wave_v8.apply(unit, data, order)
         return original(adapt=source, **kwargs)
 
     guest.build.build = build
