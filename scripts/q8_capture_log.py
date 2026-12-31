@@ -1024,6 +1024,8 @@ PLAIN_GUESTS = {
     "tinybrain-hd5b": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
     "tinybrain-hd6a": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
     "tinybrain-hd6b": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
+    "tinybrain-t64kl-bsc": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
+    "tinybrain-t64kl-layc": ("TBHD", "TBHD,END,finish=0,failure=0,ids=27179,1938,26,10238,28,1498,314,63,499,92,30,11231", None),
     "tinybrain-sd-jumps5": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps4": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
     "tinybrain-sd-jumps3": ("TBZP", "TBZP,END,jumps=112,drain=1,release=1", None),
