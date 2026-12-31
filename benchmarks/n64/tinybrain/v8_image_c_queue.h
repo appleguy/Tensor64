@@ -4,7 +4,8 @@
  * Include after v8_image_c_roll.h. Off unless a guest includes and opens it.
  *
  * The CPU appends SD reads and PI reads in order and never starts either.
- * When a PI read ends, the interrupt restores boot timing, posts SD reads
+ * When a PI read ends, the interrupt starts the next one at once if it can
+ * (vq_ready). Otherwise it restores boot timing, looks at LIST, posts SD reads
  * whose cartridge page is free, and starts the next PI read. Everything is a
  * running count, so page size, page count, packets per page and landings are
  * the planner's choice:
@@ -65,11 +66,44 @@ static struct {
     uint64_t idle[VQ_STALLS],busy_ticks,wait_ticks,step_ticks;
 } vq;
 
+static inline void vq_pass(void)
+{
+    while (vq.pi_done!=vq.pi_put && !vq.pi[VQ_AT(vq.pi_done)].bytes) vq.pi_done=vq.pi_done+1;
+}
+
+/* Can the next packet start without a word to the cartridge? Its data is known to
+ * be there, its landing is free, no card read is due and mode 6 is fresh. */
+static inline bool vq_ready(uint32_t now)
+{
+    if (vq.pi_done==vq.pi_put) return false;
+    const struct vq_pi_item *p=&vq.pi[VQ_AT(vq.pi_done)];
+    return p->sd<=vq.sd_done && p->need<=vq.released &&
+           (vq.sd_posted==vq.sd_put || vq.sd[VQ_AT(vq.sd_posted)].after>vq.pi_done) &&
+           now-v8c_roll.refreshed<TICKS_FROM_MS(4000);
+}
+
+/* PI idle at PWD0. */
+static inline void vq_start(struct v8_image_c *c)
+{
+    const struct vq_pi_item *p=&vq.pi[VQ_AT(vq.pi_done)];
+    uint32_t issued=v8c_clock();
+    dma_read_raw_async(p->ram,p->source,p->bytes);
+    VQ_EVENT(VR_PI_START);
+    VQ_EVENT_CLEAR(vr_pi);
+    vq.idle[vq.stall]+=issued-vq.since;
+    vq.since=issued;
+    vq.busy=true;
+    c->first_pi=*PI_STATUS;
+    /* A short read may already be over; only an error is fatal. */
+    if (c->first_pi&4u) v8c_retain(c,291);
+    if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,290);
+}
+
 /* PI idle at boot timing, PI interrupt masked. */
 static inline void vq_step(struct v8_image_c *c,uint32_t now)
 {
     v8c_roll_refresh(c,now);
-    while (vq.pi_done!=vq.pi_put && !vq.pi[VQ_AT(vq.pi_done)].bytes) vq.pi_done=vq.pi_done+1;
+    vq_pass();
     if (vq.sd_posted!=vq.sd_done) {
         v8c_roll_observe(c,0,false);
         VQ_EVENT_LOOK(v8c_roll.head-vq.base-vq.sd_done);
@@ -92,17 +126,7 @@ static inline void vq_step(struct v8_image_c *c,uint32_t now)
         else if (p->need>vq.released) stall=VQ_LANDING;
         else {
             v8c_tune(V8C_PWD0);
-            if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,290);
-            uint32_t issued=v8c_clock();
-            vq.idle[vq.stall]+=issued-vq.since;
-            vq.since=issued;
-            vq.busy=true;
-            dma_read_raw_async(p->ram,p->source,p->bytes);
-            VQ_EVENT(VR_PI_START);
-            VQ_EVENT_CLEAR(vr_pi);
-            c->first_pi=*PI_STATUS;
-            /* A short read may already be over; only an error is fatal. */
-            if (c->first_pi&4u) v8c_retain(c,291);
+            vq_start(c);
             return;
         }
     }
@@ -121,10 +145,6 @@ static void vq_irq(void)
     if (!c || !vq.busy || (*PI_STATUS&3u)) return;
     uint32_t t=v8c_clock();
     VQ_EVENT(VR_PI_END);
-    if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,292);
-    v8c_tune(V8C_BOOT);
-    c->last_mode=v8c_peek(c,V8C_MODE);
-    if (c->last_mode>>16!=0x5b06) v8c_retain(c,292);
     vq.busy_ticks+=t-vq.since;
     vq.since=t;
     vq.stall=VQ_EMPTY;                  /* gap from here to the next start */
@@ -132,7 +152,15 @@ static void vq_irq(void)
     MEMORY_BARRIER();
     vq.pi_done=vq.pi_done+1;
     ++vq.irqs;
-    vq_step(c,t);
+    vq_pass();
+    if (vq_ready(t)) vq_start(c);
+    else {
+        if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,292);
+        v8c_tune(V8C_BOOT);
+        c->last_mode=v8c_peek(c,V8C_MODE);
+        if (c->last_mode>>16!=0x5b06) v8c_retain(c,292);
+        vq_step(c,t);
+    }
     vq.step_ticks+=v8c_clock()-t;
 }
 
@@ -146,7 +174,11 @@ static inline void vq_kick(void)
 #ifdef T64_EVENTS
         uint32_t posted=vq.sd_posted;
 #endif
-        vq_step(c,t);
+        vq_pass();
+        if (vq_ready(t)) {
+            v8c_tune(V8C_PWD0);
+            vq_start(c);
+        } else vq_step(c,t);
         vq.step_ticks+=v8c_clock()-t;
 #ifdef T64_EVENTS
         if (vq.busy || vq.sd_posted!=posted) VQ_EVENT_STEP(v8c_clock()-t);
