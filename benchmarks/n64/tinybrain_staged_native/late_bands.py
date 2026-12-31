@@ -3,7 +3,7 @@
 joint_wave_build.py --late applies this. A decode token uses one position's workspace; the
 prompt's other positions (tile, and their input codes) are free from its end on. They get Q4
 attention bands that the layout does not keep in RDRAM, spread over the layers but the first,
-whose bands start_ahead.py reads when the bus is idle. The first decode token's PI read puts
+whose bands start_ahead.py reads when the bus is idle. So is the second half of every router. The first decode token's PI read puts
 a band there; later tokens find it there. The memory is taken for good: a program that runs a
 second prompt must not use this. What the layout leaves free of the heap goes the same way.
 """
@@ -45,6 +45,8 @@ static bool vl_landing(const void *ram,unsigned bytes)
 MEMORY = """
 extern void *malloc(size_t);
 extern void free(void *);
+static const uint8_t *hint_router[LAYERS];       /* router_hint.py */
+static bool rt_packed[LAYERS];                  /* queue_rsp.py */
 /* What only the prompt uses: late_bands.py. */
 void *vl_memory(unsigned i,unsigned *bytes)
 {
@@ -52,8 +54,14 @@ void *vl_memory(unsigned i,unsigned *bytes)
     case 0: *bytes=sizeof tile-2*sizeof tile[0]; return tile+2;     /* hint() uses the second */
     case 1: *bytes=sizeof packed_gate_input-sizeof packed_gate_input[0]; return packed_gate_input+1;
     case 2: *bytes=sizeof projection_input-sizeof projection_input[0]; return projection_input+1;
-    case 3: break;
-    default: return NULL;
+    case 3+LAYERS: break;
+    default:
+        if (i>3+LAYERS) return NULL;
+        /* A router's packed form took the first half of its place (queue_rsp.py). */
+        const struct tb_pk_router *router=(const void *)hint_router[i-3];
+        const bool half=router && rt_packed[i-3];
+        *bytes=half ? EXPERTS*D*4u-sizeof *router : 0u;
+        return half ? (void *)(router+1) : (void *)buffer;
     }
     /* The rest of the heap, less some for the C library. */
     static void *rest;

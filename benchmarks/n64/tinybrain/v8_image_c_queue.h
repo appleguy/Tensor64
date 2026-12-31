@@ -47,6 +47,11 @@ _Static_assert(!(VQ_SLOTS&(VQ_SLOTS-1)),"queue length must be a power of two");
 #ifndef VQ_JOIN
 #define VQ_JOIN 0u
 #endif
+/* Card reads that may be posted before the interrupt stops the bus for them. A visit costs far
+ * more than a post. If the next PI read waits for the card, or none is left, what can be posted is. */
+#ifndef VQ_BATCH
+#define VQ_BATCH 1u
+#endif
 #ifndef VQ_LOOK_GAP
 #define VQ_LOOK_GAP 0u
 #endif
@@ -77,6 +82,15 @@ static struct {
     uint64_t idle[VQ_STALLS],busy_ticks,wait_ticks,step_ticks;
 } vq;
 
+/* With `ended` PI reads over: are VQ_BATCH card reads, or all there are, free to post? */
+static inline bool vq_due(uint32_t ended)
+{
+    uint32_t n=vq.sd_put-vq.sd_posted;
+    if (!n) return false;
+    if (n>VQ_BATCH) n=VQ_BATCH;
+    return vq.sd[VQ_AT(vq.sd_posted+n-1u)].after<=ended;
+}
+
 /* The read after the running one, if nothing stands in its way; ram 0: go through vq_irq. */
 struct vq_armed { void *ram; uint32_t source,last,unused; };
 #ifdef VQ_QUICK
@@ -101,7 +115,7 @@ static inline void vq_arm(uint32_t now)
     if (!vq.busy || i==vq.pi_put) return;
     const struct vq_pi_item *p=&vq.pi[VQ_AT(i)];
     if (!p->bytes || p->sd>vq.sd_done || p->need>vq.released ||
-        (vq.sd_posted!=vq.sd_put && vq.sd[VQ_AT(vq.sd_posted)].after<=i) ||
+        vq_due(i) ||
         now-v8c_roll.refreshed>=TICKS_FROM_MS(4000)) return;
     vq_next.source=p->source;
     vq_next.last=p->bytes-1;
@@ -143,7 +157,7 @@ static inline bool vq_ready(uint32_t now)
     if (vq.pi_done==vq.pi_put) return false;
     const struct vq_pi_item *p=&vq.pi[VQ_AT(vq.pi_done)];
     return p->sd<=vq.sd_done && p->need<=vq.released &&
-           (vq.sd_posted==vq.sd_put || vq.sd[VQ_AT(vq.sd_posted)].after>vq.pi_done) &&
+           !vq_due(vq.pi_done) &&
            now-v8c_roll.refreshed<TICKS_FROM_MS(4000);
 }
 

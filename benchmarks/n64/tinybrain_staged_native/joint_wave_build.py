@@ -21,6 +21,9 @@ leaves sector padding out of the queue's PI reads (trim_reads.py). --ahead 1 rea
 first attention bands while the preview is scored; 2 also guesses its first experts;
 3 makes every layer's guess one expert earlier (start_ahead.py).
 --stream N:ADDRESS reads part of that preview from cartridge memory during its scan (stream_head.py).
+--batch N posts N card reads per stop of the bus where it can (VQ_BATCH).
+--sdram-free BYTES (cart_free.py of the layout) prints the memory left empty at the end: TBDS,FREE.
+--short-index keeps the index of the model's bands in 4 bytes an entry (short_index.py).
 --bands N (with --join) asks the card for at most N bands at a time, so the bus waits less for each.
 --late keeps more attention bands in the prompt's memory after the prompt (late_bands.py).
 --value-rsp sums the attention's V bands on the RSP (value_rsp.py); --lean drops the reader's clocks and
@@ -48,6 +51,7 @@ import late_bands
 import overlap
 import preview_head
 import top_bits_head
+import short_index
 import start_ahead
 import stream_head
 import tight_bands
@@ -104,6 +108,10 @@ def count_hits(unit, data, control):
     if data.count(at) != 1:
         raise ValueError("the close check moved")
     return data.replace(at, "static unsigned jpk_hits;\n"+at)
+
+
+FREE = """    debugf("TBDS,FREE,rdram=%%u,sdram=%d\\n",(unsigned)(__heap_top-__heap_end));
+"""
 
 
 def main():
@@ -195,6 +203,21 @@ def main():
     lean = "--lean" in sys.argv
     if lean:
         sys.argv.remove("--lean")
+    batch = 1
+    if "--batch" in sys.argv:
+        at = sys.argv.index("--batch")
+        batch = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+        if batch not in (2, 3, 4):
+            raise ValueError("--batch takes 2, 3 or 4")
+    spare = None
+    if "--sdram-free" in sys.argv:
+        at = sys.argv.index("--sdram-free")
+        spare = int(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
+    short = "--short-index" in sys.argv
+    if short:
+        sys.argv.remove("--short-index")
     quick = "--quick" in sys.argv
     if quick:
         sys.argv.remove("--quick")
@@ -263,8 +286,12 @@ def main():
             data = tight_bands.apply(unit, data) if tight else data
             if sd100 and unit.name == "native.c":
                 data = sd_retry.apply(data, phase)
+            if spare is not None and unit.name == "native.c":
+                data = edit(data, '    debugf(TAG ",MEDIA,build=" BUILD ', FREE % spare + '    debugf(TAG ",MEDIA,build=" BUILD ')
             if bands != 4 and unit.name == "native.c":
                 data = f"#define VS_JOIN {bands}\n" + data
+            if batch != 1 and unit.name == "native.c":
+                data = f"#define VQ_BATCH {batch}u\n" + data
             if join and unit.name == "native.c":
                 data = "#define VQ_JOIN 0x1000u\n" + data
             if quick and unit.name == "native.c":
@@ -288,7 +315,15 @@ def main():
         kwargs["prepare_embed"] = prepare
         if lean:
             kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"))
-        return original(adapt=source, **kwargs)
+        if not short:
+            return original(adapt=source, **kwargs)
+        name = "v8_lookup_generated.h"
+        header = guest.build.EXTRA[name]
+        guest.build.EXTRA[name] = short_index.compact(header)
+        try:
+            return original(adapt=source, **kwargs)
+        finally:
+            guest.build.EXTRA[name] = header
 
     guest.build.build = build
     linked = joint_imem_v8.verify_backing
