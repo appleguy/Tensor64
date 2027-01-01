@@ -1,5 +1,7 @@
 """First-token replay adapter for the spare-card admission rule."""
 
+from math import isfinite
+
 from geometry import PlacementError
 from read_ahead import ReadAhead
 
@@ -14,6 +16,79 @@ def prompt_read_options(description):
         owners.extend(layer.get("cart_reservations", ()))
     return dict(certain_reads=spans, cart_reservations=owners,
                 **description.get("prompt_read_ahead", {}))
+
+
+def place_visits(jobs, options):
+    """Turn described guest visits into CPU jobs and attach launch dependencies."""
+    positions = {job["id"]: (i, job["resource"]) for i, job in enumerate(jobs)}
+    before = {}
+    under = {}
+    inherited = {}
+    launches = [job for job in jobs if job["resource"] == "RSP"]
+    next_launch = {a["id"]: b["id"] for a, b in zip(launches, launches[1:])}
+    former_launch = {b["id"]: a["id"] for a, b in zip(launches, launches[1:])}
+    for i, job in enumerate(jobs):
+        visit = job.get("read_ahead_visit")
+        if visit is None:
+            continue
+        name = job["id"]
+        if job["resource"] != "fence" or "work_us" in job:
+            raise ValueError(f"read-ahead visit {name} must be an unpriced fence")
+        lane_price = options.get("visit_prices_us", {}).get(visit.get("price"))
+        if lane_price is None or any(type(lane_price.get(state)) not in (int, float)
+                                     or not isfinite(lane_price[state]) or lane_price[state] < 0
+                                     for state in ("idle", "busy")):
+            raise ValueError(f"read-ahead visit {name} lacks valid idle/busy prices")
+        launch = visit.get("before_launch")
+        running = visit.get("under_job")
+        if (launch is None) == (running is None):
+            raise ValueError(f"read-ahead visit {name} needs one launch placement")
+        if launch is not None:
+            if launch not in positions or positions[launch][1] != "RSP" or positions[launch][0] <= i:
+                raise ValueError(f"read-ahead visit {name} must precede RSP launch {launch}")
+            before.setdefault(launch, []).append(name)
+            inherited[name] = jobs[positions[launch][0]]
+            previous = former_launch.get(launch)
+            if previous is not None and positions[previous][0] >= i:
+                raise ValueError(f"read-ahead visit {name} precedes the previous RSP job")
+        else:
+            if running not in positions or positions[running][1] != "RSP" or positions[running][0] >= i:
+                raise ValueError(f"read-ahead visit {name} must follow RSP launch {running}")
+            under[name] = running
+            following = next_launch.get(running)
+            if following is not None:
+                if positions[following][0] <= i:
+                    raise ValueError(f"read-ahead visit {name} follows the next RSP launch")
+                before.setdefault(following, []).append(name)
+    placed = []
+    for job in jobs:
+        name = job["id"]
+        if name in before:
+            job = dict(job, after=(*job.get("after", ()), *before[name]))
+        if "read_ahead_visit" in job:
+            job = dict(job, resource="CPU", work_us=0)
+            if name in inherited:
+                launch = inherited[name]
+                for field in ("after", "post_after", "after_start"):
+                    depends = (*job.get(field, ()), *(key for key in launch.get(field, ()) if key != name))
+                    if any(positions[key][0] >= positions[name][0] for key in depends):
+                        raise ValueError(f"read-ahead visit {name} precedes a launch prerequisite")
+                    job[field] = tuple(dict.fromkeys(depends))
+                for field in ("after_delay", "after_start_delay"):
+                    delayed = {key: delay for key, delay in launch.get(field, {}).items() if key != name}
+                    for key, delay in job.get(field, {}).items():
+                        delayed[key] = max(delay, delayed.get(key, 0))
+                    if any(positions[key][0] >= positions[name][0] for key in delayed):
+                        raise ValueError(f"read-ahead visit {name} precedes a launch prerequisite")
+                    job[field] = delayed
+                prior = former_launch.get(launch["id"])
+                if prior is not None and prior not in job["after"]:
+                    job["after"] += (prior,)
+                job["ready_us"] = max(job.get("ready_us", 0), launch.get("ready_us", 0))
+            if name in under:
+                job["after_start"] = (*job.get("after_start", ()), under[name])
+        placed.append(job)
+    return placed
 
 
 class PromptReads:
@@ -43,6 +118,11 @@ class PromptReads:
         self.charged_cpu = []
         self.cpu_windows = []
         self.shorten = options.get("shorten", False)
+        self.visit_prices = options.get("visit_prices_us", {})
+        self.visits = {row["id"] for row in jobs if "read_ahead_visit" in row}
+        if self.visits:
+            self.receipt["visits"] = []
+        self.posted_until = float("-inf")
         self.credits = options.get("free_credits", 0)
         self.demands = {row["id"]: row for row in jobs if row["resource"] == "SD"}
         for row in self.demands.values():
@@ -75,11 +155,42 @@ class PromptReads:
                 start = hi
         return start
 
+    def visit(self, job, now, card_free, begun, end, origin):
+        """Charge the call at the guest CPU site, whether or not it posts."""
+        spec = job["read_ahead_visit"]
+        price = self.visit_prices[spec["price"]]
+        state = "busy" if now < card_free else "idle"
+        checked = now + price[state]
+        observed = {key: hi for key, hi in end.items() if hi <= checked}
+        started = {key: lo for key, lo in begun.items() if lo <= checked}
+        deadline = spec.get("deadline")
+        read = None
+        if (deadline is not None and checked >= card_free
+                and all(at <= checked for at in self.prefix_at.values())):
+            demand = self.pending_demand(observed, started, checked, origin)
+            read = self.policy.choose(deadline=deadline, started=started, observed=observed,
+                                      prefix=self.prefix, card_idle=True, demand_pending=demand,
+                                      free_credits=self.credits, cold_first=True, shorten=self.shorten)
+        finish = checked
+        if read is not None:
+            finish = checked + self.policy.prices["post_ns"] / 1000
+            done = checked + read["service_ns"] / 1000
+            self.policy.posted(read)
+            self.policy.completed()  # availability remains fenced by the actual service end
+            self.suffix_at[read["id"]] = done
+            self.posted_until = done + self.policy.prices["restart_ns"] / 1000
+            self.receipt["commands"].append(dict(read, offer_us=checked, start_us=finish, end_us=done,
+                                                 following=deadline, demand_delay_us=0.))
+        self.receipt["visits"].append(dict(id=job["id"], state=state, start_us=now,
+                                           end_us=finish, posted=read is not None))
+        return finish, read
+
     def offer(self, job, posted, card_free, begun, end, origin):
         """Use only named live polls before this demand's post."""
-        polls = sorted((end[key], key) for key in job.get("read_ahead_polls", ()))
+        polls = sorted((end[key], key) for key in job.get("read_ahead_polls", ())
+                       if key not in self.visits)
         idle_poll = job.get("read_ahead_on_idle")
-        if idle_poll is not None:
+        if idle_poll is not None and idle_poll not in self.visits:
             polls = sorted({*polls, (max(card_free,end[idle_poll]), idle_poll)})
         if not polls:
             return []

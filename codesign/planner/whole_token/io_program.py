@@ -3,6 +3,8 @@
 
 from math import isfinite
 
+from geometry import PlacementError
+
 from pi_overlap import finish_transfer, probe_times
 from stream import joins
 
@@ -31,10 +33,11 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
     pi_windows = {}
     prefetch = None
     if read_ahead is not None:
-        from prompt_reads import PromptReads
+        from prompt_reads import PromptReads, place_visits
         if read_receipt is None:
             read_receipt = {}
         read_receipt.update(commands=[], demand_sectors_saved=0)
+        jobs = place_visits(jobs, read_ahead)
         prefetch = PromptReads(jobs, read_ahead, read_receipt)
     for job in jobs:
         name, lane = job["id"], job["resource"]
@@ -50,6 +53,8 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
         posted = max(ready, issued, origin + job.get("ready_us", 0),
                      *(end[key] for key in job.get("post_after", ())))
         if lane == "SD" and prefetch is not None:
+            if posted < prefetch.posted_until - 1e-6:
+                raise PlacementError(f"read-ahead visit exceeded the demand window of {name}")
             extra_reads = prefetch.offer(job, posted, free[lane], begun, end, origin)
             for lo, hi, _, _ in extra_reads:
                 work[lane] += hi-lo
@@ -152,6 +157,17 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                 finish = start + duration
             free[lane] = finish
             work[lane] += finish - start
+        elif prefetch is not None and "read_ahead_visit" in job:
+            finish, extra = prefetch.visit(job, start, free["SD"], begun, end, origin)
+            free[lane] = finish
+            work[lane] += finish-start
+            if extra is not None:
+                done = prefetch.suffix_at[extra["id"]]
+                work["SD"] += done-finish
+                free["SD"] = done
+                previous_sd = (extra["source"]//prefetch.sector+extra["sectors"], extra["sectors"], False)
+                if intervals is not None:
+                    intervals.append(("SD", finish, done))
         elif lane == "fence":
             finish = start
         else:
@@ -176,7 +192,10 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
         if edges is not None:
             edges[name] = start, finish
     if prefetch is not None:
-        work["CPU"] += sum(hi-lo for lo, hi in prefetch.charged_cpu)
+        legacy_cpu = sum(hi-lo for lo, hi in prefetch.charged_cpu)
+        read_receipt["cpu_us"] = legacy_cpu + sum(
+            row["end_us"]-row["start_us"] for row in read_receipt.get("visits", ()))
+        work["CPU"] += legacy_cpu
         if intervals is not None:
             intervals.extend(("CPU", lo, hi) for lo, hi in prefetch.charged_cpu)
     return max(end.values(), default=origin), work, transfers

@@ -59,6 +59,46 @@ class PromptReadsTest(unittest.TestCase):
         _, _, result = self.score(program=program, enabled=True)
         self.assertEqual(result["commands"], [])
 
+
+    def test_no_post_visit_still_blocks_launch_at_its_site(self):
+        options = dict(OPTIONS, visit_prices_us={"check": dict(idle=40, busy=80)})
+        desc = dict(DESC, prompt_read_ahead=options)
+        poll = dict(PROGRAM[0], read_ahead_visit={"price": "check", "before_launch": "rsp"})
+        rows = [poll, *PROGRAM[1:]]
+        baseline, cpu, _ = self.score(description=desc, program=rows)
+        timed, charged, receipt = self.score(description=desc, program=rows, enabled=True)
+        self.assertEqual(receipt["commands"], [])
+        self.assertEqual(len(receipt["visits"]), 1)
+        self.assertAlmostEqual(timed[0]-baseline[0], .040)
+        self.assertAlmostEqual(charged[0]-cpu[0], .040)
+
+    def test_under_launch_cpu_overlaps_and_charges_busy_visit(self):
+        options = dict(OPTIONS, visit_prices_us={"check": dict(idle=40, busy=80)})
+        desc = dict(DESC, prompt_read_ahead=options)
+        sd = dict(id="inflight", resource="SD", bytes=512, starts=1, sd_class="default",
+                  cart_address=0x10002000)
+        poll = dict(PROGRAM[0], read_ahead_visit={"price": "check", "under_job": "rsp"})
+        rows = [sd, PROGRAM[1], poll, *PROGRAM[2:]]
+        baseline, cpu, _ = self.score(description=desc, program=rows)
+        timed, charged, receipt = self.score(description=desc, program=rows, enabled=True)
+        self.assertEqual(receipt["commands"], [])
+        self.assertEqual(receipt["visits"][0]["state"], "busy")
+        self.assertEqual(timed, baseline)
+        self.assertAlmostEqual(charged[0]-cpu[0], .080)
+
+    def test_actual_post_and_check_share_launch_blocker(self):
+        options = dict(OPTIONS, visit_prices_us={"check": dict(idle=40, busy=80)})
+        desc = dict(DESC, prompt_read_ahead=options)
+        poll = dict(PROGRAM[0], read_ahead_visit={"price": "check", "before_launch": "rsp", "deadline": "read"})
+        rows = [poll, *PROGRAM[1:]]
+        baseline, cpu, _ = self.score(description=desc, program=rows)
+        timed, charged, receipt = self.score(description=desc, program=rows, enabled=True)
+        self.assertEqual(len(receipt["commands"]), 1)
+        self.assertTrue(receipt["visits"][0]["posted"])
+        self.assertEqual(receipt["visits"][0]["end_us"]-receipt["visits"][0]["start_us"], 45)
+        self.assertAlmostEqual(baseline[0]-timed[0], .467)
+        self.assertAlmostEqual(charged[0]-cpu[0], .045)
+
     def test_search_ranks_default_and_enabled(self):
         case = dict(name="short", prompt_tokens=1, prompts={"one": PROGRAM}, routes=[{}],
                     mandatory_prompt=[])

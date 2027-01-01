@@ -234,9 +234,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
             block = planner.B[transfer["i"]]
             cpu[block_tokens[transfer["i"]]] += planner.PRICE.transfer(block).irq_us or 0.
     if "read_ahead" in details:
-        # The prompt replay already charged posts on its actual resource timeline.
-        cpu[0] += sum(row["start_us"]-row["offer_us"]
-                      for row in details["read_ahead"]["commands"])
+        cpu[0] += details["read_ahead"]["cpu_us"]
     if receipt is not None:
         waits = [(round(stage_times[s["op"]][0]*1_000_000),
                   round(stage_times[s["op"]][1]*1_000_000)) for s in planner.S if "program" in s]
