@@ -22,6 +22,8 @@ CAPTURED = TENSOR64 / "work/grounding/events/card-133/probe"
 CONSOLE = Path("/Volumes/sNVM/agent-work/t64-kernels/rsp-probe/score-console-v11.tsv")
 TOOLS = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
 COUNT_PER_US = 46.875
+SCAN = [TENSOR64 / "repo/benchmarks/n64/word_scan", Path("/Volumes/sNVM/agent-work/rsp-scan/benchmarks/n64/word_scan")]
+TABLE = TENSOR64 / "work/kernel-library/COSTS.md"
 
 
 def assemble(source, *defines, host=HOST):
@@ -79,6 +81,54 @@ def q8_bands(captured, seed=3):
     return programs
 
 
+def word_scan(seed=2):
+    """128 rows x 512 inputs where no row can win, and 2 and 6 rows that all need the exact sum."""
+    folder = next(path for path in SCAN if path.exists())
+    text = subprocess.run(["python3", "-B", "build.py", "q8n", "512", "32000"], cwd=folder, capture_output=True, text=True, check=True).stdout
+    code, pick, block, fixed_at, raw_at = assemble(text), random.Random(seed), 0x100000, 0x200000, 0x210000
+    state = [pick.gauss(0, 1) for _ in range(512)]
+    unit = 8191 / max(map(abs, state))
+    fixed = b"".join(struct.pack(">h", int(x * unit + (-.5 if x < 0 else .5))) for x in state)
+    table = b"".join(struct.pack(">f", float(x if x < 128 else x - 256))[:2] for x in range(256))
+
+    def row():
+        return b"".join(struct.pack("<H", pick.randint(4 << 10, (8 << 10) - 1)) + bytes(pick.randint(0, 255) for _ in range(32))
+                        for _ in range(16))
+
+    def program(name, rows, data, first, decided):
+        dmem = bytearray(4096)
+        dmem[0xd80:0xf80] = table
+        struct.pack_into(">8I", dmem, 0xf80, block, first, rows, fixed_at, raw_at, 7, 0, 0)
+        if decided:  # Two earlier rows already beat anything in this block.
+            struct.pack_into(">4i2i", dmem, 0xfa0, 0x60000000, 1, 0x5fffffff, 2, 0x3fffffff, 0x3fffffff)
+        return Program(name, code, bytes(dmem), inputs=[(block, data), (fixed_at, fixed), (raw_at, struct.pack(">512f", *state))],
+                       outputs=[("dmem", 0xf9c, bytes(4)), ("dmem", 0xfa0, bytes(32))])
+    same = row()
+    programs = [program("q8 word scan 128x512, no exact sums", 128, b"".join(row() for _ in range(128)), 128, True),
+                program("q8 word scan 2x512, 2 exact sums", 2, same * 2, 0, False),
+                program("q8 word scan 6x512, 6 exact sums", 6, same * 6, 0, False)]
+    for program, exact, (name, got) in zip(programs, (0, 2, 6), words(programs).items()):
+        seen = struct.unpack(">9i", got)
+        if seen[0] != 1 or seen[7] != exact:
+            raise RuntimeError(f"{name}: status {seen[0]}, {seen[7]} exact sums")
+        program.outputs = [("dmem", 0xf9c, got[:4]), ("dmem", 0xfa0, got[4:])]
+    return programs
+
+
+def write_table(rows):
+    lines = ["# What each RSP program costs", "",
+             "Written by `repo/codesign/kernels/record.py`; do not edit. Start to halt, its own memory transfers included, no other bus traffic.",
+             f"Event time: the program's real instructions in the emulator with the {RULES} rules. Difference: event against console.", "",
+             "| Program | Standing | Event us | Console us | Difference | Loads and stores | Bytes |", "|---|---|---:|---:|---:|---:|---:|"]
+    for name, row in rows.items():
+        seen = row.get("console", {}).get("us")
+        lines.append(f'| {name} | {"console" if seen else "event"} | {row["event"]["us"]:.1f} | {f"{seen:.1f}" if seen else ""} | '
+                     f'{f"{100 * (row["event"]["us"] / seen - 1):+.1f}%" if seen else ""} | {len(row["transfers"])} | {sum(t[3] for t in row["transfers"])} |')
+    lines += ["", "The transfer rules were set with some of the console programs above, so unseen shapes are the real test.", "",
+              "Author: t64-sim, Claude Opus 5.6, session 2a9e64f1-3045-4107-9a93-fa38059a35d3", ""]
+    TABLE.write_text("\n".join(lines))
+
+
 def console_times():
     times = {}
     for line in CONSOLE.read_text().splitlines():
@@ -92,11 +142,12 @@ def main():
     captured, source = bundle(CAPTURED), TENSOR64 / "repo/benchmarks/n64/v6_value_rsp/rsp.S"
     code = assemble(source, "T64_Q8_RUNTIME_GROUPS=1")
     tiles = [q8_tile(code, groups) for groups in range(1, 9)]
-    bands = q8_bands(captured)
+    bands, scans = q8_bands(captured), word_scan()
     notes = {p.name: "captured from the V6 reply; its exact inputs" for p in captured}
     notes.update({p.name: "benchmarks/n64/v6_value_rsp/rsp.S, T64_Q8_RUNTIME_GROUPS; made-up inputs" for p in tiles})
     notes.update({p.name: "q8_band.py from value_rsp.S; made-up inputs, checked against plain sums" for p in bands})
-    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands]
+    notes.update({p.name: "word_scan/build.py q8n 512 32000; made-up rows and state" for p in scans})
+    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands, *scans]
     for program, result in zip(programs, run(programs).values()):
         row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
                    event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
@@ -107,6 +158,7 @@ def main():
         rows[program.name] = row
     lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
     (HERE / "costs.json").write_text("{\n" + lines + "\n}\n")
+    write_table(rows)
     for name, row in rows.items():
         seen = row.get("console", {}).get("us")
         print(f'{name:28} event {row["event"]["us"]:8.3f} us' + (f'  console {seen:8.3f}  {100 * (row["event"]["us"] / seen - 1):+.1f}%' if seen else ""))
