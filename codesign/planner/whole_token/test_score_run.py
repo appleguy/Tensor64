@@ -143,10 +143,9 @@ class ScoreRunTest(unittest.TestCase):
         def log(version="console-2", extra=" card_mhz=133", first=468750):
             return f"SC64,TIMING,version={version}{extra}\n" + LOG.replace("i=1,ticks=468750", f"i=1,ticks={first}")
         compare = score_run.compare_emulated
-        near, far = log(first=468750+9*46875), log(first=468750+12*46875)
-        self.assertIn("First token +9.00 (console decides)", compare(near, log()))
-        self.assertIn("First token +12.00", compare(far, log()))
-        self.assertIn("First token +9.00", compare(near, log(), same_layout=True))
+        near, far = log(first=468750-9*46875), log(first=468750+13*46875)
+        self.assertIn("First token -9.00 (console decides)", compare(near, log()))
+        self.assertIn("First token +13.00", compare(far, log()))
         slow = log(extra=" card_mhz=100")
         for new, old, options, message in (
                 (slow, log(), {}, "card clocks differ"),

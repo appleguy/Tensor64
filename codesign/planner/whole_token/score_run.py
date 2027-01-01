@@ -64,7 +64,9 @@ def check_timing_versions(left, right):
 # Emulator versions that passed the five-build console mark, and what that mark
 # does not cover (work/grounding/events/ATTN-PRICES.md).
 RANKING_VERSIONS = {"console-port16-flush-1", "console-2"}
-CONSOLE_DECIDES_MS = 10.0
+# Largest first-token error seen so far: 10.5 ms between layouts, 11.6 ms for a
+# change that overlaps CPU and RSP work at identical addresses.
+CONSOLE_DECIDES_MS = 12.0
 CARD_MHZ = re.compile(r"\bcard_mhz=(\d+)")
 
 
@@ -76,7 +78,7 @@ def card_mhz(text):
     return next(iter(found), None)
 
 
-def compare_emulated(new_text, old_text, *, clocks=(None, None), same_layout=False):
+def compare_emulated(new_text, old_text, *, clocks=(None, None)):
     """Differences between two emulated builds, refusing what the emulator cannot rank."""
     versions = [timing_version(text) for text in (new_text, old_text)]
     if None in versions:
@@ -104,11 +106,10 @@ def compare_emulated(new_text, old_text, *, clocks=(None, None), same_layout=Fal
     new, old = (run["tokens"] for run in runs)
     if any("wall" not in tokens.get(1, {}) for tokens in (new, old)):
         raise ValueError("a run has no first-token time")
-    layout = "same layout" if same_layout else "different layout"
-    lines = [f"Emulator {versions[0]}, {mhz[0]} MHz card, {layout}. Differences only, new minus old, in ms"]
+    lines = [f"Emulator {versions[0]}, {mhz[0]} MHz card. Differences only, new minus old, in ms"]
 
     def line(name, difference):
-        unsettled = not same_layout and abs(difference) < CONSOLE_DECIDES_MS
+        unsettled = abs(difference) < CONSOLE_DECIDES_MS
         lines.append(f"{name} {difference:+.2f}" + (" (console decides)" if unsettled else ""))
 
     line("First token", new[1]["wall"] - old[1]["wall"])
@@ -593,16 +594,14 @@ def main():
     parser.add_argument("--against", type=Path, metavar="LOG",
                         help="compare two emulator logs, run_dir being the new build's log")
     parser.add_argument("--card-mhz", type=int, nargs=2, metavar=("NEW", "OLD"), default=(None, None))
-    parser.add_argument("--same-layout", action="store_true",
-                        help="both builds have the same linked addresses")
     args = parser.parse_args()
-    if not args.against and (args.same_layout or args.card_mhz != (None, None)):
-        parser.error("--card-mhz and --same-layout need --against")
+    if not args.against and args.card_mhz != (None, None):
+        parser.error("--card-mhz needs --against")
     try:
         if args.against:
             lines = compare_emulated(args.run_dir.read_text(errors="replace"),
                                      args.against.read_text(errors="replace"),
-                                     clocks=args.card_mhz, same_layout=args.same_layout)
+                                     clocks=args.card_mhz)
         else:
             lines = score(args.run_dir, table=args.table)
         for line in lines:
