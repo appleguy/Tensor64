@@ -28,6 +28,8 @@ Applies to every Tensor64 seat and lane (owner, Dec 31, 2026). Build planners, s
 
 A thin adapter or binding per model is fine. It reads that model's files or logs into the shared form and holds no planning or pricing logic. Before writing a new tool, look for a shared one to extend, and test the change on a second model or a small invented one.
 
+Before adding a model, read `work/playbook/NEW-MODEL.md`; before optimizing, `work/playbook/OPTIMIZER-GUIDE.md` (owner, Jan 1, 2027; both in the Tensor64 workspace). Every known speedup starts on, or has a reason. When you learn something costly, or try something and do not keep it, add one line to the playbook tables.
+
 When model-specific work is unavoidable, add a row to `work/general-model/MODEL-SPECIFIC.md` in the Tensor64 workspace: where it is, which model, what is fixed, why, and what would replace it. N1, V6, the 260M TinyBrainBot and Haidass 2 are the standing examples. They cover dense and expert models.
 
 Hide latency everywhere (owner, 12-31). Each resource (SD card, cartridge memory, PI bus, RSP, RDRAM copies, CPU) gets its next work as soon as the inputs are known and the space is free. Solvers choose request times, order, buffers and release times together, and report idle time by resource and cause. Start something later only when the solver or the console shows the whole reply is faster for it.
