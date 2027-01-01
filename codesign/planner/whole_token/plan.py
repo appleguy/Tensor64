@@ -684,6 +684,8 @@ def _run(a, emit=False, layout=None, force_start=()):
                                    source=source,start=pi_busy[-1][0],end=pi_busy[-1][1],released=y,
                                    guess=prefetch is not None))
             stage_end[s['op']]=max(cpuf,rspf)
+            if s['op'] in prefetch_fences:    # a fence may name a stage as well as a block
+                packet_end[s['op']] = stage_end[s['op']]
             if t == repeats-1:
                 stage_times[s['op']] = (phase_start / 1000, stage_end[s['op']] / 1000)
                 phases.extend(program_phases or

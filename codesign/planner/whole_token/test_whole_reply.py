@@ -6,7 +6,7 @@ import plan
 from play_list import play
 from geometry import PlacementError
 from launches import best_split, kept_choices, largest, launch
-from whole_reply import bound, combine, cost, evaluate, reply_work, search, traffic, uniform_picks
+from whole_reply import bound, combine, cost, evaluate, reply_work, search, settings, traffic, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
                sd=dict(clock_mhz=100, join_lead_us=50, short_skip_us=20, short_skip_sectors=512,
@@ -317,6 +317,39 @@ class WholeReply(unittest.TestCase):
         # Each layer runs a a b c: three loads, or a once and b c b c.
         self.assertAlmostEqual(loads(()), .12)
         self.assertAlmostEqual(loads(("a",)), .10)
+
+    def test_early_reads_start_before_the_choice_is_final(self):
+        work = experts()
+        for k, stage in enumerate(work["stages"]):
+            stage.update(pre_cpu=10., known_after=f"route {k}")
+            for block in stage["blocks"]:
+                block["early_after"] = f"begin {k}"
+        work["stages"] = [row for k, stage in enumerate(work["stages"]) for row in (
+            dict(op=f"begin {k}", pre_cpu=10., pre_rsp=0., blocks=[]),
+            dict(op=f"route {k}", pre_cpu=2000., pre_rsp=0., blocks=[]), stage)]
+        late = dict(work, stages=[dict(stage, blocks=[{key: value for key, value in block.items() if key != "early_after"}
+                                                      for block in stage["blocks"]]) for stage in work["stages"]])
+        picks = [{str(k): [1, 3] for k in range(7)} for _ in range(3)]
+        guessed = [dict(pick, early={str(k): [3] for k in range(7)}) for pick in picks]
+        ask = lambda work, picks: evaluate(plan, work, MACHINE, 2, 2, CHOICE, picks=picks)
+        slow, unguessed, right = ask(late, picks), ask(work, picks), ask(work, guessed)
+        self.assertEqual(unguessed, slow)
+        self.assertLess(right["first_ms"], slow["first_ms"])
+        self.assertLess(right["later_ms"][0], slow["later_ms"][0])
+        whole, _ = reply_work(work, 2, 2, picks=guessed)
+        names = [[block["name"] for block in stage["blocks"]] for stage in whole["stages"] if stage["op"].endswith("experts 0")]
+        self.assertEqual(names, [["e0.3", "e0.1"]]*2)
+
+    def test_the_kept_start_of_each_group_is_a_choice(self):
+        work = experts()
+        work["pool"] = [dict(row, group=row["name"].split(".")[0]) for row in work["pool"]]
+        name = "blocks of each group kept in the cartridge"
+        self.assertEqual(settings(work)[name][0], 0)
+        self.assertNotIn(name, settings(experts()))
+        self.assertNotIn(name, settings(dict(work, cart_head=1)))
+        picks = [{str(k): [1, 3] for k in range(7)}]*3
+        whole, _ = reply_work(work, 2, 2, picks=picks, where=((name, 1),))
+        self.assertEqual(whole["cart_head"], 1)
 
     def test_a_choice_comes_on_top_of_the_work_an_item_has(self):
         work = dense(1)

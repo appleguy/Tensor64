@@ -7,6 +7,9 @@ blocks it reads. A cost in microseconds is a number (for each position) or
 {"pass": once, "position": for each position, "past": for each position and each
 earlier position}. A stage with "positions": "last" runs for the last position
 only. A block with "choice": [group, item] is read only if a position picked it.
+With "early_after": stage it may be read from then on, before the choice is final,
+if a position's picks also list the item under "early" (a guess that was right).
+Early items go first. Reads for wrong guesses are not charged.
 A stage or block with "kind" and "either": {processor: costs} can run in more than
 one place, on top of its own costs; the planner picks one for each kind.
 Costs may also name a "job" from work["jobs"] and its "launches" (see launches.py);
@@ -16,6 +19,7 @@ Nothing here knows a model's name, sizes or layer count.
 
 import argparse
 import itertools
+from collections import Counter
 import json
 import random
 from copy import deepcopy
@@ -26,6 +30,7 @@ from launches import Launches, kept_choices, largest
 from workload import ONCE, expand
 
 RESOURCES = ("CPU", "RSP", "PI", "SD")
+HEAD = "blocks of each group kept in the cartridge"
 COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us")
 
 
@@ -81,22 +86,25 @@ def pass_stages(work, start, count, picks, prefix, launches):
             if key in stage:
                 stage[key] = cost(stage[key], here, begin)
         run(stage, "pre_cpu", "pre_rsp", here)
-        blocks = []
+        blocks, ahead = [], []
         for block in stage["blocks"]:
             users = here
+            fence = block.pop("early_after", None)
             choice = block.pop("choice", None)
             if choice is not None:
                 group, item = choice
                 users = sum(item in pick[group] for pick in picks[count-here:])
                 if not users:
                     continue
+                if fence and any(item in pick.get("early", {}).get(group, ()) for pick in picks[count-here:]):
+                    block["prefetch_after"] = prefix + fence
             if not block.get("lookup"):
                 for key in ("cpu", "rsp", "parallel_cpu_us"):
                     if key in block:
                         block[key] = cost(block[key], users, begin)
                 run(block, "cpu", "rsp", users)
-            blocks.append(block)
-        stage["blocks"] = blocks
+            (ahead if "prefetch_after" in block else blocks).append(block)
+        blocks = stage["blocks"] = ahead + blocks
         for use in (stage, *blocks):
             if "known_after" in use:
                 use["known_after"] = prefix + use["known_after"]
@@ -123,6 +131,10 @@ def settings(work):
                   for name, job in work.get("jobs", {}).items()})
     if any("load_us" in job for job in work.get("jobs", {}).values()):
         found["code kept loaded"] = tuple(kept_choices(work))
+    sizes = Counter(row["group"] for row in work.get("pool", ()) if "group" in row and "home" not in row)
+    if sizes and "cart_head" not in work:
+        # The card starts on the rest of a group while its first blocks come from the cartridge.
+        found[HEAD] = tuple(range(max(sizes.values())+1))
     return found
 
 
@@ -183,7 +195,7 @@ def combine_pool(work, most):
     """combine() for blocks from a pool: neighbors of one item become one pool entry."""
     rows = {row["name"]: row for row in work["pool"]}
     whole, merged, stages = {}, {}, []
-    gates = ("known_after", "known_at", "prefetch_after", "home", "pi_class", "choice")
+    gates = ("known_after", "early_after", "known_at", "prefetch_after", "home", "pi_class", "choice")
     for stage in work["stages"]:
         blocks = []
         for block in stage["blocks"]:
@@ -261,6 +273,8 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
                                 + row.get("bytes_per_batch_position", 0) * max(count for _, count in spans))
                            for row in work["ram_fixed"]]
     result.setdefault("cart_fixed", [])
+    if HEAD in where:
+        result["cart_head"] = where[HEAD]
     if chosen and "pool" not in result:
         raise ValueError("chosen blocks need a pool that lists every block with its use rate")
     result.update(stages=stages, score_once=True, replay_epoch=0, card_layout="proposed", launches=launches.report())
