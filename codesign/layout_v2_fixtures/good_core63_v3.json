@@ -377,7 +377,7 @@
     "pi_rate": {
       "bytes_per_second": 23000000,
       "report_points": [
-        {"mbps": 23.0, "label": "default", "source_ref": "pi_cadence"},
+        {"mbps": 23.0, "label": "pwd3_recorded", "source_ref": "pi_cadence"},
         {"mbps": 30.0, "label": "pwd2_estimate", "source_ref": "pwd2_estimate"},
         {"mbps": 51.8, "label": "pwd0_ceiling", "source_ref": "pwd0_ceiling"}
       ],

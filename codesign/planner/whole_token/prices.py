@@ -1,6 +1,11 @@
 """Explicit whole-token device prices and elapsed phase types (microseconds)."""
 from dataclasses import dataclass
 from math import isfinite
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+import pwd0  # noqa: E402
 
 
 PHASES = ("dense", "expert", "head", "other")
@@ -76,6 +81,18 @@ def require_card_clock(selected, offered, source):
                          f"{source} uses {offered:g} MHz")
 
 
+class PriceTable(dict):
+    """Cartridge bus prices by class. Slower than PWD0 is refused unless the plan names the old build it replays."""
+    def __init__(self, replay_bus=None):
+        super().__init__()
+        self.replay_bus = replay_bus
+
+    def __setitem__(self, name, price):
+        if self.replay_bus is None:
+            pwd0.require(price.rate_MBps, f"bus class {name!r}")
+        super().__setitem__(name, price)
+
+
 class BuildPrices:
     def __init__(self, description, machine):
         build = description.get("build")
@@ -88,7 +105,7 @@ class BuildPrices:
         if machine_clock is not None:
             require_card_clock(plan_clock, machine_clock, "machine card")
         clock = plan_clock
-        self.pi = {}
+        self.pi = PriceTable(description.get("replay_bus"))
         for name, row in machine["pi"].get("classes", {}).items():
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
                                           number(row, "fixed_us"), number(row, "handover_us"),

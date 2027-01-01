@@ -15,7 +15,11 @@ import argparse
 import hashlib
 import json
 import struct
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "codesign" / "candidates" / "real-checkpoints-v1" / "source_snapshots"
@@ -63,8 +67,8 @@ SPECS = {
     },
 }
 
-# PHY measured N64 + SC64 PWD=5, not the historical emulator's PI bandwidth.
-PHYSICAL_PI_BYTES_PER_S = 14_763_000
+# Console-measured cartridge bus: PWD0, or the old PWD5 rate when a run names it.
+PHYSICAL_PI_BYTES_PER_S = 14_763_000 if pwd0.replaying("pwd5") else pwd0.rate()
 
 
 def digest(path: Path) -> str:

@@ -224,7 +224,7 @@
         "bytes_per_second": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "PI rate used for the streamed-tier ms/token; default 23,000,000 (measured PWD3 cadence ~22.9 MB/s)"
+          "description": "PI rate used for the streamed-tier ms/token; default 50,920,000 (PWD0, codesign/pwd0.json)"
         },
         "report_points": {
           "type": "array",
@@ -236,7 +236,7 @@
             "required": ["mbps", "label", "source_ref"],
             "properties": {
               "mbps": {"type": "number", "exclusiveMinimum": 0},
-              "label": {"enum": ["default", "pwd2_estimate", "pwd0_ceiling"]},
+              "label": {"enum": ["pwd3_recorded", "pwd2_estimate", "pwd0_ceiling"]},
               "source_ref": {"type": "string", "minLength": 1}
             }
           }

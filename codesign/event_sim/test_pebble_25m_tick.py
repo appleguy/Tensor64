@@ -99,8 +99,8 @@ def test_cpu_resolution_brackets_emu_against_cpsat():
 
 def test_pi_rate_and_cpu_sensitivity_do_not_hide_the_bottleneck():
     s = p.sensitivity()
-    assert s["pi_rate"]["idle_19.47"]["s_per_token"] == pytest.approx(0.8444, abs=5e-4)
-    assert s["pi_rate"]["pw6_demo_17.19"]["s_per_token"] == pytest.approx(0.9562, abs=1e-3)
+    assert s["pi_rate"]["idle"]["s_per_token"] == pytest.approx(0.8444, abs=5e-4)
+    assert s["pi_rate"]["recorded_pw6_demo_17.19"]["s_per_token"] == pytest.approx(0.9562, abs=1e-3)
     assert s["cpu_chain"]["pw6_residual"]["s_per_token"] == pytest.approx(0.8444, abs=5e-4)
     assert s["cpu_chain"]["cpsat_high"]["s_per_token"] > 0.91
 

@@ -23,12 +23,16 @@ import sys
 import time
 from typing import Any, Dict, List, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pwd0  # noqa: E402
+
 # Physical constants measured on physical N64 (SC64A9NQ69 + SummerCart64 v2.20.2)
 N64_CPU_CLOCK_HZ = 93750000.0
 N64_CP0_COUNT_HZ = 46875000.0  # Count runs at half CPU frequency
-PI_BUS_EFFECTIVE_MB_S = 11.968   # Physical measured transfer rate for >=16 KiB chunks
-PI_DMA_SETUP_TICKS = 90.0        # Measured setup overhead (~1.92 microseconds)
-PI_DMA_TICKS_PER_BYTE = 3.916    # CP0 Count ticks per transferred byte
+_OLD = pwd0.replaying("x5v3-stream")  # the first SummerCart64 stream, only when a run names it
+PI_BUS_EFFECTIVE_MB_S = 11.968 if _OLD else pwd0.rate() / 1e6
+PI_DMA_SETUP_TICKS = 90.0 if _OLD else pwd0.PRICE["fixed_us"] * 46.875
+PI_DMA_TICKS_PER_BYTE = 3.916 if _OLD else pwd0.ticks_per_byte()  # CP0 Count ticks per transferred byte
 
 # RSP Vector Unit Constants
 RSP_INT4_TICKS_PER_MAC = 0.350   # Measured INT4 GEMV kernel rate (133.9 MMAC/s)

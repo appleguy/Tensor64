@@ -278,6 +278,9 @@ def compare_sft_a_console_pi_split(run_path: Path | str | None = None) -> dict:
     # baseline cadence (standard PI price, the profile SFT-A ran on). The
     # pi_slope 5/6 scenario is a faster-PI counterfactual, not a held-out
     # prediction; it is reported separately below.
+    from codesign import pwd0
+    if not pwd0.replaying('pwd4'):
+        raise ValueError('this compares an old PWD4 run with its model; set T64_BUS_REPLAY=pwd4')
     from .analyze_path_2toks import make_context, run_scenario, Scenario
     _ctx = make_context()
     fast_busy_lower = round(run_scenario(_ctx, Scenario('baseline', 'heldout'))['cadence_ms'], 3)

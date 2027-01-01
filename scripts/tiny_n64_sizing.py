@@ -9,6 +9,10 @@ MEASURED-PHYS values quoted in the doc; nothing here is a console measurement.
 """
 import json
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "codesign"))
+import pwd0  # noqa: E402
 
 # MEASURED-PHYS rates (see docs/research_notes/2026-11-26_n64_upsized_design.md)
 CPU_GEMV_INT8 = 4.3e6      # MAC/s, scalar C GEMV, N64 ROM 2 (2026-10-19)
@@ -16,8 +20,7 @@ CPU_GEMV_INT4 = 3.6e6      # MAC/s
 CPU_GEMV_SMALL = 1.72e6    # MAC/s, per-element CPU GEMV actually observed (MoE stream, 2026-10-21)
 CPU_GEMV_UNDER_RSP = 2.2e6 # MAC/s, CPU INT4 GEMV under RSP traffic (W7 P3, 2026-10-20)
 RSP_GEMV_INT4 = 121.0e6    # MAC/s, resident scaled GEMV (120.7 reproduced, 129.4 promoted)
-PI_STEADY = 19.468e6       # B/s reference (2.4078 ticks/B)
-PI_PWD5 = 14.76e6          # B/s, 64 KiB chunks at pwd=5
+PI_STEADY = pwd0.rate("pwd4")  # B/s
 CPU_COLD_STREAM = 34.8e6   # B/s
 
 # Fixed resident terms carried from the Pebble-25M ledger (same engine class):
@@ -116,7 +119,7 @@ def md(rows):
     for r in rows:
         out.append("| {name} | {cpu_int8_ms:.0f} | {cpu_tok_s:.2f} | {cpu_small_int8_ms:.0f} | {cpu_small_tok_s:.2f} | {rsp_int8_ms:.0f} | {rsp_int8_tok_s:.2f} | {rsp_int4_ms:.0f} | {rsp_int4_tok_s:.2f} |".format(**r))
     out.append("")
-    out.append("Rates: CPU int8 GEMV 4.3 MMAC/s (router-sized, ROM 2) and 1.72 MMAC/s (per-element, measured in the MoE stream); RSP int4 GEMV 121 MMAC/s; PI 19.468 MB/s (2.4078 ticks/B), fp16 scales. Scalar-CPU rows are MEASURED-PHYS-rate x ANALYTIC MAC count; streamed rows are max(PI bytes, RSP compute) and exclude per-layer launch/overlap costs, so they are lower bounds. The 4/8 MB columns add the 285,656 B engine code (pebble25_demo.elf text+data+bss) to the resident or streamed floor, because the heap starts after .bss.")
+    out.append(f"Rates: CPU int8 GEMV 4.3 MMAC/s (router-sized, ROM 2) and 1.72 MMAC/s (per-element, measured in the MoE stream); RSP int4 GEMV 121 MMAC/s; PI {PI_STEADY/1e6:.2f} MB/s, fp16 scales. Scalar-CPU rows are MEASURED-PHYS-rate x ANALYTIC MAC count; streamed rows are max(PI bytes, RSP compute) and exclude per-layer launch/overlap costs, so they are lower bounds. The 4/8 MB columns add the 285,656 B engine code (pebble25_demo.elf text+data+bss) to the resident or streamed floor, because the heap starts after .bss.")
     return "\n".join(out)
 
 

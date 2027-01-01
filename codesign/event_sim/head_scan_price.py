@@ -11,6 +11,8 @@ Head A = D->128 (RSP), requant, head B = 128->V (RSP), then CPU unpack of V rows
              (PI busy ~716 of ~777 ms), so streamed PI time is added serially: an upper bound on exposed time, not an overlap model.
 D only enters through head A (groups, weight bytes); token tables/embedding rows are SC64-resident already (not head-scan work).
 """
+from codesign import pwd0
+
 TAIL_GROUPS, TAIL_MS = 1056, 14.003
 US_PER_GROUP = TAIL_MS * 1e3 / TAIL_GROUPS
 REQUANT_MS = 0.1409
@@ -20,7 +22,7 @@ EPILOGUE_MS = {8192: 3.2815, 12288: 4.9213, 16384: 6.5604}
 OBS_PI_BYTES_PER_TOKEN = 1_761_963_264 / 128
 OBS_PI_BUSY_MS = 715.698
 OBS_PI_RATE = OBS_PI_BYTES_PER_TOKEN / (OBS_PI_BUSY_MS / 1e3)
-Q1_PI_RATE = 11_700_000
+Q1_PI_RATE = pwd0.rate("q1-buffered")  # PWD0 unless the old run is named
 RANK = 128
 # b-7bk.8.17 console ABBA (HEAD_B_PI_PROBE.md): D640 E10, V=16384 head B (1,056,768 B) streamed over PI, 2-slot prefetch (DMA of record c+1
 # issued before the RSP scan of record c), 128/128 exact: 286.75 vs 234.98 ms/token. The first comparison (+51.8 ms vs 27.5..45.2) set a

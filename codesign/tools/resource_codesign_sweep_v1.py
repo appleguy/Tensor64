@@ -26,12 +26,14 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import x5v6_phase_model_v3 as pm  # noqa: E402
 
 D, HEADS, HD = 512, 8, 64
 P1024, P1344 = 2_228_224, 2_719_744
-PWD5_B_PER_MS = 14_763.072
+PWD5_B_PER_MS = pwd0.rate("pwd5") / 1000  # PWD0 unless the PWD5 recordings are named
 CPU_MMAC_S = 4.3
 RDRAM_C4 = 7_513_568
 RDRAM_STRICT, RDRAM_STRETCH = 7_597_480, 8_357_228

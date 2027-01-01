@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Mapping
 
+from codesign import pwd0
 from codesign.event_sim import g3_edges
 from . import group_pricing, imem_paging
 from .event_ir import Graph
@@ -70,7 +71,8 @@ def pi_v2_ticks(size: int) -> int:
     """Round the fitted raw-DMA law upward to integral CP0 ticks."""
     if type(size) is not int or size <= 0:
         raise ValueError('PI transfer requires positive integral bytes')
-    ticks = Fraction(57967, 1000) + Fraction(2407765, 1000000) * size
+    setup, slope = pwd0.count_law("pwd4", "57.967", "2.407765")
+    ticks = setup + slope * size
     return -(-ticks.numerator // ticks.denominator)
 
 

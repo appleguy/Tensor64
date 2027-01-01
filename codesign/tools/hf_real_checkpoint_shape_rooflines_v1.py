@@ -12,8 +12,12 @@ import hashlib
 import json
 import math
 import re
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "codesign/candidates/real-checkpoints-v1/source_snapshots"
@@ -23,7 +27,7 @@ MODELS = {
     "liquid-lfm25-230m": "LiquidAI--LFM2.5-230M.json",
     "mamba-130m": "state-spaces--mamba-130m-hf.json",
 }
-PI_BPS = 14_763_000  # physically measured SC64 PWD5; decimal bytes/sec
+PI_BPS = 14_763_000 if pwd0.replaying("pwd5") else pwd0.rate()  # decimal bytes/sec
 HOT_KV_TOKENS = 256
 
 
@@ -219,7 +223,7 @@ def main() -> None:
     lines = [
         "# Actual pinned IBM, LiquidAI and Mamba checkpoint structure",
         "",
-        "Based on exact safetensors binary headers (not synthetic weights), pinned public model configs and the physical SC64 PWD5 rate.",
+        "Based on exact safetensors binary headers (not synthetic weights), pinned public model configs and the cartridge bus rate in codesign/pwd0.json.",
         "INT4 g64 packing here is HYPOTHETICAL. Reported transfer times are PI-only floors, NOT a full-model latency simulator or tokens/s.",
         "This header extractor does not download weights. Original IBM/Liquid checkpoint files were separately verified and saved in the private asset workspace.",
         "No numerical-equivalence or physical N64 decode is asserted.",

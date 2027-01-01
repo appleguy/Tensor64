@@ -37,6 +37,10 @@ import json
 import math
 import sys
 import time
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "codesign"))
+import pwd0  # noqa: E402
 
 # --------------------------------------------------------------------------
 # Clocks
@@ -113,8 +117,7 @@ def T(central, low=None, high=None, unit="", ev="ANALYTIC", src=""):
 
 TERMS = {
     # PI
-    "pi_Bps": T(19_467_979.068, unit="B/s", ev="MEASURED-PHYS",
-                src="docs/research_notes/2026-12-01_pebble25_5bit_pack_and_perf.md:30 (ledger prior, 2.4078 CP0 ticks/B)"),
+    "pi_Bps": T(pwd0.rate("pwd4"), unit="B/s", ev="MEASURED-PHYS", src=pwd0.source("pwd4")),
     "pi_chunk_B": T(131_072, unit="B", ev="CHOICE", src="PI DMA chunk granularity (schedule parameter)"),
     "pi_isr_ticks": T(600, 300, 2000, "CP0 ticks per PI chunk (issue + completion ISR)", "ANALYTIC",
                       "no Pebble-shaped PI ISR measurement; codesign/tick_e2e/calibration.py isr_ticks is Falcon-trace-only"),

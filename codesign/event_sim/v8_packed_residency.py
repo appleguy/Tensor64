@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from codesign import pwd0
 from .v8_native_residency import MIB, PAGE, pin_map, rounded
 from .v8_packed_schedule import SECTOR
 
@@ -262,7 +263,7 @@ def evaluate(schedule):
 
 def transfer_accounting(schedule, linked_plan=None):
     """Price unchanged four-rank routes with no residency or transport overlap."""
-    pi_rate = 5_260_000
+    pi_rate = pwd0.rate("v8-packed")
     sd_rate = 19_935_000
     cases = {}
     for label, q4, trimmed in (

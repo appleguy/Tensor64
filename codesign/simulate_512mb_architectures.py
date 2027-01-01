@@ -29,14 +29,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pwd0  # noqa: E402
+
 CPU_COUNT_FREQ_HZ = 46.875e6
-PI_EFFECTIVE_MB_S = 11.68
-PI_TICKS_PER_BYTE = CPU_COUNT_FREQ_HZ / (PI_EFFECTIVE_MB_S * 1024 * 1024)  # ~3.829
-PI_DMA_SETUP_TICKS = 230
+PI_EFFECTIVE_MB_S = pwd0.rate("x5v3-stream") / (1024 * 1024)  # MiB/s
+PI_TICKS_PER_BYTE = pwd0.ticks_per_byte("x5v3-stream")
+PI_DMA_SETUP_TICKS = round(pwd0.price("x5v3-stream")["fixed_us"] * 46.875)
 RSP_TICKS_PER_MAC = 0.350
 RSP_TICKS_PER_TERNARY_OP = 0.160  # Additive ALU (VADD/VSUB without multiplier stall)
 CPU_LAYER_OVERHEAD_TICKS = 1500

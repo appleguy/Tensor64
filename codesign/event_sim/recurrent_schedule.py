@@ -14,12 +14,13 @@ import json
 from math import ceil
 from pathlib import Path
 
+from codesign import pwd0
 from codesign.pipeline.recurrent_hot_loop import price
 from .operation_model import Op, simulate
 
 HZ = 187_500_000
 D, STRIPE, LANES, KPER = 512, 64, 8, 128
-PI_BPS = 14_760_000   # PHYS, independent report 2026-12-10 c2k-console-speed-plan
+PI_BPS = 14_760_000 if pwd0.replaying("pwd5") else pwd0.rate()
 U08_SP_OCCUPANCY = "codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json"
 MODES = ("resident", "stream", "cpu_serial", "sp_serial")
 

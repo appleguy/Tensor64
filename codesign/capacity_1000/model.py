@@ -12,12 +12,13 @@ from fractions import Fraction
 
 TICKS_PER_MS = 46875
 TILE_BYTES = 258                      # 8x64 INT4 tile: 256 code bytes + 2 scale bytes
-PI_SETUP = Fraction(57967, 1000)      # service_catalog.pi_v2_ticks, fast-PI fit
-PI_SLOPE = Fraction(2407765, 1000000)
 PI_DOMAIN = (512, 1_048_576)          # calibrated transfer sizes, bytes
 NORM_STEP_BYTES_PER_D = 16            # 8,192 B norm/step block at D=512
 
+from codesign import pwd0
 from codesign.event_sim.capacity import ROM_CAP, STRETCH, STRICT, USB_END, USB_START
+
+PI_SETUP, PI_SLOPE = pwd0.count_law("pwd4", "57.967", "2.407765")  # Count ticks; the same law as service_catalog.pi_v2_ticks
 
 SHIPPED_ROM_BYTES = 66_715_648            # g5l2 build ROM (binding_chain_750/RESULT.md)
 STREAM_START = 2_896_704                  # first group offset: legacy prefix 2,761,920 + 134,784 real Engram

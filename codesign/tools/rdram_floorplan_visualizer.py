@@ -40,6 +40,9 @@ import json
 import math
 from pathlib import Path
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 from typing import Dict, List, Optional, Set, Tuple
 
 RDRAM_TOTAL_BYTES = 8 * 1024 * 1024       # 8,388,608 B (8.00 MiB)
@@ -49,7 +52,7 @@ RDRAM_BASE_ADDR = 0x80000000              # MIPS KSEG0 cached base
 # Calibrated physical performance rates from SOL5 and SummerCart64 runs
 BODY_GEMV_MMACS = 107.823                 # MMAC/s body GEMV
 HEAD_GEMV_MMACS = 107.192                 # MMAC/s head GEMV
-PI_TRANSFER_RATE_MB_S = 14.763           # Decimal MB/s transfer rate at PWD=5
+PI_TRANSFER_RATE_MB_S = pwd0.rate("pwd5") / 1e6  # decimal MB/s; PWD0 unless the PWD5 recordings are named
 PI_LAUNCH_LATENCY_US = 4.9               # Launch latency (230 CP0 ticks)
 
 

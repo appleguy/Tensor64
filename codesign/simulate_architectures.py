@@ -22,10 +22,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pwd0  # noqa: E402
 
 # Physical Silicon Constants
 CPU_FREQ_HZ = 93.75e6
@@ -33,9 +37,9 @@ CPU_COUNT_FREQ_HZ = 46.875e6  # 1 tick = 21.3333 ns
 TICK_NS = 1e9 / CPU_COUNT_FREQ_HZ
 
 RSP_TICKS_PER_MAC = 0.350  # b1_q14 INT4 vector microcode on RSP
-PI_EFFECTIVE_MB_S = 11.68  # Measured physical SummerCart64 PI streaming rate
-PI_TICKS_PER_BYTE = CPU_COUNT_FREQ_HZ / (PI_EFFECTIVE_MB_S * 1024 * 1024)  # ~3.829 ticks/byte
-PI_DMA_SETUP_TICKS = 230   # ~4.9 us CPU DMA launch latency
+PI_EFFECTIVE_MB_S = pwd0.rate("x5v3-stream") / (1024 * 1024)  # MiB/s
+PI_TICKS_PER_BYTE = pwd0.ticks_per_byte("x5v3-stream")
+PI_DMA_SETUP_TICKS = round(pwd0.price("x5v3-stream")["fixed_us"] * 46.875)
 CPU_LAYER_OVERHEAD_TICKS = 1500  # CPU pointer update, cache maintenance, sync
 
 RDRAM_TOTAL_BYTES = 8 * 1024 * 1024

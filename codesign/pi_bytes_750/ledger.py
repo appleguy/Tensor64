@@ -19,7 +19,9 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 from benchmarks.n64.g3_champ16k_runtime_v1.resident_tail_manifest import describe_group
 from benchmarks.n64.g3_champ16k_runtime_v1 import stage_resident_prefix as resident
+from codesign import pwd0
 
+PI_MB_S = 19.2 if pwd0.replaying("pwd4") else pwd0.rate() / 1e6
 TICKS_PER_SEC = 46875000
 ROM_LABELS = ("attn_q", "attn_k", "attn_v", "attn_o", "shared_gate", "shared_up", "shared_down")
 EXPERT_NAMES = ("expert_gate", "expert_up", "expert_down")
@@ -54,7 +56,7 @@ def expert_matrices(base):
     return out
 
 
-def ledger(build, telemetry=None, baseline_ms=None, pi_mb_s=19.2):
+def ledger(build, telemetry=None, baseline_ms=None, pi_mb_s=PI_MB_S):
     manifest = json.loads((build / "manifest.json").read_text())
     if manifest["groups"] != 5 or manifest["loads_per_step"] != 10:
         raise ValueError("unsupported build groups/loads")
@@ -161,7 +163,7 @@ def main():
     ap.add_argument("--build", type=Path, required=True, help="reference g5l2 build (manifest + fsroot)")
     ap.add_argument("--physical-telemetry", type=Path)
     ap.add_argument("--baseline-ms", type=float, default=783.79)
-    ap.add_argument("--pi-mb-s", type=float, default=19.2, help="decimal MB/s measured on physical console")
+    ap.add_argument("--pi-mb-s", type=float, default=PI_MB_S, help="decimal MB/s measured on physical console")
     ap.add_argument("--output", type=Path, required=True, help="output directory, saved JSON + CSV")
     args = ap.parse_args()
     report = ledger(args.build, args.physical_telemetry, args.baseline_ms, args.pi_mb_s)

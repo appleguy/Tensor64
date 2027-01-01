@@ -12,13 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from codesign import pwd0
 from .resource_dag import Task, schedule_tasks
 
 ROOT = Path(__file__).resolve().parent
 GEOMETRY_PATH = ROOT / "checkpoint_geometries.json"
 TICKS_PER_SECOND = 46_875_000
 TICKS_PER_MS = TICKS_PER_SECOND / 1000
-CURRENT_PI_TICKS_PER_BYTE = 2.4078
+RECORDED_PI_TICKS_PER_BYTE = 2.4078  # the D640 recordings below ran at PWD4
+CURRENT_PI_TICKS_PER_BYTE = RECORDED_PI_TICKS_PER_BYTE if pwd0.replaying("pwd4") else pwd0.ticks_per_byte()
 CURRENT_PI_BYTES_PER_SECOND = TICKS_PER_SECOND / CURRENT_PI_TICKS_PER_BYTE
 BASE_CONTEXT_N1 = 15
 BASE_CONTEXT_N20 = 34
@@ -57,9 +59,9 @@ CALIBRATION = {
     "residency_source": "MEASURED-PHYS b-ecz.3; ROM f2a408f2 1118.62 ms vs residency build 1072.22 ms; PI bytes 14,757,760 -> 13,829,760",
     "residency_delta_ms": 46.4,
     "residency_delta_bytes": 928_000,
-    "residency_pi_floor_ms": 928_000 * CURRENT_PI_TICKS_PER_BYTE / TICKS_PER_MS,
+    "residency_pi_floor_ms": 928_000 * RECORDED_PI_TICKS_PER_BYTE / TICKS_PER_MS,
     "d640_raw_pi_bytes": 14_757_760,
-    "d640_raw_pi_floor_ms": 14_757_760 * CURRENT_PI_TICKS_PER_BYTE / TICKS_PER_MS,
+    "d640_raw_pi_floor_ms": 14_757_760 * RECORDED_PI_TICKS_PER_BYTE / TICKS_PER_MS,
     "pi_bytes_per_second": CURRENT_PI_BYTES_PER_SECOND,
     "d640_rom_ms": 1118.62,
     "d640_resident_ms": 1072.22,
@@ -215,7 +217,7 @@ def predict(geometry: Geometry, context: int,
         weight_source = f"FLOOR: {weight_format} ({fmt['note']}) from per-matrix geometry shapes"
     pi_ticks = weight_bytes / CURRENT_PI_BYTES_PER_SECOND * TICKS_PER_SECOND
     events = [_event("weight_PI", pi_ticks,
-                     f"{weight_bytes:,} B; {CALIBRATION['pi_source']}", "FLOOR", unit="PI")]
+                     f"{weight_bytes:,} B; {pwd0.source('pwd4')}", "FLOOR", unit="PI")]
     if fmt is not None:
         macs = qdc.matrix_params(geometry)
         decode_ticks = macs * fmt["cycles"] / (qdc.RSP_MHZ * 1e6) * TICKS_PER_SECOND
@@ -308,7 +310,7 @@ def heldout_falcon() -> dict[str, Any]:
     measured = FALCON_PHYSICAL["n1"]
     compute_ticks = measured["step"] - measured["dma"]
     pi_bytes = 49_800_000
-    pi_rate = 5_230_000
+    pi_rate = pwd0.REPLAY["falcon-oct"]["rate_MBps"] * 1e6  # replays that recorded run
     pi_floor_ms = pi_bytes / pi_rate * 1000
     prediction_ms = pi_floor_ms + _ticks_to_ms(compute_ticks)
     reference_ms = 10_000.0
@@ -390,7 +392,7 @@ def render_markdown(geometries: dict[str, Geometry], weight_format: str | None =
         "Evidence labels are kept separate: MEASURED-PHYS calibrates constants, FLOOR is a transfer lower bound, and SIM-TICK is an extrapolated event schedule.",
         "",
         "## MEASURED-PHYS calibration",
-        f"- D640 PI: {CALIBRATION['pi_source']}; rate {CURRENT_PI_BYTES_PER_SECOND / 1_000_000:.6f} MB/s.",
+        f"- Cartridge bus: {pwd0.source('pwd4')}; rate {CURRENT_PI_BYTES_PER_SECOND / 1_000_000:.6f} MB/s.",
         f"- D640 residency: {CALIBRATION['residency_source']}; delta {CALIBRATION['residency_delta_bytes']:,} B / {CALIBRATION['residency_delta_ms']:.2f} ms; per-byte FLOOR {CALIBRATION['residency_pi_floor_ms']:.1f} ms.",
         f"- D640 raw PI FLOOR: {CALIBRATION['d640_raw_pi_bytes']:,} B = {CALIBRATION['d640_raw_pi_floor_ms']:.1f} ms at the physical ticks/B rate.",
         f"- Falcon unit counters: {FALCON_PHYSICAL['source']}; 46.875 MHz; Falcon ROM {FALCON_PHYSICAL['rom_bytes']:,} B/token.",

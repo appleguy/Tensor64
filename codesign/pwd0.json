@@ -1,0 +1,21 @@
+{
+ "schema": "tensor64.bus-price.v1",
+ "setting": "PWD0",
+ "rate_MBps": 50.92,
+ "fixed_us": 1.612,
+ "valid_bytes": [8, 131072],
+ "source": "Console, planner/measure on Image C, Dec 24 2026: cold fit 1.612 us + bytes / 50.92 MB/s, 8 B to 128 KiB, screen on (work/grounding/probes/CATALOGUE.md)",
+ "measured_MBps": {"8192": 49.39, "16384": 50.797, "65536": 51.1},
+ "measured_source": "8 KiB: gateware PI-FILL-RESULT.md, idle bus. 16 and 64 KiB: sc64_joint_service, Dec 27 2026, Image C",
+ "floor_MBps": 48.0,
+ "floor_note": "A default bus rate below this is not a PWD0 price",
+ "replay": {
+  "pwd4": {"rate_MBps": 19.468082, "fixed_us": 1.236629, "source": "G3 builds, DOM1 LAT5 PWD4: 57.967 + 2.407765 Count ticks a byte, 2026-11-10 PI timing v2"},
+  "pwd5": {"rate_MBps": 14.763072, "fixed_us": 0, "source": "video_stream_run3 and SOL5 builds, 64 KiB chunks at PWD5"},
+  "q1-buffered": {"rate_MBps": 11.7, "fixed_us": 0, "source": "T64-Q1 double-buffered stream"},
+  "v8-packed": {"rate_MBps": 5.26, "fixed_us": 0, "source": "first V8 packed reader"},
+  "falcon-oct": {"rate_MBps": 5.23, "fixed_us": 0, "source": "Falcon-H1, Oct 2026"},
+  "x5v3-stream": {"rate_MBps": 12.247368, "fixed_us": 4.906667, "source": "SummerCart64 stream, 11.68 MiB/s and 230 ticks a start"},
+  "pwd3": {"rate_MBps": 23.0, "fixed_us": 0, "source": "PWD3 cadence, about 22.9 MB/s"}
+ }
+}

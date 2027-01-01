@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from codesign.event_sim.g3_runtime import GROUP_BYTES, RING_SLOTS
 from .inventory import Quantity
 from .replay import replay
+from codesign import pwd0
 from .service_catalog import price_graph, pi_v2_ticks
 from .spec import Spec
 from .test_compiler import supported
@@ -30,8 +31,7 @@ TICKS_PER_MS = 46875
 PAIRED_BODY_TICKS = 524
 # Legacy standalone paired probe (IRQ chain, 434.2 rounds to 435); NOT reproduced by the production-route ROM. Kept for comparison only.
 LEGACY_PAIRED_BODY_TICKS = 435
-PI_SETUP = Fraction(57967, 1000)
-PI_SLOPE = Fraction(2407765, 1000000)
+PI_SETUP, PI_SLOPE = pwd0.count_law("pwd4", "57.967", "2.407765")
 PROFILES = dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
                 unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                 scaled_group_profile='synthetic-resident',
@@ -199,6 +199,9 @@ def make_context(tokens=2):
 
 
 def scenario_prices(context, scenario):
+    if not sweeps_old_bus() and ratio(scenario.pi_slope) < 1:
+        raise ValueError(f'{scenario.name}: a bus faster than PWD0 is not a real setting; '
+                         'set T64_BUS_REPLAY=pwd4 to replay the old PWD4 sweep')
     plan = traffic_plan(scenario)
     prices = dict(context.prices)
     for event in context.graph.events:
@@ -260,6 +263,11 @@ def run_scenario(context, scenario):
                 remaining_to_500_ms=round(ms(end-start)-500,6))
 
 
+def sweeps_old_bus():
+    """The 5/6 slope is PWD3 or so against the recorded PWD4 law. It means nothing against PWD0."""
+    return pwd0.replaying('pwd4')
+
+
 def scenarios():
     base = [
         Scenario('baseline', 'Current priced-only cross-token FIFO ring sensitivity'),
@@ -310,7 +318,7 @@ def scenarios():
                              pi_slope='5/6', traffic_factor='2/3', encoded_ring=True,
                              resident_budget_bytes=524288, decode_scratch_bytes=8192,
                              decode_extra_group_ticks=extra))
-    return {s.name:s for s in base}
+    return {s.name:s for s in base if sweeps_old_bus() or ratio(s.pi_slope) >= 1}
 
 
 def load_scenario_file(path):

@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass
 from math import ceil
 from typing import Any
 
+from codesign import pwd0
 from .capacity import ROM_CAP, STRICT, STRETCH
 from .resource_dag import Task, schedule_tasks
 
@@ -101,9 +102,10 @@ PI_W6_DEMO_Bps = PW6_PI_BYTES / (PW6_PI_MS / 1000.0)  # 17.19 MB/s decimal
 
 # PI rate evidence: PHYSICAL.  The sheet quotes 16.39 MiB/s (= 17.19 MB/s) for
 # PW6; the idle pack soak is 19.45 MB/s decimal (18.36 MB/token, 0.9436 s).
-PI_IDLE_Bps = 19_467_979.068
-PI_CPU_Bps = 18_930_000.0
-PI_SPDMA_Bps = 18_610_000.0
+_OLD = pwd0.replaying("pwd4")
+PI_IDLE_Bps = 19_467_979.068 if _OLD else pwd0.rate()
+PI_CPU_Bps = 18_930_000.0 if _OLD else pwd0.rate()    # no PWD0 rate under CPU load is used yet
+PI_SPDMA_Bps = 18_610_000.0 if _OLD else pwd0.rate()  # same for RSP copies
 
 # Ares EMU profile: EMULATOR, 2026-12-01_pebble25_ares_emu_profile.md.
 EMU_MS_TOKEN = 10_058.733
@@ -446,7 +448,7 @@ def plans() -> dict[str, PebblePlan]:
             pi_Bps=PI_W6_DEMO_Bps, stage_B=STAGE_256K),
         "a_rsp_only": PebblePlan(
             name="a_rsp_only", pack="w6", gemv="rsp_v2", pins=(),
-            pipelining=False, pi_Bps=PI_W6_DEMO_Bps, stage_B=STAGE_256K),
+            pipelining=False, pi_Bps=PI_W6_DEMO_Bps if _OLD else pwd0.rate(), stage_B=STAGE_256K),
         "b_pins_strict": PebblePlan(
             name="b_pins_strict", pack="policy5", gemv="rsp_v2", pins=B_PINS,
             pipelining=False, pi_Bps=PI_IDLE_Bps, stage_B=STAGE_256K),
@@ -499,10 +501,10 @@ def sensitivity() -> dict[str, Any]:
     plan = plans()["c_pins_pipe"]
     comp_ms = rsp_window_ms(plan)
     rates = {
-        "idle_19.47": PI_IDLE_Bps,
-        "cpu_18.93": PI_CPU_Bps,
-        "spdma_18.61": PI_SPDMA_Bps,
-        "pw6_demo_17.19": PI_W6_DEMO_Bps,
+        "idle": PI_IDLE_Bps,
+        "cpu": PI_CPU_Bps,
+        "spdma": PI_SPDMA_Bps,
+        "recorded_pw6_demo_17.19": PI_W6_DEMO_Bps,
     }
     pi_rows = {}
     for label, rate in rates.items():

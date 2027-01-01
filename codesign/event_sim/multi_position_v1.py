@@ -14,6 +14,8 @@ import json
 import math
 from typing import Iterable, Sequence
 
+from codesign import pwd0
+
 
 COUNT_HZ = 46_875_000
 REFERENCE_MACS = 512 * 512
@@ -39,7 +41,7 @@ CHAMPION_EXPERT_BANK_BYTES = 495_360
 CHAMPION_ENGRAM_SECTORS_PER_POSITION = 8
 SD_SECTOR_BYTES = 512
 CHAMPION_SD8_TICKS_PER_POSITION = 346_900  # SIM-TICK eight-sector stand-in
-CHAMPION_PI_PIPELINE_BYTES_PER_SEC = 11_700_000  # PHYS T64-Q1 double-buffered rate
+CHAMPION_PI_PIPELINE_BYTES_PER_SEC = pwd0.rate("q1-buffered")
 
 
 def _positive_int(value: int, name: str) -> None:
@@ -390,7 +392,7 @@ def champion_io_sweep(max_positions: int = 16) -> dict:
                 return positions
         return None
 
-    fast_pi_rate = 19_460_000  # PHYS fast-PI sensitivity from the referenced audit
+    fast_pi_rate = 19_460_000 if pwd0.replaying("pwd4") else pwd0.rate()
     return {
         "schema": "Champion multi-position IO pricing v1",
         "M_definition": "candidate positions in one target verification pass; normally d+1 with a bonus continuation",

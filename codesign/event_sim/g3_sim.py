@@ -14,11 +14,12 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Iterable
 
+from codesign import pwd0
 from .g3_runtime import GROUPS, GROUP_BYTES, INPUT_ROW_BYTES, SD_BYTES
 
 HZ = 46_875_000
 RSP_HZ = 62_500_000
-PI_BPS = 19_460_000
+PI_BPS = 19_460_000 if pwd0.replaying("pwd4") else pwd0.rate()
 PI_DMA_FIXED_MS = 0.22  # 64KiB sweep intercept, EXTRAPOLATED to long G3 reads
 RSP_BODY_PAIR_CLK = 514  # Ares body-only 32 outputs x 64 inputs
 RSP_BODY_OLD_CLK = 803

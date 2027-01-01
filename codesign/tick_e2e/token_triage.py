@@ -44,13 +44,14 @@ def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict
     source_groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     diagnostic_prices = dict(pricing.prices)
     if fast_pi:
+        from codesign import pwd0
         from .analyze_path_2toks import PI_SETUP, PI_SLOPE, ceil
         from fractions import Fraction
         for event in graph.events:
             if event.operation == 'pi_weight' and event.id in diagnostic_prices:
                 diagnostic_prices[event.id] = Quantity(
-                    ceil(PI_SETUP + PI_SLOPE * Fraction(5, 6) * event.size.value),
-                    'cp0_tick', 'MODELED-SENSITIVITY', 'fast DOM1 (5,4,15,0); PI slope 5/6')
+                    ceil(PI_SETUP + PI_SLOPE * (Fraction(5, 6) if pwd0.replaying('pwd4') else 1) * event.size.value),
+                    'cp0_tick', 'MODELED-SENSITIVITY', 'cartridge bus: ' + pwd0.source('pwd4'))
     missing_ops = set()
     upper_ticks = 0
     for event in graph.events:

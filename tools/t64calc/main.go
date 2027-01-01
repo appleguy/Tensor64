@@ -32,14 +32,18 @@ type Constant struct {
 	Source string
 }
 
+// pwd0MBps is the one cartridge bus rate, held equal to codesign/pwd0.json by TestPWD0Default.
+const pwd0MBps = 50.92
+
 // Constants are pinned to repository sources; update them only with a new source.
 var Constants = []Constant{
 	{"rdram_physical", 8388608, "B", "PHYS", "Expansion Pak capacity"},
 	{"rdram_strict", 7597480, "B", "POLICY", "SOL5 accepted HWM, ULTRA_DECISION_LEDGER.md:38"},
 	{"rdram_stretch", 8357228, "B", "POLICY", "owner +10% stretch tier, ULTRA_DECISION_LEDGER.md:231"},
 	{"count_hz", 46875000, "Hz", "PHYS", "VR4300 93.75 MHz / 2 CP0 Count"},
-	{"pi_fast_mbps", 19.46, "MB/s", "PHYS", "DOM1 LAT5 PWD4 PGS15, ULTRA_DECISION_LEDGER.md:381"},
-	{"pi_default_mbps", 14.72, "MB/s", "PHYS", "1 MiB at PWD5, ULTRA_DECISION_LEDGER.md:178"},
+	{"pi_default_mbps", pwd0MBps, "MB/s", "PHYS", "PWD0, codesign/pwd0.json"},
+	{"pi_replay_pwd4_mbps", 19.46, "MB/s", "PHYS", "replay of old builds only: DOM1 LAT5 PWD4 PGS15, ULTRA_DECISION_LEDGER.md:381"},
+	{"pi_replay_pwd5_mbps", 14.72, "MB/s", "PHYS", "replay of old builds only: 1 MiB at PWD5, ULTRA_DECISION_LEDGER.md:178"},
 	{"rsp_gemv_mmacs", 120.66, "MMAC/s", "PHYS", "SOL5 body GEMV, ULTRA_DECISION_LEDGER.md:60"},
 	{"rsp_small_cmd_mmacs", 61.57, "MMAC/s", "PHYS", "Q6 32x512 one-tile sample M=1 12,474 ticks, SCO-157"},
 	{"q6_tile_macs", 16384, "MAC", "HOST", "q6_candidate_contract.json 32x512"},

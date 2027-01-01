@@ -36,8 +36,8 @@ aligned; RDRAM destinations use their declared alignment and DMA granularity.
 
 `deployment-layout-v3` dispatches through the v3 schema and adds the sdtier
 residency model. `--pi-rate BPS` overrides the streamed-tier PI rate (default
-23,000,000 B/s) for the ms/token cost ladder; the schema `pi_rate.report_points`
-report at 23.0 / 30.0 (PWD2 estimate) / 51.8 MB/s (PWD0 ceiling) and the
+50,920,000 B/s, PWD0) for the ms/token cost ladder; the schema `pi_rate.report_points`
+report at 23.0 (recorded PWD3) / 30.0 (PWD2 estimate) / 51.8 MB/s (PWD0 ceiling) and the
 effective rate are printed in text and JSON. The freed-vs-free tier report
 checks declared `tiering.report` scalars against the layout arithmetic.
 

@@ -44,9 +44,9 @@ func v3FixturePayload(t *testing.T) []byte {
 
 // TestV3StreamedPILadder verifies the streamed-tier ms/token ladder: the
 // fixture declares 2,014,464 B/token and the schema report points 23.0
-// (default), 30.0 (PWD2 estimate) and 51.8 MB/s (PWD0 console ceiling),
-// giving 87.6 / 67.1 / 38.9 ms per token. The effective rate follows the
-// schema default (23,000,000 B/s) when no CLI override is given.
+// (recorded PWD3), 30.0 (PWD2 estimate) and 51.8 MB/s (PWD0 console ceiling),
+// giving 87.6 / 67.1 / 38.9 ms per token. The effective rate is the
+// fixture's own 23,000,000 B/s when no CLI override is given.
 func TestV3StreamedPILadder(t *testing.T) {
 	r := CheckLayoutV3(v3FixturePayload(t), 0)
 	if !r.Valid {
@@ -69,7 +69,7 @@ func TestV3StreamedPILadder(t *testing.T) {
 		mbps, ms float64
 		label    string
 	}{
-		{23.0, 2014464.0 / 23e6 * 1000, "default"},
+		{23.0, 2014464.0 / 23e6 * 1000, "pwd3_recorded"},
 		{30.0, 2014464.0 / 30e6 * 1000, "pwd2_estimate"},
 		{51.8, 2014464.0 / 51.8e6 * 1000, "pwd0_ceiling"},
 	}
@@ -102,7 +102,7 @@ func runV3Text(t *testing.T, args []string) string {
 }
 
 // TestV3PIRatePrecedence checks the rate precedence: CLI --pi-rate wins over
-// the schema pi_rate, which wins over the 23,000,000 B/s default. The report
+// the schema pi_rate, which wins over the PWD0 default. The report
 // points always come from the schema and never change.
 func TestV3PIRatePrecedence(t *testing.T) {
 	// CLI override beats the schema default.
@@ -255,5 +255,34 @@ func TestV3MeasuredHighWaterAndTolerance(t *testing.T) {
 	var out2, stderr2 bytes.Buffer
 	if code := runLayout([]string{v3FixturePath, "--measured", fmt.Sprint(predicted - 6), "--tolerance", "1"}, &out2, &stderr2); code != 1 {
 		t.Fatalf("tolerance breach must fail: code=%d stderr=%s", code, stderr2.String())
+	}
+}
+
+// TestPWD0Default: the stock bus rate is the shared PWD0 price, in the constants and in a layout without pi_rate.
+func TestPWD0Default(t *testing.T) {
+	data, err := os.ReadFile("../../codesign/pwd0.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var price struct {
+		Rate float64 `json:"rate_MBps"`
+	}
+	if err := json.Unmarshal(data, &price); err != nil {
+		t.Fatal(err)
+	}
+	if price.Rate != pwd0MBps {
+		t.Fatalf("pwd0MBps=%v, codesign/pwd0.json says %v", pwd0MBps, price.Rate)
+	}
+	for _, c := range Constants {
+		if strings.HasPrefix(c.Name, "pi_") && strings.HasSuffix(c.Name, "_mbps") &&
+			!strings.HasPrefix(c.Name, "pi_replay_") && c.Value < pwd0MBps {
+			t.Fatalf("%s=%v is slower than PWD0", c.Name, c.Value)
+		}
+	}
+	l := v3FixtureObject(t)
+	delete(l, "pi_rate")
+	layout, _ := json.Marshal(l)
+	if r := CheckLayoutV3(layout, 0); r.Streamed == nil || r.Streamed.EffectiveRate != pwd0MBps*1e6 {
+		t.Fatalf("default rate: %+v, errors %+v", r.Streamed, r.Errors)
 	}
 }

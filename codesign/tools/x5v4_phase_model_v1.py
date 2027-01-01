@@ -22,9 +22,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 
 TICKS_PER_MS = 46_875.0
-PI_BYTES_PER_MS = 1_131_008 / (3_594_000 / TICKS_PER_MS)   # measured W7 v3 per-load transfer, 64 KiB chunks, DOM1 5/5/15/1
+PI_BYTES_PER_MS = 1_131_008 / (3_594_000 / TICKS_PER_MS) if pwd0.replaying("pwd5") else pwd0.rate() / 1000   # old value: measured W7 v3 per-load transfer, 64 KiB chunks, DOM1 5/5/15/1
 LAYERS = 6
 PASSES = 12
 # layer-pass order: group g (0..2), loop r (0..1), layer l (0..1) -> physical layer 2g+l

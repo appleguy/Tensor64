@@ -17,6 +17,9 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "SIM, SOL5-calibrated, no held-out yet"
 RDRAM_LIMIT = 7_597_480
@@ -26,7 +29,7 @@ SC64_BYTES = 64 * 1024 * 1024
 SC64_RESERVE = 8 * 1024 * 1024
 SC64_PAYLOAD_LIMIT = SC64_BYTES - SC64_RESERVE
 SD_TARGET_BYTES = 512_000_000
-PWD5_B_PER_MS = 14_763.072
+PWD5_B_PER_MS = pwd0.rate("pwd5") / 1000  # PWD0 unless the PWD5 recordings are named
 SD_BULK_B_PER_MS = 22_170.0
 # 2026-10-19 SD tail v2 MEASURED-PHYS (2026-10-19_sd_tail_probe_physical_results_v1.md, 201,600 reads):
 # p50 0.889 ms per random 512 B cart_card_rd_dram read; 8-read token p50 6.93 ms; SD and PI add exactly.

@@ -155,10 +155,9 @@ type LayoutV3Report struct {
 	Tolerance *int64             `json:"tolerance_bytes,omitempty"`
 }
 
-// defaultPIRateBps is the streamed-tier PI rate default: 23,000,000 B/s
-// (measured PWD3 cadence ~22.9 MB/s; N1-INPUTS conflict X2 labels 23 MB/s an
-// optimistic analytic assumption).
-const defaultPIRateBps = 23000000.0
+// defaultPIRateBps is the streamed-tier PI rate default: PWD0 (codesign/pwd0.json).
+// A layout that replays an older build names its own rate in pi_rate.
+const defaultPIRateBps = pwd0MBps * 1e6
 
 // streamedMs is bytes / (rate B/s) * 1000.
 func streamedMs(bytes int64, rate float64) float64 {
@@ -568,7 +567,7 @@ func keysOf(m map[string]bool) []string {
 
 // runLayoutV3 validates a deployment-layout-v3 fixture and prints the report.
 // piRate is the optional --pi-rate override in bytes/s (0 = use the fixture's
-// pi_rate or the 23,000,000 default). measured/tolerance mirror runLayoutV2:
+// pi_rate or the PWD0 default). measured/tolerance mirror runLayoutV2:
 // the predicted RDRAM high-water (Tiers[0]) is compared against the measured
 // byte count.
 func runLayoutV3(data []byte, piRate float64, measured *int64, tolerance int64, jsonOutput bool, stdout, stderr io.Writer) int {

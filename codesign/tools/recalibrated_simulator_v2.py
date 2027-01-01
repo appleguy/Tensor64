@@ -34,15 +34,19 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pwd0  # noqa: E402
 
 COUNT_HZ = 46_875_000  # CP0 Count frequency on NTSC N64
 TICK_MS = 1000.0 / COUNT_HZ
 
 # Physical Ground Truth Constants
-PI_PWD5_RATE_MB_S = 14.763072  # Decimal MB/s measured on physical hardware (video_stream_run3)
+PI_PWD5_RATE_MB_S = pwd0.rate("pwd5") / 1e6  # decimal MB/s; PWD0 unless the PWD5 recording is named
 PI_PWD5_BYTES_PER_MS = PI_PWD5_RATE_MB_S * 1000.0  # ~14,763 B/ms
 
 # Measured GEMV throughputs (MMAC/s) from SOL5 hardware pipeline
