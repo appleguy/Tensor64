@@ -1,5 +1,6 @@
 """Turn optional workload descriptions into the planner's packet stages."""
 
+from decode_program import expand_decode
 from route_workload import expand_routes
 
 
@@ -11,6 +12,8 @@ def expand(description):
     with physical rows per packet. Pool entries and linked homes use the
     existing description fields.
     """
+    if "decode_program" in description:
+        return expand_decode(description)
     description = expand_routes(description)
     if "output" not in description:
         return description

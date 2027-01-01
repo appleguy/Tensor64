@@ -341,6 +341,7 @@ def _run(a, emit=False, layout=None, force_start=()):
     previous_sd = None
     repeats = 1 if D.get('score_once') else T
     stage_times = {}
+    program_edges = {}
     lanes = {"CPU": [], "RSP": []}
     token_pieces = []
     token_marks = []
@@ -388,14 +389,27 @@ def _run(a, emit=False, layout=None, force_start=()):
             cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']+s.get('parallel_cpu_us',0.)
             lanes["CPU"].extend(((start, cpuf), (cpuf, cpuf+s.get("parallel_cpu_us", 0.))))
             lanes["RSP"].append((cpuf, rspf))
+            program_phases = []
             if 'program' in s:
                 cursor = max(cpuf, rspf)
                 prices = lambda key: PRICE.transfer({'name': s['op'], 'pi_class': key})
                 sd_prices = lambda key: PRICE.read(dict(sd_class=key))
                 fixed = []
+                trace = {} if s.get('program_marks') or (emit and D.get('emit_program_edges')) else None
                 end, work, transfers = run_program(s['program'], prices, origin=cursor,
                                                    pi_free=pi_free, sd_price=sd_prices,
-                                                   sd_free=cardf, intervals=fixed)
+                                                   sd_free=cardf, intervals=fixed, **({"edges": trace} if trace is not None else {}))
+                if emit and D.get("emit_program_edges"):
+                    program_edges[s["op"]] = trace
+                if s.get("program_marks"):
+                    mark_at = phase_start
+                    for mark_row in s["program_marks"]:
+                        label, at = mark_row["phase"], trace[mark_row["end"]][1]
+                        if label not in PHASES or not mark_at <= at <= end:
+                            raise ValueError(f'invalid program phase mark {mark_row}')
+                        program_phases.append((label, at - mark_at))
+                        mark_at = at
+                    program_phases.append(("other", end - mark_at))
                 for lane, lo, hi in fixed:
                     if lane in lanes:
                         lanes[lane].append((lo, hi))
@@ -536,7 +550,8 @@ def _run(a, emit=False, layout=None, force_start=()):
             stage_end[s['op']]=max(cpuf,rspf)
             if t == repeats-1:
                 stage_times[s['op']] = (phase_start / 1000, stage_end[s['op']] / 1000)
-                phases.append((s.get('phase','other'),stage_end[s['op']]-phase_start))
+                phases.extend(program_phases or
+                              [(s.get('phase','other'),stage_end[s['op']]-phase_start)])
         e = finish_token()
         mark.append(e)
         if S and t == repeats-1:
@@ -572,6 +587,8 @@ def _run(a, emit=False, layout=None, force_start=()):
     ra['geometry'] = g
     ra['elapsed_ms'] = ms
     ra['stage_times_ms'] = stage_times
+    if program_edges:
+        ra["program_edges_us"] = program_edges
     if emit:
         ra.update(token_pieces=token_pieces, token_marks_ms=token_marks,
                   reserved_cpu_ms=token_cpu, reserved_work=reserved.placed)

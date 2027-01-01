@@ -1,12 +1,14 @@
 """Replay a fixed program whose callers supply resource and data dependencies."""
 
 
+from math import isfinite
+
 from pi_overlap import finish_transfer, probe_times
 from stream import joins
 
 
 def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0,
-                intervals=None, pi_probe=None, copying=()):
+                intervals=None, pi_probe=None, copying=(), edges=None):
     """Run an already ordered graph in microseconds, with one lane per resource.
 
     Consecutive polled PI commands may be counted in a single job when no
@@ -16,7 +18,7 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
     intervals are absolute, sorted, nonoverlapping and known to the caller.
     """
     end, begun = {}, {}
-    free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=max(origin, sd_free), fence=origin)
+    free = dict(CPU=origin, RSP=origin, PI=max(origin, pi_free), SD=max(origin, sd_free), SP=origin, fence=origin)
     work = dict(CPU=0., RSP=0., PI=0., SD=0.)
     transfers = []
     previous_sd = None
@@ -28,6 +30,11 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
             raise ValueError(f"duplicate program job {name}")
         ready = max((end[key] for key in job.get("after", ())), default=origin)
         issued = max((begun[key] for key in job.get("after_start", ())), default=origin)
+        for field, clock in (("after_delay", end), ("after_start_delay", begun)):
+            for predecessor, delay in job.get(field, {}).items():
+                if type(delay) not in (int, float) or not isfinite(delay) or delay < 0:
+                    raise ValueError(f"invalid observation delay for {name}")
+                ready = max(ready, clock[predecessor] + delay)
         posted = max(ready, issued, origin + job.get("ready_us", 0),
                      *(end[key] for key in job.get("post_after", ())))
         start = begun[name] = max(free[lane], posted)
@@ -36,7 +43,12 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
             if type(count) is not int or count < 1 or size <= 0 or size % count:
                 raise ValueError(f"invalid PI command counts for {name}")
             price = pi_price(job["pi_class"])
-            duration = size / price.rate_MBps + count * price.fixed_us
+            extra = job.get("pi_extra_us", 0)
+            if type(extra) not in (int, float) or not isfinite(extra) or extra < 0:
+                raise ValueError(f"invalid PI overlap service for {name}")
+            if extra and (count != 1 or pi_probe is not None or "overlap_samples" in job):
+                raise ValueError(f"PI overlap charge must apply to one priced command for {name}")
+            duration = size / price.rate_MBps + count * price.fixed_us + extra
             measured = pi_probe(job, size // count) if pi_probe else None
             active_copying = copying
             if "overlap_samples" in job:
@@ -111,7 +123,7 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
             duration = job["work_us"]
             if duration < 0:
                 raise ValueError(f"negative program work for {name}")
-            work[lane] += duration
+            work[lane] = work.get(lane, 0.) + duration
             finish = free[lane] = start + duration
         if "copy_spans" in job:
             spans = job["copy_spans"]
@@ -121,6 +133,8 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
         if intervals is not None and lane != "fence":
             intervals.append((lane, start, free[lane]))
         end[name] = finish
+        if edges is not None:
+            edges[name] = start, finish
     return max(end.values(), default=origin), work, transfers
 
 
