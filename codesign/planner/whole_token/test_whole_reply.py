@@ -212,6 +212,36 @@ class WholeReply(unittest.TestCase):
                 self.assertAlmostEqual(busy["rsp"], want["resources"]["RSP"]["busy_ms"], places=1)
                 self.assertAlmostEqual(busy["cpu"], want["resources"]["CPU"]["busy_ms"], places=1)
 
+    def test_expert_neighbors_share_a_transfer(self):
+        """Joined blocks move the same bytes and work with fewer transfers, never across experts."""
+        work = experts()
+        for stage in work["stages"]:
+            stage["blocks"] = [dict(block, name=f'{block["name"]}.{part}', pool=f'{block["name"]}.{part}')
+                               for block in stage["blocks"] for part in range(4)]
+        work["pool"] = [dict(row, name=f'{row["name"]}.{part}') for row in work["pool"] for part in range(4)]
+        picks = uniform_picks(work, 7, 3)
+        alone, joined = (evaluate(plan, work, MACHINE, 4, 4, (2, 1, 2, "first", 1), picks=picks, carry=carry)
+                         for carry in (1, 4))
+        for name in ("CPU", "RSP"):
+            self.assertAlmostEqual(*(row["resources"][name]["busy_ms"] for row in (alone, joined)))
+        self.assertLess(joined["resources"]["PI"]["busy_ms"], alone["resources"]["PI"]["busy_ms"])
+        lines = traffic(plan, work, MACHINE, 4, 4, (2, 1, 2, "first", 1), picks=picks, carry=4)
+        self.assertTrue(any(line.startswith("work") and line.count(":") == 4 for line in lines))
+
+    def test_card_reads_in_layout_order_pay_no_jump(self):
+        work = dense(layers=6, width=1024)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "card"
+        text = traffic(plan, work, MACHINE, 1, 3, (2, 1, 2, "first", 1))
+        rows = [line.split() for line in text if line.startswith("card")]
+        jumps = sum(int(a[2]) + int(a[3]) // 512 != int(b[2]) for a, b in zip(rows, rows[1:]))
+        self.assertEqual(jumps, 2)  # back to the start once for each later token
+        got = evaluate(plan, work, MACHINE, 1, 3, (2, 1, 2, "first", 1))
+        price = plan.PRICE.sd["default"]
+        expected = sum(price.occupancy(int(row[3]), False) for row in rows) + 3 * (price.jump_us or 0)
+        self.assertAlmostEqual(got["resources"]["SD"]["busy_ms"], expected / 1000, places=6)
+
     def test_too_little_memory_is_refused(self):
         work = dense()
         work["ram_fixed"][0]["bytes"] = 9 << 20

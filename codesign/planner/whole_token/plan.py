@@ -28,6 +28,23 @@ def consecutive_card_packets(left, right):
     return first + up(left["bytes"], SEC)//SEC == second
 
 
+def card_order(far):
+    """A card layout for descriptions that ask for one: sector of each block by name.
+
+    With a pool, every block lies in pool order, kept or not, since which ones
+    stay on the card depends on the plan. Without one, only card blocks are laid
+    out, in order of first use. Lookups have their own place.
+    """
+    rows = POOL.values() if POOL else ({b["name"]: b for b in (B[i] for i in far)
+                                        if not b.get("lookup")}).values()
+    sectors, at = {}, 0
+    for row in rows:
+        if not row.get("lookup"):
+            sectors[row["name"]] = at
+            at += up(row["bytes"], SEC) // SEC
+    return sectors
+
+
 def up(z, align):
     return -(-z // align) * align
 
@@ -401,6 +418,16 @@ def _run(a, emit=False, layout=None, force_start=()):
     epoch = D.get("replay_epoch", 0 if stage_cuts else 2)
     epochs = [min(2, epoch + i) for i in range(repeats * (len(stage_cuts) + 1))]
     reserved = ReservedWork(RESERVATIONS, epochs, force_start)
+    card_at = card_order(far) if D.get("card_layout") == "proposed" else None
+
+    def follows(before, after):
+        """Whether the card can go from one block to the next without a jump."""
+        if card_at is None:
+            return True
+        if before is None:
+            return False
+        left, right = (card_at.get(B[i].get("pool", B[i]["name"])) for i in (before, after))
+        return None not in (left, right) and left + up(B[before]["bytes"], SEC)//SEC == right
 
     def finish_token():
         nonlocal cpuf, rspf, token_begin
@@ -523,7 +550,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                             raise PlacementError("SD packet does not fit the selected page")
                         grp=1
                         if layout is None:
-                            while grp<join and base+grp<len(far) and consecutive_card_packets(B[far[base+grp-1]], B[far[base+grp]]) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('prefetch_after')==prefetch and B[far[base+grp]].get('known_after')==b.get('known_after') and B[far[base+grp]].get('known_at')==b.get('known_at') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity - offset: grp+=1      # one read, one gate
+                            while grp<join and base+grp<len(far) and follows(far[base+grp-1], far[base+grp]) and consecutive_card_packets(B[far[base+grp-1]], B[far[base+grp]]) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('prefetch_after')==prefetch and B[far[base+grp]].get('known_after')==b.get('known_after') and B[far[base+grp]].get('known_at')==b.get('known_at') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity - offset: grp+=1      # one read, one gate
                         else:
                             grp = layout['groups'][i]
                         if any(B[far[base+j]].get("prefetch_after") != prefetch for j in range(grp)):
@@ -533,7 +560,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                         if z + offset > capacity:
                             raise PlacementError("SD command exceeds its page")
                         lease_ready = pg[page] if not offset else 0.
-                        x=max(cardf,lease_ready,eligible); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at+offset,page=page,bytes=z,start=x,end=y,released=0.,guess=prefetch is not None))
+                        x=max(cardf,lease_ready,eligible); y=x+PRICE.read(s).occupancy(z,not(follows(last, i) if card_at is not None else HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at+offset,page=page,bytes=z,start=x,end=y,released=0.,guess=prefetch is not None))
                         if packed_pages:
                             page_used += z
                         else:

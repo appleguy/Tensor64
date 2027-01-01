@@ -134,11 +134,55 @@ def combine(stages, most):
     return result
 
 
+def combine_pool(work, most):
+    """combine() for blocks from a pool: neighbors of one item become one pool entry."""
+    rows = {row["name"]: row for row in work["pool"]}
+    whole, merged, stages = {}, {}, []
+    gates = ("known_after", "known_at", "prefetch_after", "home", "pi_class", "choice")
+    for stage in work["stages"]:
+        blocks = []
+        for block in stage["blocks"]:
+            last = blocks[-1] if blocks else None
+            row = rows[block["pool"]]
+            if (last and len(last["members"]) < most and all(last.get(key) == block.get(key) for key in gates)
+                    and ("parallel_cpu_us" in last) == ("parallel_cpu_us" in block)
+                    and not {"handover", "either", "sd_sector"} & (set(last) | set(block))
+                    and all(rows[last["members"][0]].get(key) == row.get(key) for key in ("uses", "home"))
+                    and type(last["cpu"]) is type(block["cpu"]) is not dict
+                    and type(last["rsp"]) is type(block["rsp"]) is not dict):
+                last["members"].append(block["pool"])
+                last["parts"].append((block.get("kernel", "-"), block["bytes"]))
+                for key in ("bytes", "cpu", "rsp", *(["parallel_cpu_us"] if "parallel_cpu_us" in block else [])):
+                    last[key] += block[key]
+            else:
+                blocks.append(dict(block, members=[block["pool"]], parts=[(block.get("kernel", "-"), block["bytes"])]))
+        for block in blocks:
+            members = tuple(block.pop("members"))
+            name = " + ".join((members[0], members[-1])) if len(members) > 1 else members[0]
+            for member in members:
+                if whole.setdefault(member, members) != members:
+                    raise ValueError(f"{member}: read with different neighbors in different stages")
+            merged[name] = dict(rows[members[0]], name=name, bytes=sum(rows[m]["bytes"] for m in members))
+            block.update(pool=name, name=name)
+        stages.append(dict(stage, blocks=blocks))
+    pool, seen = [], set()
+    for row in work["pool"]:
+        members = whole.get(row["name"], (row["name"],))
+        if members not in seen:
+            seen.add(members)
+            name = " + ".join((members[0], members[-1])) if len(members) > 1 else members[0]
+            pool.append(merged.get(name, row))
+    return dict(work, stages=stages, pool=pool)
+
+
 def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()):
     """Whole reply as one replay. The first token is the prompt, in passes of at most batch."""
     if min(prompt, reply) < 1:
         raise ValueError("prompt and reply need at least one token")
     work = assign(work, dict(where))
+    pooled = "pool" in work and "small_read" not in work
+    if pooled and carry > 1:
+        work = combine_pool(work, carry)
     batch = batch or prompt
     positions = prompt + reply - 1
     if "routes" in work or "decode_program" in work:
@@ -156,7 +200,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
             # Only the last prompt position produces a token.
             rows = [row for row, source in zip(rows, expand(work)["stages"])
                     if source.get("positions") != "last"]
-        stages += combine(rows, carry)
+        stages += rows if pooled else combine(rows, carry)
     result = {key: value for key, value in work.items() if key not in ONCE and key != "choices"}
     result["ram_fixed"] = [dict(name=row["name"], bytes=row["bytes"]
                                 + row.get("bytes_per_position", 0) * positions
@@ -165,7 +209,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     result.setdefault("cart_fixed", [])
     if chosen and "pool" not in result:
         raise ValueError("chosen blocks need a pool that lists every block with its use rate")
-    result.update(stages=stages, score_once=True, replay_epoch=0)
+    result.update(stages=stages, score_once=True, replay_epoch=0, card_layout="proposed")
     return result, sum(start < prompt for start, _ in spans)
 
 
@@ -322,25 +366,13 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
             return stage_last[gate]
         return token_last.get(at-1) if "known_at" in row else None
 
-    cards, moves, move_of, sectors, lines = [], [], {}, {}, {}
-    nextsector = 0
+    cards, moves, move_of, lines = [], [], {}, {}
+    sectors = planner.card_order(sorted({use[1] for row in reads for use in row["names"]}))
     for row in reads:
-        size = sum(map(up, row["sizes"]))
         blocks = [use[1] for use in row["names"]]
         head = planner.B[blocks[0]]
-        if "sd_sector" in head:
-            sector = head["sd_sector"]
-        elif head.get("lookup"):
-            sector = None
-        else:
-            sector = sectors.get(head["name"])
-            if sector is None:
-                sector = nextsector
-                for block in blocks:
-                    if planner.B[block]["name"] not in sectors:
-                        sectors[planner.B[block]["name"]] = nextsector
-                        nextsector += up(planner.B[block]["bytes"]) // 512
-        cards.append(dict(address=row["to"], size=size, sector=sector, blocks=blocks))
+        sector = head.get("sd_sector", sectors.get(head.get("pool", head["name"])))
+        cards.append(dict(address=row["to"], size=sum(map(up, row["sizes"])), sector=sector, blocks=blocks))
     card_of = {block: k for k, row in enumerate(cards) for block in row["blocks"]}
     for row in transfers:
         move_of[row["i"]] = len(moves)
