@@ -250,7 +250,7 @@ def capture_after_quiet_window(quiet_seconds: float) -> Path:
             (
                 "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
                 "COST_PRIMITIVE_REVISION=4 COST_PRIMITIVE_SCOPE=rsp_compute "
-                "BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1"
+                "BENCH_PI_LAT=40 BENCH_PI_PWD=0 BENCH_PI_PGS=15 BENCH_PI_RLS=0"
             ),
             "--expansion-pak",
             "present",

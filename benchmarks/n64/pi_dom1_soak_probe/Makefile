@@ -32,6 +32,8 @@ ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the native libdragon installation prefix)
 endif
 include $(N64_INST)/include/n64.mk
+PWD0_REQUIRE_ARM := 1
+include $(PROJECT_ROOT)/benchmarks/n64/pi_pwd0.mk
 endif
 
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.

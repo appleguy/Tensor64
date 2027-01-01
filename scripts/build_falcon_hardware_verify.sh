@@ -45,10 +45,10 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   SMOL_MAX_NEW=24 \
   SMOL_PROMPT=1 \
   SMOL_PROMPT_TRUNC=64 \
-  SMOL_PI_LAT=5 \
-  SMOL_PI_PWD=7 \
+  SMOL_PI_LAT=40 \
+  SMOL_PI_PWD=0 \
   SMOL_PI_PGS=15 \
-  SMOL_PI_RLS=1 \
+  SMOL_PI_RLS=0 \
   FALCON_EXTRA="-DT64_FALCON_HARDWARE_VERIFY=1 -DT64_FALCON_PROFILE_ALL_STEPS=0 -DT64_FALCON_FINE_PROFILE=1 -DT64_FALCON_INT16_MAMBA=1 -DT64_FALCON_BATCH_EPILOGUE=1"
 
 ./scripts/check_upstream_main_only.sh
@@ -86,7 +86,7 @@ manifest.write_text(
     "sc64_dev_relaunch=1\n"
     "crash_recovery=1 (via hardware telemetry + SC64 relaunch path)\n"
     "falcon_pi_qualify=1\n"
-    "requested_pi=5/7/15/1 (runtime qualification required; fallback to boot profile)\n"
+    "requested_pi=40/0/15/0 (PWD0) (runtime qualification required; fallback to boot profile)\n"
     "pinned_slabs=0\n"
     "falcon_ring=1 (source default)\n"
     "falcon_hardware_verify=1\n"

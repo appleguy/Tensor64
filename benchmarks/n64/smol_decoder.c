@@ -11,6 +11,7 @@
 #else
 #include <libdragon.h>
 #include <malloc.h>
+#include "common/t64_pwd0.h"
 #include "rsp/gemv_i4.h"
 #include "model_trace.h"
 #endif
@@ -564,8 +565,8 @@ static bool sd_load(sd_t *s)
     if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
     s->rom = (uint32_t)handle;
 #if !defined(T64_NATIVE_SMOL) && (T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_RLS >= 0)
-    /* PI_BSD_DOM1_PWD / RLS. Faster-than-header timings are not validated on physical
-     * consoles or flashcarts; this only changes what the emulator's PI model does. */
+    if (T64_SMOL_PI_PWD == 0 && !t64_pwd0_arm())
+        return false;
     if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018 = (uint32_t)T64_SMOL_PI_PWD;
     if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020 = (uint32_t)T64_SMOL_PI_RLS;
 #endif

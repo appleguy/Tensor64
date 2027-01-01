@@ -9,6 +9,7 @@
 
 #include "hardware_telemetry.h"
 #include "pi_calibration.h"
+#include "common/t64_pwd0.h"
 
 #define PI_CAL_ASSET "pi_blob.bin"
 #define PI_CAL_ASSET_BYTES (4u << 20)
@@ -1509,8 +1510,8 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         .name = "boot",
     };
     pi_profile_t sc64 = {
-        .lat = 0x05u, .pwd = 0x0Cu, .pgs = 0x0Fu, .rls = 0x02u,
-        .name = "sc64_05_0c_0f_02",
+        .lat = 40u, .pwd = 0u, .pgs = 0x0Fu, .rls = 0u,
+        .name = "pwd0_40_0_0f_0",
     };
 
     if (!pi_watchdog_init(&boot)) {
@@ -1560,7 +1561,7 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         "META,schema=%u,kind=%s,ticks_per_sec=%" PRIu32
         ",rdram_bytes=%d,expansion_pak=%u,quiet=%u,stress_level=%" PRIu32
         ",boot_lat=%" PRIu32 ",boot_pwd=%" PRIu32 ",boot_pgs=%" PRIu32
-        ",boot_rls=%" PRIu32 ",sc64_lat=5,sc64_pwd=12,sc64_pgs=15,sc64_rls=2\n",
+        ",boot_rls=%" PRIu32 ",sc64_lat=40,sc64_pwd=0,sc64_pgs=15,sc64_rls=0\n",
         stress_level >= 3u ? 7u : 6u,
         stress_level >= 3u ? "pi_frontier" : "pi_calibration",
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)memory_expanded,
@@ -1575,8 +1576,10 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         console_close();
 
     if (stress_level >= 3u) {
+        t64_pwd0_arm();
         bool frontier_ok = pi_run_frontier(buffer, base, &boot, &sc64, stress_level);
         (void)pi_set_profile(&boot);
+        t64_pwd0_disarm();
         t64_hwtelemetry_logf("STATUS,pi_calibration,%s\n",
             frontier_ok ? "passed" : "failed");
         free_uncached(buffer);
@@ -1601,10 +1604,12 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         2046u, 2047u, 2048u, 2049u,
         4096u, 16384u, 65536u, 262144u, 1048576u,
     };
+    t64_pwd0_arm();
     for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
         size_ok &= pi_run_size_case(buffer, base, (uint32_t)asset_size,
             &boot, &sc64, sizes[i], stress_level);
     (void)pi_set_profile(&boot);
+    t64_pwd0_disarm();
     t64_hwtelemetry_logf("STATUS,pi_size_sweep,%s\n", size_ok ? "passed" : "failed");
     t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 1u, 5u, size_ok);
     t64_hwtelemetry_flush(false);
