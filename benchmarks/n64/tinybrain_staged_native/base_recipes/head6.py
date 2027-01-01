@@ -42,7 +42,7 @@ def payload(out, bin_dir, values, *, text=TEXT, limit=LIMIT, extra_symbols=None)
     defines = [f"-D{name}={value}" for name, value in options.items()]
     optimize = "-Os" if values.get("head6_empty_gap") else "-O2"
     tool(bin_dir, "gcc", *flags, optimize, "-ffreestanding", *defines, "-c", HERE / "head6.c", "-o", core)
-    tool(bin_dir, "gcc", *flags, "-c", HERE / "head6.S", "-o", wrapper)
+    tool(bin_dir, "gcc", *flags, *defines, "-c", HERE / "head6.S", "-o", wrapper)
     script = out / "head6.ld"
     script.write_text(f"""SECTIONS {{
         .payload {text:#x} : {{ *(.text*) *(.rodata*) *(.data*) *(.bss*) }}
@@ -78,6 +78,9 @@ def patch_words(names, values, *, text=TEXT):
         0x8001F2E4: (0xFFB30048, 0),
         0x8002E91C: (jal(SYMBOLS["fprintf"]), jal(names["head6_report_hook"])),
     }
+    if values.get("head6_lifecycle"):
+        # Preserve the bounds through every pv_fetch fallback and return normally.
+        words[0x8002E13C] = (0x03E00008, jal(names["head6_retire_hook"]) ^ 0x04000000)
     if values.get("head6_empty_gap"):
         # er_join has already recorded Count and handled its own descriptors.
         words[0x800207B0] = (0xDFBF0030, jal(names["head6_gap_return"]) ^ 0x04000000)

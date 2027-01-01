@@ -105,6 +105,21 @@ head6_output_hook:
     j     h6_fetch_continue
      addiu $sp, $sp, 48
 
+#ifdef HEAD6_LIFECYCLE
+.globl head6_retire_hook
+head6_retire_hook:
+    addiu $sp, $sp, -64
+    sd    $ra, 56($sp)
+    sd    $v0, 48($sp)
+    jal   head6_retire
+     sd   $v1, 40($sp)
+    ld    $ra, 56($sp)
+    ld    $v0, 48($sp)
+    ld    $v1, 40($sp)
+    jr    $ra
+     addiu $sp, $sp, 64
+#endif
+
 .globl head6_report_hook
 head6_report_hook:
     addiu $sp, $sp, -80

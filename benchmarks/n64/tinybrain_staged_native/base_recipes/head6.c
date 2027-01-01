@@ -429,9 +429,20 @@ void head6_output(unsigned front)
     head.late = distance(head.completed, front);
     h6_early = HEAD_END - head.late;
 #ifdef HEAD6_LIFECYCLE
-    set_hooks(false);
+    head.budget = 0;
+    head.enabled = false;
 #endif
 }
+
+#ifdef HEAD6_LIFECYCLE
+void head6_retire(void)
+{
+    /* pv_fetch joined the ordinary prefix to the completed suffix. Publish
+       that full prefix before the native IRQ path regains its static bounds. */
+    h6_front = HEAD_END;
+    set_hooks(false);
+}
+#endif
 
 void head6_report(void)
 {
