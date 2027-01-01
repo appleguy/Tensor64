@@ -1,0 +1,37 @@
+# V6 base ROM recipes
+
+Both overlays use the archived ComboA Joint2 V6 guest in
+`/Volumes/NVM/T64-build/t64-kernels-scout-ax-comboa-joint2`.
+[inputs.zhash](inputs.zhash) lists the four files needed from that directory.
+The full image supplies the original preload data. Keep those archived inputs
+available. Use the fleet N64 toolchain (GNU MIPS binutils 2.45), Python 3.10
+or newer, and `zhash`.
+
+Run from this recipe directory on a host with the archived inputs and
+toolchain mounted. Use new output directories in the project scratch area.
+
+```sh
+set -e
+recipe=$PWD
+base=/Volumes/NVM/T64-build/t64-kernels-scout-ax-comboa-joint2
+out=/Volumes/sNVM/agent-work/t64-kernels
+(cd "$base" && zhash -c "$recipe/inputs.zhash")
+python3 -B "$recipe/rebuild.py" early-a "$out/rebuild-early-a"
+python3 -B "$recipe/rebuild.py" claim3speed "$out/rebuild-claim3speed"
+(cd "$out/rebuild-early-a" && zhash -c "$recipe/early-a.zhash")
+(cd "$out/rebuild-claim3speed" && zhash -c "$recipe/claim3speed.zhash")
+```
+
+Early A installs the empty LIST open before the image check, keeping the
+existing 133 MHz behavior from the minimal overlay. Claim3speed applies
+that overlay first, reserves the upper 4 KiB of RDRAM and installs the
+two-slot first-token Q6 claim and early release. Expected instruction words,
+link addresses and gap bounds are checked during assembly and application.
+
+The manifests cover the final linked ELF, generic cold ROM and full emulator
+ROM. For a preloaded console run use the generic ROM with the ComboA Joint2
+fill recipe at `work/rom-preload/fill-ax-comboa-joint2.json` in the Tensor64
+workspace. The full ROM is for emulation. Keep the recipe and input/output
+manifests in git for each new base.
+
+— t64-build (gpt-6.2-sol, medium)
