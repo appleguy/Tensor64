@@ -1,5 +1,6 @@
 #include "sd_reader.h"
 
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,9 @@ volatile uint32_t tb_pwd0_retain_reason;
 static unsigned handoff_resets;
 #define V8C_MAPPED_FILE tb_sc64_pwd0_read_sectors
 #include "v8_image_c.h"
+
+static struct v8_image_c metadata_io, first_io, later_io;
+static struct v8_image_c *phase_io = &metadata_io;
 #endif
 
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors);
@@ -118,8 +122,10 @@ int tb_sd_open(const char *path, uint32_t expected_bytes)
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
 {
 #ifdef TB_MODEL_CONFIG
-    struct v8_image_c controller = {.active = true, .acquired = true};
-    controller.epoch = sc64aux_pi_reset_count();
+    struct v8_image_c *controller = phase_io;
+    controller->active = true;
+    controller->acquired = true;
+    controller->epoch = sc64aux_pi_reset_count();
     bool pi_irq = v8c_pi_enabled();
     bool cart_irq = (C0_STATUS() & C0_INTERRUPT_CART) != 0;
     set_CART_interrupt(0);
@@ -131,20 +137,20 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     uint32_t status;
     while ((status = *PI_STATUS) & 3u) {
         if (v8c_clock() - start >= TICKS_FROM_MS(250))
-            v8c_retain(&controller, 101);
+            v8c_retain(controller, 101);
     }
     if (status & 4u) {
         if (handoff_resets)
-            v8c_retain(&controller, 114);
+            v8c_retain(controller, 114);
         ++handoff_resets;
         *PI_STATUS = 3;
         MEMORY_BARRIER();
-        v8c_idle(&controller);
+        v8c_idle(controller);
     }
     int rc = 0;
     while (sectors) {
-        uint32_t count = sectors > BOUNCE_SECTORS ? BOUNCE_SECTORS : sectors;
-        rc = tb_sc64_pwd0_read_sectors(&controller, lba, count, dst);
+        uint32_t count = sectors > V8C_MAX ? V8C_MAX : sectors;
+        rc = tb_sc64_pwd0_read_sectors(controller, lba, count, dst);
         if (rc)
             break;
         dst = (uint8_t *)dst + count * SECTOR_BYTES;
@@ -153,8 +159,8 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     }
     set_PI_interrupt(pi_irq);
     set_CART_interrupt(cart_irq);
-    if (controller.failure == 8 &&
-        (controller.armed != controller.restored || (controller.last_mode >> 16) != 0x5b06))
+    if (controller->failure == 8 &&
+        (controller->armed != controller->restored || (controller->last_mode >> 16) != 0x5b06))
         return message("PWD0_FAST_MODE: expected SC64 mode 0x5b06");
 #else
     int rc = cart_card_rd_dram(dst, lba, sectors);
@@ -196,5 +202,29 @@ void tb_sd_close(void)
 unsigned tb_sd_pi_handoff_resets(void)
 {
     return handoff_resets;
+}
+#endif
+
+#ifdef TB_MODEL_CONFIG
+void tb_sd_begin_token(unsigned index)
+{
+    phase_io = index ? &later_io : &first_io;
+}
+
+static void log_io(const char *phase, const struct v8_image_c *io)
+{
+    debugf("TB_SD_IO,phase=%s,reads=%" PRIu32 ",sectors=%" PRIu32
+           ",select=%" PRIu64 ",sd=%" PRIu64 ",pi=%" PRIu64
+           ",arm=%" PRIu64 ",cache=%" PRIu64 ",join=%" PRIu64
+           ",restore=%" PRIu64 "\n", phase, io->calls, io->sectors,
+           io->select_ticks, io->sd_ticks, io->pi_ticks, io->arm_ticks,
+           io->cache_ticks, io->join_ticks, io->restore_ticks);
+}
+
+void tb_sd_log_io(void)
+{
+    log_io("metadata", &metadata_io);
+    log_io("first", &first_io);
+    log_io("later", &later_io);
 }
 #endif

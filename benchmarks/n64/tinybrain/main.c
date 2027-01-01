@@ -41,6 +41,7 @@ static _Noreturn void finish(uint64_t ticks, int ok)
        without reopening the card or filesystem. */
     sc64aux_init(NULL);
     set_CART_interrupt(0);
+    tb_sd_log_io();
     debugf("TB_PI_HANDOFF,resets=%u\n", tb_sd_pi_handoff_resets());
     debugf("TB_SCALAR_END,ticks=%llu,release=1,ok=%d\n", (unsigned long long)ticks, ok);
     for (;;) {
@@ -123,6 +124,9 @@ static void generate(const int *ids, int count, const char *question, unsigned l
     const char *stop = "token limit";
     debugf("TB_BUDGET,prompt=%d,reply=%u\n", count, limit);
     for (; generated < limit; ++generated) {
+#ifdef TB_MODEL_CONFIG
+        tb_sd_begin_token(generated);
+#endif
         uint64_t start = get_ticks();
         token = generated ? tb_step(token) : tb_prompt_step(ids, count);
         uint64_t ticks = get_ticks() - start;

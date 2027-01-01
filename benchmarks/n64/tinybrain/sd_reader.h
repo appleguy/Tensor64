@@ -10,6 +10,8 @@ const char *tb_sd_error(void);
 void tb_sd_close(void);
 #ifdef TB_MODEL_CONFIG
 unsigned tb_sd_pi_handoff_resets(void);
+void tb_sd_begin_token(unsigned index);
+void tb_sd_log_io(void);
 #endif
 
 #endif
