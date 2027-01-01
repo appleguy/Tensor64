@@ -1,5 +1,6 @@
 """CPU and RSP work and slack in the analytical replay, in microseconds."""
 
+import itertools
 from math import inf
 
 from geometry import PlacementError
@@ -42,6 +43,33 @@ def summary(intervals):
 def describe(lanes, begin, end):
     return {lane.lower(): dict(zip(("busy", "idle"), map(summary, stretches(rows, begin, end))))
             for lane, rows in lanes.items()}
+
+
+def processor_idle(rows, waits, programs, begin, end):
+    """Split one processor's idle time by what the next packet waited for.
+
+    waits holds (start, end, cause) for packets no processor could start.
+    Idle time outside them is spent waiting for the other processor's work,
+    or inside an ordered program, which carries its own dependencies.
+    """
+    _, idle = stretches(rows, begin, end)
+    causes = dict.fromkeys(("choice not known", "data not arrived", "inside a program",
+                            "other processor"), 0.)
+    # Waits do not overlap: each begins after the one before it has ended.
+    marked = sorted([*waits, *((lo, hi, "inside a program") for lo, hi in programs)])
+    at = 0
+    for lo, hi in idle:
+        left = hi - lo
+        while at < len(marked) and marked[at][1] <= lo:
+            at += 1
+        for a, b, cause in itertools.islice(marked, at, None):
+            if a >= hi:
+                break
+            part = min(hi, b) - max(lo, a)
+            causes[cause] += part / 1000
+            left -= part
+        causes["other processor"] += max(0., left) / 1000
+    return causes
 
 
 CARD_CAUSES = ("read ready", "no free space", "address not known", "nothing left to read")

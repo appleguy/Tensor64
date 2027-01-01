@@ -1,8 +1,10 @@
+import itertools
+import random
 import unittest
 
 import plan
 from geometry import PlacementError
-from whole_reply import combine, cost, evaluate, reply_work, search, uniform_picks
+from whole_reply import bound, combine, cost, evaluate, reply_work, search, traffic, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
                sd=dict(clock_mhz=100, join_lead_us=50, short_skip_us=20, short_skip_sectors=512,
@@ -124,6 +126,78 @@ class WholeReply(unittest.TestCase):
         self.assertLess(best["reply_ms"], slow["reply_ms"])
         with self.assertRaises(ValueError):
             evaluate(plan, work, MACHINE, 4, 2, CHOICE, where=(("product", "fpga"),))
+
+    def test_idle_causes_add_up_and_no_setting_beats_the_bound(self):
+        row = dict(name="phrase", bytes=512, needed_before="layer 2")
+        for work, picks in ((dense(small_read=row), None), (experts(), uniform_picks(experts(), 6, 3))):
+            limit = bound(plan, work, MACHINE, 4, 3, picks=picks)["ms"]
+            self.assertGreater(limit, 0)
+            for choice in itertools.product((1, 4), (1, 3), (2,), plan.RAM_RULES, (0, 1)):
+                for batch, carry in itertools.product((1, 2, 4), (1, 3)):
+                    got = evaluate(plan, work, MACHINE, 4, 3, choice, picks=picks, batch=batch, carry=carry)
+                    self.assertLessEqual(limit, got["reply_ms"] + 1e-9)
+                    for name in ("CPU", "RSP"):
+                        part = got["resources"][name]
+                        self.assertAlmostEqual(sum(part["idle_by_cause_ms"].values()), part["idle_ms"], places=6)
+
+    def test_playable_list_is_safe_at_any_speed(self):
+        """Play the lines with random durations; no buffer may be reused early."""
+        row = dict(name="phrase", bytes=512, needed_before="layer 2")
+        big = dense(small_read=row, width=1024)
+        for stage in big["stages"]:
+            for block in stage["blocks"]:
+                block.pop("home")
+        big["cart_windows"] = [[0x10100000, 0x10100000 + (1 << 19)]]
+        big["ram_fixed"][0]["bytes"] = (8 << 20) - (600 << 10)
+        for work, picks in ((big, None), (experts(), uniform_picks(experts(), 7, 3))):
+            for choice, carry in (((2, 1, 2, "first", 1), 1), ((2, 2, 1, "spread", 0), 2)):
+                text = traffic(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
+                rows = {kind: [] for kind in ("card", "move", "work")}
+                for line in text:
+                    word = line.split(None, 7)
+                    if word[0] in ("card", "move", "work", "step"):
+                        rows["work" if word[0] == "step" else word[0]].append(word)
+                for kind, lines in rows.items():
+                    self.assertEqual([int(r[1]) for r in lines], list(range(len(lines))), kind)
+                self.assertTrue(rows["move"])
+                if picks is None:
+                    self.assertTrue(rows["card"])
+                wait = lambda word: -1 if word == "-" else int(word)
+                for seed in range(20):
+                    draw, done, span = random.Random(seed), dict(card=[], move=[], work=[]), dict(card=[], move=[], work=[])
+                    want = {kind: 0 for kind in rows}
+                    while any(want[kind] < len(rows[kind]) for kind in rows):
+                        moved = False
+                        for kind in rows:
+                            if want[kind] == len(rows[kind]):
+                                continue
+                            r = rows[kind][want[kind]]
+                            needs = (dict(move=r[5], work=r[6]) if kind == "card" else
+                                     dict(card=r[5], work=str(max(wait(r[6]), wait(r[7])))) if kind == "move" else
+                                     dict(move=r[6]) if r[0] == "work" else {})
+                            if any(wait(v) >= len(done[k]) for k, v in needs.items()):
+                                continue
+                            begin = max([done[kind][-1] if done[kind] else 0.,
+                                         *(done[k][wait(v)] for k, v in needs.items() if wait(v) >= 0)])
+                            done[kind].append(begin + draw.expovariate(1))
+                            span[kind].append(begin)
+                            want[kind] += 1
+                            moved = True
+                        self.assertTrue(moved, "the list waits on itself")
+                    for k, r in enumerate(rows["move"]):
+                        lo, size = int(r[3], 16), int(r[4])
+                        for j, w in enumerate(rows["work"]):
+                            # No landing is overwritten between its move and its use.
+                            if w[0] == "work" and wait(w[6]) >= 0 and wait(w[6]) < k:
+                                old = int(w[2], 16), int(w[3])
+                                if old[0] < lo + size and lo < old[0] + old[1]:
+                                    self.assertGreaterEqual(span["move"][k], done["work"][j])
+                    for k, r in enumerate(rows["card"]):
+                        lo, size = int(r[4], 16), int(r[3])
+                        for j, m in enumerate(rows["move"]):
+                            if wait(m[5]) >= 0 and wait(m[5]) < k:
+                                if int(m[2], 16) < lo + size and lo < int(m[2], 16) + int(m[4]):
+                                    self.assertGreaterEqual(span["card"][k], done["move"][j])
 
     def test_too_little_memory_is_refused(self):
         work = dense()

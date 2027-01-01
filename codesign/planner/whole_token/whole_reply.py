@@ -13,6 +13,7 @@ Nothing here knows a model's name, sizes or layer count.
 """
 
 import argparse
+import itertools
 import json
 import random
 from copy import deepcopy
@@ -114,7 +115,8 @@ def combine(stages, most):
     """Let one cartridge transfer carry up to most neighboring blocks of a stage."""
     if most < 2:
         return stages
-    plain = {"name", "bytes", "cpu", "rsp", "joins"}
+    plain = {"name", "bytes", "cpu", "rsp", "joins", "kernel", "parts"}
+    parts = lambda block: block.get("parts") or [(block.get("kernel", "-"), block["bytes"])]
     result = []
     for stage in stages:
         blocks, held = [], 0
@@ -122,6 +124,7 @@ def combine(stages, most):
             last = blocks[-1] if blocks else None
             if last is not None and held < most and set(last) <= plain and set(block) <= plain:
                 blocks[-1] = dict(last, name=f'{last["name"]} + {block["name"]}',
+                                  parts=[*parts(last), *parts(block)],
                                   **{key: last[key] + block[key] for key in ("bytes", "cpu", "rsp")})
                 held += 1
             else:
@@ -166,6 +169,56 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     return result, sum(start < prompt for start, _ in spans)
 
 
+def bound(planner, work, machine, prompt, reply, *, picks=None):
+    """A time no plan of this model can beat, whatever its settings, in milliseconds.
+
+    Tokens follow one another, since each needs the one before it. Processor work
+    is the least over every choice of processor, with CPU and RSP side by side.
+    Each pass must move what it reads beyond all memory that could hold it, at
+    the full rate. Transfer starts, ordering inside a token and contention are
+    left out, so the true limit is higher.
+    """
+    options = kinds(work)
+    best = None
+    for names in itertools.product(*options.values()):
+        whole, _ = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)))
+        planner.configure(whole, machine)
+        passes = []
+        for stage in planner.S:
+            if stage.get("token_start") or not passes:
+                passes.append(dict(cpu=0., rsp=0., bytes={}, card=0))
+            row = passes[-1]
+            row["cpu"] += stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.)
+            row["rsp"] += stage["pre_rsp"]
+            for block in stage["blocks"]:
+                row["cpu"] += block["cpu"] + block.get("parallel_cpu_us", 0.)
+                row["rsp"] += block["rsp"]
+                home = planner.POOL.get(block.get("pool"), block).get("home")
+                if home == "card":
+                    row["card"] += block["bytes"]
+                elif home != "ram":
+                    row["bytes"][block["name"]] = block["bytes"]
+            if "program" in stage:
+                raise ValueError(f'{stage["op"]}: no bound yet for an ordered program')
+        compute = sum(max(row["cpu"], row["rsp"]) for row in passes) / 1000
+        if best is None or compute < best[0]:
+            best = compute, passes
+    compute, passes = best
+    positions = prompt + reply - 1
+    used = sum(row["bytes"] + row.get("bytes_per_position", 0) * positions
+               + row.get("bytes_per_batch_position", 0) for row in work["ram_fixed"])
+    ram = max(0, planner.RAM[1] - planner.RAM[0] - used)
+    cart = sum(hi - lo for lo, hi in planner.CART) - sum(row["bytes"] for row in work.get("cart_fixed", ()))
+    moved = [sum(row["bytes"].values()) for row in passes]
+    pi = max(price.rate_MBps for price in planner.PRICE.pi.values())
+    sd = max(price.rate_MBps for price in planner.PRICE.sd.values())
+    limits = {"processors": compute,
+              "PI": sum(max(0, size - ram) + row["card"] for size, row in zip(moved, passes)) / pi / 1000,
+              "SD": sum(max(0, size - ram - cart) + row["card"] for size, row in zip(moved, passes)) / sd / 1000}
+    name = max(limits, key=limits.get)
+    return dict(ms=limits[name], limit=name, limits_ms=limits)
+
+
 def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
     """Times of one checked plan in milliseconds, or PlacementError."""
     whole, passes = reply_work(work, prompt, reply, picks=picks, batch=batch, carry=carry, where=where)
@@ -197,6 +250,10 @@ def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch
     resources["PI"]["idle_by_cause_ms"] = details["pi_idle_ms"]
     resources["SD"]["idle_by_cause_ms"] = {key: row["total_ms"] for key, row in
                                            details["card_idle"]["causes"].items()}
+    for name in ("CPU", "RSP"):
+        resources[name]["idle_by_cause_ms"] = {
+            cause: sum(row[name][cause] for row in details["processor_idle_ms"])
+            for cause in details["processor_idle_ms"][0][name]}
     return dict(model=work["model"], prompt=prompt, reply=reply, prompt_passes=passes,
                 first_ms=first, later_ms=[b-a for a, b in zip(marks[passes-1:], marks[passes:])],
                 reply_ms=total, resources=resources,
@@ -208,6 +265,117 @@ def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch
                 choice=dict(zip(("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp"), choice),
                             batch=batch or prompt, blocks_a_transfer=carry,
                             processors={kind: dict(where).get(kind, names[0]) for kind, names in kinds(work).items()}))
+
+
+def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
+    """The plan as lines a small guest can play, with waits in place of times.
+
+    card N sector|- bytes cart_to free_after_move known_after_work
+    move N cart_from ram_to bytes after_card free_after_work known_after_work
+    step N cpu_us rsp_us stage            work with no data of its own
+    work N ram_at bytes cpu_us rsp_us after_move kernel:bytes[,kernel:bytes...]
+    token N                               everything above belongs to token N
+
+    Each kind is numbered from 0 and runs in order. A wait names the last line of
+    that kind that must be finished, or - for none. Steps and works share one
+    number line. Sector - is a lookup whose place the description does not give;
+    other sectors follow the order of first use from sector 0 of the data area.
+    """
+    whole, passes = reply_work(work, prompt, reply, picks=picks, batch=batch, carry=carry, where=where)
+    planner.configure(whole, machine)
+    result = planner.run(tuple(choice), emit=True)
+    if len(result) != 9:
+        raise PlacementError(result[1])
+    _, _, _, transfers, reads, details, _, _, _ = result
+    up = lambda size: -(-size // 512) * 512
+    hexa = lambda address: f"{address:#010x}"
+    show = lambda index: "-" if index is None else str(index)
+    first = {}
+    for index, block in enumerate(planner.B):
+        first.setdefault(block["name"], index)
+
+    def last_overlap(rows, address, size):
+        """Newest earlier row whose bytes this one would overwrite or read."""
+        return next((k for k in range(len(rows)-1, -1, -1)
+                     if rows[k][0] < address + size and address < rows[k][0] + rows[k][1]), None)
+
+    works, of_block, stage_last, token = [], {}, {}, -1
+    for index, stage in enumerate(planner.S):
+        if stage.get("program"):
+            raise ValueError(f'{stage["op"]}: an ordered program is not in the playable list yet')
+        token += bool(stage.get("token_start")) or not index
+        if stage["pre_cpu"] or stage["pre_rsp"] or not stage["blocks"]:
+            works.append((token, None, stage))
+        for block in range(sum(len(s["blocks"]) for s in planner.S[:index]),
+                           sum(len(s["blocks"]) for s in planner.S[:index+1])):
+            of_block[block] = len(works)
+            works.append((token, block, stage))
+        stage_last[stage["op"]] = len(works) - 1
+    token_last = {at: k for k, (at, _, _) in enumerate(works)}
+
+    def known(block):
+        row, (at, _, stage) = planner.B[block], works[of_block[block]]
+        gate = row.get("known_after") or ("known_at" not in row and stage.get("known_after"))
+        if gate:
+            return stage_last[gate]
+        return token_last.get(at-1) if "known_at" in row else None
+
+    cards, moves, move_of, sectors, lines = [], [], {}, {}, {}
+    nextsector = 0
+    for row in reads:
+        size = sum(map(up, row["sizes"]))
+        blocks = [use[1] for use in row["names"]]
+        head = planner.B[blocks[0]]
+        if "sd_sector" in head:
+            sector = head["sd_sector"]
+        elif head.get("lookup"):
+            sector = None
+        else:
+            sector = sectors.get(head["name"])
+            if sector is None:
+                sector = nextsector
+                for block in blocks:
+                    if planner.B[block]["name"] not in sectors:
+                        sectors[planner.B[block]["name"]] = nextsector
+                        nextsector += up(planner.B[block]["bytes"]) // 512
+        cards.append(dict(address=row["to"], size=size, sector=sector, blocks=blocks))
+    card_of = {block: k for k, row in enumerate(cards) for block in row["blocks"]}
+    for row in transfers:
+        move_of[row["i"]] = len(moves)
+        moves.append(row)
+    landed, filled = [], []
+    for k, row in enumerate(moves):
+        size = -(-row["bytes"] // 16) * 16
+        older = last_overlap(landed, row["to"], size)
+        landed.append((row["to"], size))
+        free = None if older is None else of_block[moves[older]["i"]]
+        lines["move", k] = (works[of_block[row["i"]]][0], f'move {k} {hexa(row["source"])} {hexa(row["to"])} '
+                            f'{row["bytes"]} {show(card_of.get(row["i"]))} {show(free)} {show(known(row["i"]))}')
+    for k, row in enumerate(cards):
+        older = last_overlap(filled, row["address"], row["size"])
+        filled.append((row["address"], row["size"]))
+        free = None if older is None else max(move_of[block] for block in cards[older]["blocks"])
+        gate = max((g for g in map(known, row["blocks"]) if g is not None), default=None)
+        lines["card", k] = (works[of_block[row["blocks"][0]]][0], f'card {k} {show(row["sector"])} {row["size"]} '
+                            f'{hexa(row["address"])} {show(free)} {show(gate)}')
+    homes_at = result[5]
+    for k, (at, block, stage) in enumerate(works):
+        if block is None:
+            lines["work", k] = at, f'step {k} {stage["pre_cpu"]:.3f} {stage["pre_rsp"]:.3f} {stage["op"]}'
+            continue
+        row = planner.B[block]
+        move = move_of.get(block)
+        address = moves[move]["to"] if move is not None else homes_at["b", first[row["name"]]]
+        kernels = ",".join(f"{kernel}:{size}" for kernel, size in
+                           row.get("parts") or [(row.get("kernel", "-"), row["bytes"])])
+        lines["work", k] = at, (f'work {k} {hexa(address)} {row["bytes"]} {row["cpu"]:.3f} {row["rsp"]:.3f} '
+                                f'{show(move)} {kernels}')
+    text = [f'# {work["model"]}: prompt {prompt}, reply {reply}, first token is token {passes-1}']
+    for at in range(token + 1):
+        text.append(f"token {at}")
+        text += [line for (kind, _), (owner, line) in sorted(
+            lines.items(), key=lambda item: (("card", "move", "work").index(item[0][0]), item[0][1])) if owner == at]
+    return text
 
 
 def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 3, 4)):
@@ -240,7 +408,8 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
             break
     if seen[best] is None:
         raise PlacementError(f"no plan fits: {next(iter(refused.values()))}")
-    return dict(seen[best], plans_tried=len(seen), plans_refused=len(refused))
+    limit = bound(planner, work, machine, prompt, reply, picks=picks)
+    return dict(seen[best], bound=limit, gap_ms=score(best)-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
 
 
 def main():
@@ -253,6 +422,7 @@ def main():
     parser.add_argument("--uniform-picks", type=int, metavar="SEED")
     parser.add_argument("--build", help="price profile in the machine file")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--traffic", type=Path, help="write the chosen plan as a list a guest can play")
     args = parser.parse_args()
     import plan as planner
     work = json.loads(args.work.read_text())
@@ -269,12 +439,21 @@ def main():
     result["picks"] = standing
     if args.output:
         args.output.write_text(json.dumps(result, indent=1) + "\n")
+    if args.traffic:
+        pick = result["choice"]
+        args.traffic.write_text("\n".join(traffic(
+            planner, work, machine, args.prompt, args.reply,
+            [pick[key] for key in ("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp")],
+            picks=picks, batch=pick["batch"], carry=pick["blocks_a_transfer"],
+            where=tuple(pick["processors"].items()))) + "\n")
     later = result["later_ms"]
     print(f'{result["model"]}: first {result["first_ms"]:.1f} ms, later '
           f'{sum(later)/len(later) if later else 0:.1f} ms each, reply {result["reply_ms"]:.1f} ms')
     for name, row in result["resources"].items():
         print(f'  {name:3} busy {row["busy_ms"]:9.1f}  idle {row["idle_ms"]:9.1f}  '
               f'(first {row["first"]["idle_ms"]:.1f}, later {row["later"]["idle_ms"]:.1f})')
+        print("       " + "; ".join(f"{cause} {ms:.1f}" for cause, ms in row["idle_by_cause_ms"].items() if ms >= .05))
+    print(f'  bound {result["bound"]["ms"]:.1f} ms ({result["bound"]["limit"]}), gap {result["gap_ms"]:.1f}')
     print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
           f'{result["plans_tried"]} plans tried, best found, not proven')
 

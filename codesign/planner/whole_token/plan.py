@@ -10,7 +10,7 @@ import homes
 from concurrent.futures import ProcessPoolExecutor
 from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
                       reservations, reserve, unoccupied)
-from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, card_idle, describe, piece_count, program_reads
+from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, card_idle, describe, piece_count, processor_idle, program_reads
 from prices import BuildPrices, PHASES, card_jump_us
 from io_program import job_work_us, run_program
 from layout_service import attach_layout_service
@@ -396,6 +396,7 @@ def _run(a, emit=False, layout=None, force_start=()):
     token_marks = []
     token_begin = 0.
     token_cpu = []
+    waits, programs, idle_causes = [], [], []
     stage_cuts = {k for k, s in enumerate(S) if k and s.get("token_start")}
     epoch = D.get("replay_epoch", 0 if stage_cuts else 2)
     epochs = [min(2, epoch + i) for i in range(repeats * (len(stage_cuts) + 1))]
@@ -409,6 +410,10 @@ def _run(a, emit=False, layout=None, force_start=()):
             cpuf = rspf = end
         if emit:
             token_marks.append(end / 1000)
+            idle_causes.append({lane: processor_idle(rows, waits, programs, token_begin, end)
+                                for lane, rows in lanes.items()})
+            waits.clear()
+            programs.clear()
         token_pieces.append(describe(lanes, token_begin, end))
         token_cpu.append(sum(row["end_us"] - row["start_us"] for row in reserved.placed
                              if row["unit"] == "CPU" and row["token"] == len(token_pieces)-1) / 1000)
@@ -478,6 +483,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                     cardf = max(sd_ends)
                     previous_sd = None
                 stat['card'] += work['SD']
+                programs.append((cursor, end))
                 cpuf = rspf = end
                 stat['cpu'] += work['CPU']
                 stat['rsp'] += work['RSP']
@@ -590,6 +596,14 @@ def _run(a, emit=False, layout=None, force_start=()):
                         if r and all(x[1] in group_done for x in r['names']):
                             r['released']=y
                             pg[r['page']]=y
+                if emit:
+                    idle_from = max(rspf, cpuf-b['rsp']) if (
+                        overlap and 'handover' not in b and 'parallel_cpu_us' not in b) else max(rspf, cpuf)
+                    decided = max(idle_from, min(at, gate_end))
+                    if decided > idle_from:
+                        waits.append((idle_from, decided, "choice not known"))
+                    if at > decided:
+                        waits.append((decided, at, "data not arrived"))
                 if 'handover' in b:
                     stopped, beside = b['handover']
                     ready = max(rspf, cpuf)
@@ -689,7 +703,7 @@ def _run(a, emit=False, layout=None, force_start=()):
     if emit and "layout_memory_report" in D:
         ra["layout_memory"] = D["layout_memory_report"]
     if emit:
-        ra.update(token_pieces=token_pieces, token_marks_ms=token_marks,
+        ra.update(processor_idle_ms=idle_causes, token_pieces=token_pieces, token_marks_ms=token_marks,
                   reserved_cpu_ms=token_cpu, reserved_work=reserved.placed)
         pi_idle.append(("final consumer", min(pi_free, end), end))
         ra["pi_idle_intervals_us"] = tuple(
