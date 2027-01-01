@@ -77,8 +77,8 @@ def terms(program, prefix, table_code):
             target = names.get(node.name)
             if node.name == "position_ids":
                 value[node] = V.position(node.name)
-            elif target and "inv_freq" in target:
-                value[node] = V.lit(target)    # A constant of the model, not of one layer.
+            elif target and not target.startswith("block."):
+                value[node] = V.lit(target)    # Held outside the layer: one object for all layers.
             else:
                 value[node] = V.input(f"{prefix}.{target or node.name}")
             continue
