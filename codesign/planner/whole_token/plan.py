@@ -66,8 +66,38 @@ if len(sys.argv) > 2 and os.path.basename(sys.argv[0]) == 'plan.py':
     with open(sys.argv[1]) as description, open(sys.argv[2]) as machine:
         configure(json.load(description), json.load(machine))
 
+RAM_RULES = ('spread', 'last stage', 'first', 'stage start')
+
+
 def spread(ids,k):
     ids=list(ids); return [ids[int((j+.5)*len(ids)/k)] for j in range(k)] if k else []
+def stage_start(items, stage, size):
+    """One item from each stage in turn, its smallest first and then its earliest.
+
+    A stage whose first reads are resident can compute while the bus fetches the rest,
+    and a small block saves as many bus bytes per resident byte with one more start.
+    """
+    rows = {}
+    for item in items:
+        rows.setdefault(stage(item), []).append(item)
+    rows = [sorted(row, key=size) for row in rows.values()]
+    return [item for turn in itertools.zip_longest(*rows) for item in turn if item is not None]
+
+
+def head_first(pool, head):
+    """Cartridge order for optional blocks: the first `head` of every group, then the rest, each most used first.
+
+    A group is a set of blocks read together (an expert). Its first blocks come from the cartridge
+    while the card starts on the others, so rarely used groups need a head too.
+    """
+    seen, rank = {}, {}
+    for block in pool:
+        group = block.get('group', block['name'])
+        seen[group] = seen.get(group, 0) + 1
+        rank[block['name']] = seen[group] > head
+    return sorted(pool, key=lambda block: (rank[block['name']], -block['uses']))
+
+
 def shelve(slots,join,pages,where, *, keep_bytes=None):
     """homes for the whole pool from sizes and use rates alone, so the token being scored cannot steer them. Always-used blocks: RDRAM by the rule, else cartridge. Others: most used first (listed order breaks ties), cartridge, then card"""
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(SLOT,SEC); free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT; h={}
@@ -86,8 +116,15 @@ def shelve(slots,join,pages,where, *, keep_bytes=None):
         room = min(room, keep_bytes)
     always = [p for p in POOL.values() if p['uses'] >= 1 and p['name'] not in h]
     count = min(len(always),max(1,room//max((p['bytes'] for p in always),default=1)))
-    order = {'first':always,'last stage':always[::-1],
-             'spread':spread(always,count)+always}[where]
+    if where == 'stage start':
+        seen = {}
+        for index, block in enumerate(B):
+            seen.setdefault(block['pool'], (index, block['stage']))
+        used = sorted((p for p in always if p['name'] in seen), key=lambda p: seen[p['name']][0])
+        order = stage_start(used, lambda p: seen[p['name']][1], lambda p: p['bytes']) + always
+    else:
+        order = {'first':always,'last stage':always[::-1],
+                 'spread':spread(always,count)+always}[where]
     for p in order:
         if p['name'] not in h and up(p['bytes'],16)+8 <= room:
             h[p['name']] = 'ram'
@@ -102,7 +139,7 @@ def shelve(slots,join,pages,where, *, keep_bytes=None):
                 free -= size
     if free < 0:
         return None
-    for p in sorted((p for p in POOL.values() if p['name'] not in h),key=lambda p:-p['uses']):
+    for p in head_first([p for p in POOL.values() if p['name'] not in h], D.get('cart_head', 0)):
         z = up(p['bytes'],SEC)
         h[p['name']] = 'cart' if z <= free else 'card'
         free -= z if z <= free else 0
@@ -150,7 +187,8 @@ def place(slots,join,pages,where, *, keep_bytes=None):
     cand=[i for i in rest_u if i not in forced]
     if cand:
         end=[i for i in cand if S[B[i]['stage']]['blocks'][0]['cpu']<50]
-        order={'spread':None,'last stage':end[::-1]+cand,'first':cand}[where]
+        order={'spread':None,'last stage':end[::-1]+cand,'first':cand,
+               'stage start':stage_start(cand,lambda i:B[i]['stage'],lambda i:B[i]['bytes'])}[where]
         if order is None: order=spread(cand,max(1,int(room//(SLOT+8))))
         for i in dict.fromkeys(order):
             if size(i)<=room: rs_u.add(i); room-=size(i)
@@ -674,10 +712,10 @@ if __name__=='__main__':
     bus_floor += sum(PRICE.transfer(dict(name=job['id'], pi_class=job['pi_class'])).occupancy(
         job['bytes']/job['starts'])*job['starts'] for job in jobs if job['resource'] == 'PI')
     print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {bus_floor/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
-    J=list(itertools.product((2,4,8,12,16,20,24),(1,2,3),(2,4,6,8),('spread','last stage','first'),(0,1)))
+    J=list(itertools.product((2,4,8,12,16,20,24),(1,2,3),(2,4,6,8),RAM_RULES,(0,1)))
     if N and RESERVATIONS:
         J.extend(itertools.product((1,), (1,2,3), (0,1,2,4,6,8),
-                                   ('spread','last stage','first'), (0,1)))
+                                   RAM_RULES, (0,1)))
     if N:
         with ProcessPoolExecutor(8) as x: out=list(x.map(run,J,chunksize=4))
     else:
