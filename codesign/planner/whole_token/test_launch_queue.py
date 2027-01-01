@@ -34,6 +34,25 @@ class Queue(unittest.TestCase):
         out = replay([row(100), row(100, free=10), row(100, free=10)], start="alone", gap=4, cost=5)
         self.assertEqual((out["cpu"], out["idle"]), (30, 8))
 
+    def test_looking_between_pieces_starts_the_waiting_launch(self):
+        rows = [row(100), row(100), row(100, free=5), row(100)]
+        rows[2]["beside"] = 150.
+        out = replay(rows, gap=1, look=(10, 1))
+        # Results run from 106; looks every 11 us; the RSP halts at 201 and the look at 205 finds it.
+        self.assertEqual((out["idle_before"][2], out["looks"]), (4, 9))
+        self.assertEqual(out["cpu"], 5 + 150 + 9)
+
+    def test_one_waiting_launch_is_the_limit_however_it_starts(self):
+        rows = [row(100)] + [row(100, free=10) for _ in range(3)]
+        rows[3]["free"] = 130.
+        one, two = (replay(rows, depth=depth, start="alone", gap=1)["idle_before"] for depth in (1, 2))
+        # Depth 1 may prepare launch 3 once the RSP takes launch 2, at 201: ready at 331. Depth 2 from 100: ready at 230.
+        self.assertEqual((one[3], two[3]), (331 - 302, 1))
+
+    def test_handing_over_a_launch_takes_cpu_time(self):
+        out = replay([row(100), row(100, free=10, wait=20)], gap=1, write=2)
+        self.assertEqual((out["end"], out["cpu"]), (222, 32))
+
     def test_names_of_starts_are_checked(self):
         with self.assertRaises(ValueError):
             replay([row(1)], start="magic")
