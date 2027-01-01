@@ -1,0 +1,182 @@
+{
+  "llama_cpp_commit": "79513e8fbb9d1d668b5d5f085789576aa077b061",
+  "model": "/mnt/d/t64/tiny-260m/tinybrainbot-260m-a35m-think-Q8_0.gguf",
+  "model_zhash": "a362e37ea2a4b36544917b530990a05c799bf906e7639f81c96cb6029739b3d4",
+  "cpu_only": true,
+  "threads": 4,
+  "steps": 10,
+  "stop_ids": [
+    1,
+    7
+  ],
+  "prompts": [
+    {
+      "id": "P1",
+      "prompt": " <|user|>\nWrite a short sentence about the ocean.\n<|end|>\n<|assistant|>\n",
+      "question": "Write a short sentence about the ocean.",
+      "prompt_ids": [
+        31899,
+        4,
+        25,
+        20385,
+        272,
+        1663,
+        5228,
+        517,
+        276,
+        7475,
+        31920,
+        25,
+        7,
+        25,
+        5,
+        25
+      ],
+      "reply_ids": [
+        1252,
+        7475,
+        329,
+        272,
+        5792,
+        1686,
+        304,
+        6564,
+        7274,
+        331
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "token_id": 1252,
+          "top1_id": 1252,
+          "top1_logit": 14.3808641,
+          "top2_id": 13,
+          "top2_logit": 12.693655,
+          "gap_logit": 1.68720913,
+          "prob1": 0.405900476,
+          "prob2": 0.0751058811,
+          "gap_prob": 0.330794595,
+          "is_stop": false
+        },
+        {
+          "step": 1,
+          "token_id": 7475,
+          "top1_id": 7475,
+          "top1_logit": 10.9742775,
+          "top2_id": 5016,
+          "top2_logit": 9.12370777,
+          "gap_logit": 1.85056973,
+          "prob1": 0.628101736,
+          "prob2": 0.0987046866,
+          "gap_prob": 0.52939705,
+          "is_stop": false
+        },
+        {
+          "step": 2,
+          "token_id": 329,
+          "top1_id": 329,
+          "top1_logit": 12.0035505,
+          "top2_id": 31920,
+          "top2_logit": 9.75878906,
+          "gap_logit": 2.24476147,
+          "prob1": 0.732347028,
+          "prob2": 0.0775942259,
+          "gap_prob": 0.654752802,
+          "is_stop": false
+        },
+        {
+          "step": 3,
+          "token_id": 272,
+          "top1_id": 272,
+          "top1_logit": 12.7852612,
+          "top2_id": 276,
+          "top2_logit": 12.3725014,
+          "gap_logit": 0.412759781,
+          "prob1": 0.522956198,
+          "prob2": 0.346103522,
+          "gap_prob": 0.176852675,
+          "is_stop": false
+        },
+        {
+          "step": 4,
+          "token_id": 5792,
+          "top1_id": 5792,
+          "top1_logit": 13.6997051,
+          "top2_id": 1518,
+          "top2_logit": 12.6885376,
+          "gap_logit": 1.01116753,
+          "prob1": 0.486017753,
+          "prob2": 0.176810339,
+          "gap_prob": 0.309207415,
+          "is_stop": false
+        },
+        {
+          "step": 5,
+          "token_id": 1686,
+          "top1_id": 1686,
+          "top1_logit": 11.0412874,
+          "top2_id": 31921,
+          "top2_logit": 10.9553413,
+          "gap_logit": 0.0859460831,
+          "prob1": 0.251559229,
+          "prob2": 0.230841743,
+          "gap_prob": 0.0207174857,
+          "is_stop": false
+        },
+        {
+          "step": 6,
+          "token_id": 304,
+          "top1_id": 304,
+          "top1_logit": 19.3365746,
+          "top2_id": 331,
+          "top2_logit": 11.3564987,
+          "gap_logit": 7.98007584,
+          "prob1": 0.998650982,
+          "prob2": 0.000341751817,
+          "gap_prob": 0.99830923,
+          "is_stop": false
+        },
+        {
+          "step": 7,
+          "token_id": 6564,
+          "top1_id": 6564,
+          "top1_logit": 14.3635025,
+          "top2_id": 1477,
+          "top2_logit": 14.1884174,
+          "gap_logit": 0.175085068,
+          "prob1": 0.423782199,
+          "prob2": 0.355716681,
+          "gap_prob": 0.0680655181,
+          "is_stop": false
+        },
+        {
+          "step": 8,
+          "token_id": 7274,
+          "top1_id": 7274,
+          "top1_logit": 18.681797,
+          "top2_id": 1477,
+          "top2_logit": 18.1209621,
+          "gap_logit": 0.560834885,
+          "prob1": 0.635188239,
+          "prob2": 0.362522488,
+          "gap_prob": 0.27266575,
+          "is_stop": false
+        },
+        {
+          "step": 9,
+          "token_id": 331,
+          "top1_id": 331,
+          "top1_logit": 11.3865509,
+          "top2_id": 31921,
+          "top2_logit": 11.1287556,
+          "gap_logit": 0.257795334,
+          "prob1": 0.193479307,
+          "prob2": 0.149511787,
+          "gap_prob": 0.04396752,
+          "is_stop": false
+        }
+      ],
+      "stop_ids_in_reply": []
+    }
+  ]
+}

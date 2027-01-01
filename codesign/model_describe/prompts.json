@@ -1,0 +1,7 @@
+[
+  {
+    "id": "P1",
+    "question": "Write a short sentence about the ocean.",
+    "prompt": " <|user|>\nWrite a short sentence about the ocean.\n<|end|>\n<|assistant|>\n"
+  }
+]
