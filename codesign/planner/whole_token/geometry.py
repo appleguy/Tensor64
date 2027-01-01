@@ -16,6 +16,7 @@ import homes
 
 RDRAM = (0x80000400, 0x80800000)
 CARTRIDGE = (0x10000000, 0x14000000)
+CART_WINDOWS = ((0x10100000, 0x12000000), (0x12020000, 0x13FE0000))  # Free for data unless a description says otherwise.
 
 
 class PlacementError(ValueError):

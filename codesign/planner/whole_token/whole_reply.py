@@ -32,7 +32,7 @@ import random
 from copy import deepcopy
 from pathlib import Path
 
-from geometry import PlacementError
+from geometry import CART_WINDOWS, PlacementError
 from launches import Launches, kept_choices, largest
 from workload import ONCE, expand
 
@@ -40,6 +40,7 @@ RESOURCES = ("CPU", "RSP", "PI", "SD")
 HEAD = "blocks of each group kept in the cartridge"
 ORDER = "order of the picked items"
 AHEAD = "launches prepared ahead"
+BANKS = "cartridge bank of each card page"
 ORDERS = ("listed", "alternate", "most used first")
 COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us")
 
@@ -176,7 +177,18 @@ def settings(work):
     if sizes and "cart_head" not in work:
         # The card starts on the rest of a group while its first blocks come from the cartridge.
         found[HEAD] = tuple(range(max(sizes.values())+1))
+    banks = work.get("card_page_banks", ())
+    if banks:
+        # Pages take the banks in turn. Starting on another bank only matters next to data kept for good.
+        found[BANKS] = (None, *((banks[0], *rest) for rest in itertools.permutations(banks[1:])))
     return found
+
+
+def page_banks(work, mask):
+    """Cartridge memory banks this model's data and card pages may use."""
+    stride = mask & -mask
+    windows = work.get("cart_windows", CART_WINDOWS)
+    return sorted({(at & mask) // stride for lo, hi in windows for at in range(lo // stride * stride, hi, stride)})
 
 
 def assign(work, where):
@@ -281,7 +293,8 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
         raise ValueError("prompt and reply need at least one token")
     where = dict(where)
     options = settings(work)
-    if set(where) - set(options) or any(where[name] not in options[name] for name in where):
+    if set(where) - set(options) or any(where[name] not in options[name] and not (
+            name == BANKS and where[name] and set(where[name]) <= set(work["card_page_banks"])) for name in where):
         raise ValueError(f"no such choice: {where}")
     ahead = work.get("prepare_ahead", {}).get(where.get(AHEAD), {})
     launches = Launches(work, {name: where[f"{name}: positions a launch"] for name in work.get("jobs", {})
@@ -319,6 +332,8 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     result.setdefault("cart_fixed", [])
     if HEAD in where:
         result["cart_head"] = where[HEAD]
+    if where.get(BANKS):
+        result["page_banks"] = where[BANKS]
     if chosen and "pool" not in result:
         raise ValueError("chosen blocks need a pool that lists every block with its use rate")
     result.update(stages=stages, score_once=True, replay_epoch=0, card_layout="proposed", launches=launches.report())
@@ -588,7 +603,10 @@ def main():
     work = json.loads(args.work.read_text())
     machine = json.loads(args.machine.read_text())
     if args.build:
-        work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
+        profile = machine["build_prices"][args.build]
+        work.update(build=args.build, sd_clock_mhz=profile.get("sd_clock_mhz"))
+        if "sd_bank" in profile:
+            work.setdefault("card_page_banks", page_banks(work, machine["sd_bank_overlap"][profile["sd_bank"]]["bank_mask"]))
     picks, standing = None, "none needed"
     if args.picks:
         picks, standing = json.loads(args.picks.read_text()), f"recorded: {args.picks.name}"

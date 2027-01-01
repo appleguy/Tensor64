@@ -8,11 +8,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import homes
 from concurrent.futures import ProcessPoolExecutor
-from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
+from geometry import (CART_WINDOWS, Geometry, Landing, Lease, PlacementError, RDRAM,
                       reservations, reserve, unoccupied)
 from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, card_idle, describe, piece_count, processor_idle, program_reads
 from prices import BuildPrices, PHASES, card_jump_us
-from io_program import job_work_us, run_program
+from io_program import complete_payload, job_work_us, run_program
 from layout_service import attach_layout_service
 from stream import joins
 from workload import expand, expand_host_jobs, expand_packets
@@ -55,7 +55,7 @@ def configure(description, machine):
     if "layout_memory" in D:
         D = attach_layout_service(D, MC)
     PRICE = BuildPrices(D, MC)
-    CART = [tuple(w) for w in D.get('cart_windows', [(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]
+    CART = [tuple(w) for w in D.get('cart_windows', CART_WINDOWS)]
     S = D['stages']
     B = [dict(block, stage=i) for i, stage in enumerate(S) for block in stage['blocks']]
     N = len(B)
@@ -304,8 +304,12 @@ def placement(slots, join, pages, where, rs, far, pagez, *, keep_bytes=None):
         cart_items += [(('rest', n), POOL[n]['bytes']) for n in sorted(assigned.keys()-used)
                        if assigned[n] == 'cart']
         page_items = [(('page', j), pagez) for j in range(pages if far else 0)]
+        at_pages, cart_room = {}, PACK_WINDOWS["cart"]
+        if page_items and D.get("page_banks"):
+            at_pages, cart_room = bank_pages(D["page_banks"], pages, pagez, cart_room)
         ra, left_ram = homes.pack(ram_items + [(('slot',0),slots*SLOT)], PACK_WINDOWS["ram"], 16, 0)
-        ca, left_cart = homes.pack(cart_items + page_items, PACK_WINDOWS["cart"], SEC, 0)
+        ca, left_cart = homes.pack(cart_items + ([] if at_pages else page_items), cart_room, SEC, 0)
+        ca.update(at_pages)
         if left_ram or left_cart:
             raise PlacementError(f'does not fit: {len(left_ram)} RDRAM, {len(left_cart)} cartridge')
         ring = Landing((ra['slot',0],), slots*SLOT, slots*SLOT)
@@ -326,6 +330,42 @@ def placement(slots, join, pages, where, rs, far, pagez, *, keep_bytes=None):
                'landing_blocks': ring.blocks})
     ca.update({('page', j): a for j,(a,_) in enumerate(pg)})
     return g, hm, ra, ca, first
+
+
+def bank_pages(banks, pages, size, windows):
+    """Card pages at the top of the banks named in ring order, and the room left for the rest."""
+    if PRICE.bank is None:
+        raise PlacementError("page banks need a price profile with sd_bank")
+    mask = PRICE.bank["bank_mask"]
+    stride = mask & -mask
+    size, free, out = up(size, SEC), [tuple(w) for w in windows], {}
+    for page in range(pages):
+        bank = banks[page % len(banks)] * stride
+        spots = [(min(hi, at + stride) - size) // SEC * SEC
+                 for lo, hi in free for at in range(lo // stride * stride, hi, stride)
+                 if at & mask == bank and (min(hi, at + stride) - size) // SEC * SEC >= max(lo, at)]
+        if not spots:
+            raise PlacementError(f"no room for card page {page} in cartridge bank {banks[page % len(banks)]}")
+        out["page", page] = spot = max(spots)
+        free = unoccupied(free, [Lease("cart", spot, size, "card page")])
+    return out, free
+
+
+def card_end(x, y, size, address, transfers):
+    """When a card read ends, slowed by the bus reads already timed beside it.
+
+    Bus reads come in order and a later one never starts before this read is
+    posted for it, so every read beside it is known. Bus work inside an ordered
+    program names no cartridge address here and is left out.
+    """
+    beside = {}
+    for row in reversed(transfers):
+        if row["end"] <= x:
+            break
+        beside[row["use"]] = (row["source"], row["bytes"], [(row["start"], row["end"], None)])
+    idle = PRICE.bank["bank_samples"][0]
+    return complete_payload(dict(PRICE.bank, bank_pi_from=beside, cart_address=address, bytes=size),
+                            y - size / SEC * idle, beside)
 
 
 def run(a, emit=False, layout=None):
@@ -595,6 +635,11 @@ def _run(a, emit=False, layout=None, force_start=()):
                             previous_sd = (sector + sectors, sectors)
                         else:
                             previous_sd = None
+                        if PRICE.bank:
+                            row = reads[-1]
+                            cardf = card_end(x, row['end'], row['bytes'], row['to'], tr)
+                            stat['card'] += cardf - row['end']
+                            row['end'] = cardf
                         if emit:
                             row = reads[-1]
                             card_busy.append((row['start'], row['end']))

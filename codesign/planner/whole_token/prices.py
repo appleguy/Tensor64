@@ -94,6 +94,8 @@ class PriceTable(dict):
 
 
 class BuildPrices:
+    bank = None  # Card service beside bus reads, by cartridge memory bank. None: not priced.
+
     def __init__(self, description, machine):
         build = description.get("build")
         offers = machine.get("build_prices", {})
@@ -126,6 +128,9 @@ class BuildPrices:
             raise ValueError(f"no price profile for build {build!r}")
         profile = offers[build]
         self.profile, self.source = build, profile["source"]
+        if "sd_bank" in profile:
+            self.bank = bank_price(profile["sd_bank"], machine)
+            require_card_clock(clock, self.bank["clock_mhz"], f"bank class {profile['sd_bank']!r}")
         for name, row in profile["pi"].items():
             if "irq_us" not in row:
                 raise ValueError(f"price profile {build} must explicitly price or mark IRQ unknown")
@@ -185,26 +190,37 @@ def phase_errors(predicted, measured):
 
 _BANK_CLOCKS = {"r8-108": 100, "r8-216": 100, "groupf-133": 133}
 
+def bank_price(key, machine):
+    """One row of the shared cartridge bank table, checked."""
+    from geometry import PlacementError
+
+    row = machine.get("sd_bank_overlap", {}).get(key)
+    if not row or not row.get("source"):
+        raise PlacementError(f"missing sourced SD bank price {key}")
+    periods = [row[k] for k in ("idle_us_sector", "same_us_sector", "other_us_sector")]
+    mask = row.get("bank_mask")
+    if (type(mask) is not int or mask <= 0 or
+            any(not isfinite(period) or period <= 0 for period in periods)):
+        raise PlacementError(f"invalid SD bank price {key}")
+    source_clock = row.get("sd_clock_mhz", _BANK_CLOCKS.get(key))
+    known_clock = _BANK_CLOCKS.get(key)
+    if known_clock is not None:
+        require_card_clock(known_clock, source_clock, f"bank class {key!r}")
+    return dict(bank_samples=periods, bank_mask=mask, clock_mhz=source_clock)
+
+
 def priced_banks(job, machine):
     """Resolve an SD job's profile from the shared cartridge bank table."""
     from geometry import PlacementError
 
     key = job["bank_class"]
-    row = machine.get("sd_bank_overlap", {}).get(key)
-    if job["resource"] != "SD" or not row or not row.get("source"):
-        raise PlacementError(f"missing sourced SD bank price {key}")
-    periods = [row[k] for k in ("idle_us_sector", "same_us_sector", "other_us_sector")]
-    mask = row.get("bank_mask")
-    if (type(mask) is not int or mask <= 0 or
-            any(not isfinite(period) or period <= 0 for period in periods) or
-            "bank_pi_from" not in job or not job.get("bytes") or job["bytes"] % 512 or
+    if (job["resource"] != "SD" or "bank_pi_from" not in job or not job.get("bytes") or job["bytes"] % 512 or
             type(job.get("cart_address")) is not int or job["cart_address"] < 0):
         raise PlacementError(f"invalid SD bank payload for {job['id']}")
-    source_clock = row.get("sd_clock_mhz", _BANK_CLOCKS.get(key))
-    known_clock = _BANK_CLOCKS.get(key)
-    if known_clock is not None:
-        require_card_clock(known_clock, source_clock, f"bank class {key!r}")
-    result = dict(job, bank_samples=periods, bank_mask=mask, sd_bank_clock_mhz=source_clock)
+    price = bank_price(key, machine)
+    row = machine["sd_bank_overlap"][key]
+    result = dict(job, bank_samples=price["bank_samples"], bank_mask=price["bank_mask"],
+                  sd_bank_clock_mhz=price["clock_mhz"])
     if "small_same_bank" in row:
         small = row["small_same_bank"]
         number(small, "us_per_sector", positive=True)
