@@ -10,6 +10,13 @@
 
 #include "sectors.h"
 
+#ifdef TB_MODEL_CONFIG
+volatile uint32_t tb_pwd0_retain_reason;
+static unsigned handoff_resets;
+#define V8C_MAPPED_FILE tb_sc64_pwd0_read_sectors
+#include "v8_image_c.h"
+#endif
+
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors);
 static struct tb_disk disk;
 static bool mounted, ready;
@@ -100,12 +107,58 @@ int tb_sd_open(const char *path, uint32_t expected_bytes)
     disk.bytes = expected_bytes;
     disk.partial_valid = false;
     ready = true;
+#ifdef TB_MODEL_CONFIG
+    debugf("TB_SD_MAP,path=%s,lba=%u,sectors=%u,bytes=%u\n", path, (unsigned)disk.base,
+           (unsigned)(((uint64_t)expected_bytes + SECTOR_BYTES - 1) / SECTOR_BYTES),
+           (unsigned)expected_bytes);
+#endif
     return 0;
 }
 
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
 {
+#ifdef TB_MODEL_CONFIG
+    struct v8_image_c controller = {.active = true, .acquired = true};
+    controller.epoch = sc64aux_pi_reset_count();
+    bool pi_irq = v8c_pi_enabled();
+    bool cart_irq = (C0_STATUS() & C0_INTERRUPT_CART) != 0;
+    set_CART_interrupt(0);
+    set_PI_interrupt(0);
+    /* FatFs and USB leave the PI under SDK ownership between calls. Drain
+       that traffic before clearing a sticky status at the handoff. The
+       shared reader still retains custody for errors during its own work. */
+    uint32_t start = v8c_clock();
+    uint32_t status;
+    while ((status = *PI_STATUS) & 3u) {
+        if (v8c_clock() - start >= TICKS_FROM_MS(250))
+            v8c_retain(&controller, 101);
+    }
+    if (status & 4u) {
+        if (handoff_resets)
+            v8c_retain(&controller, 114);
+        ++handoff_resets;
+        *PI_STATUS = 3;
+        MEMORY_BARRIER();
+        v8c_idle(&controller);
+    }
+    int rc = 0;
+    while (sectors) {
+        uint32_t count = sectors > BOUNCE_SECTORS ? BOUNCE_SECTORS : sectors;
+        rc = tb_sc64_pwd0_read_sectors(&controller, lba, count, dst);
+        if (rc)
+            break;
+        dst = (uint8_t *)dst + count * SECTOR_BYTES;
+        lba += count;
+        sectors -= count;
+    }
+    set_PI_interrupt(pi_irq);
+    set_CART_interrupt(cart_irq);
+    if (controller.failure == 8 &&
+        (controller.armed != controller.restored || (controller.last_mode >> 16) != 0x5b06))
+        return message("PWD0_FAST_MODE: expected SC64 mode 0x5b06");
+#else
     int rc = cart_card_rd_dram(dst, lba, sectors);
+#endif
     if (rc == 0)
         return 0;
     snprintf(error, sizeof(error), "SD read failed at LBA %u (%u sectors, rc %d)",
@@ -138,3 +191,10 @@ void tb_sd_close(void)
         mounted = false;
     }
 }
+
+#ifdef TB_MODEL_CONFIG
+unsigned tb_sd_pi_handoff_resets(void)
+{
+    return handoff_resets;
+}
+#endif

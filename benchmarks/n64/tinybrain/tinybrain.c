@@ -15,9 +15,15 @@
 #endif
 
 enum {
-    D = 768, LAYERS = 12, HEADS = 12, KV_HEADS = 4, DIM = 64, KV = KV_HEADS * DIM,
-    EXPERTS = 24, SELECTED = 4, HIDDEN = 512, GROUP = 32, BLOCK = 34,
-    BAND = 128 * (D / GROUP) * BLOCK, SECTOR = 512, F32 = 0, Q8_0 = 8,
+    D = TB_D, LAYERS = TB_LAYERS, HEADS = TB_HEADS,
+    KV_HEADS = TB_KV_HEADS, DIM = TB_DIM, KV = KV_HEADS * DIM,
+    EXPERTS = TB_EXPERTS, SELECTED = TB_SELECTED,
+    HIDDEN = TB_HIDDEN, GROUP = 32, BLOCK = 34, SECTOR = 512,
+    PROJECTION_BYTES = 128 * (D / GROUP) * BLOCK,
+    ROUTER_BYTES = D * EXPERTS * 4,
+    STAGING_BYTES = PROJECTION_BYTES > ROUTER_BYTES ? PROJECTION_BYTES : ROUTER_BYTES,
+    BAND = (STAGING_BYTES + SECTOR - 1) / SECTOR * SECTOR,
+    F32 = 0, Q8_0 = 8,
     Q4_K = 12, Q6_K = 14,
 #ifdef TB_V8
     BODY_TYPE = Q4_K, TABLE_TYPE = Q6_K, VALUE_STRIPE32 = -1
@@ -47,8 +53,8 @@ static int row_size(int type, int cols) {
 _Static_assert(TB_CONTEXT >= 1 && TB_CONTEXT <= 2048, "v6 context");
 _Static_assert(sizeof(float) == 4, "requires IEEE float32");
 _Static_assert(BAND >= D * EXPERTS * 4, "router staging");
-_Static_assert(BAND % SECTOR == 0 && BAND % (HIDDEN / GROUP * BLOCK) == 0,
-               "interior bands must contain whole sectors and whole rows");
+_Static_assert(D == HEADS * DIM && HEADS % KV_HEADS == 0, "attention shape");
+_Static_assert(D % GROUP == 0 && HIDDEN % GROUP == 0, "Q8 whole blocks");
 
 struct layer {
     uint32_t k, attn_norm, o, q, v, down, gate, router, ffn_norm, up;
@@ -117,9 +123,14 @@ static uint16_t to_half(float x) {
 /* Bind the selected file. Match the full tensor directory so a
  * differently quantized, untied, or reordered image never runs as this model.
  * Only the GGUF v3 metadata and tensors of this revision are accepted. */
+#ifdef TB_MODEL_CONFIG
+enum { VOCAB_OFFSET = TB_GGUF_VOCAB_OFFSET, DIRECTORY = TB_GGUF_DIRECTORY_OFFSET,
+       DATA = TB_GGUF_DATA_OFFSET };
+#else
 enum { VOCAB_OFFSET = 909, DIRECTORY = 759477, DATA = 767200 };
+#endif
+_Static_assert(DATA > DIRECTORY && DATA - DIRECTORY <= BAND, "tensor directory staging");
 static unsigned cursor;
-static uint32_t next_weight;
 static int expect32(uint32_t x) {
     if (cursor + 4 > DATA - DIRECTORY || u32(buffer + cursor) != x) return -1;
     cursor += 4;
@@ -129,21 +140,65 @@ static int expect64(uint32_t x) {
     return expect32(x) || expect32(0);
 }
 
-static int tensor(uint32_t *addr, const char *name, int type, int cols, int rows, int experts) {
+static int tensor(uint32_t offset, const char *name, int type, int cols, int rows, int experts) {
     unsigned len = (unsigned)strlen(name);
     if (expect64(len) || cursor + len > DATA - DIRECTORY ||
         memcmp(name, buffer + cursor, len)) return -1;
     cursor += len;
     if (expect32(experts ? 3 : rows ? 2 : 1) || expect64(cols) ||
         (rows && expect64(rows)) || (experts && expect64(experts)) ||
-        expect32(type) || expect64(next_weight - DATA)) return -1;
+        expect32(type) || expect64(offset - DATA)) return -1;
+    return 0;
+}
+
+#ifdef TB_MODEL_CONFIG
+static unsigned tensor_index;
+
+static int bind_tensor(uint32_t *addr, const char *name, int type, int cols, int rows, int experts) {
+    if (tensor_index >= TB_TENSOR_COUNT) return -1;
+    const tb_tensor_desc_t *d = &tb_tensors[tensor_index++];
+    const uint32_t stride = row_size(type, cols);
+    const uint64_t bytes = (uint64_t)stride * (rows ? rows : 1) * (experts ? experts : 1);
+    if (strcmp(d->name, name) || d->type != (unsigned)type ||
+        d->ndim != (experts ? 3u : rows ? 2u : 1u) ||
+        d->shape[0] != (unsigned)cols || d->shape[1] != (unsigned)rows ||
+        d->shape[2] != (unsigned)experts || d->row_stride != stride ||
+        d->length != bytes || d->offset < DATA || d->offset > TB_GGUF_BYTES ||
+        bytes > TB_GGUF_BYTES - d->offset ||
+        tensor((uint32_t)d->offset, name, type, cols, rows, experts))
+        return -1;
+    *addr = (uint32_t)d->offset;
+    return 0;
+}
+#else
+static uint32_t next_weight;
+
+static int bind_tensor(uint32_t *addr, const char *name, int type, int cols, int rows, int experts) {
+    if (tensor(next_weight, name, type, cols, rows, experts)) return -1;
     *addr = next_weight;
     next_weight += row_size(type, cols)
                    * (rows ? rows : 1) * (experts ? experts : 1);
     return 0;
 }
+#endif
 
 static int bind_model(void) {
+#ifdef TB_MODEL_CONFIG
+    static const char model_name[] = TB_MODEL_NAME;
+    _Static_assert(TB_MODEL_NAME_OFFSET >= 8 && TB_MODEL_NAME_OFFSET + sizeof(model_name) <= BAND,
+                   "model name in header staging");
+    if (tb_read(0, buffer, TB_MODEL_NAME_OFFSET + sizeof(model_name) - 1)) return -1;
+    if (memcmp(buffer, "GGUF", 4) || u32(buffer + 4) != TB_GGUF_VERSION ||
+        u32(buffer + 8) != TB_GGUF_TENSORS || u32(buffer + 12) ||
+        u32(buffer + 16) != TB_GGUF_KVS || u32(buffer + 20) ||
+        u32(buffer + TB_MODEL_NAME_OFFSET - 8) != sizeof(model_name) - 1 ||
+        u32(buffer + TB_MODEL_NAME_OFFSET - 4) ||
+        memcmp(buffer + TB_MODEL_NAME_OFFSET, model_name, sizeof(model_name) - 1))
+        return fail("Unexpected scalar GGUF header");
+    if (tb_read(VOCAB_OFFSET - 8, buffer, 8) || u32(buffer) != TB_VOCAB || u32(buffer + 4))
+        return fail("Unexpected GGUF vocabulary");
+    tensor_index = 0;
+#else
     static const char model_name[] = "TinyBrainBot-360M-A75M-v6-Think";
     if (tb_read(0, buffer, 1024)) return -1;
     int valid_magic = memcmp(buffer, "GGUF", 4) == 0;
@@ -158,18 +213,19 @@ static int bind_model(void) {
         memcmp(buffer+872, "tokenizer.ggml.tokens", 21) ||
         u32(buffer+VOCAB_OFFSET-8) != TB_VOCAB || u32(buffer+VOCAB_OFFSET-4))
         return fail("Expected TinyBrainBot v6 Think " TB_WEIGHT_LABEL);
+    next_weight = DATA;
+#endif
     if (tb_read(DIRECTORY, buffer, DATA - DIRECTORY)) return -1;
     cursor = 0;
-    next_weight = DATA;
-    if (tensor(&final_norm, "output_norm.weight", F32, D, 0, 0) ||
-        tensor(&table, "token_embd.weight", TABLE_TYPE, D, TB_VOCAB, 0))
+    if (bind_tensor(&final_norm, "output_norm.weight", F32, D, 0, 0) ||
+        bind_tensor(&table, "token_embd.weight", TABLE_TYPE, D, TB_VOCAB, 0))
         return fail("Unexpected embedding or output tensor");
     for (int i = 0; i < LAYERS; i++) {
         struct layer *l = &layers[i];
         char name[64];
 #define BIND(field, key, type, cols, rows, experts) do { \
     snprintf(name, sizeof(name), "blk.%d." key ".weight", i); \
-    if (tensor(&l->field, name, type, cols, rows, experts)) return fail("Unexpected layer tensor"); \
+    if (bind_tensor(&l->field, name, type, cols, rows, experts)) return fail("Unexpected layer tensor"); \
 } while (0)
         BIND(k, "attn_k", BODY_TYPE, D, KV, 0);
         BIND(attn_norm, "attn_norm", F32, D, 0, 0);
@@ -183,7 +239,12 @@ static int bind_model(void) {
         BIND(up, "ffn_up_exps", BODY_TYPE, D, HIDDEN, EXPERTS);
 #undef BIND
     }
+#ifdef TB_MODEL_CONFIG
+    if (tensor_index != TB_TENSOR_COUNT ||
+        (DIRECTORY + cursor + TB_GGUF_ALIGNMENT - 1) / TB_GGUF_ALIGNMENT * TB_GGUF_ALIGNMENT != DATA)
+#else
     if (next_weight != TB_GGUF_BYTES || (DIRECTORY + cursor + 31u) / 32u * 32u != DATA)
+#endif
         return fail("GGUF storage layout mismatch");
     if (tb_read(TB_GGUF_BYTES - 1, buffer, 1)) return -1;
     if (tb_vocab_init(VOCAB_OFFSET)) return fail("GGUF vocabulary error");
@@ -293,7 +354,7 @@ static int norm(uint32_t offset, int count) {
         const float *state = tile[t].residual;
         float sum = 0;
         for (int i = 0; i < D; ++i) sum += state[i] * state[i];
-        float inv = 1.0f / sqrtf(sum / D + 1.0e-5f);
+        float inv = 1.0f / sqrtf(sum / D + TB_RMS_EPS);
         for (int i = 0; i < D; ++i)
             tile[t].x[i] = state[i] * inv * from_bits(u32(buffer + i * 4));
     }
@@ -793,7 +854,7 @@ int tb_init(tb_reader read_at) {
     if (value_stripe32) tb_v8_value_lut(value_lut);
 #endif
     for (int i = 0; i < DIM / 2; ++i)
-        frequency[i] = powf(10000.0f, -2.0f * i / DIM);
+        frequency[i] = powf(TB_ROPE_BASE, -2.0f * i / DIM);
     initialized = 1;
     tb_reset();
     return 0;
@@ -808,7 +869,7 @@ static int forward(const int *ids, int count, int predict) {
     if (count > 1) reuse_ready = 0;
 #endif
     for (int i = 0; i < count; ++i)
-        if (ids[i] < 0 || ids[i] >= TB_VOCAB) return fail("Invalid token ID");
+        if ((unsigned)ids[i] >= TB_VOCAB) return fail("Invalid token ID");
     int n;
     do {
         n = count < TILE ? count : TILE;

@@ -1,7 +1,13 @@
 /* Host entry for the same reader and forward path as the console ROM.
  * Text on stdout. Per-step diagnostics and token IDs on stderr. */
 #include "tinybrain.h"
+#ifdef TB_MODEL_CONFIG
+#include TB_MODEL_PROMPT_HEADER
+static const int tb_prompt[] = TB_MODEL_PROMPT;
+enum { TB_PROMPT_COUNT = sizeof(tb_prompt) / sizeof(tb_prompt[0]) };
+#else
 #include "prompts.h"
+#endif
 #include "sectors.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,28 +86,40 @@ static int generate(const char *name, const int *prompt, int count, int limit, i
 }
 
 int main(int argc, char **argv) {
+#ifdef TB_MODEL_CONFIG
+    const char *choice = argc > 2 ? argv[2] : "control";
+    int limit = argc > 3 ? atoi(argv[3]) : TB_MODEL_REPLY_LIMIT;
+    const int valid_prompt = !strcmp(choice, "control");
+    const char *choices = "control";
+#else
     const char *choice = argc > 2 ? argv[2] : "both";
     int limit = argc > 3 ? atoi(argv[3]) : TB_CONTEXT;
     int sky = !strcmp(choice, "sky") || !strcmp(choice, "both");
     int mirror = !strcmp(choice, "mirror") || !strcmp(choice, "both");
+    const int valid_prompt = sky || mirror;
+    const char *choices = "sky|mirror|both";
+#endif
     int serial = argc == 5 && !strcmp(argv[4], "serial");
-    if (argc < 2 || argc > 4 + serial || !(sky || mirror) || limit <= 0 || limit > TB_CONTEXT) {
-        fprintf(stderr, "Usage: %s MODEL.gguf [sky|mirror|both] [1..%d] [serial]\n"
+    if (argc < 2 || argc > 4 + serial || !valid_prompt || limit <= 0 || limit > TB_CONTEXT) {
+        fprintf(stderr, "Usage: %s MODEL.gguf [%s] [1..%d] [serial]\n"
                         "Replies are capped at %d minus the formatted prompt length.\n",
-                argv[0], TB_CONTEXT, TB_CONTEXT);
+                argv[0], choices, TB_CONTEXT, TB_CONTEXT);
         return 2;
     }
     model = fopen(argv[1], "rb");
     if (!model) { perror(argv[1]); return 1; }
     if (fseek(model, 0, SEEK_END) || ftell(model) != TB_GGUF_BYTES) {
-        fprintf(stderr, "Expected %u-byte TinyBrainBot v6 Think " TB_WEIGHT_LABEL " GGUF\n",
-                TB_GGUF_BYTES);
+        fprintf(stderr, "Expected %u-byte " TB_WEIGHT_LABEL " GGUF\n", TB_GGUF_BYTES);
         fclose(model);
         return 1;
     }
     int err = tb_init(serial ? read_file : read_card);
+#ifdef TB_MODEL_CONFIG
+    if (!err) err = generate("control", tb_prompt, TB_PROMPT_COUNT, limit, serial);
+#else
     if (!err && sky) err = generate("sky", tb_prompt, TB_PROMPT_COUNT, limit, serial);
     if (!err && mirror) err = generate("mirror", tb_mirror, TB_MIRROR_COUNT, limit, serial);
+#endif
     if (err) fprintf(stderr, "decoder failure: %s\n", tb_error());
     fclose(model);
     return err != 0;

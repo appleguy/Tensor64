@@ -4,7 +4,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* TinyBrainBot 360M-A75M v6 Think. Single decoder, one sequence. */
+/* Single decoder, one sequence. A scalar model can supply its own shape. */
+#ifdef TB_MODEL_CONFIG
+#if defined(TB_V8) || defined(TB_HEAD_CACHE)
+#error A custom model requires the scalar guest
+#endif
+#include TB_MODEL_CONFIG
+#else
 #ifdef TB_V8
 #define TB_GGUF_BYTES 239386336u
 #define TB_WEIGHT_LABEL "V8 Q4_K_M + V Q8_0"
@@ -12,14 +18,25 @@
 #define TB_GGUF_BYTES 408867040u
 #define TB_WEIGHT_LABEL "Q8_0"
 #endif
+#define TB_VOCAB 32000
+#define TB_IS_STOP(t) ((t) == 7 || (t) == 1)
+#define TB_D 768
+#define TB_LAYERS 12
+#define TB_HEADS 12
+#define TB_KV_HEADS 4
+#define TB_DIM 64
+#define TB_EXPERTS 24
+#define TB_SELECTED 4
+#define TB_HIDDEN 512
+#define TB_RMS_EPS 1.0e-5f
+#define TB_ROPE_BASE 10000.0f
+#endif
 #ifndef TB_CONTEXT
 #define TB_CONTEXT 128
 #endif
 #if (defined(TB_N64) || defined(TB_N64_TEST) || defined(__mips__)) && TB_CONTEXT != 128
 #error N64 TinyBrain requires 128 total tokens
 #endif
-#define TB_VOCAB 32000
-#define TB_IS_STOP(t) ((t) == 7 || (t) == 1)
 
 /* A prediction counts even if the terminal ID is never fed back. */
 static inline int tb_reply_budget(int prompt_tokens) {

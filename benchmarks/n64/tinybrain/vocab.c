@@ -18,7 +18,7 @@ int tb_vocab_init(uint32_t first_string_offset)
     uint32_t cached_start = UINT32_MAX;
     size_t cached_size = 0;
     initialized = 0;
-    for (int token = 0; token < TB_VOCAB; ++token) {
+    for (unsigned token = 0; token < TB_VOCAB; ++token) {
         if (offset > TB_GGUF_BYTES - 8u)
             return -1;
         if (token % INDEX_STRIDE == 0)
@@ -65,7 +65,7 @@ static int hex_digit(unsigned char byte)
 
 int tb_piece(int token, char *out, int capacity)
 {
-    if (!initialized || token < 0 || token >= TB_VOCAB || !out || capacity < 1)
+    if (!initialized || (unsigned)token >= TB_VOCAB || !out || capacity < 1)
         return -1;
     unsigned char raw[MAX_PIECE_BYTES];
     const int group = token / INDEX_STRIDE;

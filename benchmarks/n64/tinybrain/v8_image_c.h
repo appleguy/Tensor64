@@ -85,6 +85,10 @@ static __attribute__((noreturn)) void v8c_retain(struct v8_image_c *c,uint32_t r
 {
     c->failure=reason;
     c->quiesced=false;
+#ifdef V8C_MAPPED_FILE
+    *(volatile uint32_t *)UncachedAddr(&tb_pwd0_retain_reason)=reason;
+    MEMORY_BARRIER();
+#endif
     /* Unknown custody: no reset, subsequent PIO, DMA, retry or USB terminal. */
     for (;;) __asm__ volatile("nop" ::: "memory");
 }
@@ -171,12 +175,23 @@ static inline int v8_image_c_begin(struct v8_image_c *c)
     if ((c->flags&7)!=7 || !v8c_mapping(c,&c->cfg_init)) return v8c_fail(c,4);
     return 0;
 }
+#ifdef V8C_MAPPED_FILE
+/* The caller validates a read-only contiguous file and bounds each sector read. */
+static __attribute__((noinline, noclone))
+int V8C_MAPPED_FILE(void *ctx,uint32_t lba,uint32_t sectors,void *ram)
+#else
 static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sectors,void *ram)
+#endif
 {
     struct v8_image_c *c=ctx;
     if (!c || !c->active || !c->acquired || c->failure) return -1;
+#ifdef V8C_MAPPED_FILE
+    if (!sectors || sectors>V8C_MAX ||
+        !v8c_landing(ram,sectors*512u)) return v8c_fail(c,5);
+#else
     if (!v8c_admitted(lba,sectors) ||
         !v8c_landing(ram,sectors*512u)) return v8c_fail(c,5);
+#endif
     uint32_t t=v8c_clock(), bytes=sectors*512u;
     if (!v8c_command(c,'I',lba,0)) return v8c_fail(c,6);
     uint32_t selected=v8c_clock();
@@ -189,6 +204,10 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     c->last_mode=v8c_peek(c,V8C_MODE);
     bool ok=(c->last_mode>>16)==0x5b06;
     if (ok) {
+#ifdef V8C_MAPPED_FILE
+        __asm__ volatile(".globl t64_pwd0_arm_verified\n"
+                         "t64_pwd0_arm_verified:" ::: "memory");
+#endif
         ++c->armed;
         v8c_tune(V8C_PWD0);
         ok=v8c_tuple()==V8C_PWD0;

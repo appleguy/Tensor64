@@ -8,5 +8,8 @@ int tb_sd_open(const char *path, uint32_t expected_bytes);
 int tb_sd_read_at(uint32_t offset, void *dst, size_t size);
 const char *tb_sd_error(void);
 void tb_sd_close(void);
+#ifdef TB_MODEL_CONFIG
+unsigned tb_sd_pi_handoff_resets(void);
+#endif
 
 #endif

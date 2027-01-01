@@ -3,8 +3,18 @@
 #include <unistd.h>
 
 #include "tinybrain.h"
-#include "prompts.h"
 #include "sd_reader.h"
+
+#ifdef TB_MODEL_CONFIG
+#include "../sc64aux.h"
+#include TB_MODEL_PROMPT_HEADER
+static const int tb_prompt[] = TB_MODEL_PROMPT;
+enum { TB_PROMPT_COUNT = sizeof(tb_prompt) / sizeof(tb_prompt[0]), TB_MIRROR_COUNT = 0 };
+_Static_assert(TB_MODEL_REPLY_LIMIT > 0 &&
+               TB_MODEL_REPLY_LIMIT <= TB_CONTEXT - TB_PROMPT_COUNT, "scalar reply budget");
+#else
+#include "prompts.h"
+#endif
 
 #ifndef TB_MODEL_PATH
 #ifdef TB_V8
@@ -16,15 +26,35 @@
 
 enum { EXPANDED_MEMORY = 8 * 1024 * 1024 };
 _Static_assert(TB_CONTEXT == 128, "N64 uses 128 total positions");
-_Static_assert(TB_PROMPT_COUNT > 0 && TB_PROMPT_COUNT < TB_CONTEXT &&
+_Static_assert(TB_PROMPT_COUNT > 0 && TB_PROMPT_COUNT < TB_CONTEXT, "formatted prompt");
+#ifndef TB_MODEL_CONFIG
+_Static_assert(
                TB_MIRROR_COUNT > 0 && TB_MIRROR_COUNT < TB_CONTEXT,
-               "Each formatted prompt must leave room for a reply");
+               "mirror prompt must leave room for a reply");
+#endif
 
-static void idle(void)
+#ifdef TB_MODEL_CONFIG
+static _Noreturn void finish(uint64_t ticks, int ok)
+{
+    tb_sd_close();
+    /* libcart locks the SC64 registers on close. Restore AUX and USB access
+       without reopening the card or filesystem. */
+    sc64aux_init(NULL);
+    set_CART_interrupt(0);
+    debugf("TB_PI_HANDOFF,resets=%u\n", tb_sd_pi_handoff_resets());
+    debugf("TB_SCALAR_END,ticks=%llu,release=1,ok=%d\n", (unsigned long long)ticks, ok);
+    for (;;) {
+        sc64aux_poll();
+        wait_ms(1);
+    }
+}
+#else
+static _Noreturn void idle(void)
 {
     for (;;)
         wait_ms(20);
 }
+#endif
 
 /* The heap break includes allocator slack. Sample outside the timed step. */
 static void heap_sample(const char *stage)
@@ -40,8 +70,12 @@ static void fail(const char *stage, const char *detail)
     printf("\n%s: %s\n", stage, detail);
     console_render();
     debugf("TB_ERROR,%s,%s\n", stage, detail);
+#ifdef TB_MODEL_CONFIG
+    finish(0, 0);
+#else
     tb_sd_close();
     idle();
+#endif
 }
 
 static void decoder_failed(const char *stage)
@@ -50,6 +84,9 @@ static void decoder_failed(const char *stage)
     fail(stage, io ? io : tb_error());
 }
 
+#ifdef TB_MODEL_CONFIG
+static const char title[] = TB_MODEL_NAME " (" TB_WEIGHT_LABEL ")";
+#else
 static const char title[] = "TinyBrainBot 360M v6 Think (" TB_WEIGHT_LABEL ")";
 static const char sky_question[] = "Why is the sky blue?";
 static const char mirror_question[] =
@@ -70,12 +107,10 @@ static int choose_prompt(int first)
     } while (!first || get_ticks() - start < TICKS_FROM_MS(5000));
     return 0;
 }
+#endif
 
-static void generate(int mirror)
+static void generate(const int *ids, int count, const char *question, unsigned limit)
 {
-    const int *ids = mirror ? tb_mirror : tb_prompt;
-    const int count = mirror ? TB_MIRROR_COUNT : TB_PROMPT_COUNT;
-    const char *question = mirror ? mirror_question : sky_question;
     tb_reset();
     console_clear();
     printf("%s\n%s\n\nReading prompt and selected experts...\n", title, question);
@@ -86,7 +121,6 @@ static void generate(int mirror)
     int token = -1;
     unsigned generated = 0;
     const char *stop = "token limit";
-    const unsigned limit = tb_reply_budget(count);
     debugf("TB_BUDGET,prompt=%d,reply=%u\n", count, limit);
     for (; generated < limit; ++generated) {
         uint64_t start = get_ticks();
@@ -139,9 +173,21 @@ int main(void)
     console_render();
     if (tb_init(tb_sd_read_at) != 0)
         decoder_failed("Model init");
+#ifdef TB_MODEL_CONFIG
+    heap_sample("ready");
+    const uint64_t start = get_ticks();
+    generate(tb_prompt, TB_PROMPT_COUNT, TB_MODEL_QUESTION, TB_MODEL_REPLY_LIMIT);
+    finish(get_ticks() - start, 1);
+#else
     joypad_init();
     heap_sample("ready");
-    generate(choose_prompt(1));
-    for (;;)
-        generate(choose_prompt(0));
+    int first = 1;
+    for (;;) {
+        const int mirror = choose_prompt(first);
+        const int count = mirror ? TB_MIRROR_COUNT : TB_PROMPT_COUNT;
+        first = 0;
+        generate(mirror ? tb_mirror : tb_prompt, count,
+                 mirror ? mirror_question : sky_question, tb_reply_budget(count));
+    }
+#endif
 }
