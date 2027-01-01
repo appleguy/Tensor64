@@ -11,10 +11,11 @@
  * Output: T64CPU lines on the SC64 USB log (console) or ISViewer (Ares).
  * Ticks are CP0 Count (TICKS_PER_SECOND, 46.875 MHz nominal).  Each timed
  * window has interrupts masked; cache maintenance, DMA issue and validation
- * are outside it.  PI DMA uses DOM1 (5,4,15,0) "fast" timing inside windows and
- * the (5,5,15,1) control timing for all debug output.  Build-only lane: the
+ * are outside it.  PI DMA uses DOM1 PWD0 (40,0,15,0) "fast" timing inside windows and
+ * the (5,5,15,1) control timing for all debug output (named slow control).  Build-only lane: the
  * console lane runs this through run_physical.py under sc64_session. */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
@@ -79,10 +80,11 @@ static inline uint32_t payload_word(uint32_t k) { return (k * 0x9E3779B1u) ^ 0xA
 static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
     while (PI_STAT & 3u) {}
+    if (pwd == 0u) (void)t64_pwd0_arm();
     PI_LAT = lat; PI_PWD = pwd; PI_PGS = pgs; PI_RLS = rls;
 }
-static void dom1_fast(void) { dom1_set(5u, 4u, 15u, 0u); }
-static void dom1_control(void) { dom1_set(5u, 5u, 15u, 1u); }
+static void dom1_fast(void) { dom1_set(40u, 0u, 15u, 0u); }
+static void dom1_control(void) { dom1_set(5u, 5u, 15u, 1u); } /* named slow control, replay only */
 static void pi_wait_idle(void) { while (PI_STAT & 3u) {} }
 
 static inline void cache_cde(volatile void *p) { __asm__ volatile("cache 0x0D, 0(%0)" :: "r"(p) : "memory"); }
@@ -450,7 +452,7 @@ static const row_t rows[] = {
     {"unc_sw", UNC, prep_dst, k_unc_sw, chk_dst16k_w, "uncached SW (KSEG1) RDRAM, 16 KiB"},
     {"dmem_lw", UNC, prep_dmem_lw, k_dmem_lw, chk_dmem_lw, "CPU LW from SP DMEM 0x000..0x3FF, 16 passes"},
     {"dmem_sw", UNC, prep_none, k_dmem_sw, chk_dmem_sw, "CPU SW to SP DMEM 0x000..0x3FF, 16 passes"},
-    {"cart_lw", UNC, prep_cart, k_cart_lw, chk_cart, "CPU LW direct from cart space (PI single reads, DOM1 5,4,15,0), 16 KiB"},
+    {"cart_lw", UNC, prep_cart, k_cart_lw, chk_cart, "CPU LW direct from cart space (PI single reads, DOM1 PWD0 40,0,15,0), 16 KiB"},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 #define ROW_CART (NROWS - 1)

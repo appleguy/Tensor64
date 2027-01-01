@@ -3,6 +3,7 @@
 #include "stream_expected.h"
 #include "stream_dma_expected.h"
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -235,7 +236,7 @@ static void diagnose_bank(unsigned b,unsigned bytes){
         }
         sc64aux_poll();
     }
-    PI_PWD=5;
+    if (t64_pwd0_arm()) { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; } else { PI_LAT=5; PI_PWD=5; PI_PGS=15; PI_RLS=1; }
 }
 static void idle(void){for(;;){sc64aux_poll();wait_ms(10);}}
 int main(void){
@@ -256,8 +257,8 @@ int main(void){
     memset(g_state,0,sizeof(*g_state));memset(guard_mem,0xa5,DOT_BYTES+2*GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem,DOT_BYTES+2*GUARD_BYTES);raw=(uint16_t*)(guard_mem+GUARD_BYTES);
     rspq_init();scaled_overlay=rspq_overlay_register(&rsp_scaled_i4);kv_overlay=rspq_overlay_register(&rsp_attention_kv);
-    dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;
-    if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1)goto failed;
+    dma_wait();if(!t64_pwd0_arm())goto failed;PI_LAT=40;PI_PWD=0;PI_PGS=15;PI_RLS=0;
+    if(PI_LAT!=40||PI_PWD!=0||PI_PGS!=15||PI_RLS!=0)goto failed;
     t64_hwtelemetry_logf("T64BENCH,SOL5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n",PI_LAT,PI_PWD,PI_PGS,PI_RLS);
     t64_hwtelemetry_logf("T64BENCH,SOL5_CORE,bytes=%u,crc=%08x\n",(unsigned)n,e_crc32(0,core,n));
     /* Full-bank transfer CRCs and wide GEMV canaries are outside every measured case. */

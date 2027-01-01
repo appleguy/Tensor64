@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 
 #include <inttypes.h>
 #include <malloc.h>
@@ -49,13 +50,14 @@
 
 static void pi_dom1_set_packed(uint32_t packed)
 {
+    if (((packed >> 8) & 0xFFu) == 0u) (void)t64_pwd0_arm();
     PI_BSD_DOM1_LAT_REG = packed & 0xFFu;
     PI_BSD_DOM1_PWD_REG = (packed >> 8) & 0xFFu;
     PI_BSD_DOM1_PGS_REG = (packed >> 16) & 0xFu;
     PI_BSD_DOM1_RLS_REG = (packed >> 20) & 0x3u;
 }
 
-#define PI_DOM1_TIMINGS ((5u << 0) | (5u << 8) | (15u << 16) | (1u << 20))
+#define PI_DOM1_TIMINGS ((40u << 0) | (0u << 8) | (15u << 16) | (0u << 20)) /* PWD0 */
 #define ROM2_AUX_REBOOT 0x54365242u
 
 typedef enum {

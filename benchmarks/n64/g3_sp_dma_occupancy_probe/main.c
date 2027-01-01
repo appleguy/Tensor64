@@ -2,6 +2,7 @@
  * measures wall time; the group inputs remain resident in DMEM.
  */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <inttypes.h>
 #include <math.h>
 #include <stdint.h>
@@ -304,7 +305,7 @@ int main(void)
         data_cache_hit_invalidate(pi_buf,bytes);
         pi_reference[i]=hash32(pi_buf,bytes);
     }
-    PI_LAT=5; PI_PWD=4; PI_PGS=15; PI_RLS=0;
+    if (!t64_pwd0_arm()) { PI_LAT=0x40; PI_PWD=0x12; PI_PGS=7; PI_RLS=3; } else { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; }
     register_PI_handler(pi_isr);
     debugf("T64OCC,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     for (unsigned i=0;i<sizeof source;i++) source[i]=(uint8_t)(i*13u+(i>>8)*31u+7u);

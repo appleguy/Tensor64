@@ -1,8 +1,9 @@
 """Host contract for console-suite Domain 1 timing. Gateware identity is declared."""
 from __future__ import annotations
 
-DEFAULT = "e3fix"
+DEFAULT = "pwd0"
 PROFILES = {
+    "pwd0": ("sc64-fast", (40, 0, 15, 0)),
     "e3fix": ("E3fix-ceea59df", (5, 3, 15, 0)),
     "stock": ("stock", (5, 4, 15, 0)),
 }

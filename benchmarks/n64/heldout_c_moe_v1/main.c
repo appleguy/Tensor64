@@ -1,6 +1,7 @@
 #include "e2e_core.h"
 #include "moe_contract.h"
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <libcart/cart.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -169,7 +170,7 @@ int main(void){
     rspq_init();gemv_overlay=rspq_overlay_register(&rsp_scaled_i4);kv_overlay=rspq_overlay_register(&rsp_attention_kv);
     if(!load_asset("router.bin",(void**)&router_blob,&prompt_bytes)||prompt_bytes!=3*T64_MOE_MAX_EXPERTS*E_D)goto failed;
     for(unsigned l=0;l<3;l++)for(unsigned e=0;e<T64_MOE_MAX_EXPERTS;e++){char n[24];snprintf(n,sizeof n,"l%u_e%02u.bin",l,e);if(!dfs_rom_addr(n)||dfs_rom_size(n)!=(int)BANK_BYTES)goto failed;}
-    dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1)goto failed;
+    dma_wait();if(!t64_pwd0_arm()){t64_hwtelemetry_logf("ERROR,pi_pwd0_arm\n");goto failed;}PI_LAT=40;PI_PWD=0;PI_PGS=15;PI_RLS=0;if(PI_LAT!=40||PI_PWD!=0||PI_PGS!=15||PI_RLS!=0)goto failed;
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,status=%u\n",(unsigned)PI_LAT,(unsigned)PI_PWD,(unsigned)PI_PGS,(unsigned)PI_RLS,(unsigned)PI_STATUS);
     bool needs_sd=false,sd_geometry_ok=false;
     /* boot-time: SD case 3 is always built */

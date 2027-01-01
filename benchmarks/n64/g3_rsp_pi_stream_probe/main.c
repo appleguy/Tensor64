@@ -2,6 +2,7 @@
  * CPU Count measures enqueue-to-sync wall time, not RSP active cycles.
  */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
@@ -172,8 +173,8 @@ int main(void) {
         dma_read(pi_buf,PI_ROM,bytes); data_cache_hit_invalidate(pi_buf,bytes);
         references[i]=hash32(pi_buf,bytes);
     }
-    PI_LAT=5; PI_PWD=4; PI_PGS=15; PI_RLS=0;
-    bool ok=PI_LAT==5 && PI_PWD==4 && PI_PGS==15 && PI_RLS==0;
+    if (!t64_pwd0_arm()) { PI_LAT=0x40; PI_PWD=0x12; PI_PGS=7; PI_RLS=3; } else { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; }
+    bool ok=PI_LAT==40 && PI_PWD==0 && PI_PGS==15 && PI_RLS==0;
     debugf("T64STREAM,START,shared_crc=%08lx,expert_crc=%08lx,lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned long)references[0],(unsigned long)references[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     const unsigned sizes[]={1,8,64,256};
     for (unsigned fixture=0;fixture<2;fixture++) {

@@ -15,6 +15,7 @@
  * T64RDSUITE rows.  Only PI Domain 1 is changed and restored per repetition.
  */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 
 #include <inttypes.h>
 #include <stdbool.h>
@@ -87,8 +88,8 @@
 #define RI_RERROR_REG V32(0xA4700018u)
 #define RI_WERROR_REG V32(0xA470001Cu)
 
-#if T64_SUITE_PWD != 3 && T64_SUITE_PWD != 4
-#error "Build with the E3fix (3) or stock (4) PI profile"
+#if T64_SUITE_PWD != 0 && T64_SUITE_PWD != 3 && T64_SUITE_PWD != 4
+#error "Build with PWD0 (0, default) or E3fix (3) or stock (4) PI profile"
 #endif
 
 extern char *__heap_top;
@@ -784,7 +785,8 @@ static bool run_one_case(unsigned index)
         uint32_t start = 0, end = 0, digest = 0;
         bool ok = true;
         stage_reset(index, rep);
-        const uint32_t fast[4] = { 5, T64_SUITE_PWD, 15, 0 };
+        const uint32_t fast[4] = { T64_SUITE_PWD == 0 ? 40u : 5u, (uint32_t)T64_SUITE_PWD, 15, 0 };
+        if (T64_SUITE_PWD == 0) (void)t64_pwd0_arm();
         if (!pi_tuple_set(fast, &g_phase_tuple[index][rep])) {
             pi_tuple_set(g_dom1_boot, &g_restore_tuple[index][rep]);
             return false;
