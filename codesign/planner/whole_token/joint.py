@@ -302,6 +302,8 @@ def upper_schedule(planner, seconds, seed, seed_choice):
 
     ram_room = planner.RAM[1] - planner.RAM[0] - planner.ramfix
     cart_room = sum(hi - lo for lo, hi in planner.CART) - planner.cartfix
+    if ram_room < planner.SLOT or cart_room < 0:
+        return "NO_BUFFER_CAPACITY", None
     max_command = planner.MC["sd"]["max_command_bytes"]
     slots = model.new_int_var(1, ram_room // planner.SLOT, "landing_count")
     pages = model.new_int_var(0, cart_room // max_command, "page_count")
@@ -612,9 +614,21 @@ def solve(planner, description, machine, args):
     backup = planner.run(seed_choice, True)
     good = [(kind, attempt) for kind, attempt in (("CP-SAT", from_cp), ("seed", backup))
             if attempt and len(attempt) == 9 and isinstance(attempt[1], tuple)]
+    if planner.RESERVATIONS and not planner.HOMES:
+        # A seed sized before the reservation can fail even when a smaller
+        # landing ring or fewer card pages leaves a feasible placement.
+        for slots in range(seed_choice[0], 0, -1):
+            for pages in range(seed_choice[2], -1, -1):
+                if (slots, pages) == (seed_choice[0], seed_choice[2]):
+                    continue
+                trial = planner.run((slots, seed_choice[1], pages, *seed_choice[3:]))
+                if isinstance(trial[1], tuple):
+                    good.append(("repacked", trial))
     if not good:
         raise ValueError(f"no checked incumbent: CP-SAT {state}, replay {backup[:2]}")
-    basis, best = min(good, key=lambda pair: (pair[1][1][0], pair[1][1][1]["cpu"]))
+    basis, best = min(good, key=lambda pair: planner.replay_rank(pair[1][1]))
+    if len(best) == 2:
+        best = planner.run(best[0], True)
     choice, result, homes, transfers, reads, ram, _, _, uses = best
     geometry = ram["geometry"]
     def name(key):
@@ -639,7 +653,8 @@ def solve(planner, description, machine, args):
             "incumbent": basis, "cp_status": state, "cp_replay_ms": (from_cp[1][0]
                           if from_cp and len(from_cp) == 9 and isinstance(from_cp[1], tuple) else None),
             "cp_rejection": from_cp[1] if from_cp and isinstance(from_cp[1], str) else None,
-            "busy_ms": result[1],
+            "busy_ms": result[1], "token_pieces": ram["token_pieces"],
+            "reserved_work": ram["reserved_work"], "stretch_bins_ms": planner.BINS_MS, "cpu_polling": "idle",
             "reply_bound_linked_ms": linked["ms"], "reply_bound_unlinked_ms": unlinked["ms"],
             "reply_steps": args.repeat, "plan": plan}
 
@@ -658,7 +673,7 @@ def linked_homes(layout):
     data["leases"] = [row for row in data["leases"] if row["name"] not in cart
                       or row["space"] != "cart"]
     return dict(ram=list(data["resident"]), cart=cart, geometry=data,
-                landing=geometry.landing.ring_bytes)
+                reservations=data["reservations"], landing=geometry.landing.ring_bytes)
 
 
 def reply_floor(planner, description, machine, case):
@@ -788,6 +803,40 @@ def reply_occupancy(details, transfers, waits, prompt_tokens, walls):
     return marks, regions
 
 def solve_replies(planner, description, machine, cases, layouts, lengths, *, seconds=12):
+    from geometry import reservation_rows
+
+    cases, layouts, lengths = tuple(cases), tuple(layouts), tuple(lengths)
+    result = _solve_replies(planner, description, machine, cases, layouts, lengths, seconds=seconds)
+
+    def clean(document):
+        rows = document.get("fixed", ())
+        return dict(document, fixed=[row for row in rows if not reservation_rows([row])])
+
+    def clean_homes(homes):
+        return dict(homes, reservations=[]) if homes else homes
+
+    if (reservation_rows(description.get("fixed", ())) or
+            any(reservation_rows((row.get("layout") or {}).get("fixed", ())) or
+                (row.get("homes") or {}).get("reservations") for row in layouts)):
+        baseline_layouts = [dict(row, layout=clean(row["layout"])) if "layout" in row
+                            else dict(row, homes=clean_homes(row.get("homes"))) for row in layouts]
+        baseline = _solve_replies(planner, clean(description), machine, cases, baseline_layouts,
+                                  lengths, seconds=seconds)
+        costs = []
+        for before, after in zip(baseline["layout"]["rows"], result["layout"]["rows"]):
+            def times(row):
+                return dict(first_ms=row["first_ms"], later_token_ms=row["later_ms"]/(row["length"]-1)
+                            if row["length"] > 1 else None, reply_ms=row["wall_ms"],
+                            cpu_ms=row["cpu_ms"])
+            prior, current = times(before), times(after)
+            costs.append(dict(prompt=after["prompt"], length=after["length"], baseline=prior,
+                              reserved=current, delta={key: value-prior[key] if value is not None else None
+                                                       for key, value in current.items()}))
+        result["reservation_cost"] = dict(baseline_layout=baseline["layout"]["name"], rows=costs)
+    return result
+
+
+def _solve_replies(planner, description, machine, cases, layouts, lengths, *, seconds):
     """Score the same linked geometry across recorded replies and lengths.
 
     Layouts provide the checked incumbent neighborhood. Each case supplies
@@ -796,6 +845,7 @@ def solve_replies(planner, description, machine, cases, layouts, lengths, *, sec
     """
     from geometry import PlacementError
     from reply import apply_expert_order, card_program, replay_case
+    from replay_idle import BINS_MS, piece_count
 
     cases, lengths, layouts = tuple(cases), tuple(lengths), tuple(layouts)
     if (not cases or not layouts or not lengths or
@@ -819,25 +869,38 @@ def solve_replies(planner, description, machine, cases, layouts, lengths, *, sec
                     program = card_program(program, order, homes["geometry"], machine["sd"])
                 routes = apply_expert_order(work, case["routes"], layout.get("expert_order", {}))
                 horizons = max(lengths) - 1
-                receipt = {} if layout.get("rdram_leases") else None
+                receipt = dict(occupancy=bool(layout.get("rdram_leases")))
                 walls, cpu = replay_case(planner, work, machine, program, routes[:horizons],
                                          layout["choice"], receipt=receipt)
-                if receipt is not None:
-                    marks, regions = reply_occupancy(**receipt, walls=walls,
+                if receipt["occupancy"]:
+                    occupancy_input = {key: receipt[key] for key in ("details", "transfers", "waits")}
+                    marks, regions = reply_occupancy(**occupancy_input, walls=walls,
                                                      prompt_tokens=case["prompt_tokens"])
                     anchors.append(marks)
                     occupancy.append(regions)
                 for length in lengths:
-                    wall = walls[length-1]
+                    details = receipt["details"]
+                    prefix_walls, prefix_cpu = walls, cpu
+                    if length < max(lengths) and (work.get("fixed") or
+                                                 (homes or {}).get("reservations")):
+                        prefix = {}
+                        prefix_walls, prefix_cpu = replay_case(planner, work, machine, program,
+                                                               routes[:length-1], layout["choice"],
+                                                               receipt=prefix)
+                        details = prefix["details"]
+                    wall = prefix_walls[length-1]
                     floor = prefix_floors[length-1]
                     resource = max(floor, key=floor.get)
                     if floor[resource] > wall + 1e-8:
                         raise ValueError("resource floor exceeds checked replay")
                     rows.append(dict(prompt=case["name"], prompt_tokens=case["prompt_tokens"],
-                                     length=length, wall_ms=wall, first_ms=walls[0],
-                                     later_ms=wall-walls[0], cpu_ms=sum(cpu[:length]),
-                                     cpu_first_ms=cpu[0], cpu_later_ms=sum(cpu[1:length]),
-                                     bound_ms=floor[resource], resource=resource))
+                                     length=length, wall_ms=wall, first_ms=prefix_walls[0],
+                                     later_ms=wall-prefix_walls[0], cpu_ms=sum(prefix_cpu[:length]),
+                                     cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
+                                     bound_ms=floor[resource], resource=resource,
+                                     token_pieces=details["token_pieces"][:length],
+                                     reserved_work=[job for job in details.get("reserved_work", ())
+                                                    if job["token"] < length]))
             scratch = {}
             if anchors:
                 windows = receipt["details"]["geometry"].windows["ram"]
@@ -852,31 +915,20 @@ def solve_replies(planner, description, machine, cases, layouts, lengths, *, sec
     if not records:
         raise ValueError(f"no checked reply layout: {rejected}")
 
-    # One layout across every scenario. Nanosecond precision, no floating
-    # coefficient in the CP objective. Two solves avoid coefficient overflow.
-    model = cp_model.CpModel()
-    chosen = [model.new_bool_var(row["name"]) for row in records]
-    model.add_exactly_one(chosen)
-    elapsed = [sum(round(x["wall_ms"]*1_000_000) for x in row["rows"]) for row in records]
-    cpu = [sum(round(x["cpu_ms"]*1_000_000) for x in row["rows"]) for row in records]
-    elapsed_total = sum(x*y for x,y in zip(chosen, elapsed))
-    model.minimize(elapsed_total)
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = seconds
-    status = solver.solve(model)
-    if status != cp_model.OPTIMAL:
-        raise ValueError(f"reply neighborhood elapsed: {solver.status_name(status)}")
-    model.add(elapsed_total == solver.value(elapsed_total))
-    model.minimize(sum(x*y for x,y in zip(chosen, cpu)))
-    status = solver.solve(model)
-    if status != cp_model.OPTIMAL:
-        raise ValueError(f"reply neighborhood CPU: {solver.status_name(status)}")
-    winner = next(i for i, flag in enumerate(chosen) if solver.value(flag))
+    # Each record is already a complete checked incumbent. Compare the
+    # exact replay totals before considering fragmentation.
+    def rank(record):
+        rows = record["rows"]
+        return (math.fsum(row["wall_ms"] for row in rows),
+                math.fsum(row["cpu_ms"] for row in rows),
+                sum(piece_count(row["token_pieces"]) for row in rows))
+
+    winner = min(range(len(records)), key=lambda i: rank(records[i]))
     rows = records[winner]["rows"]
     bound = sum(x["bound_ms"] for x in rows)/len(rows)
     wall = sum(x["wall_ms"] for x in rows)/len(rows)
     return dict(layout=records[winner], evaluated=records, rejected=rejected, wall_ms=wall,
-                bound_ms=bound, gap_ms=wall-bound)
+                bound_ms=bound, gap_ms=wall-bound, stretch_bins_ms=BINS_MS, cpu_polling="idle")
 
 def main(planner=None):
     parser = argparse.ArgumentParser(description=__doc__)

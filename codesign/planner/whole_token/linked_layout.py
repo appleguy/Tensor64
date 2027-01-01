@@ -1,8 +1,7 @@
 """Adapt a grounding linked-layout document to whole-token geometry."""
 
-from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
-
-EPOCH = {"prefill": 0, "first decode": 1, "second decode": 2}
+from geometry import (EPOCH, Geometry, Landing, Lease, PlacementError, RDRAM,
+                      reservation_rows, reservations, reserve)
 
 
 def geometry_dict(layout):
@@ -13,7 +12,9 @@ def geometry_dict(layout):
         raise PlacementError("layout has no linked wave ring")
     result = {**layout["windows"], "landing": layout["landing"],
               "pages": layout["pages"], "resident": {}, "leases": []}
-    for row in layout["homes"] + layout["fixed"] + layout["leases"]:
+    result["reservations"] = reservation_rows(layout["fixed"])
+    fixed = [row for row in layout["fixed"] if row not in result["reservations"]]
+    for row in layout["homes"] + fixed + layout["leases"]:
         space = row["space"]
         if space == "card":
             continue
@@ -44,7 +45,11 @@ def checked_geometry(layout):
     leases.extend(Lease.from_dict(dict(row, space="ram", name=name))
                   for name, row in data["resident"].items())
     windows = {space: [tuple(bounds) for bounds in data[space]] for space in ("ram", "cart")}
-    geometry = Geometry(windows, Landing(**data["landing"]),
-                        tuple(tuple(page) for page in data["pages"]), tuple(leases))
+    ring = Landing(**data["landing"])
+    pages = tuple(tuple(page) for page in data["pages"])
+    occupied = [*leases, *(Lease("ram", a, ring.fit, "landing") for a in ring.blocks),
+                *(Lease("cart", a, size, "SD page") for a, size in pages)]
+    leases.extend(reserve(windows, reservations(data["reservations"]), occupied))
+    geometry = Geometry(windows, ring, pages, tuple(leases))
     geometry.validate()
     return geometry

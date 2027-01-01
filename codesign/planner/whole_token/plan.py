@@ -8,7 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import homes
 from concurrent.futures import ProcessPoolExecutor
-from geometry import Geometry, Landing, Lease, PlacementError, RDRAM
+from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
+                      reservations, reserve, unoccupied)
+from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, describe, piece_count
 from prices import BuildPrices, PHASES
 from io_program import run_program
 from stream import joins
@@ -29,7 +31,7 @@ def up(z, align):
     return -(-z // align) * align
 
 def configure(description, machine):
-    global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL
+    global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL, RESERVATIONS, PACK_LEASES, PACK_WINDOWS
     description = expand_prompt(description, machine)
     D, MC = expand_host_jobs(expand_packets(expand(description), machine), machine), machine
     PRICE = BuildPrices(D, MC)
@@ -41,6 +43,19 @@ def configure(description, machine):
     ramfix = sum(up(item['bytes'], 16) for item in D['ram_fixed'])
     cartfix = sum(up(item['bytes'], SEC) for item in D['cart_fixed'])
     HOMES = D.get('homes')
+    RESERVATIONS = reservations([*(D.get("fixed") or ()),
+                                 *((HOMES or {}).get("reservations") or ())])
+    if RESERVATIONS and not HOMES and D.get("layout_basis") == "fixed-program":
+        raise PlacementError("fixed prompt reservations require linked memory geometry")
+    PACK_WINDOWS = {"ram": [RAM], "cart": CART}
+    PACK_LEASES = []
+    if RESERVATIONS and not HOMES:
+        PACK_LEASES = reserve(PACK_WINDOWS, RESERVATIONS)
+        PACK_WINDOWS = {space: unoccupied(windows, (lease for lease in PACK_LEASES if lease.space == space))
+                        for space, windows in PACK_WINDOWS.items()}
+        # Static homes and buffers must be available for the whole replay.
+        ramfix += RAM[1] - RAM[0] - sum(hi-lo for lo, hi in PACK_WINDOWS["ram"])
+        cartfix += sum(hi-lo for lo, hi in CART) - sum(hi-lo for lo, hi in PACK_WINDOWS["cart"])
     SCALE = {}
     POOL = {item['name']: item for item in D.get('pool', [])}
 
@@ -74,8 +89,12 @@ def shelve(slots,join,pages,where):
             room -= up(p['bytes'],16)+8
     for p in always:
         if p['name'] not in h:
-            h[p['name']] = 'cart'
-            free -= up(p['bytes'],SEC)
+            size = up(p['bytes'], SEC)
+            if RESERVATIONS and size > free:
+                h[p['name']] = 'card'
+            else:
+                h[p['name']] = 'cart'
+                free -= size
     if free < 0:
         return None
     for p in sorted((p for p in POOL.values() if p['name'] not in h),key=lambda p:-p['uses']):
@@ -209,8 +228,8 @@ def placement(slots, join, pages, where, rs, far, pagez):
         cart_items += [(('rest', n), POOL[n]['bytes']) for n in sorted(assigned.keys()-used)
                        if assigned[n] == 'cart']
         page_items = [(('page', j), pagez) for j in range(pages if far else 0)]
-        ra, left_ram = homes.pack(ram_items + [(('slot',0),slots*SLOT)], [RAM], 16, 0)
-        ca, left_cart = homes.pack(cart_items + page_items, CART, SEC, 0)
+        ra, left_ram = homes.pack(ram_items + [(('slot',0),slots*SLOT)], PACK_WINDOWS["ram"], 16, 0)
+        ca, left_cart = homes.pack(cart_items + page_items, PACK_WINDOWS["cart"], SEC, 0)
         if left_ram or left_cart:
             raise PlacementError(f'does not fit: {len(left_ram)} RDRAM, {len(left_cart)} cartridge')
         ring = Landing((ra['slot',0],), slots*SLOT, slots*SLOT)
@@ -218,6 +237,13 @@ def placement(slots, join, pages, where, rs, far, pagez):
         hm = ([('ram', ra[k], z, k) for k,z in ram_items] +
               [('cart', ca[k], z, k) for k,z in cart_items])
         leases = [Lease(s, a, z, str(k)) for s,a,z,k in hm]
+    if RESERVATIONS:
+        if HOMES:
+            occupied = [*leases, *(Lease("ram", a, ring.fit, "landing") for a in ring.blocks),
+                        *(Lease("cart", a, size, "SD page") for a, size in pg)]
+            leases.extend(reserve(windows, RESERVATIONS, occupied))
+        else:
+            leases.extend(PACK_LEASES)
     g = Geometry(windows, ring, pg, tuple(leases))
     g.validate()
     ra.update({('slot', 0): ring.blocks[0], 'ring_bytes': ring.ring_bytes,
@@ -231,7 +257,12 @@ def run(a, emit=False, layout=None):
         slots, join, pages, _, _ = a
         if min(slots, join) <= 0 or pages < 0:
             raise PlacementError('invalid landing count, command width or page count')
-        return _run(a, emit, layout)
+        force_start = set()
+        while True:
+            try:
+                return _run(a, emit, layout, force_start)
+            except ReservationNeedsStart as retry:
+                force_start.add(retry.job)
     except PlacementError as problem:
         return a, f'refused: {problem}'
 
@@ -264,7 +295,7 @@ def entry_landings(geometry, resident, card):
     return pointer, packets
 
 
-def _run(a,emit=False,layout=None):
+def _run(a, emit=False, layout=None, force_start=()):
     slots,join,pages,where,overlap=a
     if layout is None or HOMES or POOL:
         p = place(*a[:4])
@@ -273,7 +304,10 @@ def _run(a,emit=False,layout=None):
         p = ({i for i,b in enumerate(B) if assigned[b['name']] == 'ram'},
              [i for i,b in enumerate(B) if assigned[b['name']] == 'card'],
              layout['page_bytes'])
-    if p is None: return a,None
+    if p is None:
+        if RESERVATIONS:
+            raise PlacementError("reservations leave too little room for homes or buffers")
+        return a, None
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
     g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez)
     ring = g.landing
@@ -290,16 +324,53 @@ def _run(a,emit=False,layout=None):
     previous_sd = None
     repeats = 1 if D.get('score_once') else T
     stage_times = {}
+    lanes = {"CPU": [], "RSP": []}
+    token_pieces = []
+    token_marks = []
+    token_begin = 0.
+    token_cpu = []
+    stage_cuts = {k for k, s in enumerate(S) if k and s.get("token_start")}
+    epoch = D.get("replay_epoch", 0 if stage_cuts else 2)
+    epochs = [min(2, epoch + i) for i in range(repeats * (len(stage_cuts) + 1))]
+    reserved = ReservedWork(RESERVATIONS, epochs, force_start)
+
+    def finish_token():
+        nonlocal cpuf, rspf, token_begin
+        cut = max(cpuf, rspf)
+        end = reserved.finish_token(len(token_pieces), lanes, token_begin, cut)
+        if end > cut:
+            cpuf = rspf = end
+        if emit:
+            token_marks.append(end / 1000)
+        token_pieces.append(describe(lanes, token_begin, end))
+        token_cpu.append(sum(row["end_us"] - row["start_us"] for row in reserved.placed
+                             if row["unit"] == "CPU" and row["token"] == len(token_pieces)-1) / 1000)
+        token_begin = end
+        for intervals in lanes.values():
+            intervals[:] = [(lo, hi) for lo, hi in intervals if hi > end]
+        return end
+
     for t in range(repeats):
         read_done=set(); group_done=set(); read_idx={}
         born = mark[-1] if mark else 0.
         for k,s in enumerate(S):
+            if k in stage_cuts:
+                end = finish_token()
+                if t == repeats-1:
+                    name = S[k-1]["op"]
+                    stage_times[name] = (stage_times[name][0], end / 1000)
+            if not k or k in stage_cuts:
+                start = reserved.start_token(len(token_pieces), lanes, token_begin)
+                if start > token_begin:
+                    cpuf = rspf = start
             phase_start = max(cpuf,rspf)
             if s.get("token_start"):
                 born = phase_start
             start=phase_start                                                            # a stage needs all of the stage before
             stage_gate=stage_end.get(s.get('known_after'),0.) if s.get('known_after') else 0.
             cpuf=start+s['pre_cpu']; rspf=cpuf+s['pre_rsp']; stat['rsp']+=s['pre_rsp']; stat['cpu']+=s['pre_cpu']+s.get('parallel_cpu_us',0.)
+            lanes["CPU"].extend(((start, cpuf), (cpuf, cpuf+s.get("parallel_cpu_us", 0.))))
+            lanes["RSP"].append((cpuf, rspf))
             if 'program' in s:
                 cursor = max(cpuf, rspf)
                 prices = lambda key: PRICE.transfer({'name': s['op'], 'pi_class': key})
@@ -308,6 +379,9 @@ def _run(a,emit=False,layout=None):
                 end, work, transfers = run_program(s['program'], prices, origin=cursor,
                                                    pi_free=pi_free, sd_price=sd_prices,
                                                    sd_free=cardf, intervals=fixed)
+                for lane, lo, hi in fixed:
+                    if lane in lanes:
+                        lanes[lane].append((lo, hi))
                 sd_ends = [hi for lane, _, hi in fixed if lane == 'SD']
                 if sd_ends:
                     cardf = max(sd_ends)
@@ -397,12 +471,30 @@ def _run(a,emit=False,layout=None):
                     stopped, beside = b['handover']
                     ready = max(rspf, cpuf)
                     wait['bus'] += max(0, at - ready)
-                    x = max(at, ready) + stopped
+                    dispatch = max(at, ready)
+                    x = dispatch + stopped
                     y = x + b['rsp']
                     rspf = y
                     cpuf = x + beside
-                elif overlap and 'parallel_cpu_us' not in b: x=max(at,rspf,cpuf-b['rsp']); wait['bus']+=max(0,at-max(rspf,cpuf-b['rsp'])); y=x+b['rsp']; rspf=y; cpuf=max(cpuf,x)+b['cpu']      # CPU work for a block may run beside its RSP job; it may lag by one job
-                else: x=max(at,rspf,cpuf); wait['bus']+=max(0,at-max(rspf,cpuf)); y=x+b['rsp']; rspf=y; cpuf=y+b['cpu']
+                    lanes["CPU"].append((dispatch, cpuf))
+                elif overlap and 'parallel_cpu_us' not in b:
+                    ready = max(rspf, cpuf-b['rsp'])
+                    x = max(at, ready)
+                    wait['bus'] += max(0, at-ready)
+                    y = x + b['rsp']
+                    rspf = y
+                    cpu_start = max(cpuf, x)
+                    cpuf = cpu_start + b['cpu']
+                    lanes["CPU"].append((cpu_start, cpuf))
+                else:
+                    ready = max(rspf, cpuf)
+                    x = max(at, ready)
+                    wait['bus'] += max(0, at-ready)
+                    y = x + b['rsp']
+                    rspf = y
+                    cpuf = y + b['cpu']
+                    lanes["CPU"].extend(((x, x+b.get("parallel_cpu_us", 0.)), (y, cpuf)))
+                lanes["RSP"].append((x, y))
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
                 if i in entry:
@@ -428,14 +520,25 @@ def _run(a,emit=False,layout=None):
             if t == repeats-1:
                 stage_times[s['op']] = (phase_start / 1000, stage_end[s['op']] / 1000)
                 phases.append((s.get('phase','other'),stage_end[s['op']]-phase_start))
-        e=max(cpuf,rspf); mark.append(e)
+        e = finish_token()
+        mark.append(e)
+        if S and t == repeats-1:
+            name = S[-1]["op"]
+            stage_times[name] = (stage_times[name][0], e / 1000)
+    for row in reserved.placed:
+        stat[row["unit"].lower()] += row["end_us"] - row["start_us"]
     begin, end = (0., mark[0]) if repeats == 1 else mark[-2:]
     ms = (end-begin)/1e3
     def clipped(rows):
         return sum(max(0.,min(end,b)-max(begin,a)) for a,b in rows)/1e3
     st = {k:round(v/repeats/1e3,1) for k,v in stat.items() if k != 'bus'}
+    cpu_us = stat['cpu']
     if PRICE.profile == 'legacy-machine' and not D.get('work_source'):
-        st['cpu'] = round((stat['cpu'] + (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.))/repeats/1e3,1)
+        cpu_us += (len(tr)+len(reads))*MC.get('cpu_us_per_start',0.)
+        st['cpu'] = round(cpu_us/repeats/1e3,1)
+    st["replay_cpu_ms"] = cpu_us / 1000
+    st["idle_pieces"] = piece_count(token_pieces)
+    st["replay_ms"] = mark[-1] / 1000
     st['wait_bus'] = round(wait['bus']/repeats/1e3,1)
     st['pi_busy_ms'] = round(clipped(pi_busy),3)
     st['pi_handover_ms'] = round(clipped(handovers),3)
@@ -453,6 +556,8 @@ def _run(a,emit=False,layout=None):
     ra['elapsed_ms'] = ms
     ra['stage_times_ms'] = stage_times
     if emit:
+        ra.update(token_pieces=token_pieces, token_marks_ms=token_marks,
+                  reserved_cpu_ms=token_cpu, reserved_work=reserved.placed)
         pi_idle.append(("final consumer", min(pi_free, end), end))
         ra["pi_idle_intervals_us"] = tuple(
             (cause, max(lo, begin), min(hi, end))
@@ -465,7 +570,25 @@ def _run(a,emit=False,layout=None):
     result = (round(ms,2 if HOMES else 1),st,len(rs),len(far))
     return (a,result,hm,tr,reads,ra,ca,far,uses) if emit else (a,result)
 
-EQUAL_MS=.1                                                                               # the console repeats a token to about this; plans this close are equal, and the one with least CPU work wins
+def replay_rank(result):
+    """Use unrounded reply elapsed and CPU before comparing idle counts."""
+    stats = result[1]
+    return stats["replay_ms"], stats["replay_cpu_ms"], stats["idle_pieces"]
+
+
+def reservation_delta(baseline, proposed):
+    if len(baseline) != 9 or len(proposed) != 9:
+        raise PlacementError(f"reservation comparison needs two checked replays: {baseline[:2]}, {proposed[:2]}")
+    def times(attempt):
+        marks = attempt[5]["token_marks_ms"]
+        return dict(first_ms=marks[0], later_token_ms=(marks[-1]-marks[0])/(len(marks)-1)
+                    if len(marks) > 1 else None, reply_ms=marks[-1],
+                    cpu_ms=attempt[1][1]["replay_cpu_ms"])
+    before, after = times(baseline), times(proposed)
+    return dict(baseline=before, reserved=after,
+                delta={key: value-before[key] if value is not None else None
+                       for key, value in after.items()})
+
 if __name__=='__main__':
     print(f'prices: {PRICE.profile} ({PRICE.source})')
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
@@ -478,6 +601,9 @@ if __name__=='__main__':
         job['bytes']/job['starts'])*job['starts'] for job in jobs if job['resource'] == 'PI')
     print(f"blocks {N}, {tot/1e6:.1f} MB a token; free RDRAM for slots and blocks {(RAM[1]-RAM[0]-ramfix)/1e6:.2f} MB; cartridge {sum(b-a for a,b in CART)/1e6:.1f} MB, fixed {cartfix/1e6:.1f}\nfloors, ms: bus {bus_floor/1e3:.0f} with nothing in RDRAM, RSP {R/1e3:.0f}, CPU {C/1e3:.0f}, RSP and CPU in turns {(R+C)/1e3:.0f}")
     J=list(itertools.product((2,4,8,12,16,20,24),(1,2,3),(2,4,6,8),('spread','last stage','first'),(0,1)))
+    if N and RESERVATIONS:
+        J.extend(itertools.product((1,), (1,2,3), (0,1,2,4,6,8),
+                                   ('spread','last stage','first'), (0,1)))
     if N:
         with ProcessPoolExecutor(8) as x: out=list(x.map(run,J,chunksize=4))
     else:
@@ -489,12 +615,36 @@ if __name__=='__main__':
         g=[o for o in good if o[0][4]==ov]
         for o in g[:3]: print('beside' if ov else 'in turns',o)
     if not good: sys.exit(1)
-    level=[o for o in good if o[1][0]<=good[0][1][0]+EQUAL_MS]; best=min(level,key=lambda o:(o[1][1]['cpu'],o[1][0])); print(f"chosen: {best}; least CPU of {len(level)} plans within {EQUAL_MS} ms"); best=best[0]; print('one choice changed from the best (slots, blocks a read, pages, RDRAM rule, overlap):')
+    best = min(good, key=lambda o: replay_rank(o[1]))[0]
+    print(f"chosen: {best}")
+    print('one choice changed from the best (slots, blocks a read, pages, RDRAM rule, overlap):')
     for o in good:
         if sum(x!=y for x,y in zip(o[0],best))==1: print('  ',o[0],o[1][0])
     if len(sys.argv)>3:
         a,r,hm,tr,rd,ra,ca,far,_uses=run(best,True); j=(T-1)*N; t0=[t for t in tr if t['use']>=j]
-        json.dump(dict(model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
+        comparison = {}
+        if RESERVATIONS:
+            # Configure from the source, since expanded workloads can contain generated stages.
+            with open(sys.argv[1]) as source:
+                base_description = dict(json.load(source), fixed=[])
+                if base_description.get("homes"):
+                    base_description["homes"] = dict(base_description["homes"], reservations=[])
+            proposed = (a,r,hm,tr,rd,ra,ca,far,_uses)
+            machine = MC
+            configure(base_description, machine)
+            candidates = [item for item in map(run, J) if isinstance(item[1], tuple)]
+            if not candidates:
+                raise PlacementError("no checked plan without reservations")
+            baseline = run(min(candidates, key=lambda item: replay_rank(item[1]))[0], True)
+            comparison["reservation_cost"] = reservation_delta(baseline, proposed)
+            with open(sys.argv[1]) as source:
+                configure(json.load(source), machine)
+        fixed = [dict(row, address=next(lease.address for lease in ra["geometry"].leases
+                                      if lease.name == row["name"] and lease.space == row["space"]
+                                      and (lease.start, lease.end) in windows))
+                 for row, windows in RESERVATIONS]
+        json.dump(dict(**comparison, fixed=fixed, token_pieces=ra["token_pieces"],
+                       reserved_work=ra["reserved_work"], stretch_bins_ms=BINS_MS, cpu_polling="idle", model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
           **({"initial_landings": [dict(x, name=B[x["use"]]["name"]) for x in ra["initial_landings"]]}
              if "initial_landings" in ra else {}),
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],

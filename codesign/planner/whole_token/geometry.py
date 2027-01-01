@@ -66,6 +66,84 @@ def _inside(windows, address, size):
     return size > 0 and any(lo <= address and address + size <= hi for lo, hi in windows)
 
 
+# Ledger window boundaries use the same reply milestones as linked leases.
+EPOCH = {"prefill": 0, "first decode": 1, "second decode": 2}
+
+
+def reservation_rows(fixed):
+    """Recognize reservations among ordinary fixed allocations."""
+    keys = {"windows", "cpu_ms", "rsp_ms", "max_delay_ms"}
+    return [row for row in fixed if keys.intersection(row)]
+
+
+def reservations(fixed):
+    """Validate the ledger rows and normalize their half-open reply windows."""
+    result, names = [], set()
+
+    def endpoint(value, default):
+        if value is None:
+            return default
+        if type(value) is int and value in EPOCH.values():
+            return value
+        if isinstance(value, str) and value in EPOCH:
+            return EPOCH[value]
+        raise PlacementError(f"unknown reservation window endpoint {value!r}")
+
+    for row in reservation_rows(fixed):
+        name = row.get("name")
+        space, size = row.get("space"), row.get("bytes")
+        if (not isinstance(name, str) or not name or name in names or space not in ("ram", "cart")
+                or type(size) is not int or size <= 0
+                or "address" in row and type(row["address"]) is not int):
+            raise PlacementError(f"invalid or duplicate reservation {name!r}")
+        names.add(name)
+        for field in ("cpu_ms", "rsp_ms", "max_delay_ms"):
+            value = row.get(field, 0)
+            if type(value) not in (int, float) or not 0 <= value < inf:
+                raise PlacementError(f"reservation {name}: invalid {field}")
+        windows = row.get("windows")
+        if not isinstance(windows, (tuple, list)) or not windows:
+            raise PlacementError(f"reservation {name}: missing windows")
+        if any(not isinstance(pair, (tuple, list)) or len(pair) != 2 for pair in windows):
+            raise PlacementError(f"reservation {name}: expected [start, end] windows")
+        spans = sorted((endpoint(lo, -inf), endpoint(hi, inf)) for lo, hi in windows)
+        if any(lo >= hi for lo, hi in spans) or any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+            raise PlacementError(f"reservation {name}: empty or overlapping windows")
+        result.append((row, spans))
+    return result
+
+
+def unoccupied(windows, leases):
+    """Subtract address extents, preserving each original address window."""
+    free = list(windows)
+    for lease in leases:
+        start, end = lease.address, lease.address + lease.size
+        free = [(a, b) for lo, hi in free for a, b in
+                ((lo, min(hi, start)), (max(lo, end), hi)) if a < b]
+    return free
+
+
+def reserve(windows, requested, occupied=()):
+    """Choose addresses around live leases. Disjoint lifetimes may share bytes."""
+    result = []
+    for row, spans in sorted(requested, key=lambda request: (
+            "address" not in request[0], -request[0]["bytes"])):
+        space, size, name = row["space"], row["bytes"], row["name"]
+        conflicts = [lease for lease in (*occupied, *result) if lease.space == space and
+                     any(lo < lease.end and lease.start < hi for lo, hi in spans)]
+        free = unoccupied(windows[space], conflicts)
+        if "address" in row:
+            address = row["address"]
+        else:
+            align = 16 if space == "ram" else 512
+            address = max(((hi-size)//align*align for lo, hi in free
+                           if (hi-size)//align*align >= lo), default=-1)
+        if not _inside(free, address, size):
+            raise PlacementError(f"reservation {name}: {size} bytes do not fit in {space}")
+        result.extend(Lease(space, address, size, name, lo, hi) for lo, hi in spans)
+    return result
+
+
 @dataclass(frozen=True)
 class Geometry:
     windows: dict

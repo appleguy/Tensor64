@@ -2,6 +2,7 @@
 from copy import deepcopy
 
 from geometry import PlacementError
+from replay_idle import describe
 from io_program import run_program
 from prices import priced_banks
 from workload import expand
@@ -146,8 +147,9 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         if "program" in stage:
             stage["program"] = priced_copying(stage["program"], machine)
     first = dict(op="prompt", phase="other", pre_cpu=0, pre_rsp=0, blocks=[], program=program)
-    if not routes:
-        if receipt is not None:
+    has_reservations = bool(workload.get("fixed") or (workload.get("homes") or {}).get("reservations"))
+    if not routes and not has_reservations:
+        if receipt is not None and receipt.get("occupancy"):
             raise PlacementError("timed reply leases need a later route")
         from prices import BuildPrices
         from workload import expand_host_jobs
@@ -155,13 +157,18 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         prices = BuildPrices(prompt, machine)
         pi = lambda key: prices.transfer({"name": "prompt", "pi_class": key})
         sd = lambda key: prices.read({"sd_class": key})
-        end, work, _ = run_program(prompt["stages"][0]["program"], pi, sd_price=sd)
+        intervals = []
+        end, work, _ = run_program(prompt["stages"][0]["program"], pi, sd_price=sd, intervals=intervals)
+        if receipt is not None:
+            lanes = {lane: [(lo, hi) for kind, lo, hi in intervals if kind == lane]
+                     for lane in ("CPU", "RSP")}
+            receipt.update(details=dict(token_pieces=[describe(lanes, 0., end)]))
         return [end / 1000], [work["CPU"] / 1000]
     for stage in tokens:
         if not stage["op"].startswith("token.0."):
             break
         stage.setdefault("known_after", "prompt")
-    workload.update(stages=[first, *tokens], score_once=True)
+    workload.update(stages=[first, *tokens], score_once=True, replay_epoch=0)
     planner.configure(workload, machine)
     result = planner.run(choice, emit=True)
     if len(result) != 9:
@@ -200,7 +207,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         waits = [(round(stage_times[s["op"]][0]*1_000_000),
                   round(stage_times[s["op"]][1]*1_000_000)) for s in planner.S if "program" in s]
         receipt.update(details=details, transfers=transfers, waits=waits)
-    return walls, [us / 1000 for us in cpu]
+    return walls, [us / 1000 + reserved for us, reserved in zip(cpu, details["reserved_cpu_ms"])]
 
 
 def card_program(jobs, order, geometry, policy):
