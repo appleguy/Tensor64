@@ -855,6 +855,7 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
     by the separate all-layout certificate. Reply length includes first token.
     """
     from geometry import PlacementError
+    from program_images import reload_cost
     from reply import apply_expert_order, card_program, replay_case
     from replay_idle import BINS_MS, piece_count
 
@@ -871,6 +872,7 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
             raise ValueError(f"duplicate layout {name}")
         try:
             homes = linked_homes(layout["layout"]) if "layout" in layout else layout.get("homes")
+            reload_first, reload_later, unpriced = reload_cost(layout.get("layout", {}), machine)
             rows, occupancy, anchors = [], [], []
             for case, prefix_floors in zip(cases, floors):
                 work = dict(description, homes=homes)
@@ -905,14 +907,15 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                                                                routes[:length-1], layout["choice"],
                                                                receipt=prefix)
                         details = prefix["details"]
-                    wall = prefix_walls[length-1]
+                    first = prefix_walls[0] + reload_first
+                    wall = prefix_walls[length-1] + reload_first + (length-1)*reload_later
                     floor = prefix_floors[length-1]
                     resource = max(floor, key=floor.get)
                     if floor[resource] > wall + 1e-8:
                         raise ValueError("resource floor exceeds checked replay")
                     rows.append(dict(prompt=case["name"], prompt_tokens=case["prompt_tokens"],
-                                     length=length, wall_ms=wall, first_ms=prefix_walls[0],
-                                     later_ms=wall-prefix_walls[0], cpu_ms=sum(prefix_cpu[:length]),
+                                     length=length, wall_ms=wall, first_ms=first,
+                                     later_ms=wall-first, cpu_ms=sum(prefix_cpu[:length]),
                                      cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
                                      bound_ms=floor[resource], resource=resource,
                                      token_pieces=details["token_pieces"][:length],
@@ -931,6 +934,7 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
             rejected[name] = str(error)
             continue
         records.append(dict(name=name, rows=rows, homes=homes, scratch=scratch,
+                            **({"program_faults_unpriced": unpriced} if unpriced else {}),
                             expert_order=layout.get("expert_order", {}),
                             prompt_sd_order=layout.get("prompt_sd_order", {})))
     if not records:
