@@ -701,6 +701,8 @@ def reply_floor(planner, description, machine, case):
     floors = [dict(totals, **{"stage compute":compute})]
     ram = machine["memory"]["rdram_total"]
     cart = machine["cart"]["total"]
+    layout_sensitive = bool(description.get("layout_memory") or case.get("layout_memory"))
+    description = {key: value for key, value in description.items() if key != "layout_memory"}
     for route in case["routes"]:
         doc = expand_host_jobs(expand_packets(expand(dict(description, routes=route)), machine), machine)
         planner.configure(doc, machine)
@@ -710,8 +712,9 @@ def reply_floor(planner, description, machine, case):
             for host, field in (("CPU", "cpu"), ("RSP", "rsp")):
                 ns = math.floor(1000 * stage[f"pre_{field}"])
                 ns += sum(math.floor(1000*b[field]) for b in stage["blocks"])
-                ns += sum(math.floor(1000*j["work_us"]) for j in stage.get("program", ())
-                          if j["resource"] == host)
+                if not layout_sensitive:
+                    ns += sum(math.floor(1000*j["work_us"]) for j in stage.get("program", ())
+                              if j["resource"] == host)
                 stage_work[host] = ns / 1_000_000
                 totals[host] += stage_work[host]
             compute += max(stage_work.values())
@@ -868,9 +871,15 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
             raise ValueError(f"duplicate layout {name}")
         try:
             homes = linked_homes(layout["layout"]) if "layout" in layout else layout.get("homes")
-            work = dict(description, homes=homes)
             rows, occupancy, anchors = [], [], []
             for case, prefix_floors in zip(cases, floors):
+                work = dict(description, homes=homes)
+                memory = dict(description.get("layout_memory") or {},
+                              **case.get("layout_memory", {}).get(name, {}))
+                if memory:
+                    if "layout" in layout:
+                        memory["layout"] = layout["layout"]
+                    work["layout_memory"] = memory
                 program = case["prompts"][name]
                 order = layout.get("prompt_sd_order", {}).get(case["name"])
                 if order is not None or any("sector" in j for j in program if j["resource"] == "SD"):
@@ -907,6 +916,10 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                                      cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
                                      bound_ms=floor[resource], resource=resource,
                                      token_pieces=details["token_pieces"][:length],
+                                     **({"layout_memory": [job for job in details["layout_memory"]
+                                                         if job["stage"] == "prompt" or
+                                                         int(job["stage"].split(".")[1]) < length - 1]}
+                                        if "layout_memory" in details else {}),
                                      reserved_work=[job for job in details.get("reserved_work", ())
                                                     if job["token"] < length]))
             scratch = {}

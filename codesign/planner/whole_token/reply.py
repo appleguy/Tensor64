@@ -4,6 +4,7 @@ from copy import deepcopy
 from geometry import PlacementError
 from replay_idle import describe
 from io_program import run_program
+from layout_service import attach_layout_service, prefix_layout_trace
 from prices import priced_banks
 from workload import expand
 
@@ -43,6 +44,9 @@ def evaluate(planner, description, machine, prompt, routes, choice):
         first = dict(op="prompt", phase="other", pre_cpu=0, pre_rsp=0, blocks=[],
                      program=prompt[state])
         workload.update(stages=[first, *tokens], score_once=True)
+        if state in prompt.get("layout_memory", {}):
+            workload["layout_memory"] = prompt["layout_memory"][state]
+        prefix_layout_trace(workload, len(routes))
         planner.configure(workload, machine)
         result = planner.run(choice, emit=True)
         if len(result) != 9:
@@ -142,6 +146,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
     workload = dict(description)
     for key in ("output", "routes", "route_layers"):
         workload.pop(key, None)
+    prefix_layout_trace(workload, len(routes))
     program = priced_copying(program, machine)
     for stage in tokens:
         if "program" in stage:
@@ -154,6 +159,8 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         from prices import BuildPrices
         from workload import expand_host_jobs
         prompt = expand_host_jobs(dict(workload, stages=[first]), machine)
+        if "layout_memory" in prompt:
+            prompt = attach_layout_service(prompt, machine)
         prices = BuildPrices(prompt, machine)
         pi = lambda key: prices.transfer({"name": "prompt", "pi_class": key})
         sd = lambda key: prices.read({"sd_class": key})
@@ -162,7 +169,10 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         if receipt is not None:
             lanes = {lane: [(lo, hi) for kind, lo, hi in intervals if kind == lane]
                      for lane in ("CPU", "RSP")}
-            receipt.update(details=dict(token_pieces=[describe(lanes, 0., end)]))
+            details = dict(token_pieces=[describe(lanes, 0., end)])
+            if "layout_memory_report" in prompt:
+                details["layout_memory"] = prompt["layout_memory_report"]
+            receipt.update(details=details)
         return [end / 1000], [work["CPU"] / 1000]
     for stage in tokens:
         if not stage["op"].startswith("token.0."):

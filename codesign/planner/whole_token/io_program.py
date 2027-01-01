@@ -7,6 +7,10 @@ from pi_overlap import finish_transfer, probe_times
 from stream import joins
 
 
+def job_work_us(job):
+    return job["work_us"] + job.get("layout_service_us", 0)
+
+
 def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0,
                 intervals=None, pi_probe=None, copying=(), edges=None):
     """Run an already ordered graph in microseconds, with one lane per resource.
@@ -48,7 +52,10 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                 raise ValueError(f"invalid PI overlap service for {name}")
             if extra and (count != 1 or pi_probe is not None or "overlap_samples" in job):
                 raise ValueError(f"PI overlap charge must apply to one priced command for {name}")
-            duration = size / price.rate_MBps + count * price.fixed_us + extra
+            layout_service = job.get("layout_service_us", 0)
+            duration = size / price.rate_MBps + count * price.fixed_us + extra + layout_service
+            if duration < 0:
+                raise ValueError(f"layout credit exceeds PI service for {name}")
             measured = pi_probe(job, size // count) if pi_probe else None
             active_copying = copying
             if "overlap_samples" in job:
@@ -72,8 +79,9 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                     transfers.append((lo, hi, hi + price.handover_us))
             else:
                 lo = start
+                idle, concurrent = (cost + layout_service / count for cost in measured)
                 for _ in range(count):
-                    finish = finish_transfer(lo, *measured, active_copying)
+                    finish = finish_transfer(lo, idle, concurrent, active_copying)
                     work[lane] += finish-lo
                     transfers.append((lo, finish, finish + price.handover_us))
                     lo = finish + price.handover_us
@@ -120,14 +128,14 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
         elif lane == "fence":
             finish = start
         else:
-            duration = job["work_us"]
+            duration = job_work_us(job)
             if duration < 0:
                 raise ValueError(f"negative program work for {name}")
             work[lane] = work.get(lane, 0.) + duration
             finish = free[lane] = start + duration
         if "copy_spans" in job:
             spans = job["copy_spans"]
-            if lane != "RSP" or any(not 0 <= lo < hi <= job["work_us"] for lo,hi in spans):
+            if lane != "RSP" or any(not 0 <= lo < hi <= duration for lo,hi in spans):
                 raise ValueError(f"invalid RSP copy spans for {name}")
             copy_windows[name] = [(start+lo,start+hi) for lo,hi in spans]
         if intervals is not None and lane != "fence":

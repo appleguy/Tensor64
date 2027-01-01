@@ -100,3 +100,61 @@ again. CPU waiting on a fetch is repriced by the scheduler. Cache timing,
 unclassified intervals, individual RSP wait semantics and exact head timing
 are outside this adapter. Its inferred intervals are trace-derived workload
 inputs, not machine-wide prices.
+
+### Memory service for a linked program
+
+Add `layout_memory` to the description and `layout_prices` to the machine.
+The comparison takes `layout` and optionally `reference`, both
+`ground.layout.v1` documents, plus a `source` for the ordered access trace.
+Use `reference` when program work already includes the reference link's
+service. For memory-free base work, set `base_excludes_memory: true`.
+The same trace must describe both links. A changed guest path or residency
+schedule needs its own traced workload.
+
+`decode_program` uses the same term as the regular ordered stages and can
+carry its own `memory_trace`. Its `work_us` includes reference memory service
+by default. Set `work_excludes_memory: true` on a recorded program only if its
+producer stripped that work and enable `base_excludes_memory` in the description.
+Comparison against the recorded reference adds only the difference in service.
+SP transfer references in a decode program use the independent `SP` lane.
+
+References go in a stage's `memory_trace` or in `layout_memory.traces`
+keyed by expanded stage name. Each entry names its `job`, `object`, `kind`,
+`bytes`, optional byte `offset`, and condition (`solo`, `pi`, `sp`,
+`both` or `unknown`). Name a RAM home, fixed allocation or lease, a
+`landing.N` ring slot, or a bounded subrange from the layout's optional
+`symbols` list of `{name,address,bytes}` entries. References must use a
+captured order and linked addresses. The model starts with empty caches
+unless `warmup` supplies ordered entry-state references. Cache state
+persists within a workload pass. The planner uses that pass's priced work
+for repeated replays. RDRAM row state starts unknown at each stage.
+
+In joint reply search, the selected layout supplies the candidate map.
+`case.layout_memory[layout_name]` can supply the comparison and trace, or
+override fields in the common `layout_memory`. Use `prompt` and expanded
+`token.N.stage` names, with the first later token at `N = 0`. A prefix only
+uses its own trace. `reply.evaluate` can use `prompt.layout_memory.cold` and
+`prompt.layout_memory.preloaded` for the two resident states.
+
+Access kinds are `fetch`, `read`, `write`, `uncached_read`,
+`uncached_write`, `pi_write`, `sp_read`, `sp_write`, and the modeled
+hit/index invalidation and D-cache writeback operations in `layout_service.py`.
+The price key is `event.condition`, for example `i_refill.solo` or
+`uncached_read_4b.row_switch.solo`. Each has `ns`, `lo_ns`, `hi_ns`,
+`source` and `evidence` (`console`, `emulator` or `assumed`). An unknown
+case stays in the report. `include_non_console_prices: true` enables
+explicit emulator and assumption prices for sensitivity. Row switches
+qualify only under the same requester kind and condition. Row surcharges
+must be incremental over any request price already in use. PI adjustments
+on counted transfers are spread evenly across their commands.
+
+The term observes the original launch dependencies and updates job
+durations before scheduling. Overlap and fences absorb service off the
+critical path. Mark proved pure wait references `mode: retry`. They update
+cache state and contribute no job duration. Mark a terminal pass
+`mode: notice` on its own CPU job after the named `completion`.
+Productive poll iterations use ordinary service. Separate captured graphs
+are required when speed changes which polls start work or when it
+changes card posting order. A legacy workload without `layout_memory`
+keeps the previous replay. An emitted plan includes ordered job service,
+conflict counts, bounds and unpriced cases under `layout_memory`.

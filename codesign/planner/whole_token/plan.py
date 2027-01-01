@@ -12,7 +12,8 @@ from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
                       reservations, reserve, unoccupied)
 from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, describe, piece_count
 from prices import BuildPrices, PHASES
-from io_program import run_program
+from io_program import job_work_us, run_program
+from layout_service import attach_layout_service
 from stream import joins
 from workload import expand, expand_host_jobs, expand_packets
 from prompt_workload import expand_prompt
@@ -34,6 +35,8 @@ def configure(description, machine):
     global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL, RESERVATIONS, PACK_LEASES, PACK_WINDOWS
     description = expand_prompt(description, machine)
     D, MC = expand_host_jobs(expand_packets(expand(description), machine), machine), machine
+    if "layout_memory" in D:
+        D = attach_layout_service(D, MC)
     PRICE = BuildPrices(D, MC)
     CART = [tuple(w) for w in D.get('cart_windows', [(0x10100000,0x12000000),(0x12020000,0x13FE0000)])]
     S = D['stages']
@@ -589,6 +592,8 @@ def _run(a, emit=False, layout=None, force_start=()):
     ra['stage_times_ms'] = stage_times
     if program_edges:
         ra["program_edges_us"] = program_edges
+    if emit and "layout_memory_report" in D:
+        ra["layout_memory"] = D["layout_memory_report"]
     if emit:
         ra.update(token_pieces=token_pieces, token_marks_ms=token_marks,
                   reserved_cpu_ms=token_cpu, reserved_work=reserved.placed)
@@ -627,8 +632,8 @@ if __name__=='__main__':
     print(f'prices: {PRICE.profile} ({PRICE.source})')
     tot=sum(b['bytes'] for b in B); R=sum(b['rsp'] for b in B)+sum(s['pre_rsp'] for s in S); C=sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S)
     jobs = [job for stage in S for job in stage.get("program", ())]
-    R += sum(job["work_us"] for job in jobs if job["resource"] == "RSP")
-    C += sum(job["work_us"] for job in jobs if job["resource"] == "CPU")
+    R += sum(job_work_us(job) for job in jobs if job["resource"] == "RSP")
+    C += sum(job_work_us(job) for job in jobs if job["resource"] == "CPU")
     carried = len(D.get('landing_at_entry', {}).get('packets', ()))
     bus_floor = sum(PRICE.transfer(b).occupancy(b['bytes']) for b in B[carried:])
     bus_floor += sum(PRICE.transfer(dict(name=job['id'], pi_class=job['pi_class'])).occupancy(
@@ -679,6 +684,7 @@ if __name__=='__main__':
                  for row, windows in RESERVATIONS]
         json.dump(dict(**comparison, fixed=fixed, token_pieces=ra["token_pieces"],
                        reserved_work=ra["reserved_work"], stretch_bins_ms=BINS_MS, cpu_polling="idle", model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
+          **({"layout_memory": ra["layout_memory"]} if "layout_memory" in ra else {}),
           **({"initial_landings": [dict(x, name=B[x["use"]]["name"]) for x in ra["initial_landings"]]}
              if "initial_landings" in ra else {}),
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],

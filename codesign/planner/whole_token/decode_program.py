@@ -55,6 +55,12 @@ def expand_decode(description):
     result["stages"] = [dict(op=program.get("op", "decode"), phase="other",
                              pre_cpu=0, pre_rsp=0, blocks=[], program=jobs,
                              program_marks=marks, program_inputs=inputs)]
+    if "memory_trace" in program:
+        result["stages"][0]["memory_trace"] = program["memory_trace"]
+    comparison = result.get("layout_memory")
+    if comparison and bool(comparison.get("base_excludes_memory")) != (
+            program.get("work_excludes_memory") is True):
+        raise ValueError("recorded program and layout memory disagree on base work pricing")
     result["score_once"] = True
     result["work_source"] = program["source"]
     return result
