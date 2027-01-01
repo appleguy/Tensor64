@@ -14,8 +14,8 @@ DEFAULT_INPUT = Path("/Volumes/NVM/T64-build/t64-kernels-scout-ax-comboa-joint2"
 DEFAULT_TOOLS = Path("/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin")
 
 
-def tool(bin_dir, name, *args):
-    return subprocess.check_output([bin_dir / f"mips64-elf-{name}", *args])
+def tool(bin_dir, name, *args, **kwargs):
+    return subprocess.check_output([bin_dir / f"mips64-elf-{name}", *args], **kwargs)
 
 
 def payload_offset(elf, address, size):

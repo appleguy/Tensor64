@@ -35,4 +35,23 @@ fill recipe at `work/rom-preload/fill-ax-comboa-joint2.json` in the Tensor64
 workspace. The full ROM is for emulation. Keep the recipe and input/output
 manifests in git for each new base.
 
+## Idle output-table read-ahead trial
+
+Run after building Claim3speed. The tool locates the boot ELF using the stripped
+ELF from the same ComboA Joint2 archive. Use `--originals` if that archive
+is mounted elsewhere. The fill recipe supplies the linked rows
+and preview extents. Its zhash is
+`3694c9dfd7e03b11f6decfc8e3ca99ec482b10cbe8c3c85847b238c9a2c1a3b5`.
+
+```sh
+plan=/Volumes/sNVM/workspaces/Tensor64/work/rom-preload/fill-ax-comboa-joint2.json
+python3 -B "$recipe/idle_head.py" "$out/rebuild-claim3speed" "$plan" "$out/rebuild-idle-head"
+(cd "$out/rebuild-idle-head" && zhash -c "$recipe/idle-head.zhash")
+```
+
+The cold guest offers numbered reads from the output suffix during resident
+O projection work. It uses the existing queue and drain. TBDS,ROWS reports
+the ready sectors and idle reads. The filled path leaves the idle count at
+zero. The optional `--check-demand` build is for the directed Ares check.
+
 — t64-build (gpt-6.2-sol, medium)
