@@ -3,6 +3,7 @@ import random
 import unittest
 
 import plan
+from play_list import play
 from geometry import PlacementError
 from whole_reply import bound, combine, cost, evaluate, reply_work, search, traffic, uniform_picks
 
@@ -198,6 +199,18 @@ class WholeReply(unittest.TestCase):
                             if wait(m[5]) >= 0 and wait(m[5]) < k:
                                 if int(m[2], 16) < lo + size and lo < int(m[2], 16) + int(m[4]):
                                     self.assertGreaterEqual(span["card"][k], done["move"][j])
+
+    def test_list_alone_gives_the_planner_time(self):
+        """Nothing the planner used may be missing from the list."""
+        for work, picks in ((dense(), None), (experts(), uniform_picks(experts(), 7, 3))):
+            for choice, carry in (((2, 1, 2, "first", 1), 1), ((2, 2, 1, "spread", 0), 2)):
+                text = traffic(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
+                want = evaluate(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
+                pi, sd = plan.PRICE.pi["default"], plan.PRICE.sd["default"]
+                ends, busy = play(text, (pi.fixed_us, pi.rate_MBps), (sd.fixed_us, sd.rate_MBps))
+                self.assertAlmostEqual(ends[-1], want["reply_ms"], delta=want["reply_ms"] * .03)
+                self.assertAlmostEqual(busy["rsp"], want["resources"]["RSP"]["busy_ms"], places=1)
+                self.assertAlmostEqual(busy["cpu"], want["resources"]["CPU"]["busy_ms"], places=1)
 
     def test_too_little_memory_is_refused(self):
         work = dense()

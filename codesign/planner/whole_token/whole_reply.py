@@ -276,6 +276,8 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
     work N ram_at bytes cpu_us rsp_us after_move kernel:bytes[,kernel:bytes...]
     token N                               everything above belongs to token N
 
+    A plain cpu_us runs beside the same line's RSP time. a+b is a beside it and b
+    after it. A buffer is free when the RSP part of its last work has ended.
     Each kind is numbered from 0 and runs in order. A wait names the last line of
     that kind that must be finished, or - for none. Steps and works share one
     number line. Sector - is a lookup whose place the description does not give;
@@ -366,9 +368,12 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
         row = planner.B[block]
         move = move_of.get(block)
         address = moves[move]["to"] if move is not None else homes_at["b", first[row["name"]]]
+        clock = f'{row["cpu"]:.3f}'
+        if "parallel_cpu_us" in row or not choice[4]:
+            clock = f'{row.get("parallel_cpu_us", 0.):.3f}+{clock}'
         kernels = ",".join(f"{kernel}:{size}" for kernel, size in
                            row.get("parts") or [(row.get("kernel", "-"), row["bytes"])])
-        lines["work", k] = at, (f'work {k} {hexa(address)} {row["bytes"]} {row["cpu"]:.3f} {row["rsp"]:.3f} '
+        lines["work", k] = at, (f'work {k} {hexa(address)} {row["bytes"]} {clock} {row["rsp"]:.3f} '
                                 f'{show(move)} {kernels}')
     text = [f'# {work["model"]}: prompt {prompt}, reply {reply}, first token is token {passes-1}']
     for at in range(token + 1):
