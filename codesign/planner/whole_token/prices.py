@@ -44,6 +44,7 @@ class TransferPrice:
     fixed_us: float
     handover_us: float
     irq_us: float | None
+    cpu_us: float = 0.  # CPU time to ask for one transfer. 0: already inside the measured work, or not priced.
 
     def occupancy(self, size):
         return self.fixed_us + size / self.rate_MBps
@@ -54,6 +55,7 @@ class CardPrice:
     rate_MBps: float
     fixed_us: float
     jump_us: float | None
+    cpu_us: float = 0.
 
     def occupancy(self, size, jump):
         return self.fixed_us + card_jump_us(self, int(bool(jump))) + size / self.rate_MBps
@@ -136,7 +138,8 @@ class BuildPrices:
                 raise ValueError(f"price profile {build} must explicitly price or mark IRQ unknown")
             irq = None if row["irq_us"] is None else number(row, "irq_us")
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
-                                           number(row, "fixed_us"), number(row, "handover_us"), irq)
+                                           number(row, "fixed_us"), number(row, "handover_us"), irq,
+                                           number({"cpu_us": 0., **row}, "cpu_us"))
         self.sd = {}
         profile_clock = profile.get("sd_clock_mhz")
         if profile_clock is not None:
@@ -146,7 +149,7 @@ class BuildPrices:
                                f"build {build!r} SD class {name!r}")
             jump = None if "jump_us" in row and row["jump_us"] is None else number(row, "jump_us")
             self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
-                                      number(row, "fixed_us"), jump)
+                                      number(row, "fixed_us"), jump, number({"cpu_us": 0., **row}, "cpu_us"))
         self.check_bank_clocks(description, clock)
         stages = description["stages"]
         for stage in stages:

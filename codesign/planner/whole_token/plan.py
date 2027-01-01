@@ -565,7 +565,7 @@ def _run(a, emit=False, layout=None, force_start=()):
             i0=sum(len(x['blocks']) for x in S[:k])
             for i in range(i0,i0+len(s['blocks'])):
                 b=B[i]; n+=1; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
-                at = 0.
+                at = ask = 0.          # ask: CPU time to request this block's transfer and card read
                 prefetch = b.get("prefetch_after")
                 if prefetch is not None and prefetch not in packet_end:
                     raise PlacementError(f"prefetch for {b['name']} needs an earlier packet: {prefetch}")
@@ -648,11 +648,13 @@ def _run(a, emit=False, layout=None, force_start=()):
                             card_reads.append(dict(name=b['name'], known=eligible, space=lease_ready,
                                                    start=row['start'], end=row['end']))
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
+                        ask += PRICE.read(s).cpu_us
                     ptr, f, z = ring.reserve(ptr, b['bytes'])
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
                     if ring.queue_depth is not None and len(queued) >= ring.queue_depth:
                         freed = max(freed, queued.pop(0))
                     price = PRICE.transfer(b)
+                    ask += price.cpu_us
                     ready, cause = max(((freed, "landing or queue release"),
                                         (r["end"] if r else 0., "SD completion"),
                                         (eligible, "route release")), key=lambda item: item[0])
@@ -689,7 +691,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                     x = dispatch + stopped
                     y = x + b['rsp']
                     rspf = y
-                    cpuf = x + beside
+                    cpuf = x + beside + ask
                     lanes["CPU"].append((dispatch, cpuf))
                 elif overlap and 'parallel_cpu_us' not in b:
                     # Work between two launches needs both processors: the RSP stands idle for it.
@@ -702,7 +704,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                     y = x + b['rsp']
                     rspf = y
                     cpu_start = max(cpuf, x)
-                    cpuf = cpu_start + b['cpu']
+                    cpuf = cpu_start + b['cpu'] + ask
                     lanes["CPU"].append((cpu_start, cpuf))
                 else:
                     ready = max(rspf, cpuf)+alone
@@ -712,10 +714,10 @@ def _run(a, emit=False, layout=None, force_start=()):
                     wait['bus'] += max(0, at-ready)
                     y = x + b['rsp']
                     rspf = y
-                    cpuf = y + b['cpu']
+                    cpuf = y + b['cpu'] + ask
                     lanes["CPU"].extend(((x, x+b.get("parallel_cpu_us", 0.)), (y, cpuf)))
                 lanes["RSP"].append((x, y))
-                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)+alone
+                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)+alone+ask
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
                 if b["name"] in prefetch_fences:
                     packet_end[b["name"]] = max(cpuf, rspf)

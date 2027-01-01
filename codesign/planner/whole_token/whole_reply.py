@@ -22,8 +22,8 @@ job's "alone" time, and of its block's "alone_cpu_us", runs beside the RSP inste
 replay of single launches (launch_queue.py); start_us is extra CPU time a launch; ram_bytes is kept in RDRAM.
 A stage's "codes": [{"input": name, "format": number format, "us": cost}] lists the vectors its matrices read and the
 CPU cost to code each. Name it at every stage that needs it: it is charged once a pass and format, at its first use.
-work["options"] = {name: [option, ...]} offers different programs for the same result. A stage, or a row of ram_fixed,
-cart_fixed or small_read, with "when": {name: [options]} exists only under those options; the planner picks one of each.
+work["options"] = {name: [option, ...]} offers different programs for the same result. A stage, or a row of pool,
+ram_fixed, cart_fixed or small_read, with "when": {name: [options]} exists only under those options; the planner picks one of each.
 The planner also picks the order in which a stage runs its picked items.
 Nothing here knows a model's name, sizes or layer count.
 """
@@ -32,6 +32,7 @@ import argparse
 import itertools
 from collections import Counter
 import json
+import math
 import multiprocessing
 import random
 import time
@@ -42,7 +43,7 @@ from pathlib import Path
 from check_list import check
 from coverage import coverage, lines
 from geometry import CART_WINDOWS, PlacementError
-from launches import Launches, kept_choices, largest
+from launches import Launches, kept_choices, largest, useful_sizes
 from workload import ONCE, expand
 
 RESOURCES = ("CPU", "RSP", "PI", "SD")
@@ -191,17 +192,20 @@ def under(work, where):
             if all(taken[name] in names for name, names in when.items()):
                 yield {key: value for key, value in row.items() if key != "when"}
     lists = {key: list(kept([work[key]] if isinstance(work[key], dict) else work[key]))
-             for key in ("stages", "ram_fixed", "cart_fixed", "small_read") if work.get(key)}
+             for key in ("stages", "pool", "ram_fixed", "cart_fixed", "small_read") if work.get(key)}
     return {**{key: value for key, value in work.items() if key != "options"}, **lists}
 
 
-def settings(work):
-    """All choices about programs, processors, launch sizes and loaded code: {name: options}."""
+def settings(work, positions=None):
+    """All choices about programs, processors, launch sizes and loaded code: {name: options}.
+
+    positions: most positions in a pass; launch sizes that can never help with so many are left out.
+    """
     found = {name: tuple(names) for name, names in work.get("options", {}).items()}
     if set(found) & set(kinds(work)):
         raise ValueError("an option and a kind of work share a name")
     found.update({kind: names for kind, names in kinds(work).items()})
-    found.update({f"{name}: positions a launch": tuple(range(largest(job), 0, -1))
+    found.update({f"{name}: positions a launch": tuple(range(largest(job), 0, -1)) if positions is None else useful_sizes(job, positions)
                   for name, job in work.get("jobs", {}).items()})
     if any("choice" in block for stage in work["stages"] for block in stage["blocks"]):
         found[ORDER] = ORDERS
@@ -600,7 +604,7 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
 
 def offered(planner, work, prompt, carries=(1, 2, 3, 4)):
     """Every setting a plan can take, in the order of a point, and the names of those after the seventh."""
-    places = settings(work)
+    places = settings(work, prompt)
     return [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
             list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8))), carries,
             *(tuple(names) for names in places.values())], places
@@ -629,14 +633,15 @@ def _try(point):
         return point, None, str(problem)
 
 
-def every(planner, work, machine, prompt, reply, *, picks=None, processes=None, state=None, say=None):
+def every(planner, work, machine, prompt, reply, *, picks=None, processes=None, state=None, say=None, together=200000):
     """Time every combination of the settings. The best is proven best of these, not of every possible plan.
+
+    Above `together` combinations it takes memory settings and programs in turn, each group in full, and says so.
 
     state: a file that gains one line for each plan, so that a stopped run goes on where it was.
     """
     options, places = offered(planner, work, prompt)
-    points = list(itertools.product(*options))
-    random.Random(1).shuffle(points)           # So that the time left can be judged from the time taken.
+    total = math.prod(map(len, options))
     key = zlib.crc32(json.dumps([work, machine, prompt, reply, picks, options], sort_keys=True, default=str).encode())
     done = {}
     if state is not None and not (state.exists() and state.stat().st_size):
@@ -650,20 +655,45 @@ def every(planner, work, machine, prompt, reply, *, picks=None, processes=None, 
                 point, result = json.loads(row)
             except ValueError:                 # The line being written when the run stopped.
                 continue
-            done[tuple(point)] = result and tuple(result)
+            done[tuple(tuple(x) if isinstance(x, list) else x for x in point)] = result and tuple(result)
     log = state.open("a") if state is not None else None
-    left, began = [point for point in points if point not in done], time.time()
-    with multiprocessing.Pool(processes, _ready, (work, machine, prompt, reply, picks, places)) as pool:
+
+    def run(pool, points, name):
+        left, began = [point for point in points if point not in done], time.time()
+        random.Random(1).shuffle(left)         # So that the time left can be judged from the time taken.
         for count, (point, result, _) in enumerate(pool.imap_unordered(_try, left, 8), 1):
             done[point] = result
             if log:
                 log.write(json.dumps([point, result]) + "\n")
-            if count % 2000 == 0:
+            if count % 2000 == 0 or count == len(left):
                 if log:
                     log.flush()
                 if say:
-                    say(f"{count} of {len(left)} plans, {time.time()-began:.0f} s, best "
+                    say(f"{name}: {count} of {len(left)} plans, {time.time()-began:.0f} s, best "
                         f"{min((row for row in done.values() if row), default=('none',))[0]}")
+
+    with multiprocessing.Pool(processes, _ready, (work, machine, prompt, reply, picks, places)) as pool:
+        if total <= together:
+            run(pool, itertools.product(*options), "every setting")
+            standing = "best of all {done} settings, {fits} of them fit"
+        else:
+            # Too many together: all memory settings for the best programs, all programs for the best memory settings, until neither helps.
+            memory = {*range(7), *(7+k for k, name in enumerate(places) if name in (HEAD, BANKS))}
+            found = search(planner, work, machine, prompt, reply, picks=picks)["choice"]
+            best = tuple(found[name] for name in ("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp", "batch",
+                                                  "blocks_a_transfer")) + tuple(found["processors"].get(name, names[0]) for name, names in places.items())
+            settled = 0
+            for turn in itertools.count():
+                free = memory if turn % 2 else set(range(len(options))) - memory
+                run(pool, itertools.product(*(names if k in free else (best[k],) for k, names in enumerate(options))),
+                    "memory settings" if turn % 2 else "programs")
+                fits = {point: result for point, result in done.items() if result}
+                better = min(fits, key=lambda point: (fits[point], str(point)), default=best)
+                settled = settled + 1 if better == best else 1
+                best = better
+                if settled == 2:
+                    break
+            standing = f"no other memory setting helps with its programs, nor other programs with its memory settings; {{done}} of {total} combinations timed, {{fits}} fit"
     if log:
         log.close()
     fits = {point: result for point, result in done.items() if result}
@@ -671,7 +701,7 @@ def every(planner, work, machine, prompt, reply, *, picks=None, processes=None, 
         raise PlacementError("no plan fits")
     best = min(fits, key=lambda point: (fits[point], str(point)))
     return finish(planner, work, machine, prompt, reply, picks, places, best, at(planner, work, machine, prompt, reply, picks, places, best),
-                  len(done), len(done) - len(fits), f"best of all {len(done)} settings, {len(fits)} of them fit")
+                  len(done), len(done) - len(fits), standing.format(done=len(done), fits=len(fits)))
 
 
 def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 3, 4)):

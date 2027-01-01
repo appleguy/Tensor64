@@ -90,6 +90,22 @@ def best_split(job, positions, most, lanes=("cpu", "alone", "rsp")):
     return least(positions)[1]
 
 
+def useful_sizes(job, positions):
+    """Limits on positions a launch worth trying, largest first. One is left out if another needs no more of any processor for any count."""
+    def need(most):
+        rows = []
+        for count in range(1, positions + 1):
+            lanes = [launch(job, n) for n in best_split(job, count, most)]
+            rows += [sum(sum(row[lane].values()) for row in lanes) for lane in ("cpu", "alone", "rsp")]
+        return rows
+    kept = []
+    for most in range(min(largest(job), positions), 0, -1):
+        mine = need(most)
+        if not any(all(a <= b + 1e-9 for a, b in zip(other, mine)) for _, other in kept):
+            kept = [row for row in kept if not all(a <= b + 1e-9 for a, b in zip(mine, row[1]))] + [(most, mine)]
+    return tuple(most for most, _ in kept)
+
+
 def kept_choices(work):
     """Sets of kernels that can stay in instruction memory while every other one still loads."""
     size = {}

@@ -9,6 +9,7 @@ from check_list import check
 from play_list import play
 from geometry import PlacementError
 from launches import best_split, kept_choices, largest, launch
+from launches import useful_sizes
 from whole_reply import bound, combine, cost, evaluate, every, reply_work, search, settings, traffic, under, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
@@ -322,6 +323,30 @@ class WholeReply(unittest.TestCase):
                 block.update(job="rows", launches=3)
         work["jobs"] = dict(rows=dict(self.PAIR, cpu=dict(issue=[2., "counted"]), **job))
         return work
+
+    def test_only_useful_launch_limits_are_tried(self):
+        self.assertEqual(useful_sizes(self.PAIR, 5), (2,))                     # Two together always cost less than one and one.
+        self.assertEqual(useful_sizes(dict(rsp=dict(run=1.), cpu_item=dict(x=1.), most=3), 3), (3,))
+        # Large launches save RSP time here and cost CPU time: both ends stay.
+        self.assertEqual(useful_sizes(dict(rsp_measured={"1": 10., "2": 12.}, cpu=dict(x=0.), most=2), 1), (1,))
+
+    def test_asking_for_data_takes_cpu_time(self):
+        price = lambda us: {**MACHINE, "build_prices": dict(t=dict(source="t", sd_clock_mhz=100,
+            pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=us)),
+            sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=2*us))))}
+        work = dict(dense(), build="t")
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "card"
+        free, paid = (evaluate(plan, work, price(us), 2, 2, CHOICE) for us in (0., 5.))
+        # 12 blocks a pass, one block a transfer and a card read, two passes.
+        self.assertAlmostEqual(paid["resources"]["CPU"]["busy_ms"] - free["resources"]["CPU"]["busy_ms"], 24*.015)
+
+    def test_too_many_settings_are_taken_in_turn(self):
+        work, picks = experts(3), [{str(k): [0, 1] for k in range(3)}]*3
+        found = every(plan, work, MACHINE, 2, 2, picks=picks, processes=4, together=10)
+        self.assertIn("no other memory setting helps", found["standing"])
+        self.assertLessEqual(found["reply_ms"], search(plan, work, MACHINE, 2, 2, picks=picks)["reply_ms"] + 1e-6)
 
     def test_planner_picks_the_launch_size(self):
         work, picks = self.launched(), [{str(k): [0, 1] for k in range(7)}]*6
