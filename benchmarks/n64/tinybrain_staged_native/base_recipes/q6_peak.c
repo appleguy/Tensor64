@@ -12,6 +12,10 @@ typedef union {
     uint32_t word;
 } float_word;
 
+#ifdef Q6_PEAK3
+extern void q6_record_band(const float *gate, float *up, const float (*chords)[2],
+                           struct band_peak *record);
+#else
 void q6_record_band(const float *gate, float *up, const float (*chords)[2],
                     struct band_peak *record)
 {
@@ -38,6 +42,7 @@ void q6_record_band(const float *gate, float *up, const float (*chords)[2],
     }
     *record = (struct band_peak){word, subnormal};
 }
+#endif
 
 bool q6_recorded_scale(float *alpha, float *inverse, const struct band_peak *records)
 {

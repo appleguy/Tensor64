@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import subprocess
 
+from check_mul_delay import audit, disassembly
 from idle_head import vector_storage
 from rebuild import DEFAULT_INPUT, DEFAULT_TOOLS, HERE, STEM, apply_spans, jal, tool, word
 
@@ -61,11 +62,12 @@ def colors():
     return [next(color for color, owner in owners.items() if owner == tile) for tile in range(32)]
 
 
-def payload(out, bin_dir):
+def payload(out, bin_dir, scheduled):
     core, wrapper, linked = (out / name for name in ("peak.o", "wrapper.o", "peak.elf"))
+    defines = ["-DQ6_PEAK3"] if scheduled else []
     subprocess.run([bin_dir / "mips64-elf-gcc", "-march=vr4300", "-mtune=vr4300", "-mabi=o64",
                     "-O2", "-ffp-contract=off", "-fno-fast-math", "-G0", "-mno-abicalls", "-fno-pic",
-                    "-ffreestanding", "-c", HERE / "q6_peak.c", "-o", core], check=True)
+                    "-ffreestanding", *defines, "-c", HERE / "q6_peak.c", "-o", core], check=True)
     source = (HERE / "q6_peak.S").read_text()
     source += "\n.section .rodata\n.globl q6_slot_color\nq6_slot_color:\n.byte "
     source += ",".join(map(str, colors())) + "\n"
@@ -74,7 +76,13 @@ def payload(out, bin_dir):
     script = out / "peak.ld"
     script.write_text(f"SECTIONS {{ .payload {TEXT:#x} : {{ *(.text*) *(.rodata*) }} }}\n")
     definitions = [f"--defsym={name}={address:#x}" for name, address in SYMBOLS.items()]
-    tool(bin_dir, "ld", "-T", script, "-e", "q6_peak_init", *definitions, "-o", linked, wrapper, core)
+    objects = [wrapper, core]
+    if scheduled:
+        schedule = out / "peak3.o"
+        tool(bin_dir, "gcc", "-march=vr4300", "-mabi=o64", "-mno-abicalls", "-fno-pic",
+             "-c", HERE / "q6_peak3.S", "-o", schedule)
+        objects.append(schedule)
+    tool(bin_dir, "ld", "-T", script, "-e", "q6_peak_init", *definitions, "-o", linked, *objects)
     names = {fields[2]: int(fields[0], 16) for line in tool(bin_dir, "nm", linked).decode().splitlines()
              if len(fields := line.split()) == 3}
     raw = out / "peak.bin"
@@ -82,7 +90,7 @@ def payload(out, bin_dir):
     data = raw.read_bytes()
     if TEXT + len(data) > READY:
         raise ValueError(f"peak payload exceeds its RDRAM reservation: {len(data)} bytes")
-    return names, data
+    return linked, names, data
 
 
 def add_load(elf, data, packed):
@@ -102,9 +110,9 @@ def add_load(elf, data, packed):
     return image
 
 
-def build(out, base, originals, bin_dir):
+def build(out, base, originals, bin_dir, scheduled):
     out.mkdir()
-    names, data = payload(out, bin_dir)
+    payload_elf, names, data = payload(out, bin_dir, scheduled)
     words = {
         0x8002E6E8: (jal(SYMBOLS["q6_claim_init"]), jal(names["q6_peak_init"])),
         0x8002E6F4: (0x34037000, 0x34030000 | (TEXT & 0xFFFF)),
@@ -117,6 +125,12 @@ def build(out, base, originals, bin_dir):
     linked.write_bytes(add_load(apply_spans(elf.read_bytes(), spans), data, False))
     if tool(bin_dir, "nm", "-nS", elf) != tool(bin_dir, "nm", "-nS", linked):
         raise ValueError("an original symbol moved")
+    if scheduled:
+        listing = disassembly(bin_dir, [linked, payload_elf])
+        ranges = [(TEXT, names["q6_slot_color"]), (0x8002E6E8, 0x8002E6F8),
+                  (0x80037D08, 0x80037D14), (0x80042C0C, 0x80042C18)]
+        dispatch = [(0x80037D0C, 0x800734D4)]
+        audit(linked.read_bytes(), listing, ranges, dispatch)
     marker = (originals / "build" / f"{STEM}.elf.stripped").read_bytes()[:52]
     for rom in (f"{STEM}.z64", "full.z64"):
         source = (base / rom).read_bytes()
@@ -124,6 +138,8 @@ def build(out, base, originals, bin_dir):
         if offset < 0 or source.find(marker, offset + 1) != -1:
             raise ValueError("cannot locate the packed ELF")
         patched = add_load(apply_spans(source[offset:], spans), data, True)
+        if scheduled:
+            audit(patched, listing, ranges, dispatch)
         (out / rom).write_bytes(source[:offset] + patched)
     print(f"Q6 peak: {len(data)} payload bytes; {len(words)} checked words; linked symbols fixed")
 
@@ -134,7 +150,8 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--originals", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--bin-dir", type=Path, default=DEFAULT_TOOLS)
+    parser.add_argument("--peak3", action="store_true")
     args = parser.parse_args()
-    build(args.out, args.base, args.originals, args.bin_dir)
+    build(args.out, args.base, args.originals, args.bin_dir, args.peak3)
 
 # — t64-build (gpt-6.2-sol, medium)
