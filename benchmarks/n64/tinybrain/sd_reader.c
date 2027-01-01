@@ -17,6 +17,7 @@ static unsigned handoff_resets;
 #define V8C_MAPPED_FILE tb_sc64_pwd0_read_sectors
 #include "v8_image_c.h"
 
+static struct tb_disk disk;
 static struct v8_image_c metadata_io, first_io, later_io;
 static struct v8_image_c *phase_io = &metadata_io;
 
@@ -180,7 +181,7 @@ static void tb_list_begin(struct v8_image_c *c)
     c->select_ticks += list_refresh - start;
 }
 
-static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors, uint32_t cart)
+static void tb_list_write(struct v8_image_c *c, uint32_t lba, uint32_t sectors, uint32_t cart)
 {
     uint32_t now = v8c_clock();
     if (now - list_refresh >= TICKS_FROM_MS(4000)) {
@@ -199,6 +200,11 @@ static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors, u
     v8c_poke(c, entry + 8, sectors * 512u);
     v8c_poke(c, entry + 12, lba);
     list_slot = (list_slot + 1u) & TB_LIST_SLOT_MASK;
+}
+
+static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors, uint32_t cart)
+{
+    tb_list_write(c, lba, sectors, cart);
     v8c_poke(c, TB_LIST_TAIL, list_slot);
 }
 
@@ -222,11 +228,146 @@ static void tb_list_wait(struct v8_image_c *c)
     }
     list_rate3 += saw_rate3;
 }
+
+#ifdef TB_MODEL_SD_AHEAD_260
+enum { TB_AHEAD_B = 0x13000200u, TB_AHEAD_PAGES = 2 };
+static struct sd_ahead {
+    const struct tb_sd_span *spans;
+    unsigned count, next_span, span_scheduled;
+    unsigned start_slot, posted, head, released;
+    unsigned last_rate;
+    uint32_t guards[2];
+    struct sd_ahead_page {
+        uint32_t lba, sectors, used;
+    } page[TB_AHEAD_PAGES];
+} ahead;
+static volatile struct ahead_fault {
+    uint32_t reason, raw, elapsed, head, posted, released, need, next_span, count;
+    uint32_t lba, expected_lba;
+} ahead_fault;
+
+static void ahead_note(uint32_t reason, uint32_t raw, uint32_t elapsed, unsigned need)
+{
+    ahead_fault = (struct ahead_fault){
+        .reason=reason, .raw=raw, .elapsed=elapsed, .head=ahead.head,
+        .posted=ahead.posted, .released=ahead.released, .need=need,
+        .next_span=ahead.next_span, .count=ahead.count,
+    };
+}
+
+static uint32_t ahead_cart(unsigned index)
+{
+    return index % TB_AHEAD_PAGES ? TB_AHEAD_B : V8C_CART;
+}
+
+/* As in the V6 rolling follower, HEAD certifies a completed prefix.
+ * Unwrap it against the last observation. BUSY may be for the other page. */
+static void ahead_observe(struct v8_image_c *c, unsigned need, bool drain)
+{
+    uint32_t start = v8c_clock();
+    if ((drain && need != ahead.posted) || need > ahead.posted) {
+        ahead_note(271, 0, 0, need);
+        v8c_retain(c, 271);
+    }
+    for (;;) {
+        const uint32_t raw = v8c_peek(c, V8C_LIST);
+        const unsigned slot = (raw >> 16) & TB_LIST_SLOT_MASK;
+        ahead.head += (slot - ahead.start_slot - ahead.head) & TB_LIST_SLOT_MASK;
+        if ((raw & ~0x0fff9fc0u) != (0x80000000u | list_slot)) {
+            ahead_note(269, raw, v8c_clock() - start, need);
+            v8c_retain(c, 269);
+        }
+        if (ahead.head > ahead.posted) {
+            ahead_note(270, raw, v8c_clock() - start, need);
+            v8c_retain(c, 270);
+        }
+        const uint32_t elapsed = v8c_clock() - start;
+        if (elapsed > TICKS_FROM_MS(1000)) {
+            ahead_note(272, raw, elapsed, need);
+            v8c_retain(c, 272);
+        }
+        if (((raw >> 22) & 3u) == 3u && (raw & 0x8000u) &&
+            ahead.head < ahead.posted && ahead.last_rate != ahead.head) {
+            ++c->ahead_rate3;
+            ahead.last_rate = ahead.head;
+        }
+        if (ahead.head >= need && (!drain || !(raw & 0x8000u))) break;
+    }
+    c->ahead_wait_ticks += v8c_clock() - start;
+}
+
+/* Publish only into free pages. The previous occupant's final PI transfer
+ * has joined and restored PWD0 before released can advance. */
+static void ahead_refill(struct v8_image_c *c)
+{
+    const unsigned before = ahead.posted;
+    const uint32_t start = v8c_clock();
+    while (ahead.posted - ahead.released < TB_AHEAD_PAGES && ahead.next_span < ahead.count) {
+        const struct tb_sd_span *span = &ahead.spans[ahead.next_span];
+        const unsigned remaining = span->bytes / SECTOR_BYTES - ahead.span_scheduled;
+        const unsigned sectors = remaining < V8C_MAX ? remaining : V8C_MAX;
+        const unsigned lba = disk.base + span->offset / SECTOR_BYTES + ahead.span_scheduled;
+        struct sd_ahead_page *page = &ahead.page[ahead.posted % TB_AHEAD_PAGES];
+        *page = (struct sd_ahead_page){lba, sectors, 0};
+        tb_list_write(c, lba, sectors, ahead_cart(ahead.posted));
+        ++ahead.posted;
+        ++c->ahead_posts;
+        ++c->calls;
+        ++c->stages;
+        c->sectors += sectors;
+        if (sectors > c->largest_card_read)
+            c->largest_card_read = sectors;
+        ahead.span_scheduled += sectors;
+        if (sectors == remaining) {
+            ahead.span_scheduled = 0;
+            ++ahead.next_span;
+        }
+    }
+    if (ahead.posted != before) {
+        v8c_poke(c, TB_LIST_TAIL, list_slot);
+        c->ahead_publish_ticks += v8c_clock() - start;
+    }
+}
+
+static void ahead_read(struct v8_image_c *c, uint32_t lba, uint32_t *count)
+{
+    if (c->epoch != sc64aux_pi_reset_count()) {
+        ahead_note(274, 0, 0, ahead.released + 1);
+        v8c_retain(c, 274);
+    }
+    const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+    if (!c->rsp_only_destination || ahead.released == ahead.posted || lba != page->lba + page->used) {
+        ahead_note(273, 0, 0, ahead.released + 1);
+        ahead_fault.lba = lba;
+        ahead_fault.expected_lba = page->lba + page->used;
+        v8c_retain(c, 273);
+    }
+    if (*count > page->sectors - page->used)
+        *count = page->sectors - page->used;
+    if (ahead.head <= ahead.released)
+        ahead_observe(c, ahead.released + 1, false);
+    c->landing_cart = ahead_cart(ahead.released) + page->used * SECTOR_BYTES;
+    c->resident = false;
+    c->staged = true;
+}
+
+static void ahead_join(struct v8_image_c *c, uint32_t sectors)
+{
+    struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+    page->used += sectors;
+    if (page->used == page->sectors) {
+        ++ahead.released;
+        ahead_refill(c);
+    }
+}
+#endif
 #endif
 #endif
 
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors);
+#ifndef TB_MODEL_CONFIG
 static struct tb_disk disk;
+#endif
 static bool mounted, ready;
 static char error[128];
 
@@ -316,6 +457,9 @@ int tb_sd_open(const char *path, uint32_t expected_bytes)
     kept_mapped = false;
     kept_preloaded = false;
     kept_checked = 0;
+#ifdef TB_MODEL_SD_AHEAD_260
+    ahead_fault = (struct ahead_fault){0};
+#endif
 #endif
     disk.read = read_sectors;
     disk.bytes = expected_bytes;
@@ -377,12 +521,23 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     int rc = 0;
     while (sectors) {
         uint32_t count = sectors > V8C_MAX ? V8C_MAX : sectors;
+#ifdef TB_MODEL_SD_AHEAD_260
+        controller->staged = false;
+        if (ahead.spans)
+            ahead_read(controller, lba, &count);
+        else
+#endif
 #ifdef TB_MODEL_KEEP_260
-        kept_land(controller, lba - disk.base, &count);
+            kept_land(controller, lba - disk.base, &count);
 #endif
         rc = tb_sc64_pwd0_read_sectors(controller, lba, count, dst);
         if (rc)
             break;
+#ifdef TB_MODEL_SD_AHEAD_260
+        if (controller->staged)
+            ahead_join(controller, count);
+        else
+#endif
 #ifdef TB_MODEL_KEEP_260
         if (controller->landing_cart != V8C_CART && !controller->resident)
             kept_publish(controller->landing_cart, count);
@@ -468,6 +623,35 @@ void tb_sd_begin_token(unsigned index)
 #endif
 }
 
+#ifdef TB_MODEL_SD_AHEAD_260
+void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count)
+{
+    if (ahead.spans || !tb_list_active || !spans || !count) v8c_retain(phase_io, 268);
+    for (unsigned i = 0; i < count; ++i) {
+        const struct tb_sd_span *span = &spans[i];
+        if (!span->bytes || (span->offset | span->bytes) % SECTOR_BYTES ||
+            span->offset > disk.bytes || span->bytes > disk.bytes - span->offset)
+            v8c_retain(phase_io, 268);
+    }
+    ahead = (struct sd_ahead){.spans=spans, .count=count, .start_slot=list_slot, .last_rate=UINT32_MAX};
+    ahead.guards[0] = v8c_peek(phase_io, TB_AHEAD_B - 4);
+    ahead.guards[1] = v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES);
+    ahead_refill(phase_io);
+}
+
+void tb_sd_ahead_end(bool complete)
+{
+    if (!ahead.spans || (complete && (ahead.released != ahead.posted || ahead.next_span != ahead.count)))
+        v8c_retain(phase_io, 268);
+    ahead_observe(phase_io, ahead.posted, true);
+    if (ahead.guards[0] != v8c_peek(phase_io, TB_AHEAD_B - 4) ||
+        ahead.guards[1] != v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES))
+        v8c_retain(phase_io, 268);
+    phase_io->staged = false;
+    ahead.spans = NULL;
+}
+#endif
+
 #ifdef TB_MODEL_SD_LIST
 void tb_sd_end_token(void)
 {
@@ -530,6 +714,32 @@ void tb_sd_log_io(void)
            ",samples=%u,first_max=%" PRIu32 ",later_max=%" PRIu32 "\n",
            kept_preloaded, first_io.resident_sectors, later_io.resident_sectors, kept_checked,
            first_io.largest_card_read, later_io.largest_card_read);
+#endif
+#ifdef TB_MODEL_SD_AHEAD_260
+    if (ahead_fault.reason)
+        debugf("TB_AHEAD_FAULT,reason=%" PRIu32 ",raw=%08" PRIx32 ",wait=%" PRIu32
+               ",head=%" PRIu32 ",posted=%" PRIu32 ",released=%" PRIu32 ",need=%" PRIu32
+               ",span=%" PRIu32 ",count=%" PRIu32 ",lba=%" PRIu32 ",expected=%" PRIu32 "\n",
+               ahead_fault.reason, ahead_fault.raw, ahead_fault.elapsed, ahead_fault.head,
+               ahead_fault.posted, ahead_fault.released, ahead_fault.need, ahead_fault.next_span,
+               ahead_fault.count, ahead_fault.lba, ahead_fault.expected_lba);
+    const struct v8_image_c *phases[] = {&first_io, &later_io};
+    for (unsigned i = 0; i < sizeof phases / sizeof phases[0]; ++i) {
+        const struct v8_image_c *c = phases[i];
+        debugf("TB_AHEAD,phase=%s,posts=%" PRIu32 ",fragments=%" PRIu32
+               ",observed_rate3=%" PRIu32 ",first_idle=%" PRIu32
+               ",wait=%" PRIu64 ",publish=%" PRIu64 "\n",
+               i ? "later" : "first", c->ahead_posts, c->ahead_fragments,
+               c->ahead_rate3, c->ahead_first_idle, c->ahead_wait_ticks, c->ahead_publish_ticks);
+        if (c->failure)
+            debugf("TB_AHEAD_ERROR,code=%" PRIu32 ",cart=%08" PRIx32 ",sectors=%" PRIu32
+                   ",pi_start=%08" PRIx32 ",pi_done=%08" PRIx32 ",pwd0=%08" PRIx32
+                   ",mode=%08" PRIx32 ",armed=%" PRIu32 ",restored=%" PRIu32
+                   ",resets=%" PRIu32 "\n",
+                   c->failure, c->fail_cart, c->fail_sectors, c->first_pi, c->fail_pi_done,
+                   c->fail_pwd0, c->last_mode, c->armed, c->restored,
+                   sc64aux_pi_reset_count() - c->epoch);
+    }
 #endif
     log_io("metadata", &metadata_io);
     log_io("first", &first_io);

@@ -48,6 +48,12 @@ struct v8_image_c {
 #ifdef TB_MODEL_KEEP_260
     uint32_t landing_cart, resident_sectors, largest_card_read;
     bool resident;
+#ifdef TB_MODEL_SD_AHEAD_260
+    bool staged;
+    uint32_t ahead_posts, ahead_fragments, ahead_rate3, ahead_first_idle;
+    uint32_t fail_cart, fail_sectors, fail_pi_done, fail_pwd0;
+    uint64_t ahead_wait_ticks, ahead_publish_ticks;
+#endif
 #endif
     uint32_t failure, epoch, guard[2], cfg_before, cfg_init, cfg_end, flags;
     uint32_t calls, sectors, stages, armed, restored, last_pi, last_mode, last_sd, first_pi;
@@ -118,6 +124,21 @@ static inline void v8c_idle(struct v8_image_c *c)
     } while (v8c_clock()-t<TICKS_FROM_MS(250));
     v8c_retain(c,101);
 }
+#ifdef TB_MODEL_KEEP_260
+/* Start with IRQ clear and the previous DMA joined. Require this transfer's
+ * completion latch as well as idle; the first BUSY observation is diagnostic. */
+static inline bool v8c_ahead_pi_join(struct v8_image_c *c)
+{
+    const uint32_t start=v8c_clock();
+    do {
+        c->last_pi=*PI_STATUS;
+        if (c->last_pi&4u) v8c_retain(c,113);
+        if ((c->last_pi&11u)==8u) return true;
+    } while (v8c_clock()-start<TICKS_FROM_MS(250));
+    if (c->last_pi&3u) v8c_retain(c,101);
+    return false;
+}
+#endif
 static inline uint32_t v8c_peek(struct v8_image_c *c,uint32_t a)
 {
     v8c_idle(c);
@@ -212,8 +233,12 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     cart=c->landing_cart;
     resident=c->resident;
 #endif
+    bool staged=false;
+#ifdef TB_MODEL_SD_AHEAD_260
+    staged=c->staged;
+#endif
     uint32_t selected=t;
-    if (!resident) {
+    if (!resident && !staged) {
 #if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
         if (tb_list_active) tb_list_post(c,lba,sectors,cart);
         else
@@ -227,7 +252,7 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
         if (!v8c_command(c,'s',cart,sectors)) return v8c_fail(c,7);
     }
     uint32_t ready=v8c_clock();
-    if (!resident) ++c->stages;
+    if (!resident && !staged) ++c->stages;
 #ifdef TB_MODEL_RSP_Q8_PIECES
     if (!c->rsp_only_destination)
 #endif
@@ -250,17 +275,43 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     }
     v8c_idle(c);
     uint32_t issued=v8c_clock(), idle=issued, joined=issued;
+#ifdef TB_MODEL_SD_AHEAD_260
+    uint32_t completion=0, pwd0=0;
+#endif
     if (ok) {
+#ifdef TB_MODEL_KEEP_260
+        if (*PI_STATUS&8u) {
+            *PI_STATUS=2;
+            MEMORY_BARRIER();
+            if (*PI_STATUS&8u) v8c_retain(c,113);
+        }
+#endif
         dma_read_raw_async(ram,cart,bytes);
+#ifdef TB_MODEL_Q8_TEST_PI_IDLE
+        v8c_idle(c);
+#endif
         c->first_pi=*PI_STATUS;
         if (c->first_pi&4u) v8c_retain(c,113);
+#ifdef TB_MODEL_KEEP_260
+        ok=v8c_ahead_pi_join(c);
+#ifdef TB_MODEL_SD_AHEAD_260
+        if (staged) c->ahead_first_idle+=(c->first_pi&1u)==0;
+        completion=c->last_pi;
+#endif
+#else
         v8c_idle(c);
+        ok=(c->first_pi&1u)!=0;
+#endif
         idle=v8c_clock();
         *PI_STATUS=2;
         MEMORY_BARRIER();
         v8c_idle(c);
         joined=v8c_clock();
-        ok=(c->first_pi&1u) && v8c_tuple()==V8C_PWD0;
+        uint32_t tuple=v8c_tuple();
+        ok=ok && tuple==V8C_PWD0;
+#ifdef TB_MODEL_SD_AHEAD_260
+        pwd0=tuple;
+#endif
     }
     v8c_tune(V8C_BOOT);
     if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,108);
@@ -281,8 +332,21 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     c->arm_ticks+=issued-clean;
     c->pi_ticks+=idle-issued;
     c->join_ticks+=joined-idle;
-    if (!ok || (c->last_mode>>16)!=0x5b06 || sc64aux_pi_reset_count()!=c->epoch)
+    if (!ok || (c->last_mode>>16)!=0x5b06 || sc64aux_pi_reset_count()!=c->epoch) {
+#ifdef TB_MODEL_SD_AHEAD_260
+        c->fail_cart=cart;
+        c->fail_sectors=sectors;
+        c->fail_pi_done=completion;
+        c->fail_pwd0=pwd0;
+#endif
         return v8c_fail(c,8);
+    }
+#ifdef TB_MODEL_SD_AHEAD_260
+    if (staged) {
+        ++c->ahead_fragments;
+        return 0;
+    }
+#endif
 #ifdef TB_MODEL_KEEP_260
     if (resident) {
         c->resident_sectors+=sectors;

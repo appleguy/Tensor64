@@ -516,7 +516,9 @@ struct matrix_stream {
     uint32_t offset;
     unsigned skip, span, published;
 #ifdef TB_MODEL_KEEP_260
+#ifndef TB_MODEL_SD_AHEAD_260
     bool read_per_block;
+#endif
 #endif
 };
 
@@ -528,7 +530,9 @@ static int publish_matrix(void *ctx, unsigned need)
         const unsigned remaining = stream->span - stream->published;
         unsigned limit = TB_SD_PIECE_SECTORS * SECTOR;
 #ifdef TB_MODEL_KEEP_260
+#ifndef TB_MODEL_SD_AHEAD_260
         if (stream->read_per_block || tb_sd_keeps_sector(stream->offset + stream->published))
+#endif
             limit = (stream->skip + need + SECTOR - 1) / SECTOR * SECTOR - stream->published;
 #endif
         const unsigned size = remaining < limit ? remaining : limit;
@@ -556,10 +560,15 @@ void tb_cpu_report(unsigned token)
 }
 #endif
 
+static unsigned q8_matrix_bytes(unsigned cols, unsigned rows)
+{
+    return ((rows + 63) / 64) * (cols / 128) * 8704;
+}
+
 static int project_q8_bands(uint32_t offset, int cols, int rows, const struct matvec *jobs,
                             int count, unsigned weight_shift, unsigned alpha_limit)
 {
-    const unsigned bytes = ((rows + 63) / 64) * (cols / 128) * 8704;
+    const unsigned bytes = q8_matrix_bytes(cols, rows);
     const unsigned skip = offset % SECTOR;
     const unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
     if (bytes > MATRIX_WEIGHT_BYTES || skip % 16)
@@ -567,7 +576,7 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
 #ifdef TB_MODEL_RSP_Q8_PIECES
     struct matrix_stream stream = {
         .offset=offset-skip, .skip=skip, .span=span,
-#ifdef TB_MODEL_KEEP_260
+#if defined(TB_MODEL_KEEP_260) && !defined(TB_MODEL_SD_AHEAD_260)
         .read_per_block=count >= 3,
 #endif
     };
@@ -1149,6 +1158,44 @@ static bool exec_down(void *ctx, const struct v8x_batch *batch) {
 }
 #endif
 
+#ifdef TB_MODEL_SD_AHEAD_260
+static struct tb_sd_span expert_reads[EXPERTS * 3];
+
+static struct tb_sd_span expert_span(uint32_t offset, unsigned cols, unsigned rows)
+{
+    unsigned skip = offset % SECTOR;
+    unsigned bytes = q8_matrix_bytes(cols, rows);
+    return (struct tb_sd_span){
+        .offset = offset - skip,
+        .bytes = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR,
+    };
+}
+
+static int project_experts_ahead(const struct layer *l, int count)
+{
+    bool wanted[EXPERTS] = {false};
+    for (int t = 0; t < count; ++t)
+        for (int r = 0; r < SELECTED; ++r)
+            wanted[tile[t].ffn.ids[r]] = true;
+
+    unsigned reads = 0;
+    for (int e = 0; e < EXPERTS; ++e) {
+        if (!wanted[e]) continue;
+        const uint32_t input_offset = e * HIDDEN * row_size(BODY_TYPE, D);
+        const uint32_t down_offset = e * D * row_size(BODY_TYPE, HIDDEN);
+        expert_reads[reads++] = expert_span(l->gate + input_offset, D, HIDDEN);
+        expert_reads[reads++] = expert_span(l->up + input_offset, D, HIDDEN);
+        expert_reads[reads++] = expert_span(l->down + down_offset, HIDDEN, D);
+    }
+    tb_sd_ahead_begin(expert_reads, reads);
+    int rc = 0;
+    for (int e = 0; e < EXPERTS; ++e)
+        if (wanted[e] && (rc = expert(l, e, count)) != 0) break;
+    tb_sd_ahead_end(rc == 0);
+    return rc;
+}
+#endif
+
 static int mix(int layer, int count) {
     const struct layer *l = &layers[layer];
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
@@ -1195,8 +1242,12 @@ static int mix(int layer, int count) {
         }
     } else
 #endif
+#ifdef TB_MODEL_SD_AHEAD_260
+    if (project_experts_ahead(l, count)) return -1;
+#else
     for (int e = 0; e < EXPERTS; ++e)
         if (expert(l, e, count)) return -1;
+#endif
     for (int t = 0; t < count; ++t) {
         struct token_state *s = &tile[t];
         for (int i = 0; i < D; ++i) {

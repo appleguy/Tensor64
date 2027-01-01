@@ -13,6 +13,13 @@ int tb_sd_read_rsp_at(uint32_t offset, void *dst, size_t size);
 #ifdef TB_MODEL_KEEP_260
 enum { TB_SD_PIECE_SECTORS = 205 };
 bool tb_sd_keeps_sector(uint32_t offset);
+#ifdef TB_MODEL_SD_AHEAD_260
+struct tb_sd_span {
+    uint32_t offset, bytes;
+};
+void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count);
+void tb_sd_ahead_end(bool complete);
+#endif
 #else
 enum { TB_SD_PIECE_SECTORS = 128 };
 #endif
