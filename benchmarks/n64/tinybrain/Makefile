@@ -134,6 +134,15 @@ $(V8_OBJS):
 $(BUILD_DIR)/tinybrain.elf: $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o) $(SCALAR_AUX) $(SCALAR_RSP)
 $(BUILD_DIR)/headcache.elf: $(addprefix $(BUILD_DIR)/,main_cache.o sd_reader.o headcache.o vocab.o)
 
+T64_ICACHE_CHECK := $(abspath $(SOURCE_DIR)/../../../codesign/simulate/cache_clash.py)
+tinybrain.z64 tinybrain_v8.z64 headcache.z64: %.z64: $(BUILD_DIR)/%.icache
+$(BUILD_DIR)/%.icache: $(BUILD_DIR)/%.elf $(T64_ICACHE_CHECK) $(SOURCE_DIR)/Makefile
+	@"$(N64_OBJDUMP)" -d --no-show-raw-insn "$<" > "$(@:.icache=.dis)"
+	@$(PYTHON) -B -c 'import runpy, sys; sys.exit(2 if runpy.run_path(sys.argv[1])["main"](sys.argv[2]) else 0)' \
+	    "$(T64_ICACHE_CHECK)" "$(@:.icache=.dis)" > "$@" || { \
+	    result=$$?; [ "$$result" -eq 2 ] || exit "$$result"; \
+	    echo "WARNING: potential N64 instruction-cache clashes in $<. See $@" >&2; }
+
 $(BUILD_DIR)/rsp_q8_matvec.o: $(SOURCE_DIR)/../v6_value_rsp/rsp.S
 
 $(BUILD_DIR)/q8_matvec.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.c $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.h
