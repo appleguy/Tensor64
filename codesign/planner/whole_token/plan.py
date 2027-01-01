@@ -10,7 +10,7 @@ import homes
 from concurrent.futures import ProcessPoolExecutor
 from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
                       reservations, reserve, unoccupied)
-from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, describe, piece_count
+from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, card_idle, describe, piece_count, program_reads
 from prices import BuildPrices, PHASES, card_jump_us
 from io_program import job_work_us, run_program
 from layout_service import attach_layout_service
@@ -378,6 +378,7 @@ def _run(a, emit=False, layout=None, force_start=()):
     phases = []
     pi_busy, handovers, irqs = [], [], []
     pi_idle = []
+    card_reads, card_busy = [], []
     pi_free = 0.0
     previous_sd = None
     packed_pages = D.get("packed_card_pages", False)
@@ -442,7 +443,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                 prices = lambda key: PRICE.transfer({'name': s['op'], 'pi_class': key})
                 sd_prices = lambda key: PRICE.read(dict(sd_class=key))
                 fixed = []
-                trace = {} if s.get('program_marks') or (emit and D.get('emit_program_edges')) else None
+                trace = {} if s.get('program_marks') or emit else None
                 end, work, transfers = run_program(s['program'], prices, origin=cursor,
                                                    pi_free=pi_free, sd_price=sd_prices,
                                                    sd_free=cardf, intervals=fixed, edges=trace,
@@ -466,6 +467,10 @@ def _run(a, emit=False, layout=None, force_start=()):
                 for lane, lo, hi in fixed:
                     if lane in lanes:
                         lanes[lane].append((lo, hi))
+                if emit:
+                    card_reads.extend(dict(row, name=f'{s["op"]}:{row["name"]}') for row in program_reads(
+                        s['program'], trace, cursor, s.get("read_ahead")))
+                    card_busy.extend((lo, hi) for lane, lo, hi in fixed if lane == 'SD')
                 sd_ends = [hi for lane, _, hi in fixed if lane == 'SD']
                 if sd_ends:
                     cardf = max(sd_ends)
@@ -555,6 +560,11 @@ def _run(a, emit=False, layout=None, force_start=()):
                             previous_sd = (sector + sectors, sectors)
                         else:
                             previous_sd = None
+                        if emit:
+                            row = reads[-1]
+                            card_busy.append((row['start'], row['end']))
+                            card_reads.append(dict(name=b['name'], known=eligible, space=lease_ready,
+                                                   start=row['start'], end=row['end']))
                         for j in range(grp): read_idx[far[base+j]]=len(reads)-1
                     ptr, f, z = ring.reserve(ptr, b['bytes'])
                     old=[v for v in live if v[0]<f+z and f<v[1]]; live=[v for v in live if v not in old]; freed=max((v[2] for v in old),default=0.); r=reads[read_idx[i]] if i in fs and i in read_idx else None
@@ -684,6 +694,7 @@ def _run(a, emit=False, layout=None, force_start=()):
             (cause, max(lo, begin), min(hi, end))
             for cause, lo, hi in pi_idle if max(lo, begin) < min(hi, end)
         )
+        ra["card_idle"] = card_idle(card_reads, card_busy, begin, end)
         ra["pi_idle_ms"] = {
             cause: clipped((lo, hi) for label, lo, hi in pi_idle if label == cause)
             for cause in sorted({label for label, _, _ in pi_idle})

@@ -44,6 +44,79 @@ def describe(lanes, begin, end):
             for lane, rows in lanes.items()}
 
 
+CARD_CAUSES = ("read ready", "no free space", "address not known", "nothing left to read")
+
+
+def card_idle(reads, busy, begin, end):
+    """Split the card's idle time by what the reads still to come were waiting for.
+
+    Each read gives name, known (its address is decided), space (its landing is
+    free), start and end, in microseconds. Any idle time as "read ready" is a
+    fault of the plan: some later read could have used the card.
+    """
+    _, idle = stretches(busy, begin, end)
+    todo = sorted((row for row in reads if row["end"] > row["start"] + EPS),
+                  key=lambda row: row["start"])
+    causes = {cause: [] for cause in CARD_CAUSES}
+    held = {}
+    at = 0
+    for lo, hi in idle:
+        while at < len(todo) and todo[at]["start"] < lo - EPS:
+            at += 1
+        later = [row for row in todo[at:] if row["start"] >= hi - EPS]
+        known = min((row["known"] for row in later), default=inf)
+        first = min(later, key=lambda row: max(row["known"], row["space"]), default=None)
+        ready = inf if first is None else max(first["known"], first["space"])
+        decided = max(lo, min(hi, known))
+        usable = max(decided, min(hi, ready))
+        before = "address not known" if later else "nothing left to read"
+        for cause, a, b in ((before, lo, decided), ("no free space", decided, usable),
+                            ("read ready", usable, hi)):
+            if b - a > EPS:
+                causes[cause].append((a, b))
+        if hi - usable > EPS:
+            held[first["name"]] = held.get(first["name"], 0.) + (hi - usable) / 1000
+    longest = sorted(held.items(), key=lambda item: (-item[1], str(item[0])))[:10]
+    return dict(idle=summary(idle), causes={key: summary(rows) for key, rows in causes.items()},
+                longest_ready_ms=longest)
+
+
+def program_reads(jobs, edges, origin, read_ahead=None):
+    """Describe a fixed program's card reads for card_idle.
+
+    A job may name the jobs that decide its address (known_after) and that free
+    its landing (space_after). A certain span of the read-ahead description is known
+    from the start and free once its cartridge reservation begins.
+    Otherwise a read counts as known and placed only once all it waits for is done,
+    so a missing description never creates a fault.
+    """
+    spans = {row["id"] for row in (read_ahead or {}).get("certain_reads", ())}
+    leases = {row["owner"]: row.get("after") for row in (read_ahead or {}).get("cart_reservations", ())}
+
+    def done(keys):
+        return max((edges[key][1] for key in keys), default=origin)
+
+    rows = []
+    for job in jobs:
+        if job["resource"] != "SD" or job["id"] not in edges:
+            continue
+        start, finish = edges[job["id"]]
+        waits = max(done((*job.get("after", ()), *job.get("post_after", ()))),
+                    max((edges[key][0] for key in job.get("after_start", ())), default=origin),
+                    *(edges[key][1] + lag for key, lag in job.get("after_delay", {}).items()),
+                    *(edges[key][0] + lag for key, lag in job.get("after_start_delay", {}).items()),
+                    origin + job.get("ready_us", 0))
+        span = job.get("certain_read")
+        certain = span in spans
+        lease = leases.get(span)
+        known = done(job["known_after"]) if "known_after" in job else origin if certain else waits
+        space = (done(job["space_after"]) if "space_after" in job
+                 else done(() if lease is None else (lease,)) if certain else waits)
+        rows.append(dict(name=job["id"], known=min(known, start), space=min(space, start),
+                         start=start, end=finish))
+    return rows
+
+
 def piece_count(tokens):
     return sum(unit["idle"]["count"] for token in tokens for unit in token.values())
 

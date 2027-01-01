@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from geometry import PlacementError
-from replay_idle import describe
+from replay_idle import card_idle, describe, program_reads
 from io_program import run_program
 from prompt_reads import run_options
 from layout_service import attach_layout_service, prefix_layout_trace
@@ -184,6 +184,9 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
             lanes = {lane: [(lo, hi) for kind, lo, hi in intervals if kind == lane]
                      for lane in ("CPU", "RSP")}
             details = dict(token_pieces=[describe(lanes, 0., end)])
+            details["card_idle"] = card_idle(
+                program_reads(prompt["stages"][0]["program"], trace, 0., first.get("read_ahead")),
+                [(lo, hi) for kind, lo, hi in intervals if kind == "SD"], 0., end)
             if reads:
                 reads["work_us"] = work
                 reads["idle_us"] = {lane: end-work[lane] for lane in work}
