@@ -91,6 +91,9 @@ ifneq ($(strip $(MODEL_RSP_Q8_MATRIX_ROOT)),)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8_MATRIX
 ifeq ($(MODEL_RSP_Q8_PIECES),1)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8_PIECES
+ifeq ($(MODEL_KEEP_260),1)
+Q8_FLAGS += -DTB_MODEL_KEEP_260
+endif
 endif
 SCALAR_RSP += $(BUILD_DIR)/q8_matrix_ucode.o $(BUILD_DIR)/q8_matrix_guest.o
 endif
@@ -206,7 +209,7 @@ $(BUILD_DIR)/main_cache.o $(BUILD_DIR)/headcache.o:
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -DTB_HEAD_CACHE -c $< -o $@
 
 $(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h $(MODEL_PROMPT) $(MODEL_CONFIG)
-$(BUILD_DIR)/sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h $(SOURCE_DIR)/v8_image_c.h
+$(BUILD_DIR)/sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h $(SOURCE_DIR)/v8_image_c.h $(if $(filter 1,$(MODEL_KEEP_260)),$(SOURCE_DIR)/tb260-kept.h)
 $(BUILD_DIR)/tinybrain.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h
 $(BUILD_DIR)/vocab.o: $(CORE_DIR)/vocab.c $(CORE_DIR)/tinybrain.h
 $(BUILD_DIR)/coretest.elf: $(BUILD_DIR)/coretest.o $(BUILD_DIR)/vocab.o

@@ -30,10 +30,106 @@ enum {
 static uint32_t list_slot, list_refresh, list_rate3, active_status;
 static bool decode_active, list_pi_irq, list_cart_irq;
 #ifdef TB_MODEL_RSP_Q8_PIECES
+#ifndef TB_MODEL_KEEP_260
 static uint32_t refresh_gap_readback;
+#endif
 static bool refresh_gap_logged;
 #endif
 static uint32_t scratch_guards[2];
+
+#ifdef TB_MODEL_KEEP_260
+enum {
+    TB_KEEP_BEGIN = 0x10100000u, TB_KEEP_END = 0x11a79800u,
+    TB_KEEP_HEADER = 0x10000034u, TB_KEEP_MAGIC = 0x4b323630u,
+    TB_KEEP_GUARD = TB_KEEP_END + 8u
+};
+static const struct kept_span {
+    uint32_t sector, count, cart;
+} kept_spans[] = {
+#include "tb260-kept.h"
+};
+static uint32_t kept_present[(TB_KEEP_END - TB_KEEP_BEGIN) / SECTOR_BYTES / 32 + 1];
+static bool kept_mapped, kept_preloaded;
+static uint32_t kept_guards[2];
+static unsigned kept_checked;
+static const struct kept_sample {
+    uint32_t cart, words[4];
+} kept_samples[] = {
+    {0x10101000u, {0x70009bbdu, 0x2c4a4c3du, 0x864a8cbcu, 0x84c379bdu}},
+    {0x104e4e00u, {0xe010e320u, 0x22d21c09u, 0xba20ffd0u, 0x2f4bd5d3u}},
+    {0x10954600u, {0xb2f2cf3eu, 0x1102131eu, 0xdc0f4a31u, 0x4e17fde7u}},
+};
+
+static const struct kept_span *kept_span_at(uint32_t sector, uint32_t *count)
+{
+    for (unsigned i = 0; i < sizeof kept_spans / sizeof kept_spans[0]; ++i) {
+        const struct kept_span *span = &kept_spans[i];
+        if (sector >= span->sector && sector - span->sector < span->count)
+            return span;
+        if (sector < span->sector && span->sector - sector < *count)
+            *count = span->sector - sector;
+    }
+    return NULL;
+}
+
+bool tb_sd_keeps_sector(uint32_t offset)
+{
+    uint32_t count = 1;
+    return kept_span_at(offset / SECTOR_BYTES, &count) != NULL;
+}
+
+static bool kept_has(uint32_t sector)
+{
+    return (kept_present[sector / 32] >> (sector % 32)) & 1u;
+}
+
+static void kept_land(struct v8_image_c *c, uint32_t sector, uint32_t *count)
+{
+    c->landing_cart = V8C_CART;
+    c->resident = false;
+    if (!tb_list_active)
+        return;
+    const struct kept_span *span = kept_span_at(sector, count);
+    if (!span)
+        return;
+    const uint32_t skip = sector - span->sector;
+    c->landing_cart = span->cart + skip * SECTOR_BYTES;
+    if (*count > span->count - skip)
+        *count = span->count - skip;
+    if (kept_preloaded) {
+        c->resident = true;
+        return;
+    }
+    const uint32_t first = (c->landing_cart - TB_KEEP_BEGIN) / SECTOR_BYTES;
+    c->resident = kept_has(first);
+    uint32_t i = 1;
+    while (i < *count && kept_has(first + i) == c->resident)
+        ++i;
+    *count = i;
+}
+
+static unsigned kept_check(struct v8_image_c *c)
+{
+    unsigned checked = 0;
+    for (unsigned i = 0; i < sizeof kept_samples / sizeof kept_samples[0]; ++i) {
+        const struct kept_sample *sample = &kept_samples[i];
+        if (!kept_preloaded && !kept_has((sample->cart - TB_KEEP_BEGIN) / SECTOR_BYTES))
+            continue;
+        for (unsigned w = 0; w < sizeof sample->words / sizeof sample->words[0]; ++w)
+            if (v8c_peek(c, sample->cart + w * sizeof(uint32_t)) != sample->words[w])
+                v8c_retain(c, 267);
+        ++checked;
+    }
+    return checked;
+}
+
+static void kept_publish(uint32_t cart, uint32_t count)
+{
+    uint32_t first = (cart - TB_KEEP_BEGIN) / SECTOR_BYTES;
+    for (uint32_t i = first; i < first + count; ++i)
+        kept_present[i / 32] |= 1u << (i % 32);
+}
+#endif
 
 static void tb_list_settle(struct v8_image_c *c)
 {
@@ -48,6 +144,20 @@ static void tb_list_begin(struct v8_image_c *c)
     uint32_t start = v8c_clock();
     v8c_poke(c, V8C_LIST, 0);
     tb_list_settle(c);
+#ifdef TB_MODEL_KEEP_260
+    if (!kept_mapped) {
+        kept_guards[0] = v8c_peek(c, TB_KEEP_BEGIN - 4);
+        kept_guards[1] = v8c_peek(c, TB_KEEP_GUARD);
+        kept_preloaded = v8c_peek(c, TB_KEEP_HEADER) == TB_KEEP_MAGIC;
+        if (kept_preloaded) {
+            if (v8c_peek(c, TB_KEEP_END) != TB_KEEP_MAGIC ||
+                v8c_peek(c, TB_KEEP_END + 4) != ~((uint32_t)TB_KEEP_MAGIC))
+                v8c_retain(c, 267);
+            kept_check(c);
+        }
+        kept_mapped = true;
+    }
+#endif
     scratch_guards[0] = v8c_peek(c, V8C_CART - 4);
     scratch_guards[1] = v8c_peek(c, V8C_CART + V8C_MAX * 512u);
     v8c_poke(c, TB_LIST_PHASE, 0x00005d07u);
@@ -56,8 +166,10 @@ static void tb_list_begin(struct v8_image_c *c)
         v8c_retain(c, 251);
 #ifdef TB_MODEL_RSP_Q8_PIECES
     v8c_poke(c, TB_LIST_PHASE, 0x5c010000u);
+#ifndef TB_MODEL_KEEP_260
     if (!refresh_gap_logged)
         refresh_gap_readback = v8c_peek(c, TB_LIST_PHASE);
+#endif
 #endif
     v8c_poke(c, V8C_LIST, TB_LIST_START);
     if ((v8c_peek(c, V8C_LIST) & ~0x00c01fc0u) != 0x80000000u)
@@ -68,7 +180,7 @@ static void tb_list_begin(struct v8_image_c *c)
     c->select_ticks += list_refresh - start;
 }
 
-static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors)
+static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors, uint32_t cart)
 {
     uint32_t now = v8c_clock();
     if (now - list_refresh >= TICKS_FROM_MS(4000)) {
@@ -83,7 +195,7 @@ static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors)
     }
     const uint32_t entry = TB_LIST_RING + 16u * list_slot;
     v8c_poke(c, entry, ((sectors - 1u) << 4) | 5u);
-    v8c_poke(c, entry + 4, V8C_CART - 0x10000000u);
+    v8c_poke(c, entry + 4, cart - 0x10000000u);
     v8c_poke(c, entry + 8, sectors * 512u);
     v8c_poke(c, entry + 12, lba);
     list_slot = (list_slot + 1u) & TB_LIST_SLOT_MASK;
@@ -199,6 +311,12 @@ int tb_sd_open(const char *path, uint32_t expected_bytes)
         return rc;
     if (result != FR_OK)
         return fat_error("Closing model metadata", result);
+#ifdef TB_MODEL_KEEP_260
+    memset(kept_present, 0, sizeof kept_present);
+    kept_mapped = false;
+    kept_preloaded = false;
+    kept_checked = 0;
+#endif
     disk.read = read_sectors;
     disk.bytes = expected_bytes;
     disk.partial_valid = false;
@@ -259,9 +377,16 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     int rc = 0;
     while (sectors) {
         uint32_t count = sectors > V8C_MAX ? V8C_MAX : sectors;
+#ifdef TB_MODEL_KEEP_260
+        kept_land(controller, lba - disk.base, &count);
+#endif
         rc = tb_sc64_pwd0_read_sectors(controller, lba, count, dst);
         if (rc)
             break;
+#ifdef TB_MODEL_KEEP_260
+        if (controller->landing_cart != V8C_CART && !controller->resident)
+            kept_publish(controller->landing_cart, count);
+#endif
         dst = (uint8_t *)dst + count * SECTOR_BYTES;
         lba += count;
         sectors -= count;
@@ -360,13 +485,23 @@ void tb_sd_end_token(void)
         v8c_peek(c, V8C_CART - 4) != scratch_guards[0] ||
         v8c_peek(c, V8C_CART + V8C_MAX * 512u) != scratch_guards[1])
         v8c_retain(c, 257);
+#ifdef TB_MODEL_KEEP_260
+    if (v8c_peek(c, TB_KEEP_BEGIN - 4) != kept_guards[0] ||
+        v8c_peek(c, TB_KEEP_GUARD) != kept_guards[1])
+        v8c_retain(c, 257);
+    kept_checked = kept_check(c);
+#endif
     tb_list_active = false;
     c->select_ticks += v8c_clock() - start;
     set_PI_interrupt(list_pi_irq);
     set_CART_interrupt(list_cart_irq);
 #ifdef TB_MODEL_RSP_Q8_PIECES
     if (!refresh_gap_logged) {
+#ifdef TB_MODEL_KEEP_260
+        debugf("TB_REFRESH_GAP,requested=5c01\n");
+#else
         debugf("TB_REFRESH_GAP,requested=5c01,readback=%08" PRIx32 "\n", refresh_gap_readback);
+#endif
         refresh_gap_logged = true;
     }
 #endif
@@ -389,6 +524,12 @@ void tb_sd_log_io(void)
     debugf("TB_SD_CLOCK,list_rate=%" PRIu32 ",list_status=%08" PRIx32
            ",rate3_reads=%" PRIu32 "\n", (active_status >> 22) & 3u,
            active_status, list_rate3);
+#endif
+#ifdef TB_MODEL_KEEP_260
+    debugf("TB_KEPT,preloaded=%u,first=%" PRIu32 ",later=%" PRIu32
+           ",samples=%u,first_max=%" PRIu32 ",later_max=%" PRIu32 "\n",
+           kept_preloaded, first_io.resident_sectors, later_io.resident_sectors, kept_checked,
+           first_io.largest_card_read, later_io.largest_card_read);
 #endif
     log_io("metadata", &metadata_io);
     log_io("first", &first_io);

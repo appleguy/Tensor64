@@ -18,7 +18,9 @@ enum {
     V8C_BOOT=0x03071240u, V8C_PWD0=0x000f0028u, V8C_CART=0x12000200u,
     V8C_CMD=0x1fff0000u, V8C_ARG0=0x1fff0004u, V8C_ARG1=0x1fff0008u,
     V8C_MODE=0x1fff0040u, V8C_LIST=0x1fff0050u,
-#if defined(V8C_WHOLE_NATIVE) && !defined(V8C_ENABLE_PACKED)
+#if defined(TB_MODEL_KEEP_260)
+    V8C_MAX=TB_SD_PIECE_SECTORS,
+#elif defined(V8C_WHOLE_NATIVE) && !defined(V8C_ENABLE_PACKED)
     V8C_MAX=205,
 #else
     V8C_MAX=128,
@@ -42,6 +44,10 @@ struct v8_image_c {
     bool active, acquired, cart_irq, pi_irq, quiesced;
 #ifdef TB_MODEL_RSP_Q8_PIECES
     bool rsp_only_destination;
+#endif
+#ifdef TB_MODEL_KEEP_260
+    uint32_t landing_cart, resident_sectors, largest_card_read;
+    bool resident;
 #endif
     uint32_t failure, epoch, guard[2], cfg_before, cfg_init, cfg_end, flags;
     uint32_t calls, sectors, stages, armed, restored, last_pi, last_mode, last_sd, first_pi;
@@ -182,7 +188,7 @@ static inline int v8_image_c_begin(struct v8_image_c *c)
 /* The caller validates a read-only contiguous file and bounds each sector read. */
 #ifdef TB_MODEL_SD_LIST
 static bool tb_list_active;
-static void tb_list_post(struct v8_image_c *c,uint32_t lba,uint32_t sectors);
+static void tb_list_post(struct v8_image_c *c,uint32_t lba,uint32_t sectors, uint32_t cart);
 static void tb_list_wait(struct v8_image_c *c);
 #endif
 static __attribute__((noinline, noclone))
@@ -200,20 +206,28 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     if (!v8c_admitted(lba,sectors) ||
         !v8c_landing(ram,sectors*512u)) return v8c_fail(c,5);
 #endif
-    uint32_t t=v8c_clock(), bytes=sectors*512u;
-#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
-    if (tb_list_active) tb_list_post(c,lba,sectors);
-    else
+    uint32_t t=v8c_clock(), bytes=sectors*512u, cart=V8C_CART;
+    bool resident=false;
+#ifdef TB_MODEL_KEEP_260
+    cart=c->landing_cart;
+    resident=c->resident;
 #endif
-    if (!v8c_command(c,'I',lba,0)) return v8c_fail(c,6);
-    uint32_t selected=v8c_clock();
+    uint32_t selected=t;
+    if (!resident) {
 #if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
-    if (tb_list_active) tb_list_wait(c);
-    else
+        if (tb_list_active) tb_list_post(c,lba,sectors,cart);
+        else
 #endif
-    if (!v8c_command(c,'s',V8C_CART,sectors)) return v8c_fail(c,7);
+        if (!v8c_command(c,'I',lba,0)) return v8c_fail(c,6);
+        selected=v8c_clock();
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+        if (tb_list_active) tb_list_wait(c);
+        else
+#endif
+        if (!v8c_command(c,'s',cart,sectors)) return v8c_fail(c,7);
+    }
     uint32_t ready=v8c_clock();
-    ++c->stages;
+    if (!resident) ++c->stages;
 #ifdef TB_MODEL_RSP_Q8_PIECES
     if (!c->rsp_only_destination)
 #endif
@@ -237,7 +251,7 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     v8c_idle(c);
     uint32_t issued=v8c_clock(), idle=issued, joined=issued;
     if (ok) {
-        dma_read_raw_async(ram,V8C_CART,bytes);
+        dma_read_raw_async(ram,cart,bytes);
         c->first_pi=*PI_STATUS;
         if (c->first_pi&4u) v8c_retain(c,113);
         v8c_idle(c);
@@ -269,6 +283,14 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     c->join_ticks+=joined-idle;
     if (!ok || (c->last_mode>>16)!=0x5b06 || sc64aux_pi_reset_count()!=c->epoch)
         return v8c_fail(c,8);
+#ifdef TB_MODEL_KEEP_260
+    if (resident) {
+        c->resident_sectors+=sectors;
+        return 0;
+    }
+    if (sectors>c->largest_card_read)
+        c->largest_card_read=sectors;
+#endif
     ++c->calls;
     c->sectors+=sectors;
     return 0;

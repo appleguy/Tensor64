@@ -37,6 +37,21 @@ static float score_from_key(int32_t key)
     return score;
 }
 
+#ifdef TB_MODEL_KEEP_260
+static _Alignas(64) uint8_t scan_next[SCAN_ROWS * SCAN_STRIDE + 2 * SECTOR_BYTES];
+
+static int scan_load(uint8_t *dst, unsigned offset, unsigned rows,
+                     int (*read)(uint32_t, void *, size_t))
+{
+    unsigned skew = offset % SECTOR_BYTES;
+    unsigned span = (skew + rows * SCAN_STRIDE + SECTOR_BYTES - 1) / SECTOR_BYTES * SECTOR_BYTES;
+    uint64_t start = get_ticks();
+    int rc = read(offset - skew, dst, span);
+    scan_ticks.read += get_ticks() - start;
+    return rc;
+}
+#endif
+
 static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, void *, size_t),
                      bool narrow, int ids[2], float scores[2])
 {
@@ -44,15 +59,23 @@ static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, voi
     const uint8_t *end = narrow ? rsp_scan_q8n_end : rsp_scan_q8_end;
     rsp_load_code((void *)code, end - code, 0);
     rsp_load_data(lut, sizeof lut, LUT);
+#ifdef TB_MODEL_KEEP_260
+    uint8_t *source = buffer;
+    if (scan_load(source, offset, SCAN_ROWS, read)) return -1;
+#endif
     for (unsigned base = 0; base < TB_VOCAB; base += SCAN_ROWS) {
         const unsigned rows = TB_VOCAB - base < SCAN_ROWS ? TB_VOCAB - base : SCAN_ROWS;
         const unsigned bytes = rows * SCAN_STRIDE;
         const unsigned skew = offset % SECTOR_BYTES;
+#ifdef TB_MODEL_KEEP_260
+        SP_DMEM[COMMAND / 4 + 0] = PhysicalAddr(source + skew);
+#else
         const unsigned span = (skew + bytes + SECTOR_BYTES - 1) / SECTOR_BYTES * SECTOR_BYTES;
-        uint64_t begin = get_ticks();
+        uint64_t start = get_ticks();
         if (read(offset - skew, buffer, span)) return -1;
-        scan_ticks.read += get_ticks() - begin;
+        scan_ticks.read += get_ticks() - start;
         SP_DMEM[COMMAND / 4 + 0] = PhysicalAddr(buffer + skew);
+#endif
         SP_DMEM[COMMAND / 4 + 1] = base;
         SP_DMEM[COMMAND / 4 + 2] = rows;
         SP_DMEM[COMMAND / 4 + 3] = PhysicalAddr(fixed);
@@ -61,13 +84,26 @@ static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, voi
         SP_DMEM[COMMAND / 4 + 6] = 0;
         SP_DMEM[STATUS / 4] = 0;
         MEMORY_BARRIER();
-        begin = get_ticks();
+        uint64_t begin = get_ticks();
 #ifdef TB_MODEL_RSP_Q8_PIECES
         t64_q8_rsp_start();
         uint64_t waiting = get_ticks();
         scan_ticks.start += waiting - begin;
+#ifdef TB_MODEL_KEEP_260
+        int load_rc = 0;
+        const unsigned remaining = TB_VOCAB - base - rows;
+        if (remaining) {
+            source = source == buffer ? scan_next : buffer;
+            load_rc = scan_load(source, offset + bytes, remaining < SCAN_ROWS ? remaining : SCAN_ROWS, read);
+        }
+        waiting = get_ticks();
+        bool rsp_ok = t64_q8_rsp_wait();
+        if (!rsp_ok || load_rc) return -1;
+        begin = waiting;
+#else
         begin = waiting;
         if (!t64_q8_rsp_wait()) return -1;
+#endif
 #else
         rsp_run();
 #endif
@@ -99,6 +135,9 @@ int t64_q8_word_scan(uint8_t *buffer, uint32_t offset, const float *state,
     scan_ticks.prepare += get_ticks() - begin;
 #else
     rsp_wait();
+#endif
+#ifdef TB_MODEL_KEEP_260
+    data_cache_hit_writeback_invalidate(scan_next, sizeof scan_next);
 #endif
     int result = scan_pass(buffer, offset, read, true, ids, scores);
     if (result == 1) {

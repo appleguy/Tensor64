@@ -497,6 +497,9 @@ static struct {
 struct matrix_stream {
     uint32_t offset;
     unsigned skip, span, published;
+#ifdef TB_MODEL_KEEP_260
+    bool read_per_block;
+#endif
 };
 
 static int publish_matrix(void *ctx, unsigned need)
@@ -505,7 +508,11 @@ static int publish_matrix(void *ctx, unsigned need)
     if (need > stream->span - stream->skip) return -1;
     while (stream->published < stream->skip + need) {
         const unsigned remaining = stream->span - stream->published;
-        const unsigned limit = 128u * SECTOR;
+        unsigned limit = TB_SD_PIECE_SECTORS * SECTOR;
+#ifdef TB_MODEL_KEEP_260
+        if (stream->read_per_block || tb_sd_keeps_sector(stream->offset + stream->published))
+            limit = (stream->skip + need + SECTOR - 1) / SECTOR * SECTOR - stream->published;
+#endif
         const unsigned size = remaining < limit ? remaining : limit;
         if (tb_sd_read_rsp_at(stream->offset + stream->published,
                               matrix_weights + stream->published, size)) return -1;
@@ -537,7 +544,12 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
     if (bytes > MATRIX_WEIGHT_BYTES || skip % 16)
         return fail("Invalid whole Q8 matrix staging geometry");
 #ifdef TB_MODEL_RSP_Q8_PIECES
-    struct matrix_stream stream = {.offset=offset-skip, .skip=skip, .span=span};
+    struct matrix_stream stream = {
+        .offset=offset-skip, .skip=skip, .span=span,
+#ifdef TB_MODEL_KEEP_260
+        .read_per_block=count >= 3,
+#endif
+    };
 #else
     /* A multi-block command can prefetch any block in its extent. */
     if (tb_read(offset - skip, matrix_weights, span)) return -1;

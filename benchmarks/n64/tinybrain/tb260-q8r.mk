@@ -5,6 +5,9 @@ MODEL_CONFIG := $(TB260_DIR)/../../../codesign/model_describe/generated/tinybrai
 MODEL_PROMPT := $(TB260_DIR)/tb260-q8r-prompt.h
 MODEL_PATH := /T64/TB260Q8R.GGUF
 MODEL_SD_LIST := 1
+ifeq ($(MODEL_KEEP_260),1)
+MODEL_RSP_Q8_PIECES := 1
+endif
 MODEL_RSP_Q8 := 1
 MODEL_RSP_Q8_BANDS := 1
 MODEL_Q8_ALPHA_LIMIT := 20039
