@@ -6,6 +6,15 @@
 #ifdef TB_MODEL_RSP_Q8
 #include "../v6_value_rsp/q8_matvec.h"
 #endif
+#ifdef TB_MODEL_RSP_Q8_BANDS
+#include "../v6_value_rsp/q8_band.h"
+#endif
+#ifdef TB_MODEL_RSP_Q8_MATRIX
+#include "../v6_value_rsp/q8_matrix_guest.h"
+#endif
+#ifdef TB_MODEL_RSP_Q8_SCAN
+#include "../v6_value_rsp/q8_word_scan.h"
+#endif
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -83,7 +92,7 @@ const char *tb_error(void) {
 }
 
 int tb_read(uint32_t offset, void *dst, size_t size) {
-    if (!reader || offset > TB_GGUF_BYTES || size > TB_GGUF_BYTES - offset)
+    if (!reader || offset > TB_MODEL_FILE_BYTES || size > TB_MODEL_FILE_BYTES - offset)
         return fail("GGUF read outside file");
     if (reader(offset, dst, size)) return fail("GGUF read failed");
     return 0;
@@ -157,6 +166,33 @@ static int tensor(uint32_t offset, const char *name, int type, int cols, int row
 
 #ifdef TB_MODEL_CONFIG
 static unsigned tensor_index;
+#ifdef TB_MODEL_RSP_Q8_BANDS
+static uint32_t packed_data_start;
+
+static int bind_q8_layout(uint32_t *directory)
+{
+    static const char key[] = "t64.q8_layout";
+    static const char layout[] = "rows64-v1 ffn_down=2^21 other=2^22";
+    enum { KEY_TYPE = 8 + sizeof key - 1, VALUE_SIZE = KEY_TYPE + 4, VALUE = VALUE_SIZE + 8 };
+    if (tb_read(*directory, buffer, VALUE + sizeof layout - 1)) return -1;
+    const uint32_t length = u32(buffer + VALUE_SIZE);
+    if (u32(buffer) != sizeof key - 1 || u32(buffer + 4) ||
+        memcmp(buffer + 8, key, sizeof key - 1) || u32(buffer + KEY_TYPE) != 8 ||
+        u32(buffer + VALUE_SIZE + 4) || length < sizeof layout - 1 ||
+        length > SECTOR || memcmp(buffer + VALUE, layout, sizeof layout - 1))
+        return fail("Missing or invalid packed Q8 layout marker");
+    *directory += VALUE + length;
+
+    uint32_t end = *directory;
+    for (unsigned i = 0; i < TB_TENSOR_COUNT; ++i)
+        end += 8 + strlen(tb_tensors[i].name) + 4 + 8 * tb_tensors[i].ndim + 4 + 8;
+    packed_data_start = (end + TB_GGUF_ALIGNMENT - 1) / TB_GGUF_ALIGNMENT * TB_GGUF_ALIGNMENT;
+    if (packed_data_start < DATA || packed_data_start >= TB_MODEL_FILE_BYTES ||
+        packed_data_start - DATA != TB_MODEL_FILE_BYTES - TB_GGUF_BYTES)
+        return fail("Unexpected packed Q8 tensor data extent");
+    return 0;
+}
+#endif
 
 static int bind_tensor(uint32_t *addr, const char *name, int type, int cols, int rows, int experts) {
     if (tensor_index >= TB_TENSOR_COUNT) return -1;
@@ -167,11 +203,15 @@ static int bind_tensor(uint32_t *addr, const char *name, int type, int cols, int
         d->ndim != (experts ? 3u : rows ? 2u : 1u) ||
         d->shape[0] != (unsigned)cols || d->shape[1] != (unsigned)rows ||
         d->shape[2] != (unsigned)experts || d->row_stride != stride ||
-        d->length != bytes || d->offset < DATA || d->offset > TB_GGUF_BYTES ||
-        bytes > TB_GGUF_BYTES - d->offset ||
+        d->length != bytes || d->offset < DATA || d->offset > TB_MODEL_FILE_BYTES ||
+        bytes > TB_MODEL_FILE_BYTES - d->offset ||
         tensor((uint32_t)d->offset, name, type, cols, rows, experts))
         return -1;
     *addr = (uint32_t)d->offset;
+#ifdef TB_MODEL_RSP_Q8_BANDS
+    *addr += packed_data_start - DATA;
+    if (*addr > TB_MODEL_FILE_BYTES || bytes > TB_MODEL_FILE_BYTES - *addr) return -1;
+#endif
     return 0;
 }
 #else
@@ -187,6 +227,7 @@ static int bind_tensor(uint32_t *addr, const char *name, int type, int cols, int
 #endif
 
 static int bind_model(void) {
+    uint32_t directory = DIRECTORY;
 #ifdef TB_MODEL_CONFIG
     static const char model_name[] = TB_MODEL_NAME;
     _Static_assert(TB_MODEL_NAME_OFFSET >= 8 && TB_MODEL_NAME_OFFSET + sizeof(model_name) <= BAND,
@@ -194,7 +235,11 @@ static int bind_model(void) {
     if (tb_read(0, buffer, TB_MODEL_NAME_OFFSET + sizeof(model_name) - 1)) return -1;
     if (memcmp(buffer, "GGUF", 4) || u32(buffer + 4) != TB_GGUF_VERSION ||
         u32(buffer + 8) != TB_GGUF_TENSORS || u32(buffer + 12) ||
+#ifdef TB_MODEL_RSP_Q8_BANDS
+        u32(buffer + 16) != TB_GGUF_KVS + 1 || u32(buffer + 20) ||
+#else
         u32(buffer + 16) != TB_GGUF_KVS || u32(buffer + 20) ||
+#endif
         u32(buffer + TB_MODEL_NAME_OFFSET - 8) != sizeof(model_name) - 1 ||
         u32(buffer + TB_MODEL_NAME_OFFSET - 4) ||
         memcmp(buffer + TB_MODEL_NAME_OFFSET, model_name, sizeof(model_name) - 1))
@@ -202,6 +247,9 @@ static int bind_model(void) {
     if (tb_read(VOCAB_OFFSET - 8, buffer, 8) || u32(buffer) != TB_VOCAB || u32(buffer + 4))
         return fail("Unexpected GGUF vocabulary");
     tensor_index = 0;
+#ifdef TB_MODEL_RSP_Q8_BANDS
+    if (bind_q8_layout(&directory)) return -1;
+#endif
 #else
     static const char model_name[] = "TinyBrainBot-360M-A75M-v6-Think";
     if (tb_read(0, buffer, 1024)) return -1;
@@ -219,7 +267,7 @@ static int bind_model(void) {
         return fail("Expected TinyBrainBot v6 Think " TB_WEIGHT_LABEL);
     next_weight = DATA;
 #endif
-    if (tb_read(DIRECTORY, buffer, DATA - DIRECTORY)) return -1;
+    if (tb_read(directory, buffer, DATA - DIRECTORY)) return -1;
     cursor = 0;
     if (bind_tensor(&final_norm, "output_norm.weight", F32, D, 0, 0) ||
         bind_tensor(&table, "token_embd.weight", TABLE_TYPE, D, TB_VOCAB, 0))
@@ -244,13 +292,18 @@ static int bind_model(void) {
 #undef BIND
     }
 #ifdef TB_MODEL_CONFIG
-    if (tensor_index != TB_TENSOR_COUNT ||
-        (DIRECTORY + cursor + TB_GGUF_ALIGNMENT - 1) / TB_GGUF_ALIGNMENT * TB_GGUF_ALIGNMENT != DATA)
+#ifdef TB_MODEL_RSP_Q8_BANDS
+    const uint32_t expected_data = packed_data_start;
 #else
-    if (next_weight != TB_GGUF_BYTES || (DIRECTORY + cursor + 31u) / 32u * 32u != DATA)
+    const uint32_t expected_data = DATA;
+#endif
+    if (tensor_index != TB_TENSOR_COUNT ||
+        (directory + cursor + TB_GGUF_ALIGNMENT - 1) / TB_GGUF_ALIGNMENT * TB_GGUF_ALIGNMENT != expected_data)
+#else
+    if (next_weight != TB_MODEL_FILE_BYTES || (DIRECTORY + cursor + 31u) / 32u * 32u != DATA)
 #endif
         return fail("GGUF storage layout mismatch");
-    if (tb_read(TB_GGUF_BYTES - 1, buffer, 1)) return -1;
+    if (tb_read(TB_MODEL_FILE_BYTES - 1, buffer, 1)) return -1;
     if (tb_vocab_init(VOCAB_OFFSET)) return fail("GGUF vocabulary error");
 #ifdef TB_V8
     value_stripe32 = has_stripe_magic;
@@ -423,8 +476,144 @@ void tb_next_scores(int ids[2], float scores[2])
 #endif
 
 /* A null destination is used only for the one-vector vocabulary scan. */
+#ifdef TB_MODEL_RSP_Q8_BANDS
+_Static_assert(TB_MODEL_Q8_ALPHA_LIMIT > 0 && TB_MODEL_Q8_ALPHA_LIMIT <= INT16_MAX,
+               "Missing or invalid packed model input scale limit");
+
+#ifdef TB_MODEL_RSP_Q8_MATRIX
+enum { MATRIX_MAX_DIM = D > HIDDEN ? D : HIDDEN,
+       MATRIX_WEIGHT_BYTES = ((MATRIX_MAX_DIM + 63) / 64) * ((MATRIX_MAX_DIM + 127) / 128) * 8704 };
+static _Alignas(64) uint8_t matrix_weights[MATRIX_WEIGHT_BYTES + SECTOR];
+
+static int project_q8_bands(uint32_t offset, int cols, int rows, const struct matvec *jobs,
+                            int count, unsigned weight_shift, unsigned alpha_limit)
+{
+    const unsigned bytes = ((rows + 63) / 64) * (cols / 128) * 8704;
+    const unsigned skip = offset % SECTOR;
+    const unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
+    if (bytes > MATRIX_WEIGHT_BYTES || skip % 16)
+        return fail("Invalid whole Q8 matrix staging geometry");
+    /* Wait for the entire extent. This kernel has no published-row check
+     * and may prefetch the next block before writing the current result. */
+    if (tb_read(offset - skip, matrix_weights, span)) return -1;
+    const float *input[TILE];
+    float *output[TILE];
+    for (int t = 0; t < count; ++t) {
+        input[t] = jobs[t].in;
+        output[t] = jobs[t].out;
+    }
+    if (t64_q8_matrix_project(matrix_weights + skip, rows, cols, weight_shift,
+                              alpha_limit, count, input, output))
+        return fail("Whole Q8 matrix projection failed");
+    return 0;
+}
+#else
+static struct t64_q8_band_input band_input[TILE];
+
+static int project_q8_bands(uint32_t offset, int cols, int rows, const struct matvec *jobs,
+                            int count, unsigned weight_shift, unsigned alpha_limit)
+{
+    if (cols < 256 || cols > 768 || cols % 128 || offset % 8)
+        return fail("Invalid Q8 band geometry");
+    const unsigned block_bytes = T64_Q8_BAND_ROWS * row_size(Q8_0, cols);
+    const unsigned blocks_per_read = BAND / block_bytes;
+    if (!blocks_per_read || !alpha_limit)
+        return fail("Invalid Q8 band size or scale cap");
+
+    for (int t = 0; t < count; ++t)
+        t64_q8_band_prepare(&band_input[t], jobs[t].in, cols, alpha_limit);
+    int best = -1, second = -1;
+    float maximum = 0.0f, runner_up = 0.0f;
+    const unsigned skip = offset % SECTOR;
+    offset -= skip;
+    unsigned retained = 0;
+    for (unsigned base = 0; base < (unsigned)rows;) {
+        const unsigned left = ((unsigned)rows - base + T64_Q8_BAND_ROWS - 1) / T64_Q8_BAND_ROWS;
+        const unsigned blocks = left < blocks_per_read ? left : blocks_per_read;
+        const unsigned bytes = blocks * block_bytes;
+        unsigned span = bytes + (skip ? SECTOR : 0);
+        if (span > TB_MODEL_FILE_BYTES - offset) span = TB_MODEL_FILE_BYTES - offset;
+        if (span < skip + bytes) return fail("Short Q8 band");
+        if (tb_read(offset + retained, buffer + retained, span - retained)) return -1;
+        if (span % SECTOR)
+            t64_q8_band_publish(buffer + span / SECTOR * SECTOR, span % SECTOR);
+        for (unsigned b = 0; b < blocks; ++b, base += T64_Q8_BAND_ROWS) {
+            unsigned n = rows - base;
+            if (n > T64_Q8_BAND_ROWS) n = T64_Q8_BAND_ROWS;
+            for (int t = 0; t < count; ++t) {
+                float scores[T64_Q8_BAND_ROWS];
+                float *out = jobs[t].out ? jobs[t].out + base : scores;
+                if (t64_q8_band_project(buffer + skip + b * block_bytes, n, cols, weight_shift,
+                                        &band_input[t], out))
+                    return fail("Q8 band projection failed");
+                if (jobs[t].out) continue;
+                for (unsigned r = 0; r < n; ++r) {
+#ifdef TB_CAPTURE_LOGIT
+                    TB_CAPTURE_LOGIT(base + r, scores[r]);
+#endif
+                    if (best < 0 || scores[r] > maximum) {
+                        second = best;
+                        runner_up = maximum;
+                        best = base + r;
+                        maximum = scores[r];
+                    } else if (second < 0 || scores[r] > runner_up) {
+                        second = base + r;
+                        runner_up = scores[r];
+                    }
+                }
+            }
+        }
+        offset += bytes;
+        if (skip && base < (unsigned)rows) {
+            memcpy(buffer, buffer + bytes, SECTOR);
+            t64_q8_band_publish(buffer, SECTOR);
+            retained = SECTOR;
+        }
+    }
+    if (jobs[0].out) return 0;
+    next_ids[0] = best;
+    next_ids[1] = second;
+    next_scores[0] = maximum;
+    next_scores[1] = runner_up;
+    return best;
+}
+
+#endif
+
+static unsigned q8_band_weight_shift(uint32_t offset, int cols)
+{
+    if (cols == HIDDEN) {
+        for (int i = 0; i < LAYERS; ++i) {
+            const uint32_t start = layers[i].down;
+            const unsigned bytes = EXPERTS * D * row_size(Q8_0, HIDDEN);
+            if (offset >= start && offset - start < bytes)
+                return 21;
+        }
+    }
+    return 22;
+}
+#endif
+
 static int project_as(uint32_t offset, int cols, int rows,
                       const struct matvec *jobs, int count, int type) {
+#ifdef TB_MODEL_RSP_Q8_BANDS
+#ifdef TB_MODEL_RSP_Q8_SCAN
+    if (offset == table && type == Q8_0 && count == 1 && !jobs[0].out) {
+        _Static_assert(BAND >= 128 * (D / GROUP) * BLOCK, "Q8 scan staging buffer");
+        const int scan = t64_q8_word_scan(buffer, offset, jobs[0].in, tb_read, next_ids, next_scores);
+#ifdef TB_MODEL_RSP_Q8_MATRIX
+        t64_q8_matrix_forget();
+#else
+        t64_q8_band_forget();
+#endif
+        if (scan == 0) return next_ids[0];
+        if (scan < 0) return -1;
+    }
+#endif
+    if (type == Q8_0 && offset != table)
+        return project_q8_bands(offset, cols, rows, jobs, count, q8_band_weight_shift(offset, cols),
+                                TB_MODEL_Q8_ALPHA_LIMIT);
+#endif
     const int stride = row_size(type, cols);
     /* A packed band can end inside a sector. Retain that one sector and
      * advance the byte and sector cursors independently, even on Q6_K. */
@@ -455,7 +644,7 @@ static int project_as(uint32_t offset, int cols, int rows,
         if (n > rows - base) n = rows - base;
         unsigned bytes = n * stride;
         unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
-        if (span > TB_GGUF_BYTES - offset) span = TB_GGUF_BYTES - offset;
+        if (span > TB_MODEL_FILE_BYTES - offset) span = TB_MODEL_FILE_BYTES - offset;
         if (span < skip + bytes) return fail("Short projection band");
         uint8_t *data = buffer;
         int hit = 0;
@@ -490,8 +679,8 @@ static int project_as(uint32_t offset, int cols, int rows,
             unsigned retained = tail ? SECTOR : 0;
             /* Only a complete next read. Keep this band (including its trailing
              * sector) untouched until the ordinary next iteration consumes it. */
-            if (next_span > retained && next_offset <= TB_GGUF_BYTES &&
-                next_span <= TB_GGUF_BYTES - next_offset &&
+            if (next_span > retained && next_offset <= TB_MODEL_FILE_BYTES &&
+                next_span <= TB_MODEL_FILE_BYTES - next_offset &&
                 tb_project_ahead(reader, next_offset + retained, data + retained,
                                  next_span - retained))
                 return fail("Projection lookahead failed");

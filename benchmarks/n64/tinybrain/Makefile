@@ -81,6 +81,21 @@ endif
 ifeq ($(MODEL_RSP_Q8),1)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8
 SCALAR_RSP := $(BUILD_DIR)/rsp_q8_matvec.o $(BUILD_DIR)/q8_matvec.o
+ifeq ($(MODEL_RSP_Q8_BANDS),1)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8_BANDS -DTB_MODEL_Q8_ALPHA_LIMIT=$(MODEL_Q8_ALPHA_LIMIT) -DTB_MODEL_FILE_BYTES=$(MODEL_Q8_FILE_BYTES)
+ifeq ($(MODEL_RSP_Q8_AUDIT),1)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8_AUDIT
+endif
+SCALAR_RSP += $(BUILD_DIR)/q8_band_ucode.o $(BUILD_DIR)/q8_band.o
+ifneq ($(strip $(MODEL_RSP_Q8_MATRIX_ROOT)),)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8_MATRIX
+SCALAR_RSP += $(BUILD_DIR)/q8_matrix_ucode.o $(BUILD_DIR)/q8_matrix_guest.o
+endif
+ifneq ($(strip $(MODEL_RSP_Q8_SCAN_ROOT)),)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8_SCAN -DTB_WORD_SCAN_COLS=$(MODEL_RSP_Q8_SCAN_COLS) -DTB_WORD_SCAN_ROWS=$(MODEL_RSP_Q8_SCAN_ROWS)
+SCALAR_RSP += $(BUILD_DIR)/q8_word_scan_ucode.o $(BUILD_DIR)/q8_word_scan.o
+endif
+endif
 endif
 endif
 ifneq ($(strip $(MODEL_PROMPT)),)
@@ -110,6 +125,73 @@ $(BUILD_DIR)/q8_matvec.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.c $(SOURCE_DIR
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
+Q8_BAND_GEN := $(abspath $(SOURCE_DIR)/../../../codesign/kernels/q8_band.py)
+Q8_BAND_SOURCE := $(SOURCE_DIR)/../tinybrain_packed_kernels/value_rsp.S
+Q8_BAND_IMAGES := $(addprefix $(BUILD_DIR)/rsp_q8_band,$(addsuffix .bin,256 384 512 640 768))
+
+$(BUILD_DIR)/rsp_q8_band%.S: $(Q8_BAND_GEN) $(Q8_BAND_SOURCE)
+	@mkdir -p $(dir $@)
+	$(PYTHON) -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from q8_band import source; print(source(int(sys.argv[2]), whole=True))' "$(dir $(Q8_BAND_GEN))" "$*" > $@
+
+$(Q8_BAND_IMAGES:.bin=.elf): $(BUILD_DIR)/rsp_q8_band%.elf: $(BUILD_DIR)/rsp_q8_band%.S
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+
+$(BUILD_DIR)/rsp_q8_band%.bin: $(BUILD_DIR)/rsp_q8_band%.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+
+.SECONDARY: $(Q8_BAND_IMAGES:.bin=.S) $(Q8_BAND_IMAGES:.bin=.elf)
+
+$(BUILD_DIR)/q8_band_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_band_ucode.S $(Q8_BAND_IMAGES)
+	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+
+$(BUILD_DIR)/q8_band.o: $(SOURCE_DIR)/../v6_value_rsp/q8_band.c $(SOURCE_DIR)/../v6_value_rsp/q8_band.h $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -c $< -o $@
+
+ifneq ($(strip $(MODEL_RSP_Q8_MATRIX_ROOT)),)
+Q8_MATRIX_ROOT := $(abspath $(MODEL_RSP_Q8_MATRIX_ROOT))
+$(BUILD_DIR)/rsp_q8_matrix.S: $(Q8_MATRIX_ROOT)/launch.py $(Q8_MATRIX_ROOT)/launch.S.in $(Q8_BAND_GEN)
+	@mkdir -p $(dir $@)
+	$(PYTHON) -B $< 512 16 16 > $@
+
+$(BUILD_DIR)/rsp_q8_matrix.elf: $(BUILD_DIR)/rsp_q8_matrix.S
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+
+$(BUILD_DIR)/rsp_q8_matrix.bin: $(BUILD_DIR)/rsp_q8_matrix.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+
+$(BUILD_DIR)/q8_matrix_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_ucode.S $(BUILD_DIR)/rsp_q8_matrix.bin
+	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+
+$(BUILD_DIR)/q8_matrix_guest.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_guest.c $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_guest.h $(Q8_MATRIX_ROOT)/matrix.h $(Q8_MATRIX_ROOT)/prepare.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -iquote "$(Q8_MATRIX_ROOT)" -c $< -o $@
+endif
+
+ifneq ($(strip $(MODEL_RSP_Q8_SCAN_ROOT)),)
+Q8_SCAN_ROOT := $(abspath $(MODEL_RSP_Q8_SCAN_ROOT))
+Q8_SCAN_IMAGES := $(addprefix $(BUILD_DIR)/rsp_scan_,q8n.bin q8.bin)
+
+$(BUILD_DIR)/rsp_scan_%.S: $(Q8_SCAN_ROOT)/build.py $(Q8_SCAN_ROOT)/scan.S $(Q8_SCAN_ROOT)/narrow.inc
+	@mkdir -p $(dir $@)
+	$(PYTHON) -B $< $* "$(MODEL_RSP_Q8_SCAN_COLS)" "$(MODEL_RSP_Q8_SCAN_ROWS)" > $@
+
+$(Q8_SCAN_IMAGES:.bin=.elf): $(BUILD_DIR)/rsp_scan_%.elf: $(BUILD_DIR)/rsp_scan_%.S
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+
+$(BUILD_DIR)/rsp_scan_%.bin: $(BUILD_DIR)/rsp_scan_%.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+
+.SECONDARY: $(Q8_SCAN_IMAGES:.bin=.S) $(Q8_SCAN_IMAGES:.bin=.elf)
+
+$(BUILD_DIR)/q8_word_scan_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan_ucode.S $(Q8_SCAN_IMAGES)
+	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+
+$(BUILD_DIR)/q8_word_scan.o: $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan.c $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan.h $(Q8_SCAN_ROOT)/inputs.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -iquote "$(Q8_SCAN_ROOT)" -c $< -o $@
+endif
+
 $(BUILD_DIR)/scalar_aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
@@ -120,7 +202,7 @@ $(BUILD_DIR)/main_cache.o $(BUILD_DIR)/headcache.o:
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -DTB_HEAD_CACHE -c $< -o $@
 
-$(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
+$(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h $(MODEL_PROMPT) $(MODEL_CONFIG)
 $(BUILD_DIR)/sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h $(SOURCE_DIR)/v8_image_c.h
 $(BUILD_DIR)/tinybrain.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h
 $(BUILD_DIR)/vocab.o: $(CORE_DIR)/vocab.c $(CORE_DIR)/tinybrain.h

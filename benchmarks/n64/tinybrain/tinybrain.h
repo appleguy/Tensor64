@@ -31,6 +31,9 @@
 #define TB_RMS_EPS 1.0e-5f
 #define TB_ROPE_BASE 10000.0f
 #endif
+#ifndef TB_MODEL_FILE_BYTES
+#define TB_MODEL_FILE_BYTES TB_GGUF_BYTES
+#endif
 #ifndef TB_CONTEXT
 #define TB_CONTEXT 128
 #endif

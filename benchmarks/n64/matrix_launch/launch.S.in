@@ -1,0 +1,224 @@
+#include <rsp.inc>
+.set noreorder
+.set noat
+.text
+.balign 8
+.globl entry
+entry:
+    lw s1, 0xfe4(zero)   # input batches
+    lw s2, 0xfe8(zero)   # output batches
+    lw k1, 0xff0(zero)   # Q = groups rounded up / 4
+    lw ra, 0xff4(zero)   # positions remaining
+    lw sp, 0xff8(zero)   # bytes for one position
+batch:
+    vxor $v31, $v31, $v31
+    lw s0, 0xfe0(zero)   # W, physical. Each tile is visited in 4-group halves.
+    lw s4, 0xfec(zero)
+    addiu k0, zero, 3
+    sltiu t5, ra, 3
+    beqz t5, size
+    move t8, sp
+    move k0, ra
+size:
+    subu ra, ra, k0
+    addiu t5, k0, -1
+    beqz t5, sized
+    sll a0, k0, 8
+    addiu t5, t5, -1
+    beqz t5, sized
+    addu t8, t8, sp
+    addu t8, t8, sp
+sized:
+    vaddc $v31, $v31, $v31
+    sll gp, k0, 4
+    vadd $v31, $v31, $v31
+    addu gp, gp, a0
+    addiu fp, zero, 0xfe0
+    subu fp, fp, a0
+    addu t5, a0, t8
+    sltiu t5, t5, 0x761
+    bnez t5, fits
+    addu $1, s1, t8
+    move t8, zero
+fits:
+    addiu t5, zero, 0x880
+    mtc0 t5, COP0_DMA_SPADDR
+    mtc0 s1, COP0_DMA_RAMADDR
+    bnez t8, resident
+    addiu t6, t8, -1
+    addiu t6, gp, -1
+resident:
+    mtc0 t6, COP0_DMA_READ
+    addiu t6, zero, 1023
+    addiu t7, zero, 63
+    addiu t0, zero, 0x440  # toggle before use
+    move a2, s0            # beginning of strip
+    move s7, k1
+    move a1, s1
+    addiu a3, zero, 0x980
+    addiu t5, zero, 1
+    addiu t2, zero, 2176
+    bne s7, t5, first
+    addiu t3, zero, 2048
+    addiu t2, zero, 1088
+    addiu t3, zero, 1024
+first:
+    mfc0 t9, COP0_DMA_BUSY
+    addu v0, s0, t3
+    bnez t9, first
+    move s3, fp
+    mtc0 zero, COP0_DMA_SPADDR
+    mtc0 s0, COP0_DMA_RAMADDR
+    mtc0 t6, COP0_DMA_READ
+    addiu v1, zero, 1024
+    mtc0 v1, COP0_DMA_SPADDR
+    mtc0 v0, COP0_DMA_RAMADDR
+    mtc0 t7, COP0_DMA_READ
+block:
+    move s3, fp
+    addiu a3, zero, 0x980
+    move a1, s1
+clear:
+    sqv $v31, 0, 0, s3
+    sqv $v31, 0, 16, s3
+    sqv $v31, 0, 32, s3
+    sqv $v31, 0, 48, s3
+    addiu s3, s3, 64
+    sltiu t9, s3, 0xfe0
+    bnez t9, clear
+    nop
+quartet:
+    move s3, fp
+    addiu s5, zero, 8
+tile:
+    xori t0, t0, 0x440
+    addiu s5, s5, -1
+    addiu t1, t0, 512
+    move t4, k0
+    move s6, a3
+    # Compute the next two physical reads before waiting for this tile.
+    bnez s5, ready
+    addu s0, s0, t2
+    addiu s7, s7, -1
+    addiu t5, zero, 2048
+    bne t3, t5, endstrip
+    nop
+    addiu s0, a2, 1024     # second half starts 1024 into tile 0
+    b ready
+    addiu t3, zero, 1088
+endstrip:
+    sll t5, t2, 3
+    addu a2, a2, t5
+    move s0, a2
+    bnez s7, choose
+    move t5, s7
+    addiu s4, s4, -1
+    move t5, k1
+choose:
+    addiu t2, zero, 2176
+    addiu t3, zero, 2048
+    addiu t5, t5, -1
+    bnez t5, ready
+    nop
+    addiu t2, zero, 1088
+    addiu t3, zero, 1024
+ready:
+    xori v1, t0, 0x440
+    addu v0, s0, t3
+    addiu t0, t0, 1024
+waitw:
+    mfc0 t9, COP0_DMA_BUSY
+    nop
+    bnez t9, waitw
+    nop
+    beqz s4, pos
+    nop
+    mtc0 v1, COP0_DMA_SPADDR
+    mtc0 s0, COP0_DMA_RAMADDR
+    mtc0 t6, COP0_DMA_READ
+    addiu v1, v1, 1024
+    mtc0 v1, COP0_DMA_SPADDR
+    mtc0 v0, COP0_DMA_RAMADDR
+    mtc0 t7, COP0_DMA_READ
+pos:
+    /* DOT AND FOLD */
+    vaddc $v24, $v22, $v14
+    vadd $v08, $v21, $v13
+    addiu s3, s3, 256
+    sqv $v24, 0, -240, s3
+    bnez t4, pos
+    sqv $v08, 0, -256, s3
+    addiu t0, t0, -1024
+    subu s3, s3, a0
+    bnez s5, tile
+    addiu s3, s3, 32
+    bnez t8, reuse
+    addu a1, a1, gp
+    beqz s7, finish
+    nop
+reload:
+    mfc0 t9, COP0_DMA_BUSY
+    addiu t5, zero, 0x880
+    bnez t9, reload
+    addiu t9, gp, -1
+    mtc0 t5, COP0_DMA_SPADDR
+    mtc0 a1, COP0_DMA_RAMADDR
+    b quartet
+    mtc0 t9, COP0_DMA_READ
+reuse:
+    bnez s7, quartet
+    addu a3, a3, gp
+finish:
+    # Planar HI/MD becomes a contiguous signed-word receipt.
+    move s3, fp
+row:
+    lqv $v00, 0, 0, s3
+    lqv $v01, 0, 16, s3
+    addiu s3, s3, 32
+    sltiu t9, s3, 0xfe0
+    ssv $v00, 0, -32, s3
+    ssv $v01, 0, -30, s3
+    ssv $v00, 2, -28, s3
+    ssv $v01, 2, -26, s3
+    ssv $v00, 4, -24, s3
+    ssv $v01, 4, -22, s3
+    ssv $v00, 6, -20, s3
+    ssv $v01, 6, -18, s3
+    ssv $v00, 8, -16, s3
+    ssv $v01, 8, -14, s3
+    ssv $v00, 10, -12, s3
+    ssv $v01, 10, -10, s3
+    ssv $v00, 12, -8, s3
+    ssv $v01, 12, -6, s3
+    ssv $v00, 14, -4, s3
+    bnez t9, row
+    ssv $v01, 14, -2, s3
+store:
+    mfc0 t9, COP0_DMA_BUSY
+    addiu t5, a0, -1
+    bnez t9, store
+    nop
+    mtc0 fp, COP0_DMA_SPADDR
+    mtc0 s2, COP0_DMA_RAMADDR
+    mtc0 t5, COP0_DMA_WRITE
+    addu s2, s2, a0
+    beqz s4, drain
+    move s7, k1
+    bnez t8, drain
+    addiu t5, zero, 0x880
+    mtc0 t5, COP0_DMA_SPADDR
+    mtc0 s1, COP0_DMA_RAMADDR
+    addiu t5, gp, -1
+    mtc0 t5, COP0_DMA_READ
+drain:
+    mfc0 t9, COP0_DMA_BUSY
+    nop
+    bnez t9, drain
+    nop
+    bnez s4, block
+    nop
+    bnez ra, batch
+    move s1, $1
+    break
+    nop
+.balign 8

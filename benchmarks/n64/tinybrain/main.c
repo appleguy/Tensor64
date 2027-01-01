@@ -4,6 +4,15 @@
 
 #include "tinybrain.h"
 #include "sd_reader.h"
+#ifdef TB_MODEL_RSP_Q8_BANDS
+#include "../v6_value_rsp/q8_band.h"
+#endif
+#ifdef TB_MODEL_RSP_Q8_MATRIX
+#include "../v6_value_rsp/q8_matrix_guest.h"
+#endif
+#ifdef TB_MODEL_RSP_Q8_SCAN
+#include "../v6_value_rsp/q8_word_scan.h"
+#endif
 
 #ifdef TB_MODEL_CONFIG
 #include "../sc64aux.h"
@@ -143,6 +152,14 @@ static void generate(const int *ids, int count, const char *question, unsigned l
         debugf("TB_SCORE,%u,top1=%d,logit1=%.8g,top2=%d,logit2=%.8g\n",
                generated, ids[0], (double)scores[0], ids[1], (double)scores[1]);
 #endif
+#if defined(TB_MODEL_RSP_Q8_MATRIX)
+        t64_q8_matrix_report(generated);
+#elif defined(TB_MODEL_RSP_Q8_BANDS)
+        t64_q8_band_report(generated);
+#endif
+#ifdef TB_MODEL_RSP_Q8_SCAN
+        t64_q8_word_scan_report(generated);
+#endif
         if (!generated) {
             heap_sample("first");
             console_clear();
@@ -174,14 +191,14 @@ int main(void)
     printf("%s\nOpening SD:%s\n", title, TB_MODEL_PATH);
     console_render();
     debugf("TB_ROM,context=%d,prompts=%d/%d,bytes=%u\n",
-           TB_CONTEXT, TB_PROMPT_COUNT, TB_MIRROR_COUNT, (unsigned)TB_GGUF_BYTES);
+           TB_CONTEXT, TB_PROMPT_COUNT, TB_MIRROR_COUNT, (unsigned)TB_MODEL_FILE_BYTES);
 #ifdef TB_HEAD_CACHE
     debugf("TB_CACHE,head=220..249,after_prompt=214..219\n");
 #endif
     if (get_memory_size() < EXPANDED_MEMORY)
         fail("Memory", "An Expansion Pak is required");
     heap_sample("boot");
-    if (tb_sd_open(TB_MODEL_PATH, TB_GGUF_BYTES) != 0)
+    if (tb_sd_open(TB_MODEL_PATH, TB_MODEL_FILE_BYTES) != 0)
         fail("SD", tb_sd_error());
     puts("Reading model metadata...");
     console_render();

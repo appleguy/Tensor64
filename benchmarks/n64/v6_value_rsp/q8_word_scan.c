@@ -1,0 +1,96 @@
+#include "q8_word_scan.h"
+
+#include <libdragon.h>
+#include "tinybrain.h"
+#include "inputs.h"
+
+enum {
+    SCAN_ROWS = 128, SCAN_STRIDE = TB_D / 32 * 34, SECTOR_BYTES = 512,
+    LUT = 0xd80, COMMAND = 0xf80, STATUS = 0xf9c, TOP = 0xfa0, REPLAY_COUNT = 0xfb8
+};
+_Static_assert(TB_D == TB_WORD_SCAN_COLS && TB_VOCAB == TB_WORD_SCAN_ROWS &&
+               TB_D % 128 == 0, "Q8 word scan build shape must match the model");
+
+#define SCAN_IMAGE(format) \
+    extern const uint8_t rsp_scan_##format##_start[], rsp_scan_##format##_end[]
+SCAN_IMAGE(q8n);
+SCAN_IMAGE(q8);
+#undef SCAN_IMAGE
+
+static _Alignas(16) uint8_t lut[512], fixed[2 * TB_D], raw[4 * TB_D];
+static struct {
+    uint64_t read, wait;
+    unsigned launches, replays, fallback;
+} scan_ticks;
+
+static float score_from_key(int32_t key)
+{
+    uint32_t bits = key < 0 ? 0x80000000u | (uint32_t)-(int64_t)key : (uint32_t)key;
+    float score;
+    memcpy(&score, &bits, sizeof score);
+    return score;
+}
+
+static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, void *, size_t),
+                     bool narrow, int ids[2], float scores[2])
+{
+    const uint8_t *code = narrow ? rsp_scan_q8n_start : rsp_scan_q8_start;
+    const uint8_t *end = narrow ? rsp_scan_q8n_end : rsp_scan_q8_end;
+    rsp_load_code((void *)code, end - code, 0);
+    rsp_load_data(lut, sizeof lut, LUT);
+    for (unsigned base = 0; base < TB_VOCAB; base += SCAN_ROWS) {
+        const unsigned rows = TB_VOCAB - base < SCAN_ROWS ? TB_VOCAB - base : SCAN_ROWS;
+        const unsigned bytes = rows * SCAN_STRIDE;
+        const unsigned skew = offset % SECTOR_BYTES;
+        const unsigned span = (skew + bytes + SECTOR_BYTES - 1) / SECTOR_BYTES * SECTOR_BYTES;
+        uint64_t begin = get_ticks();
+        if (read(offset - skew, buffer, span)) return -1;
+        scan_ticks.read += get_ticks() - begin;
+        SP_DMEM[COMMAND / 4 + 0] = PhysicalAddr(buffer + skew);
+        SP_DMEM[COMMAND / 4 + 1] = base;
+        SP_DMEM[COMMAND / 4 + 2] = rows;
+        SP_DMEM[COMMAND / 4 + 3] = PhysicalAddr(fixed);
+        SP_DMEM[COMMAND / 4 + 4] = PhysicalAddr(raw);
+        SP_DMEM[COMMAND / 4 + 5] = narrow ? 7 : 30;
+        SP_DMEM[COMMAND / 4 + 6] = 0;
+        SP_DMEM[STATUS / 4] = 0;
+        MEMORY_BARRIER();
+        begin = get_ticks();
+        rsp_run();
+        scan_ticks.wait += get_ticks() - begin;
+        ++scan_ticks.launches;
+        if (SP_DMEM[STATUS / 4] != 1) return 1;
+        offset += bytes;
+    }
+    scan_ticks.replays = SP_DMEM[REPLAY_COUNT / 4];
+    for (unsigned r = 0; r < 2; ++r) {
+        scores[r] = score_from_key((int32_t)SP_DMEM[TOP / 4 + 2 * r]);
+        ids[r] = (int32_t)SP_DMEM[TOP / 4 + 2 * r + 1];
+    }
+    return 0;
+}
+
+int t64_q8_word_scan(uint8_t *buffer, uint32_t offset, const float *state,
+                     int (*read)(uint32_t, void *, size_t), int ids[2], float scores[2])
+{
+    if (offset % 8 || !ws_q8(fixed, raw, state, TB_D)) return 1;
+    ws_lookup(lut);
+    data_cache_hit_writeback(lut, sizeof lut);
+    data_cache_hit_writeback(fixed, sizeof fixed);
+    data_cache_hit_writeback(raw, sizeof raw);
+    rsp_wait();
+    int result = scan_pass(buffer, offset, read, true, ids, scores);
+    if (result == 1) {
+        ++scan_ticks.fallback;
+        result = scan_pass(buffer, offset, read, false, ids, scores);
+    }
+    return result;
+}
+
+void t64_q8_word_scan_report(unsigned token)
+{
+    debugf("TB_Q8_SCAN,%u,launches=%u,replays=%u,fallback=%u,read=%llu,run=%llu\n",
+           token, scan_ticks.launches, scan_ticks.replays, scan_ticks.fallback,
+           (unsigned long long)scan_ticks.read, (unsigned long long)scan_ticks.wait);
+    memset(&scan_ticks, 0, sizeof scan_ticks);
+}
