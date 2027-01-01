@@ -195,12 +195,22 @@ def span_metric(span, mapping):
         return CAUSES.get((span["resource"], span["kind"], span["cause"]))
 
 
+def legacy_phases(doc):
+    """Only forecasts marked as read with V6's old operator numbers may omit phase_by_op."""
+    if isinstance(doc, dict):
+        return doc.get("legacy_phase_reader") is True or any(map(legacy_phases, doc.values()))
+    return isinstance(doc, list) and any(map(legacy_phases, doc))
+
+
 def stage_mapping(doc):
     if "phase_by_op" in doc:
         return doc["phase_by_op"]
     phases = {span["phase"] for span in doc["prediction"]["spans"]
               if span["resource"] == "wall" and span["cause"] == "elapsed"}
     if "head" in phases:
+        if not legacy_phases(doc):
+            raise ValueError("forecast scores 'head' but has no phase_by_op: "
+                             "operators cannot be assigned to phases")
         # Legacy ledger/corpus.json assigns operator 10 and the small
         # operator 0 to dense, and scores head as operator 9 alone.
         return {str(op): phase for phase, ops in
