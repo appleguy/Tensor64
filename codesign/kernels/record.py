@@ -6,6 +6,7 @@ worked out in Python. Add a shape by adding a program, never by scaling a row.
 """
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 import json
 import random
@@ -22,6 +23,8 @@ CAPTURED = TENSOR64 / "work/grounding/events/card-133/probe"
 CONSOLE = Path("/Volumes/sNVM/agent-work/t64-kernels/rsp-probe/score-console-v11.tsv")
 TOOLS = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
 COUNT_PER_US = 46.875
+RSP_MHZ = 62.5
+LARGE = TENSOR64 / "work/kernel-library/large-launch-blocks.tsv"
 SCAN = [TENSOR64 / "repo/benchmarks/n64/word_scan", Path("/Volumes/sNVM/agent-work/rsp-scan/benchmarks/n64/word_scan")]
 TABLE = TENSOR64 / "work/kernel-library/COSTS.md"
 
@@ -115,6 +118,25 @@ def word_scan(seed=2):
     return programs
 
 
+def whole_matrices():
+    """One launch for a whole matrix, run by its author with the same rules: time, and bytes per 64-row block."""
+    rows = {}
+    for line in csv.DictReader(LARGE.open(), delimiter="\t"):
+        name = f'q8 matrix {line["rows"]}x{line["columns"]}, {line["positions"]} positions'
+        row = rows.setdefault(name, {})
+        call = row.setdefault(line["launch"], dict(us=int(line["launch_clk"]) / RSP_MHZ, blocks=[]))
+        call["blocks"].append([round(int(line["begin_clk"]) / RSP_MHZ, 3), round(int(line["elapsed_clk"]) / RSP_MHZ, 3),
+                               int(line["weight_B"]) + int(line["input_B"]), int(line["output_B"])])
+    out = {}
+    for name, calls in rows.items():
+        first, *rest = calls.values()
+        if any(other != first for other in rest):
+            raise RuntimeError(f"{name}: same shape, different times")
+        out[name] = dict(program="matrix_launch/launch.py, branch rsp-large-launch; real inputs, author's run", code_id="9b7e91f0",
+                         event=dict(us=round(first["us"], 3), rules=RULES), blocks=first["blocks"])
+    return out
+
+
 def write_table(rows):
     lines = ["# What each RSP program costs", "",
              "Written by `repo/codesign/kernels/record.py`; do not edit. Start to halt, its own memory transfers included, no other bus traffic.",
@@ -122,8 +144,10 @@ def write_table(rows):
              "| Program | Standing | Event us | Console us | Difference | Loads and stores | Bytes |", "|---|---|---:|---:|---:|---:|---:|"]
     for name, row in rows.items():
         seen = row.get("console", {}).get("us")
+        count = "" if "blocks" in row else len(row["transfers"])
+        size = sum(b[2] + b[3] for b in row["blocks"]) if "blocks" in row else sum(t[3] for t in row["transfers"])
         lines.append(f'| {name} | {"console" if seen else "event"} | {row["event"]["us"]:.1f} | {f"{seen:.1f}" if seen else ""} | '
-                     f'{f"{100 * (row["event"]["us"] / seen - 1):+.1f}%" if seen else ""} | {len(row["transfers"])} | {sum(t[3] for t in row["transfers"])} |')
+                     f'{f"{100 * (row["event"]["us"] / seen - 1):+.1f}%" if seen else ""} | {count} | {size} |')
     lines += ["", "The transfer rules were set with some of the console programs above, so unseen shapes are the real test.", "",
               "Author: t64-sim, Claude Opus 5.6, session 2a9e64f1-3045-4107-9a93-fa38059a35d3", ""]
     TABLE.write_text("\n".join(lines))
@@ -156,6 +180,7 @@ def main():
         row["transfers"] = [[round(t["start_us"], 3), round(t["us"], 3), "store" if t["to_rdram"] else "load", t["bytes"]]
                             for t in result["transfers"]]
         rows[program.name] = row
+    rows.update(whole_matrices())
     lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
     (HERE / "costs.json").write_text("{\n" + lines + "\n}\n")
     write_table(rows)

@@ -22,4 +22,11 @@ def cost(name):
 
 def transfers(name):
     """Every RSP memory transfer of one launch: [start us, length us, load or store, bytes], from the event run."""
+    if "transfers" not in table()[name]:
+        raise KeyError(f"{name!r} is recorded by 64-row block, not by transfer; use blocks()")
     return table()[name]["transfers"]
+
+
+def blocks(name):
+    """A whole-matrix launch by 64-row block: [start us, length us, bytes loaded, bytes stored]."""
+    return table()[name]["blocks"]
