@@ -440,6 +440,9 @@ static float dot(const uint8_t *row, const float *in, int cols) {
 struct matvec {
     const float *in;
     float *out;
+#ifdef TB_MODEL_Q8_REUSE
+    const struct t64_q8_band_input *prepared;
+#endif
 #ifdef TB_V8
     const tb_v8_input *packed;
 #endif
@@ -492,7 +495,22 @@ static _Alignas(64) uint8_t matrix_weights[MATRIX_WEIGHT_BYTES + SECTOR];
 #ifdef TB_MODEL_RSP_Q8_PIECES
 static struct {
     uint64_t attention, router, activation, scan;
+#ifdef TB_MODEL_Q8_REUSE
+    uint64_t shared_input;
+#endif
 } cpu_ticks;
+
+#ifdef TB_MODEL_Q8_REUSE
+static struct t64_q8_band_input normalized_input[TILE];
+
+static void code_normalized_inputs(int count)
+{
+    const uint64_t start = get_ticks();
+    for (int t = 0; t < count; ++t)
+        t64_q8_band_prepare(&normalized_input[t], tile[t].x, D, TB_MODEL_Q8_ALPHA_LIMIT);
+    cpu_ticks.shared_input += get_ticks() - start;
+}
+#endif
 
 struct matrix_stream {
     uint32_t offset;
@@ -524,6 +542,9 @@ static int publish_matrix(void *ctx, unsigned need)
 void tb_cpu_report(unsigned token)
 {
     uint64_t input = t64_q8_matrix_prepare_ticks();
+#ifdef TB_MODEL_Q8_REUSE
+    input += cpu_ticks.shared_input;
+#endif
 #ifdef TB_MODEL_RSP_Q8_SCAN
     input += t64_q8_scan_prepare_ticks();
 #endif
@@ -556,12 +577,21 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
 #endif
     const float *input[TILE];
     float *output[TILE];
+#ifdef TB_MODEL_Q8_REUSE
+    const struct t64_q8_band_input *prepared[TILE];
+#endif
     for (int t = 0; t < count; ++t) {
         input[t] = jobs[t].in;
         output[t] = jobs[t].out;
+#ifdef TB_MODEL_Q8_REUSE
+        prepared[t] = jobs[t].prepared;
+#endif
     }
     if (t64_q8_matrix_project(matrix_weights + skip, rows, cols, weight_shift,
                               alpha_limit, count, input, output
+#ifdef TB_MODEL_Q8_REUSE
+                              , prepared
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
                               , publish_matrix, &stream
 #endif
@@ -911,8 +941,15 @@ static int attention_rows(int layer, int count, int first) {
     const struct layer *l = &layers[layer];
     struct matvec jobs[TILE] = {0};
     if (norm(l->attn_norm, count)) return -1;
-    for (int i = 0; i < count; ++i)
+#ifdef TB_MODEL_Q8_REUSE
+    code_normalized_inputs(count);
+#endif
+    for (int i = 0; i < count; ++i) {
         jobs[i] = (struct matvec){.in=tile[i].x, .out=tile[i].attn.q};
+#ifdef TB_MODEL_Q8_REUSE
+        jobs[i].prepared = &normalized_input[i];
+#endif
+    }
     if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
     if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
@@ -983,6 +1020,9 @@ static int expert(const struct layer *l, int e, int count) {
             token_index[n] = t;
 #endif
             jobs[n] = (struct matvec){.in=tile[t].x, .out=tile[t].ffn.gate};
+#ifdef TB_MODEL_Q8_REUSE
+            jobs[n].prepared = &normalized_input[t];
+#endif
 #ifdef TB_V8
             jobs[n].packed = &gate_input[t];
 #endif
@@ -1132,6 +1172,9 @@ static int mix(int layer, int count) {
         TB_ROUTE(position + t, layer, tile[t].ffn.ids, tile[t].ffn.prob);
 #endif
     }
+#ifdef TB_MODEL_Q8_REUSE
+    code_normalized_inputs(count);
+#endif
 #ifdef TB_PACKED_EXECUTOR
     if (packed_reader) {
         for (int t = 0; t < count; ++t) {

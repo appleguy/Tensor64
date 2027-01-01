@@ -93,6 +93,9 @@ ifeq ($(MODEL_RSP_Q8_PIECES),1)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8_PIECES
 ifeq ($(MODEL_KEEP_260),1)
 Q8_FLAGS += -DTB_MODEL_KEEP_260
+ifeq ($(MODEL_Q8_REUSE),1)
+Q8_FLAGS += -DTB_MODEL_Q8_REUSE
+endif
 endif
 endif
 SCALAR_RSP += $(BUILD_DIR)/q8_matrix_ucode.o $(BUILD_DIR)/q8_matrix_guest.o

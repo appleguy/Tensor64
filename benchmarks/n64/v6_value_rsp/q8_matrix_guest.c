@@ -27,6 +27,9 @@ static struct {
 int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
                           unsigned weight_shift, unsigned alpha_limit, unsigned positions,
                           const float *const *input, float *const *output
+#ifdef TB_MODEL_Q8_REUSE
+                          , const struct t64_q8_band_input *const *prepared
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
                           , int (*publish)(void *, unsigned), void *stream
 #endif
@@ -41,13 +44,19 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
     uint64_t begin = get_ticks();
     float scale[MAX_POSITIONS];
     for (unsigned t = 0; t < positions; ++t) {
-        struct t64_q8_band_input q;
-        t64_q8_band_prepare(&q, input[t], cols, alpha_limit);
-        scale[t] = ldexpf(1.0f, 24 - (int)weight_shift - q.alpha_shift);
+        struct t64_q8_band_input scratch;
+        const struct t64_q8_band_input *q = &scratch;
+#ifdef TB_MODEL_Q8_REUSE
+        if (prepared[t])
+            q = prepared[t];
+        else
+#endif
+            t64_q8_band_prepare(&scratch, input[t], cols, alpha_limit);
+        scale[t] = ldexpf(1.0f, 24 - (int)weight_shift - q->alpha_shift);
         for (unsigned g = 0; g < quartets; ++g) {
             struct matrix_input *dest = &activation[matrix_index(positions, t, quartets, g)];
-            memcpy(dest->code, q.quantized.codes + g * 4, sizeof dest->code);
-            memcpy(dest->alpha, q.alpha + g * 4, sizeof dest->alpha);
+            memcpy(dest->code, q->quantized.codes + g * 4, sizeof dest->code);
+            memcpy(dest->alpha, q->alpha + g * 4, sizeof dest->alpha);
             memset(dest->reserved, 0, sizeof dest->reserved);
         }
     }

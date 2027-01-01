@@ -3,9 +3,14 @@
 
 #include <stdint.h>
 
+struct t64_q8_band_input;
+
 int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
                           unsigned weight_shift, unsigned alpha_limit, unsigned positions,
                           const float *const *input, float *const *output
+#ifdef TB_MODEL_Q8_REUSE
+                          , const struct t64_q8_band_input *const *prepared
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
                           , int (*publish)(void *, unsigned), void *stream
 #endif
