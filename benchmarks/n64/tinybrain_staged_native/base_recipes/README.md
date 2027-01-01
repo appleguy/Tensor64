@@ -4,7 +4,8 @@ Both overlays use the archived ComboA Joint2 V6 guest in
 `/Volumes/NVM/T64-build/t64-kernels-scout-ax-comboa-joint2`.
 [inputs.zhash](inputs.zhash) lists the four files needed from that directory.
 The full image supplies the original preload data. Keep those archived inputs
-available. Use the fleet N64 toolchain (GNU MIPS binutils 2.45), Python 3.10
+available. A commit-only rebuild of ComboA Joint2 has not been established.
+Preserve this archive directory during cleanup. Use the fleet N64 toolchain (GNU MIPS binutils 2.45), Python 3.10
 or newer, and `zhash`.
 
 Run from this recipe directory on a host with the archived inputs and
