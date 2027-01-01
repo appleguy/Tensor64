@@ -5,6 +5,7 @@ import unittest
 import plan
 from play_list import play
 from geometry import PlacementError
+from launches import best_split, kept_choices, largest, launch
 from whole_reply import bound, combine, cost, evaluate, reply_work, search, traffic, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
@@ -247,6 +248,83 @@ class WholeReply(unittest.TestCase):
         work["ram_fixed"][0]["bytes"] = 9 << 20
         with self.assertRaises(PlacementError):
             evaluate(plan, work, MACHINE, 2, 2, CHOICE)
+
+    PAIR = dict(rsp_measured={"1": [205.653, "console"], "2": [339., "console"]}, most=2)
+
+    def test_launches_are_split_for_the_least_time(self):
+        self.assertEqual(sorted(best_split(self.PAIR, 5, 2)), [1, 2, 2])
+        self.assertEqual(best_split(self.PAIR, 5, 1), (1,)*5)
+        parts = dict(cpu=dict(issue=1.), rsp=dict(weights=72.3), rsp_item=dict(arithmetic=133.35),
+                     memory=dict(room=4096, fixed=1000, item=900))
+        self.assertEqual(largest(parts), 3)
+        self.assertAlmostEqual(sum(launch(parts, 2)["rsp"].values()), 339.)
+        # Memory refuses a four.
+        self.assertEqual(sorted(best_split(parts, 7, 9)), [1, 3, 3])
+        with self.assertRaises(ValueError):
+            largest(dict(parts, memory=dict(room=900, fixed=100, item=900)))
+
+    def launched(self, **job):
+        work = experts()
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                del block["cpu"], block["rsp"]
+                block.update(job="rows", launches=3)
+        work["jobs"] = dict(rows=dict(self.PAIR, cpu=dict(issue=[2., "counted"]), **job))
+        return work
+
+    def test_planner_picks_the_launch_size(self):
+        work, picks = self.launched(), [{str(k): [0, 1] for k in range(7)}]*6
+        ask = dict(picks=picks)
+        one = evaluate(plan, work, MACHINE, 5, 2, CHOICE, where=(("rows: positions a launch", 1),), **ask)
+        two = evaluate(plan, work, MACHINE, 5, 2, CHOICE, **ask)
+        # 7 layers, 2 experts, 3 launches a group; five prompt positions, then one.
+        self.assertEqual(one["launches"]["rows"]["launches"], {"1": 42*6})
+        self.assertEqual(two["launches"]["rows"]["launches"], {"1": 42*2, "2": 42*2})
+        self.assertAlmostEqual(two["resources"]["RSP"]["busy_ms"], 42*2*(.205653+.339))
+        self.assertLess(two["reply_ms"], one["reply_ms"])
+        found = search(plan, work, MACHINE, 5, 2, picks=picks)
+        self.assertEqual(found["choice"]["processors"]["rows: positions a launch"], 2)
+        self.assertLessEqual(found["bound"]["ms"], found["reply_ms"])
+        self.assertEqual({part["source"] for part in found["launches"]["rows"]["ms"]}, {"console", "counted"})
+
+    def test_neighbors_in_one_transfer_keep_their_launches(self):
+        picks = [{str(k): [0, 1] for k in range(7)}]*3
+        work = self.launched()
+        for stage in work["stages"]:
+            stage["blocks"] = [dict(block, name=f'{block["name"]}{half}', pool=f'{block["pool"]}{half}')
+                               for block in stage["blocks"] for half in "ab"]
+        work["pool"] = [dict(row, name=f'{row["name"]}{half}') for row in work["pool"] for half in "ab"]
+        alone, joined = (evaluate(plan, work, MACHINE, 2, 2, CHOICE, picks=picks, carry=carry) for carry in (1, 2))
+        self.assertLess(joined["transfers"], alone["transfers"])
+        self.assertEqual(alone["launches"]["rows"]["launches"], joined["launches"]["rows"]["launches"])
+        self.assertAlmostEqual(alone["resources"]["RSP"]["busy_ms"], joined["resources"]["RSP"]["busy_ms"])
+
+    def test_code_is_loaded_only_when_it_is_not_there(self):
+        work = dense(2)
+        work["jobs"] = {name: dict(kernel=name, code_bytes=size, load_us=20., rsp=dict(arithmetic=10.), most=8)
+                        for name, size in (("a", 1500), ("b", 1000), ("c", 2000))}
+        self.assertEqual(kept_choices(work), [(), ("a",), ("b",), ("c",)])
+        for stage in work["stages"][:2]:
+            stage["blocks"] = [dict(name=f'{stage["op"]} {k}', bytes=4096, home="cart", job=name)
+                               for k, name in enumerate("aabc")]
+        loads = lambda kept: sum(part["ms"] for row in evaluate(
+            plan, work, MACHINE, 1, 1, CHOICE, where=(("code kept loaded", kept),))["launches"].values()
+            for part in row["ms"] if part["part"] == "code load")
+        # Each layer runs a a b c: three loads, or a once and b c b c.
+        self.assertAlmostEqual(loads(()), .12)
+        self.assertAlmostEqual(loads(("a",)), .10)
+
+    def test_processor_and_launch_size_are_chosen_together(self):
+        """Work goes to the RSP if its launches are cheap enough; a tie frees the CPU."""
+        for fixed, item, home in ((5., 20., "rsp"), (400., 300., "cpu")):
+            work = dense(2)
+            work["jobs"] = dict(norm=dict(cpu=dict(issue=1.), rsp=dict(setup=fixed), rsp_item=dict(arithmetic=item), most=4))
+            for k, stage in enumerate(work["stages"][:2]):
+                stage.pop("pre_cpu"), stage.pop("pre_rsp")
+                stage.update(kind="norm", either=dict(cpu=dict(pre_cpu=200., pre_rsp=0.), rsp=dict(job="norm")))
+            found = search(plan, work, MACHINE, 4, 3)
+            self.assertEqual(found["choice"]["processors"]["norm"], home)
+            self.assertLessEqual(found["bound"]["ms"], found["reply_ms"])
 
 
 if __name__ == "__main__":

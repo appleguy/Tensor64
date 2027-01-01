@@ -9,6 +9,8 @@ earlier position}. A stage with "positions": "last" runs for the last position
 only. A block with "choice": [group, item] is read only if a position picked it.
 A stage or block with "kind" and "either": {processor: costs} can run in more than
 one place; the planner picks one for each kind.
+Costs may also name a "job" from work["jobs"] and its "launches" (see launches.py);
+the planner then picks how many positions a launch carries and which code stays loaded.
 Nothing here knows a model's name, sizes or layer count.
 """
 
@@ -20,6 +22,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from geometry import PlacementError
+from launches import Launches, kept_choices, largest
 from workload import ONCE, expand
 
 RESOURCES = ("CPU", "RSP", "PI", "SD")
@@ -43,7 +46,7 @@ def uniform_picks(work, positions, seed):
              for group, row in work["choices"].items()} for _ in range(positions)]
 
 
-def pass_stages(work, start, count, picks, prefix):
+def pass_stages(work, start, count, picks, prefix, launches):
     """Stages of one pass over count positions, with names of their own."""
     work = dict(work)
     rows = work.get("small_read") or ()
@@ -52,6 +55,13 @@ def pass_stages(work, start, count, picks, prefix):
     work["small_read"] = [dict(row, name=f'{row["name"]} {prefix}{k}') for row in rows
                           for k in range(1 if row.get("positions") == "last" else count)]
     stages = []
+
+    def run(item, cpu, rsp, users):
+        for name, times in item.pop("runs", ()):
+            added = launches.run(name, times, users)
+            item[cpu] += added[0]
+            item[rsp] += added[1]
+
     for index, source in enumerate(expand(work)["stages"]):
         stage = deepcopy(source)
         here = 1 if stage.pop("positions", "all") == "last" else count
@@ -61,6 +71,7 @@ def pass_stages(work, start, count, picks, prefix):
         for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us"):
             if key in stage:
                 stage[key] = cost(stage[key], here, begin)
+        run(stage, "pre_cpu", "pre_rsp", here)
         blocks = []
         for block in stage["blocks"]:
             users = here
@@ -74,6 +85,7 @@ def pass_stages(work, start, count, picks, prefix):
                 for key in ("cpu", "rsp", "parallel_cpu_us"):
                     if key in block:
                         block[key] = cost(block[key], users, begin)
+                run(block, "cpu", "rsp", users)
             blocks.append(block)
         stage["blocks"] = blocks
         for use in (stage, *blocks):
@@ -95,6 +107,16 @@ def kinds(work):
     return found
 
 
+def settings(work):
+    """All choices about processors, launch sizes and loaded code: {name: options}."""
+    found = {kind: names for kind, names in kinds(work).items()}
+    found.update({f"{name}: positions a launch": tuple(range(largest(job), 0, -1))
+                  for name, job in work.get("jobs", {}).items()})
+    if any("load_us" in job for job in work.get("jobs", {}).values()):
+        found["code kept loaded"] = tuple(kept_choices(work))
+    return found
+
+
 def assign(work, where):
     """Give each item with a choice the costs of the processor picked for its kind."""
     options = kinds(work)
@@ -102,13 +124,20 @@ def assign(work, where):
         raise ValueError(f"no such processor choice: {where}")
 
     def settle(item):
-        if "either" not in item:
-            return item
-        kind = item["kind"]
-        return {**{key: value for key, value in item.items() if key not in ("either", "kind")},
-                **item["either"][where.get(kind, options[kind][0])]}
+        if "either" in item:
+            kind = item["kind"]
+            item = {**{key: value for key, value in item.items() if key not in ("either", "kind")},
+                    **item["either"][where.get(kind, options[kind][0])]}
+        if "job" in item:
+            job = work["jobs"][item["job"]]
+            named = dict(kernel=job["kernel"]) if "kernel" in job and "bytes" in item else {}
+            free = dict(cpu=0., rsp=0.) if "bytes" in item else dict(pre_cpu=0., pre_rsp=0.)
+            item = {**named, **free, **item, "runs": [(item["job"], item.get("launches", 1))]}
+            del item["job"]
+            item.pop("launches", None)
+        return item
     return dict(work, stages=[settle(dict(stage, blocks=[settle(block) for block in stage["blocks"]]))
-                              for stage in work["stages"]]) if options else work
+                              for stage in work["stages"]]) if options or "jobs" in work else work
 
 
 def combine(stages, most):
@@ -154,6 +183,8 @@ def combine_pool(work, most):
                 last["parts"].append((block.get("kernel", "-"), block["bytes"]))
                 for key in ("bytes", "cpu", "rsp", *(["parallel_cpu_us"] if "parallel_cpu_us" in block else [])):
                     last[key] += block[key]
+                if "runs" in block:
+                    last["runs"] = [*last.get("runs", ()), *block["runs"]]
             else:
                 blocks.append(dict(block, members=[block["pool"]], parts=[(block.get("kernel", "-"), block["bytes"])]))
         for block in blocks:
@@ -175,11 +206,18 @@ def combine_pool(work, most):
     return dict(work, stages=stages, pool=pool)
 
 
-def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()):
+def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=(), least=False):
     """Whole reply as one replay. The first token is the prompt, in passes of at most batch."""
     if min(prompt, reply) < 1:
         raise ValueError("prompt and reply need at least one token")
-    work = assign(work, dict(where))
+    where = dict(where)
+    options = settings(work)
+    if set(where) - set(options) or any(where[name] not in options[name] for name in where):
+        raise ValueError(f"no such choice: {where}")
+    launches = Launches(work, {name: where[f"{name}: positions a launch"] for name in work.get("jobs", {})
+                               if f"{name}: positions a launch" in where},
+                        where.get("code kept loaded", ()), least)
+    work = assign(work, {kind: where[kind] for kind in kinds(work) if kind in where})
     pooled = "pool" in work and "small_read" not in work
     if pooled and carry > 1:
         work = combine_pool(work, carry)
@@ -195,13 +233,13 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     spans += [(at, 1) for at in range(prompt, positions)]
     stages = []
     for index, (start, count) in enumerate(spans):
-        rows = pass_stages(work, start, count, picks[start:start+count], f"pass.{index}.")
+        rows = pass_stages(work, start, count, picks[start:start+count], f"pass.{index}.", launches)
         if start + count < prompt:
             # Only the last prompt position produces a token.
             rows = [row for row, source in zip(rows, expand(work)["stages"])
                     if source.get("positions") != "last"]
         stages += rows if pooled else combine(rows, carry)
-    result = {key: value for key, value in work.items() if key not in ONCE and key != "choices"}
+    result = {key: value for key, value in work.items() if key not in (*ONCE, "choices", "jobs", "imem_bytes")}
     result["ram_fixed"] = [dict(name=row["name"], bytes=row["bytes"]
                                 + row.get("bytes_per_position", 0) * positions
                                 + row.get("bytes_per_batch_position", 0) * max(count for _, count in spans))
@@ -209,7 +247,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     result.setdefault("cart_fixed", [])
     if chosen and "pool" not in result:
         raise ValueError("chosen blocks need a pool that lists every block with its use rate")
-    result.update(stages=stages, score_once=True, replay_epoch=0, card_layout="proposed")
+    result.update(stages=stages, score_once=True, replay_epoch=0, card_layout="proposed", launches=launches.report())
     return result, sum(start < prompt for start, _ in spans)
 
 
@@ -225,7 +263,7 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     options = kinds(work)
     best = None
     for names in itertools.product(*options.values()):
-        whole, _ = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)))
+        whole, _ = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)), least=True)
         planner.configure(whole, machine)
         passes = []
         for stage in planner.S:
@@ -308,7 +346,9 @@ def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch
                 prices=dict(name=planner.PRICE.profile, source=planner.PRICE.source),
                 choice=dict(zip(("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp"), choice),
                             batch=batch or prompt, blocks_a_transfer=carry,
-                            processors={kind: dict(where).get(kind, names[0]) for kind, names in kinds(work).items()}))
+                            processors={name: dict(where).get(name, () if name == "code kept loaded" else names[0])
+                                        for name, names in settings(work).items()}),
+                launches=whole["launches"])
 
 
 def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
@@ -420,7 +460,7 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
     batches = list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8)))
     options = [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
                batches, carries]
-    places = kinds(work)
+    places = settings(work)
     options += [tuple(names) for names in places.values()]
     seen, refused = {}, {}
 
@@ -433,7 +473,9 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
             except PlacementError as problem:
                 seen[point] = None
                 refused[point] = str(problem)
-        return seen[point]["reply_ms"] if seen[point] else float("inf")
+        # Of two plans that take as long, the one that leaves more CPU time free.
+        return ((round(seen[point]["reply_ms"], 6), round(seen[point]["resources"]["CPU"]["busy_ms"], 6))
+                if seen[point] else (float("inf"), 0.))
 
     starts = [(8, 1, 2, "first", overlap, batch, 1, *(names[0] for names in places.values())) for overlap in (1, 0) for batch in batches]
     best = min(starts, key=score)
@@ -446,7 +488,7 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
     if seen[best] is None:
         raise PlacementError(f"no plan fits: {next(iter(refused.values()))}")
     limit = bound(planner, work, machine, prompt, reply, picks=picks)
-    return dict(seen[best], bound=limit, gap_ms=score(best)-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
+    return dict(seen[best], bound=limit, gap_ms=seen[best]["reply_ms"]-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
 
 
 def main():
@@ -490,6 +532,10 @@ def main():
         print(f'  {name:3} busy {row["busy_ms"]:9.1f}  idle {row["idle_ms"]:9.1f}  '
               f'(first {row["first"]["idle_ms"]:.1f}, later {row["later"]["idle_ms"]:.1f})')
         print("       " + "; ".join(f"{cause} {ms:.1f}" for cause, ms in row["idle_by_cause_ms"].items() if ms >= .05))
+    for name, row in result["launches"].items():
+        print(f'  {name}: launches by positions {row["launches"]}')
+        print("       " + "; ".join(f'{part["processor"]} {part["part"]} {part["ms"]:.1f} ({part["source"]})'
+                                    for part in row["ms"] if part["ms"] >= .05))
     print(f'  bound {result["bound"]["ms"]:.1f} ms ({result["bound"]["limit"]}), gap {result["gap_ms"]:.1f}')
     print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
           f'{result["plans_tried"]} plans tried, best found, not proven')
