@@ -39,6 +39,7 @@ import zlib
 from copy import deepcopy
 from pathlib import Path
 
+from check_list import check
 from coverage import coverage, lines
 from geometry import CART_WINDOWS, PlacementError
 from launches import Launches, kept_choices, largest
@@ -742,11 +743,14 @@ def main():
         args.output.write_text(json.dumps(result, indent=1) + "\n")
     if args.traffic:
         pick = result["choice"]
-        args.traffic.write_text("\n".join(traffic(
+        text = traffic(
             planner, work, machine, args.prompt, args.reply,
             [pick[key] for key in ("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp")],
             picks=picks, batch=pick["batch"], carry=pick["blocks_a_transfer"],
-            where=tuple(pick["processors"].items()))) + "\n")
+            where=tuple(pick["processors"].items()))
+        args.traffic.write_text("\n".join(text) + "\n")
+        if problems := check(text):
+            raise SystemExit(f"{args.traffic} is not safe to play:\n" + "\n".join(problems[:20]))
     later = result["later_ms"]
     print(f'{result["model"]}: first {result["first_ms"]:.1f} ms, later '
           f'{sum(later)/len(later) if later else 0:.1f} ms each, reply {result["reply_ms"]:.1f} ms')

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 import plan
+from check_list import check
 from play_list import play
 from geometry import PlacementError
 from launches import best_split, kept_choices, largest, launch
@@ -202,6 +203,7 @@ class WholeReply(unittest.TestCase):
         for work, picks in ((big, None), (experts(), uniform_picks(experts(), 7, 3))):
             for choice, carry in (((2, 1, 2, "first", 1), 1), ((2, 2, 1, "spread", 0), 2)):
                 text = traffic(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
+                self.assertEqual(check(text), [])
                 rows = {kind: [] for kind in ("card", "move", "work")}
                 for line in text:
                     word = line.split(None, 7)
@@ -254,6 +256,7 @@ class WholeReply(unittest.TestCase):
         for work, picks in ((dense(), None), (experts(), uniform_picks(experts(), 7, 3))):
             for choice, carry in (((2, 1, 2, "first", 1), 1), ((2, 2, 1, "spread", 0), 2)):
                 text = traffic(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
+                self.assertEqual(check(text), [])
                 want = evaluate(plan, work, MACHINE, 4, 4, choice, picks=picks, carry=carry)
                 pi, sd = plan.PRICE.pi["default"], plan.PRICE.sd["default"]
                 ends, busy = play(text, (pi.fixed_us, pi.rate_MBps), (sd.fixed_us, sd.rate_MBps))

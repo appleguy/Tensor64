@@ -113,6 +113,10 @@ if __name__ == "__main__":
     parser.add_argument("--pi", type=float, nargs=2, default=(19.3, 50.8))
     parser.add_argument("--sd", type=float, nargs=2, default=(257., 45.24))
     args = parser.parse_args()
-    ends, busy = play(args.list.read_text().splitlines(), args.pi, args.sd, args.token, args.repeat)
+    from check_list import check
+    text = args.list.read_text().splitlines()
+    if problems := check(text):
+        raise SystemExit("not timed, the list is not safe:\n" + "\n".join(problems[:20]))
+    ends, busy = play(text, args.pi, args.sd, args.token, args.repeat)
     print("tokens, ms:", " ".join(f"{b-a:.1f}" for a, b in zip([0., *ends], ends)))
     print("busy, ms:  ", " ".join(f"{name} {value:.1f}" for name, value in busy.items()))
