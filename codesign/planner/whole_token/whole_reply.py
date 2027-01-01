@@ -7,6 +7,8 @@ blocks it reads. A cost in microseconds is a number (for each position) or
 {"pass": once, "position": for each position, "past": for each position and each
 earlier position}. A stage with "positions": "last" runs for the last position
 only. A block with "choice": [group, item] is read only if a position picked it.
+A stage or block with "kind" and "either": {processor: costs} can run in more than
+one place; the planner picks one for each kind.
 Nothing here knows a model's name, sizes or layer count.
 """
 
@@ -80,6 +82,34 @@ def pass_stages(work, start, count, picks, prefix):
     return stages
 
 
+def kinds(work):
+    """Every kind of work with a choice of processor, and its options in listed order."""
+    found = {}
+    for stage in work["stages"]:
+        for item in (stage, *stage["blocks"]):
+            if "either" in item:
+                names = tuple(item["either"])
+                if not names or found.setdefault(item["kind"], names) != names:
+                    raise ValueError(f'{item["kind"]}: every use must offer the same processors')
+    return found
+
+
+def assign(work, where):
+    """Give each item with a choice the costs of the processor picked for its kind."""
+    options = kinds(work)
+    if set(where) - set(options) or any(where[kind] not in options[kind] for kind in where):
+        raise ValueError(f"no such processor choice: {where}")
+
+    def settle(item):
+        if "either" not in item:
+            return item
+        kind = item["kind"]
+        return {**{key: value for key, value in item.items() if key not in ("either", "kind")},
+                **item["either"][where.get(kind, options[kind][0])]}
+    return dict(work, stages=[settle(dict(stage, blocks=[settle(block) for block in stage["blocks"]]))
+                              for stage in work["stages"]]) if options else work
+
+
 def combine(stages, most):
     """Let one cartridge transfer carry up to most neighboring blocks of a stage."""
     if most < 2:
@@ -101,10 +131,11 @@ def combine(stages, most):
     return result
 
 
-def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1):
+def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()):
     """Whole reply as one replay. The first token is the prompt, in passes of at most batch."""
     if min(prompt, reply) < 1:
         raise ValueError("prompt and reply need at least one token")
+    work = assign(work, dict(where))
     batch = batch or prompt
     positions = prompt + reply - 1
     if "routes" in work or "decode_program" in work:
@@ -135,9 +166,9 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1):
     return result, sum(start < prompt for start, _ in spans)
 
 
-def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1):
+def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
     """Times of one checked plan in milliseconds, or PlacementError."""
-    whole, passes = reply_work(work, prompt, reply, picks=picks, batch=batch, carry=carry)
+    whole, passes = reply_work(work, prompt, reply, picks=picks, batch=batch, carry=carry, where=where)
     planner.configure(whole, machine)
     result = planner.run(tuple(choice), emit=True)
     if len(result) != 9:
@@ -175,7 +206,8 @@ def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch
                 kept_bytes=sum(z for space, _, z, name in homes if space == "ram" and name[0] != "fix"),
                 prices=dict(name=planner.PRICE.profile, source=planner.PRICE.source),
                 choice=dict(zip(("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp"), choice),
-                            batch=batch or prompt, blocks_a_transfer=carry))
+                            batch=batch or prompt, blocks_a_transfer=carry,
+                            processors={kind: dict(where).get(kind, names[0]) for kind, names in kinds(work).items()}))
 
 
 def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 3, 4)):
@@ -183,19 +215,22 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
     batches = list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8)))
     options = [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
                batches, carries]
+    places = kinds(work)
+    options += [tuple(names) for names in places.values()]
     seen, refused = {}, {}
 
     def score(point):
         if point not in seen:
             try:
                 seen[point] = evaluate(planner, work, machine, prompt, reply, point[:5], picks=picks,
-                                       batch=point[5], carry=point[6])
+                                       batch=point[5], carry=point[6],
+                                       where=tuple(zip(places, point[7:])))
             except PlacementError as problem:
                 seen[point] = None
                 refused[point] = str(problem)
         return seen[point]["reply_ms"] if seen[point] else float("inf")
 
-    starts = [(8, 1, 2, "first", overlap, batch, 1) for overlap in (1, 0) for batch in batches]
+    starts = [(8, 1, 2, "first", overlap, batch, 1, *(names[0] for names in places.values())) for overlap in (1, 0) for batch in batches]
     best = min(starts, key=score)
     while True:
         before = score(best)

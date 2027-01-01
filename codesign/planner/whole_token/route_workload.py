@@ -29,7 +29,7 @@ def expand_routes(description):
             raise ValueError(f"duplicate expert in route for layer {layer}")
         early = guesses[layer] if guesses is not None else []
         expert_ids = experts if isinstance(experts, dict) else range(len(experts))
-        if len(early) > 2 or len(set(early)) != len(early) or any(e not in expert_ids for e in early):
+        if len(early) > description.get("guess_depth", 2) or len(set(early)) != len(early) or any(e not in expert_ids for e in early):
             raise ValueError(f"invalid queued expert guesses for layer {layer}")
         fence = stage.get("guess_after")
         if early and not fence:

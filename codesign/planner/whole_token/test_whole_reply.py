@@ -111,6 +111,20 @@ class WholeReply(unittest.TestCase):
         start = evaluate(plan, work, MACHINE, 6, 4, (8, 1, 2, "first", 1), picks=picks)
         self.assertLessEqual(search(plan, work, MACHINE, 6, 4, picks=picks)["reply_ms"], start["reply_ms"])
 
+    def test_planner_picks_the_processor_for_each_kind(self):
+        work = dense()
+        for stage in work["stages"][:3]:
+            stage["pre_cpu"] = 0.
+            for block in stage["blocks"]:
+                block.update(kind="product", either=dict(cpu=dict(cpu=900., rsp=0.), rsp=dict(cpu=20., rsp=100.)))
+        slow = evaluate(plan, work, MACHINE, 4, 2, CHOICE)
+        best = search(plan, work, MACHINE, 4, 2)
+        self.assertEqual(slow["choice"]["processors"], {"product": "cpu"})
+        self.assertEqual(best["choice"]["processors"], {"product": "rsp"})
+        self.assertLess(best["reply_ms"], slow["reply_ms"])
+        with self.assertRaises(ValueError):
+            evaluate(plan, work, MACHINE, 4, 2, CHOICE, where=(("product", "fpga"),))
+
     def test_too_little_memory_is_refused(self):
         work = dense()
         work["ram_fixed"][0]["bytes"] = 9 << 20
