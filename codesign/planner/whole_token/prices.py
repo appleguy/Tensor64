@@ -48,10 +48,20 @@ class TransferPrice:
 class CardPrice:
     rate_MBps: float
     fixed_us: float
-    jump_us: float
+    jump_us: float | None
 
     def occupancy(self, size, jump):
-        return self.fixed_us + (self.jump_us if jump else 0) + size / self.rate_MBps
+        return self.fixed_us + card_jump_us(self, int(bool(jump))) + size / self.rate_MBps
+
+
+def card_jump_us(price, count, *, override=None):
+    """A no-jump price cannot supply the cost of a sector discontinuity."""
+    if not count:
+        return 0
+    if price.jump_us is None:
+        raise ValueError("no measured SD jump price for this card class")
+    return count * (price.jump_us if override is None else override)
+
 
 
 def require_card_clock(selected, offered, source):
@@ -112,8 +122,9 @@ class BuildPrices:
         for name, row in profile["sd"].items():
             require_card_clock(clock, row.get("sd_clock_mhz", profile_clock),
                                f"build {build!r} SD class {name!r}")
+            jump = None if "jump_us" in row and row["jump_us"] is None else number(row, "jump_us")
             self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
-                                      number(row, "fixed_us"), number(row, "jump_us"))
+                                      number(row, "fixed_us"), jump)
         self.check_bank_clocks(description, clock)
         stages = description["stages"]
         for stage in stages:
@@ -123,6 +134,9 @@ class BuildPrices:
                 self.transfer(block)
             if "sd_class" in stage and stage.get("sd_class","default") not in self.sd:
                 raise ValueError(f"missing SD price for {stage['sd_class']!r}")
+            for job in stage.get("program", ()):
+                if job["resource"] == "SD":
+                    self.read(dict(stage, sd_class=job.get("sd_class", "default")))
 
     @staticmethod
     def check_bank_clocks(description, clock):
@@ -153,15 +167,6 @@ def phase_errors(predicted, measured):
 
 
 _BANK_CLOCKS = {"r8-108": 100, "r8-216": 100, "groupf-133": 133}
-_GROUPF_133 = {
-    "source": "Task 32 groupf console soak, quiet 45.30 and PI-active 45.24 MB/s",
-    "sd_clock_mhz": 133,
-    "bank_mask": 0x3000000,
-    "idle_us_sector": 512 / 45.30,
-    "same_us_sector": 512 / 45.24,
-    "other_us_sector": 512 / 45.24,
-}
-
 
 def priced_banks(job, machine):
     """Resolve an SD job's profile from the shared cartridge bank table."""
@@ -169,8 +174,6 @@ def priced_banks(job, machine):
 
     key = job["bank_class"]
     row = machine.get("sd_bank_overlap", {}).get(key)
-    if row is None and key == "groupf-133":
-        row = _GROUPF_133
     if job["resource"] != "SD" or not row or not row.get("source"):
         raise PlacementError(f"missing sourced SD bank price {key}")
     periods = [row[k] for k in ("idle_us_sector", "same_us_sector", "other_us_sector")]

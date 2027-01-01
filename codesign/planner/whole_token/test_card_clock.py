@@ -54,6 +54,9 @@ class CardClockTests(unittest.TestCase):
         self.description["stages"] = [stage]
         with self.assertRaisesRegex(ValueError,"card clock mismatch.*133.*100"):
             BuildPrices(self.description,machine)
+        machine["sd_bank_overlap"]["groupf-133"] = dict(
+            source="fixture", sd_clock_mhz=133, bank_mask=0x3000000,
+            idle_us_sector=512/45.30, same_us_sector=512/45.24, other_us_sector=512/45.24)
         stage["program"] = [priced_banks(dict(job,bank_class="groupf-133"),machine)]
         self.assertEqual(BuildPrices(self.description,machine).read({}).rate_MBps,45.3)
         self.assertAlmostEqual(stage["program"][0]["bank_samples"][1],512/45.24)

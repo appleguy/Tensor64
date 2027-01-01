@@ -166,7 +166,9 @@ class Window:
                 price = sd_price(spec["sd_class"])
                 if any(k in spec for k in ("sd_policy", "bank_samples", "join_after")):
                     raise ValueError("dynamic card joins/bank service need a cartridge producer")
-                setup = spec["starts"] * price.fixed_us + spec.get("jumps", 0) * price.jump_us
+                from prices import card_jump_us
+
+                setup = spec["starts"] * price.fixed_us + card_jump_us(price, spec.get("jumps", 0))
                 posted = self.add(name+"/command", "cartridge", [start],
                                   ps=setup * PS_PER_US, source=source)
                 payload = spec["bytes"] / price.rate_MBps

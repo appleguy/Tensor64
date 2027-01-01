@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from geometry import (Geometry, Landing, Lease, PlacementError, RDRAM,
                       reservations, reserve, unoccupied)
 from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, describe, piece_count
-from prices import BuildPrices, PHASES
+from prices import BuildPrices, PHASES, card_jump_us
 from io_program import job_work_us, run_program
 from layout_service import attach_layout_service
 from stream import joins
@@ -544,8 +544,8 @@ def _run(a, emit=False, layout=None, force_start=()):
                             price = PRICE.read(s)
                             old_y = y
                             gap = 0 if previous_sd is None else abs(sector - previous_sd[0])
-                            skip = (policy['short_skip_us'] if gap <= policy['short_skip_sectors']
-                                    else price.jump_us) if gap else 0
+                            short = policy['short_skip_us'] if gap <= policy['short_skip_sectors'] else None
+                            skip = card_jump_us(price, int(bool(gap)), override=short)
                             y = x + row['bytes'] / price.rate_MBps
                             if not merged:
                                 y += price.fixed_us + skip

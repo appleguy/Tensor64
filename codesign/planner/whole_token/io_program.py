@@ -6,6 +6,7 @@ from math import isfinite
 from geometry import PlacementError
 
 from pi_overlap import finish_transfer, probe_times
+from prices import card_jump_us
 from stream import joins
 
 
@@ -137,8 +138,8 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                         gap = abs(sector - expected)
                         duration += price.fixed_us
                         if gap:
-                            duration += (policy["short_skip_us"] if gap <= policy["short_skip_sectors"]
-                                         else price.jump_us)
+                            short = policy["short_skip_us"] if gap <= policy["short_skip_sectors"] else None
+                            duration += card_jump_us(price, 1, override=short)
                 previous_sd = sector+count, count, job.get("can_join_next", True)
             else:
                 previous_sd = None
@@ -149,7 +150,7 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                     if start == previous and posted < previous - job["join_lead_us"]:
                         starts = 0
                 duration = job["bytes"] / price.rate_MBps + starts * price.fixed_us
-                duration += job.get("jumps", 0) * price.jump_us
+                duration += card_jump_us(price, job.get("jumps", 0))
             if "bank_samples" in job:
                 payload_start = start + duration - job["bytes"] / price.rate_MBps
                 finish = complete_payload(job, payload_start, pi_windows)

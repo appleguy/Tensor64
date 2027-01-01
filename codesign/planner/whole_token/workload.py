@@ -115,7 +115,9 @@ def expand_host_jobs(description, machine):
     stages = []
     for stage in description["stages"]:
         program = stage.get("program")
-        if not program or not any("host_cost" in job or "reads" in job or "produces" in job for job in program):
+        if not program or not any(any(key in job for key in
+                ("host_cost", "rsp_cost", "rsp_fraction", "reads", "produces"))
+                for job in program):
             stages.append(stage)
             continue
         producers = dict.fromkeys(stage.get("program_inputs", ()))
@@ -132,6 +134,22 @@ def expand_host_jobs(description, machine):
                 if price is None or not price.get("source"):
                     raise ValueError(f"{name}: host price {cost!r} needs a sourced price")
                 job["work_us"] = number(price, "us_per_call") * calls
+            if "rsp_cost" in job:
+                cost = job["rsp_cost"]
+                price = machine.get("rsp_launch_prices", {}).get(cost)
+                if (job["resource"] != "RSP" or "work_us" in job or "host_cost" in job):
+                    raise ValueError(f"{name}: rsp_cost requires RSP and no other price")
+                if (not price or not price.get("source")
+                        or price.get("timing") not in ("console", "emulator", "emulator-scaled")):
+                    raise ValueError(f"{name}: RSP launch {cost!r} needs a sourced price")
+                fraction = number({"fraction": job.get("rsp_fraction", 1)}, "fraction", positive=True)
+                if fraction > 1:
+                    raise ValueError(f"{name}: RSP launch fraction exceeds one")
+                job["work_us"] = number(price, "us_per_launch", positive=True) * fraction
+                job["price_timing"] = price["timing"]
+                job["price_source"] = price["source"]
+            elif "rsp_fraction" in job:
+                raise ValueError(f"{name}: rsp_fraction requires rsp_cost")
             required = list(job.get("after", ()))
             for value in job.get("reads", ()):
                 if value not in producers:
