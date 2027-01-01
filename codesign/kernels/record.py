@@ -20,7 +20,8 @@ import q8_band
 HERE = Path(__file__).resolve().parent
 TENSOR64 = Path("/Volumes/sNVM/workspaces/Tensor64")
 CAPTURED = TENSOR64 / "work/grounding/events/card-133/probe"
-CONSOLE = Path("/Volumes/sNVM/agent-work/t64-kernels/rsp-probe/score-console-v11.tsv")
+CONSOLE = [Path("/Volumes/sNVM/agent-work/t64-kernels/rsp-probe/score-console-v11.tsv"),
+           TENSOR64 / "work/kernel-library/probe-1/console.tsv"]
 TOOLS = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
 COUNT_PER_US = 46.875
 RSP_MHZ = 62.5
@@ -153,12 +154,18 @@ def write_table(rows):
     TABLE.write_text("\n".join(lines))
 
 
+def console_name(name):
+    """A program's name as the console log writes it."""
+    return name.replace(",", "").replace(" ", "-")
+
+
 def console_times():
     times = {}
-    for line in CONSOLE.read_text().splitlines():
-        part = line.split()
-        if len(part) > 6 and part[1] == "0":  # Arm 0: cartridge bus idle.
-            times[part[0]] = float(part[3]) / COUNT_PER_US
+    for path in CONSOLE:
+        for line in path.read_text().splitlines():
+            part = line.split()
+            if len(part) > 6 and part[1] == "0":  # Arm 0: cartridge bus idle.
+                times[part[0]] = float(part[3]) / COUNT_PER_US, path.name
     return times
 
 
@@ -175,11 +182,13 @@ def main():
     for program, result in zip(programs, run(programs).values()):
         row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
                    event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
-        if program.name in console:
-            row["console"] = dict(us=round(console[program.name], 3), source=f"{CONSOLE.name}, bus idle")
+        if (seen := console.pop(console_name(program.name), None)):
+            row["console"] = dict(us=round(seen[0], 3), source=f"{seen[1]}, bus idle")
         row["transfers"] = [[round(t["start_us"], 3), round(t["us"], 3), "store" if t["to_rdram"] else "load", t["bytes"]]
                             for t in result["transfers"]]
         rows[program.name] = row
+    if console:
+        raise RuntimeError(f"console times without a program: {sorted(console)}")
     rows.update(whole_matrices())
     lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
     (HERE / "costs.json").write_text("{\n" + lines + "\n}\n")
