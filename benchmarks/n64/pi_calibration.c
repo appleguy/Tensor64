@@ -235,6 +235,10 @@ static bool pi_set_profile(const pi_profile_t *p)
 {
     if (!pi_wait_idle((uint32_t)TICKS_PER_SECOND / 10u))
         return false;
+    if (p->pwd == 0 && !t64_pwd0_arm()) {
+        t64_hwtelemetry_logf("STATUS,pi_set_profile,arm_failed,profile=%s\n", p->name);
+        return false;
+    }
     PI_DOM1_LAT = p->lat;
     PI_DOM1_PWD = p->pwd;
     PI_DOM1_PGS = p->pgs;
@@ -1576,7 +1580,11 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         console_close();
 
     if (stress_level >= 3u) {
-        t64_pwd0_arm();
+        if (!t64_pwd0_arm()) {
+            t64_hwtelemetry_logf("STATUS,pi_calibration,failed,reason=pwd0_arm\n");
+            free_uncached(buffer);
+            return false;
+        }
         bool frontier_ok = pi_run_frontier(buffer, base, &boot, &sc64, stress_level);
         (void)pi_set_profile(&boot);
         t64_pwd0_disarm();
@@ -1604,7 +1612,11 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         2046u, 2047u, 2048u, 2049u,
         4096u, 16384u, 65536u, 262144u, 1048576u,
     };
-    t64_pwd0_arm();
+    if (!t64_pwd0_arm()) {
+        t64_hwtelemetry_logf("STATUS,pi_calibration,failed,reason=pwd0_arm\n");
+        free_uncached(buffer);
+        return false;
+    }
     for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
         size_ok &= pi_run_size_case(buffer, base, (uint32_t)asset_size,
             &boot, &sc64, sizes[i], stress_level);

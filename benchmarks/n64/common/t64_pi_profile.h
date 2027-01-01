@@ -44,8 +44,8 @@ static inline uint32_t t64_pi_read(void) {
 }
 
 static inline uint32_t t64_pi_set(uint32_t v) {
-    if (v == T64_PWD0_WINDOW)
-        t64_pwd0_arm();
+    if (v == T64_PWD0_WINDOW && !t64_pwd0_arm())
+        return 0u; /* arm failed: keep current (boot) timing, caller must fail */
     T64_PI_DOM1[0] = v & 255u;
     T64_PI_DOM1[1] = (v >> 8) & 255u;
     T64_PI_DOM1[2] = (v >> 16) & 15u;
