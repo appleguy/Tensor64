@@ -1593,6 +1593,29 @@ def reuse_mark_window(layout):
     return offset, length
 
 
+def load_reuse_mailbox(layout, encoded, registered_image, marks):
+    if marks is None or (layout.get("runtime_rom_bytes"), layout.get("runtime_rom_zhash")) != registered_image:
+        raise ValueError("reuse requires the registered runtime ROM from the layout")
+    address = layout.get("mailbox_address")
+    length = layout.get("mailbox_bytes")
+    if type(address) is not int or length != 160:
+        raise ValueError("invalid Runtime2 mailbox layout")
+    offset = address - PI_ROM_BASE
+    mark_start, mark_length = marks
+    if (offset % 2 or not registered_image[0] <= offset <= FILL_LIMIT - length
+            or offset < mark_start + mark_length and mark_start < offset + length):
+        raise ValueError("Runtime2 mailbox overlaps the ROM, reuse marks or save window")
+    data = bytes.fromhex(encoded)
+    if len(data) != length:
+        raise ValueError("wrong Runtime2 mailbox length")
+    magic, request, count, checksum, *tokens = struct.unpack(">40I", data)
+    if (magic != 0x54363450 or not 0 <= request <= 24 or not 1 <= count <= 36
+            or any(token >= 32000 for token in tokens[:count]) or any(tokens[count:])
+            or checksum != request + count + sum(tokens[:count])):
+        raise ValueError("invalid Runtime2 mailbox packet")
+    return offset, data
+
+
 def validate_mark_disjoint(fill, marks):
     if fill is None or marks is None:
         return
@@ -1615,7 +1638,7 @@ def invalidate_reuse_marks(wire, marks):
 
 
 def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill=None,
-               marks=None):
+               marks=None, mailbox=None):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
     if wire.exchange(b"v") != b"SCv2":
@@ -1631,6 +1654,9 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
+    if mailbox is not None and (resume or fill is not None or resident != image
+                                or "expected_firmware" not in receipt):
+        raise ValueError("reuse requires the same resident ROM and preceding firmware, without fill")
     if target in DECISION_FIXTURES or target in ("tinybrain-sd-probe", "tinybrain-sd-sizes", "tinybrain-sd-edges", "tinybrain-sd-fresh", "tinybrain-sd-lean", "tinybrain-sd-bands", "tinybrain-sd-gap", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale") or target in ("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-mixed-issue-control", "tinybrain-joint-mixed-issue-selected", "tinybrain-joint-session", "tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-ahead-active", "tinybrain-ahead-serial", "tinybrain-down-active", "tinybrain-down-serial", "tinybrain-head-pi-active", "tinybrain-head-pi-serial", "tinybrain-joint-guest", "tinybrain-joint-placement", "tinybrain-joint-homes", "tinybrain-joint-carry", "tinybrain-down-pages-control", "tinybrain-down-pages-early", "tinybrain-down-cache-range", "tinybrain-down-cache-index", "tinybrain-down-cache-whole", "tinybrain-down-cache-scale", "tinybrain-strip-cache-whole", "tinybrain-strip-cache-scale", "tinybrain-strip-stock", "tinybrain-strip-strip", "tinybrain-joint-ring-serial", "tinybrain-joint-ring-rolling", "tinybrain-expert-pi-serial", "tinybrain-expert-pi-active", "tinybrain-cache-range", "tinybrain-cache-index", "tinybrain-joint-trace", "tinybrain-pages-control", "tinybrain-pages-overlap", "tinybrain-joint-pages-control", "tinybrain-joint-pages-early", "tinybrain-joint-attention-active", "tinybrain-joint-attention-serial", "tinybrain-joint-address-clock-control", "tinybrain-joint-address-clock-selected", "tinybrain-joint-b10-fixed", "tinybrain-joint-b10-moved", "tinybrain-joint-b10-early", "tinybrain-joint-exchange", "tinybrain-joint-fill", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
@@ -1643,10 +1669,21 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill
     if not resume or marks is not None:
         checkpoint("halt")
         wire.exchange(b"X", HALT)
-        if marks is not None:
+        if mailbox is not None:
+            checkpoint("write_mailbox")
+            offset, payload = mailbox
+            previous_marks = wire.read_range(*marks)
+            wire.exchange(b"M", offset, len(payload), header=payload)
+            if wire.read_range(offset, len(payload)) != payload:
+                raise ValueError("Runtime2 mailbox readback mismatch")
+            if wire.read_range(*marks) != previous_marks:
+                raise ValueError("reuse marks changed during mailbox write")
+            receipt["reuse_marks"] = dict(offset=marks[0], bytes=marks[1], preserved=True)
+            receipt["reuse_mailbox"] = dict(offset=offset, bytes=len(payload), readback_verified=True)
+        elif marks is not None:
             checkpoint("invalidate_reuse")
             receipt["reuse_marks"] = invalidate_reuse_marks(wire, marks)
-    if not resume:
+    if not resume and mailbox is None:
         checkpoint("stage")
         wire.exchange(b"M", 0, len(image), image=image)
         checkpoint("readback")
@@ -2025,7 +2062,8 @@ def run(args, *, session, serial, revision, physical=False,
         if start in logs.ANSWER_ENDS:
             # The final Count and generated length vary with every execution.
             accepted = (sd_answer(args.after.with_name("usb.log").read_bytes(), start)["terminal"],)
-        if (start not in IMAGES or start in ("idle", target) or
+        reuse_requested = getattr(args, "reuse_mailbox_data", None) is not None
+        if (start not in IMAGES or start == "idle" or (start == target and not reuse_requested) or
                 previous.get("status") != "complete" or previous.get("state") != start or
                 previous.get("evidence") != mode + "-capture" or
                 previous.get("serial") != args.serial or
@@ -2035,6 +2073,12 @@ def run(args, *, session, serial, revision, physical=False,
                 previous["sram_before"] != previous.get("sram_after")):
             raise ValueError("previous receipt does not establish a successful matching run")
         receipt["expected_sram"] = previous["sram_after"]
+        if reuse_requested:
+            if (previous.get("action") != "capture" or previous.get("readback_verified") is not True
+                    or not previous.get("firmware") or IMAGES[start] != IMAGES[target]
+                    or previous.get("rom_bytes") != IMAGES[start][0]):
+                raise ValueError("reuse requires the exact registered resident capture and firmware")
+            receipt["expected_firmware"] = previous["firmware"]
     elif target == "idle":
         raise ValueError("restoration requires the preceding receipt")
     for key, value in (("expected_firmware", expected_firmware), ("expected_sram", expected_sram)):
@@ -2063,8 +2107,15 @@ def run(args, *, session, serial, revision, physical=False,
         fill = load_fill(json.loads(fill_path.read_text() if fill_data is None else fill_data), len(image))
         receipt["fill"] = dict(plan=str(fill_path), pieces=0, sectors=0, seconds=0.0, errors=[])
     layout_data = getattr(args, "reuse_layout_data", None)
-    marks = reuse_mark_window(json.loads(layout_data)) if layout_data is not None else None
+    layout = json.loads(layout_data) if layout_data is not None else {}
+    marks = reuse_mark_window(layout) if layout_data is not None else None
     validate_mark_disjoint(fill, marks)
+    mailbox_data = getattr(args, "reuse_mailbox_data", None)
+    mailbox = None
+    if mailbox_data is not None:
+        if args.action != "capture" or not args.after or fill is not None:
+            raise ValueError("reuse mailbox requires capture after a completed receipt without fill")
+        mailbox = load_reuse_mailbox(layout, mailbox_data, IMAGES[target], marks)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout,
                    serial_timeout_seconds=serial_timeout(start))
@@ -2100,7 +2151,7 @@ def run(args, *, session, serial, revision, physical=False,
                         wire.trace = traces.enter_context((out / "trace.bin").open("xb"))
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout,
-                               fill=fill, marks=marks)
+                               fill=fill, marks=marks, mailbox=mailbox)
                 checkpoint("release")
         if target in logs.ANSWER_ENDS:
             if target != "tinybrain-sd-trace":
@@ -2201,6 +2252,7 @@ def main(argv=None, *, source_revision=None):
         if action == "capture":
             command.add_argument("--fill", type=Path, help="read SD sectors into ROM SDRAM before warm boot")
             command.add_argument("--fill-data", help=argparse.SUPPRESS)
+            command.add_argument("--reuse-mailbox-data", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if getattr(args, "fill_data", None) is not None and args.fill is None:
         parser.error("--fill-data requires --fill")

@@ -249,6 +249,25 @@ def main(args):
     return _launch(args, revision, committed=bool(pin) or not args or args[0] != "replay")
 
 
+def reuse_arguments(args, layout):
+    keys = ("mark_address", "mark_bytes")
+    if "--reuse-mailbox" not in args:
+        return [*args, "--reuse-layout-data", json.dumps({key: layout[key] for key in keys})]
+    if args[0] != "capture" or args.count("--reuse-mailbox") != 1:
+        raise ValueError("--reuse-mailbox is only supported once with capture")
+    index = args.index("--reuse-mailbox")
+    address, encoded = json.loads(Path(args[index + 1]).read_text())["header"]
+    keys += ("mailbox_address", "mailbox_bytes", "runtime_rom_bytes", "runtime_rom_zhash")
+    mailbox_address, length = layout["mailbox_address"], layout["mailbox_bytes"]
+    start = mailbox_address - address
+    data = bytes.fromhex(encoded)
+    if not 0 <= start < start + length <= len(data):
+        raise ValueError("source header does not contain the entire Runtime2 mailbox")
+    return [*args[:index], *args[index + 2:],
+            "--reuse-layout-data", json.dumps({key: layout[key] for key in keys}),
+            "--reuse-mailbox-data", data[start:start + length].hex()]
+
+
 def _launch(args, revision, *, committed):
     if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
         raise SystemExit("expected replay, capture, restore, or cold-restore")
@@ -274,8 +293,7 @@ def _launch(args, revision, *, committed):
     if (args[0] in ("capture", "restore")
             and os.environ.get("T64_SC64_RESERVATION_NAME") == "t64-gateware"):
         layout = json.loads(REUSE_LAYOUT.read_text())
-        window = {key: layout[key] for key in ("mark_address", "mark_bytes")}
-        args = [*args, "--reuse-layout-data", json.dumps(window)]
+        args = reuse_arguments(args, layout)
     return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args[1:] if cold else args)],
                           input=program(revision, committed=committed, cold=cold)).returncode
 

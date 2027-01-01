@@ -961,8 +961,8 @@ class FakeLink:
             if arg >= runner.SAVE_REGION[0]:
                 assert arg + size <= sum(runner.SAVE_REGION)
                 result = (b"X" if self.staged and self.fault == "sram" else b"Z") * size
-            elif arg in self.volatile:
-                result = self.volatile[arg]
+            elif arg >= runner.FILL_LIMIT - 1024:
+                result = self.volatile.get(arg, b"R" * size)
                 assert len(result) == size
                 if self.fault == "reuse_readback":
                     result = b"!" + result[1:]
@@ -997,7 +997,7 @@ class FakeLink:
                 self.frames.append((b"PKT", b"X", struct.pack(">I", arg)))
         self.frames.append((b"CMP", code, result))
         if code == b"X" and arg == runner.REBOOT:
-            assert self.staged or self.aux == [runner.PING, runner.REBOOT]
+            assert self.staged or self.volatile or self.aux == [runner.PING, runner.REBOOT]
             if self.fault == "header_only":
                 self.frames.extend((debug(bytes(4), kind=5), debug(bytes(16), kind=3)))
                 return
@@ -2113,7 +2113,7 @@ class Capture(unittest.TestCase):
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
                verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST",
-               label=None, reuse_layout_data=None):
+               label=None, reuse_layout_data=None, reuse_mailbox_data=None):
         self.out = self.root / ("case-" + (label or name))
         # Materialize only this test's target. Keep any deliberately corrupted
         # bytes a negative test supplied and the previously staged image intact.
@@ -2126,7 +2126,8 @@ class Capture(unittest.TestCase):
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
                                after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
-                               after_rejected_guest=rejected_guest, reuse_layout_data=reuse_layout_data)
+                               after_rejected_guest=rejected_guest, reuse_layout_data=reuse_layout_data,
+                               reuse_mailbox_data=reuse_mailbox_data)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
@@ -2322,6 +2323,28 @@ class Capture(unittest.TestCase):
             self.invoke(reuse_layout_data=layout, fault="reuse_readback", label="bad-marks")
         self.assertFalse(self.link.staged)
         self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
+
+    def test_same_rom_reuse_writes_only_the_verified_mailbox(self):
+        first = self.invoke()
+        receipt = self.out / "capture.json"
+        mark, mailbox = runner.FILL_LIMIT - 128, runner.FILL_LIMIT - 512
+        layout = json.dumps(dict(
+            mark_address=runner.PI_ROM_BASE + mark, mark_bytes=64,
+            mailbox_address=runner.PI_ROM_BASE + mailbox, mailbox_bytes=160,
+            runtime_rom_bytes=first["rom_bytes"], runtime_rom_zhash=first["rom_zhash"],
+        ))
+        packet = struct.pack(">40I", 0x54363450, 11, 1, 21, 9, *([0] * 35))
+        result = self.invoke(start="reduce", after=receipt, reuse_layout_data=layout,
+                             reuse_mailbox_data=packet.hex(), label="reuse")
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT, runner.REBOOT])
+        self.assertEqual(self.link.volatile, {mailbox: packet})
+        self.assertEqual([w for w in self.link.writes if w[0] == b"M"], [(b"M", mailbox, 160)])
+        self.assertTrue(result["reuse_marks"]["preserved"])
+        self.assertTrue(result["reuse_mailbox"]["readback_verified"])
+        with self.assertRaisesRegex(ValueError, "invalid Runtime2 mailbox packet"):
+            self.invoke(start="reduce", after=receipt, reuse_layout_data=layout,
+                        reuse_mailbox_data=bytes(160).hex(), label="invalid-reuse")
+        self.assertFalse(self.link.synced)
 
     def test_matched_chain_requires_separate_calls(self):
         data = self.invoke()
