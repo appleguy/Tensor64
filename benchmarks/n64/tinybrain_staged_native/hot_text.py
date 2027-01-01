@@ -5,6 +5,7 @@ timeline comes from the emulator or an event build, so the reader's clocks and i
 check go. The functions that run for every band are linked next to each other: the VR4300's
 instruction cache is direct mapped and holds 16 KB, and they were spread over 340 KB.
 """
+import os
 import re
 import shlex
 
@@ -48,6 +49,10 @@ def link(args, sdk, *, base=None, step_gap=0, tail=False):
         cmd = redirect(cmd, sdk, [], before_ctors=True)
     rows = ". = ALIGN(32); " + " ".join(
         f"*{n}(.text)" if n.endswith(".o") else f"*(.text.{n}) *(.text.{n}.*)" for n in HOT) + " . = ALIGN(16);"
+    # Preserve the ax-link1184 symbol addresses with the smaller Q4 exponent consumer.
+    if os.environ.get("T64_Q4_EXP") == "1" and os.environ.get("T64_Q4_EXP_PAD") == "1":
+        after = "*(.text.tb_pk_q4f_convert.*)"
+        rows = edit(rows, after, after + " . += 128;")
     if step_gap:
         # Change the cache indices of the code following the queue interrupt.
         # Reduce --shift-data by the same amount to keep the buffers in place.
