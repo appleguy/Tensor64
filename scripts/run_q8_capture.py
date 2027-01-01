@@ -1583,7 +1583,39 @@ def fill_sdram(wire, plan, stats):
         stats["seconds"] = time.monotonic() - started
 
 
-def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill=None):
+def reuse_mark_window(layout):
+    address, length = layout.get("mark_address"), layout.get("mark_bytes")
+    if type(address) is not int or type(length) is not int:
+        raise ValueError("missing reuse mark address or length")
+    offset = address - PI_ROM_BASE
+    if not ROM_LIMIT <= offset < offset + length <= FILL_LIMIT or offset % 2 or length % 2:
+        raise ValueError("reuse marks outside the reserved SDRAM window")
+    return offset, length
+
+
+def validate_mark_disjoint(fill, marks):
+    if fill is None or marks is None:
+        return
+    pieces, (offset, header) = fill
+    start, length = marks
+    spans = [(offset, len(header))]
+    spans.extend((address - PI_ROM_BASE, count * SD_SECTOR_BYTES)
+                 for _, count, address in pieces)
+    if any(base < start + length and start < base + size for base, size in spans):
+        raise ValueError("fill overlaps the reuse marks")
+
+
+def invalidate_reuse_marks(wire, marks):
+    offset, length = marks
+    zeros = bytes(length)
+    wire.exchange(b"M", offset, length, header=zeros)
+    if wire.read_range(offset, length) != zeros:
+        raise ValueError("reuse mark invalidation readback mismatch")
+    return dict(offset=offset, bytes=length, zero_verified=True)
+
+
+def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill=None,
+               marks=None):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
     if wire.exchange(b"v") != b"SCv2":
@@ -1608,9 +1640,13 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout, *, fill
     checkpoint("ping")
     wire.exchange(b"X", PING)
     receipt["state"] = "unresolved"
-    if not resume:
+    if not resume or marks is not None:
         checkpoint("halt")
         wire.exchange(b"X", HALT)
+        if marks is not None:
+            checkpoint("invalidate_reuse")
+            receipt["reuse_marks"] = invalidate_reuse_marks(wire, marks)
+    if not resume:
         checkpoint("stage")
         wire.exchange(b"M", 0, len(image), image=image)
         checkpoint("readback")
@@ -2026,6 +2062,9 @@ def run(args, *, session, serial, revision, physical=False,
         fill_data = getattr(args, "fill_data", None)
         fill = load_fill(json.loads(fill_path.read_text() if fill_data is None else fill_data), len(image))
         receipt["fill"] = dict(plan=str(fill_path), pieces=0, sectors=0, seconds=0.0, errors=[])
+    layout_data = getattr(args, "reuse_layout_data", None)
+    marks = reuse_mark_window(json.loads(layout_data)) if layout_data is not None else None
+    validate_mark_disjoint(fill, marks)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout,
                    serial_timeout_seconds=serial_timeout(start))
@@ -2060,7 +2099,8 @@ def run(args, *, session, serial, revision, physical=False,
                     if getattr(args, "trace", False):
                         wire.trace = traces.enter_context((out / "trace.bin").open("xb"))
                     link.resync()
-                    transition(wire, start, target, image, receipt, checkpoint, args.timeout, fill=fill)
+                    transition(wire, start, target, image, receipt, checkpoint, args.timeout,
+                               fill=fill, marks=marks)
                 checkpoint("release")
         if target in logs.ANSWER_ENDS:
             if target != "tinybrain-sd-trace":
@@ -2156,6 +2196,7 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
         command.add_argument("--timeout", type=int, choices=range(1, 28801), metavar="SECONDS", default=60)
+        command.add_argument("--reuse-layout-data", help=argparse.SUPPRESS)
         command.add_argument("--trace", action="store_true", help="also save the cartridge record page to trace.bin while a plain guest runs")
         if action == "capture":
             command.add_argument("--fill", type=Path, help="read SD sectors into ROM SDRAM before warm boot")

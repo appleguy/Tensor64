@@ -913,6 +913,7 @@ class FakeLink:
         self.aux = []
         self.staged = False
         self.synced = False
+        self.volatile = {}
         self.closed = False
         self.released = False
 
@@ -960,6 +961,11 @@ class FakeLink:
             if arg >= runner.SAVE_REGION[0]:
                 assert arg + size <= sum(runner.SAVE_REGION)
                 result = (b"X" if self.staged and self.fault == "sram" else b"Z") * size
+            elif arg in self.volatile:
+                result = self.volatile[arg]
+                assert len(result) == size
+                if self.fault == "reuse_readback":
+                    result = b"!" + result[1:]
             else:
                 assert arg + size <= len(self.rom)
                 result = self.rom[arg:arg+size]
@@ -969,7 +975,11 @@ class FakeLink:
                     result = b"?" + result[1:]
         elif code == b"M":
             assert self.aux == [runner.PING, runner.HALT] and not self.staged
-            assert arg == 0 and size == len(payload)
+            assert size == len(payload)
+            if arg:
+                self.volatile[arg] = payload
+                self.frames.append((b"CMP", code, result))
+                return
             self.staged = True
             self.rom = payload
             if self.fault == "interrupt":
@@ -2102,7 +2112,8 @@ class Capture(unittest.TestCase):
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
-               verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST", label=None):
+               verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST",
+               label=None, reuse_layout_data=None):
         self.out = self.root / ("case-" + (label or name))
         # Materialize only this test's target. Keep any deliberately corrupted
         # bytes a negative test supplied and the previously staged image intact.
@@ -2115,7 +2126,7 @@ class Capture(unittest.TestCase):
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
                                after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
-                               after_rejected_guest=rejected_guest)
+                               after_rejected_guest=rejected_guest, reuse_layout_data=reuse_layout_data)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
@@ -2296,6 +2307,21 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "silent mixed boot"):
             self.invoke("mixed", start="mixed", silent=failed, label="partial")
         self.assertFalse(self.link.synced)
+
+    def test_reuse_marks_are_cleared_before_staging(self):
+        offset, size = runner.FILL_LIMIT - 128, 64
+        layout = json.dumps(dict(mark_address=runner.PI_ROM_BASE + offset, mark_bytes=size))
+        receipt = self.invoke(reuse_layout_data=layout)
+        self.assertEqual(receipt["reuse_marks"], dict(offset=offset, bytes=size, zero_verified=True))
+        writes = self.link.writes
+        halt = writes.index((b"X", runner.HALT, 0))
+        self.assertEqual(writes[halt + 1:halt + 4],
+                         [(b"M", offset, size), (b"m", offset, size),
+                          (b"M", 0, len(self.images["reduce"]))])
+        with self.assertRaisesRegex(ValueError, "reuse mark invalidation readback"):
+            self.invoke(reuse_layout_data=layout, fault="reuse_readback", label="bad-marks")
+        self.assertFalse(self.link.staged)
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
 
     def test_matched_chain_requires_separate_calls(self):
         data = self.invoke()

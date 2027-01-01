@@ -8,6 +8,7 @@ Use the same T64_Q8_REVISION for capture and restore to pin a reviewed commit
 while other fixtures are developed. Compatible pins run their own launcher
 from Git when the working tree has moved. Replay defaults to local sources.
 """
+import json
 import os
 from pathlib import Path
 import shlex
@@ -17,6 +18,7 @@ import sys
 LAUNCHER = "scripts/run_q8_mac.py"
 ROOT = Path(__file__).resolve().parents[1]
 OPERATOR = "/Users/tech/T64-build/scan32-v4"
+REUSE_LAYOUT = Path("/Volumes/sNVM/agent-work/t64-kernels/reuse-layout.json")
 SOURCES = {
     "verify_q8_band": "benchmarks/n64/tinybrain/verify_q8_band.py",
     "sc64_trace": "codesign/event_sim/sc64_trace.py",
@@ -269,6 +271,11 @@ def _launch(args, revision, *, committed):
         subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
                         LAUNCHER], cwd=ROOT, check=True)
     cold = args[0] == "cold-restore"
+    if (args[0] in ("capture", "restore")
+            and os.environ.get("T64_SC64_RESERVATION_NAME") == "t64-gateware"):
+        layout = json.loads(REUSE_LAYOUT.read_text())
+        window = {key: layout[key] for key in ("mark_address", "mark_bytes")}
+        args = [*args, "--reuse-layout-data", json.dumps(window)]
     return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args[1:] if cold else args)],
                           input=program(revision, committed=committed, cold=cold)).returncode
 
