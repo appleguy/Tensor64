@@ -10,8 +10,9 @@ Rules. A block's address is known when its stage says so. Asking for a read or a
 read holds a card page until its last block has moved; a transfer holds landing space until the RSP has used it.
 CPU work on a block's results starts when its launch has ended. "alone" work needs CPU and RSP together, and holds
 back the later blocks of its item until the earlier ones are done. A stage's own work needs the whole stage before it.
-Not in it: bus beside card slowdown, cache refills, RDRAM rows, other sizes of reads (--read-blocks is fixed), blocks
-kept in the cartridge or RDRAM (everything comes from the card), and what the stretch before left behind.
+A block comes from the home the description gives it, else from the card.
+Not in it: bus beside card slowdown, cache refills, RDRAM rows, other sizes of reads (--read-blocks is fixed), the
+choice of homes, and what the stretch before left behind.
 """
 import argparse
 import heapq
@@ -29,7 +30,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     planner.configure(whole, machine)
     starts = [k for k, stage in enumerate(planner.S) if stage.get("token_start") or k == 0]
     stages = planner.S[starts[word]:(starts + [len(planner.S)])[word + 1]][lo:hi]
-    price, place = planner.PRICE, {row["name"]: k for k, row in enumerate(planner.D.get("pool", ()))}
+    pool = {row["name"]: row for row in planner.D.get("pool", ())}
+    price, place = planner.PRICE, {name: k for k, name in enumerate(pool)}
+    home = lambda block: block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
     jobs, ends, rank = {}, {}, 0
 
     def add(name, lanes, us, after=(), **more):
@@ -50,7 +53,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         for block in stage["blocks"]:
             at = place.get(block.get("pool"))
             last = reads[-1] if reads else None
-            if last and at is not None and at == last[-1][0] + 1 and len(last) < read_blocks and block.get("joins", True):
+            if last and at is not None and at == last[-1][0] + 1 and len(last) < read_blocks and block.get("joins", True) and (
+                    home(block) == home(last[-1][1]) == "card"):
                 last.append((at, block))
             else:
                 reads.append([(at, block)])
@@ -58,26 +62,33 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             first = group[0][1]
             address = ends.get(first["known_after"], []) if "known_after" in first else known
             size = sum(-(-block["bytes"] // 512) * 512 for _, block in group)
-            sd = price.read(stage)
-            ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
-            read = add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False), ask)
+            held = address                           # what the group's transfers wait for
+            if home(first) == "card":
+                sd = price.read(stage)
+                ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
+                held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False), ask)]
             moves = []
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
                 item = items[json.dumps(block.get("choice", [op, r]))]
-                ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, [read])] if bus.cpu_us else [read]
-                moves.append(add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask, space=block["bytes"]))
+                landed = []
+                if home(block) != "ram":
+                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held)] if bus.cpu_us else held
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask, space=block["bytes"])]
+                    moves += landed
                 alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"]
                 if alone > 50.:                      # More than a launch: it uses what this item's blocks before it made.
                     ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"])]
                 elif alone:
-                    ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + [moves[-1]])]
-                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + [moves[-1]])
-                jobs[moves[-1]]["until"] = run
+                    ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
+                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
+                for move in landed:
+                    jobs[move]["until"] = run
                 after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run])
                 item["done"].append(after)
                 done.append(after)
-            jobs[read]["until"] = moves
+            if home(first) == "card":
+                jobs[held[0]]["until"] = moves
         before = ends[stage["op"]] = done or gate
     return jobs
 

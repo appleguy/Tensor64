@@ -11,13 +11,28 @@ def built(work, cpu_us=0., **more):
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, 2, 2, 1, 0, None, **more)
 
 
+def card(work):
+    for stage in work["stages"]:
+        for block in stage["blocks"]:
+            block["home"] = "card"
+    return work
+
+
 class Window(unittest.TestCase):
     def test_jobs_follow_the_description(self):
-        jobs = built(dense(2), cpu_us=5.)
+        jobs = built(card(dense(2)), cpu_us=5.)
         self.assertEqual(sum(job["lanes"] == ("PI",) for job in jobs.values()), 8)
         self.assertEqual(sum(job["ns"] for name, job in jobs.items() if " ask " in name), 5000*(8 + 8))
         # The second layer's own work waits for everything in the first.
         self.assertEqual(len(jobs["1 cpu"]["after"]), 4)
+
+    def test_a_block_is_read_from_where_it_lives(self):
+        work = dense(1)
+        card, cart, ram, _ = work["stages"][0]["blocks"]
+        card["home"], ram["home"] = "card", "ram"
+        jobs = built(work)
+        count = lambda lane: sum(job["lanes"] == (lane,) for job in jobs.values())
+        self.assertEqual((count("SD"), count("PI"), count("RSP")), (1, 3, 4))
 
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
@@ -42,7 +57,7 @@ class Window(unittest.TestCase):
         self.assertLess(low, max(first[n] + job["ns"] for n, job in jobs.items()))
 
     def test_check_sees_what_is_broken(self):
-        jobs = built(dense(1))
+        jobs = built(card(dense(1)))
         room = max(job.get("space", 0) for job in jobs.values())
         good = listed(jobs, 1, room)
         self.assertEqual(check(jobs, good, 1, room), [])
