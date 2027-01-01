@@ -1,12 +1,14 @@
 import itertools
+from pathlib import Path
 import random
+import tempfile
 import unittest
 
 import plan
 from play_list import play
 from geometry import PlacementError
 from launches import best_split, kept_choices, largest, launch
-from whole_reply import bound, combine, cost, evaluate, reply_work, search, settings, traffic, under, uniform_picks
+from whole_reply import bound, combine, cost, evaluate, every, reply_work, search, settings, traffic, under, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
                sd=dict(clock_mhz=100, join_lead_us=50, short_skip_us=20, short_skip_sectors=512,
@@ -99,6 +101,21 @@ class WholeReply(unittest.TestCase):
         rows = [t for t in out[3] if plan.B[t["i"]]["name"] == "row 0"]
         self.assertEqual(len(rows), 2)
         self.assertGreaterEqual(rows[0]["start"], scan)
+
+    def test_every_setting_is_timed_and_a_stopped_run_goes_on(self):
+        work = dense(1)
+        quick = search(plan, work, MACHINE, 2, 2)
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            state = Path(folder) / "state"
+            whole = every(plan, work, MACHINE, 2, 2, processes=2, state=state)
+            rows = state.read_text().splitlines()
+            state.write_text("\n".join(rows[:50] + [rows[50][:9]]) + "\n")
+            again = every(plan, work, MACHINE, 2, 2, processes=2, state=state)
+            with self.assertRaisesRegex(ValueError, "another problem"):
+                every(plan, work, MACHINE, 2, 3, processes=2, state=state)
+        self.assertEqual(whole["plans_tried"], 8*4*5*4*2*2*4)
+        self.assertEqual((whole["reply_ms"], whole["choice"]), (again["reply_ms"], again["choice"]))
+        self.assertLessEqual(whole["reply_ms"], quick["reply_ms"])
 
     def test_planner_picks_the_program_and_bounds_every_one(self):
         work = dense(2, options={"scan": ["all", "two"]})

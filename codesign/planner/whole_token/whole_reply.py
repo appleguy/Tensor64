@@ -32,7 +32,10 @@ import argparse
 import itertools
 from collections import Counter
 import json
+import multiprocessing
 import random
+import time
+import zlib
 from copy import deepcopy
 from pathlib import Path
 
@@ -594,29 +597,98 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
     return text
 
 
+def offered(planner, work, prompt, carries=(1, 2, 3, 4)):
+    """Every setting a plan can take, in the order of a point, and the names of those after the seventh."""
+    places = settings(work)
+    return [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
+            list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8))), carries,
+            *(tuple(names) for names in places.values())], places
+
+
+def at(planner, work, machine, prompt, reply, picks, places, point):
+    return evaluate(planner, work, machine, prompt, reply, point[:5], picks=picks, batch=point[5], carry=point[6],
+                    where=tuple(zip(places, point[7:])))
+
+
+def order(plan):
+    """Of two plans that take as long, the one that leaves more CPU time free."""
+    return ((round(plan["reply_ms"], 6), round(plan["resources"]["CPU"]["busy_ms"], 6)) if plan else (float("inf"), 0.))
+
+
+def _ready(*given):
+    global GIVEN
+    import plan
+    GIVEN = plan, *given
+
+
+def _try(point):
+    try:
+        return point, order(at(*GIVEN, point)), None
+    except PlacementError as problem:
+        return point, None, str(problem)
+
+
+def every(planner, work, machine, prompt, reply, *, picks=None, processes=None, state=None, say=None):
+    """Time every combination of the settings. The best is proven best of these, not of every possible plan.
+
+    state: a file that gains one line for each plan, so that a stopped run goes on where it was.
+    """
+    options, places = offered(planner, work, prompt)
+    points = list(itertools.product(*options))
+    random.Random(1).shuffle(points)           # So that the time left can be judged from the time taken.
+    key = zlib.crc32(json.dumps([work, machine, prompt, reply, picks, options], sort_keys=True, default=str).encode())
+    done = {}
+    if state is not None and not (state.exists() and state.stat().st_size):
+        state.write_text(f"{key}\n")
+    if state is not None:
+        first, *rows = state.read_text().splitlines()
+        if first != str(key):
+            raise ValueError(f"{state} belongs to another problem")
+        for row in rows:
+            try:
+                point, result = json.loads(row)
+            except ValueError:                 # The line being written when the run stopped.
+                continue
+            done[tuple(point)] = result and tuple(result)
+    log = state.open("a") if state is not None else None
+    left, began = [point for point in points if point not in done], time.time()
+    with multiprocessing.Pool(processes, _ready, (work, machine, prompt, reply, picks, places)) as pool:
+        for count, (point, result, _) in enumerate(pool.imap_unordered(_try, left, 8), 1):
+            done[point] = result
+            if log:
+                log.write(json.dumps([point, result]) + "\n")
+            if count % 2000 == 0:
+                if log:
+                    log.flush()
+                if say:
+                    say(f"{count} of {len(left)} plans, {time.time()-began:.0f} s, best "
+                        f"{min((row for row in done.values() if row), default=('none',))[0]}")
+    if log:
+        log.close()
+    fits = {point: result for point, result in done.items() if result}
+    if not fits:
+        raise PlacementError("no plan fits")
+    best = min(fits, key=lambda point: (fits[point], str(point)))
+    return finish(planner, work, machine, prompt, reply, picks, places, best, at(planner, work, machine, prompt, reply, picks, places, best),
+                  len(done), len(done) - len(fits), f"best of all {len(done)} settings, {len(fits)} of them fit")
+
+
 def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 3, 4)):
     """Change one setting at a time until none shortens the reply. Not a proof."""
-    batches = list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8)))
-    options = [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
-               batches, carries]
-    places = settings(work)
-    options += [tuple(names) for names in places.values()]
+    options, places = offered(planner, work, prompt, carries)
     seen, refused = {}, {}
 
     def score(point):
         if point not in seen:
             try:
-                seen[point] = evaluate(planner, work, machine, prompt, reply, point[:5], picks=picks,
-                                       batch=point[5], carry=point[6],
-                                       where=tuple(zip(places, point[7:])))
+                seen[point] = at(planner, work, machine, prompt, reply, picks, places, point)
             except PlacementError as problem:
                 seen[point] = None
                 refused[point] = str(problem)
-        # Of two plans that take as long, the one that leaves more CPU time free.
-        return ((round(seen[point]["reply_ms"], 6), round(seen[point]["resources"]["CPU"]["busy_ms"], 6))
-                if seen[point] else (float("inf"), 0.))
+        return order(seen[point])
 
-    starts = [(8, 1, 2, "first", overlap, batch, 1, *(names[0] for names in places.values())) for overlap in (1, 0) for batch in batches]
+    starts = [(8, 1, 2, "first", overlap, batch, 1, *(names[0] for names in places.values()))
+              for overlap in (1, 0) for batch in options[5]]
     best = min(starts, key=score)
     while True:
         before = score(best)
@@ -626,8 +698,12 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
             break
     if seen[best] is None:
         raise PlacementError(f"no plan fits: {next(iter(refused.values()))}")
+    return finish(planner, work, machine, prompt, reply, picks, places, best, seen[best], len(seen), len(refused), "best found, not proven")
+
+
+def finish(planner, work, machine, prompt, reply, picks, places, best, plan, tried, refused, standing):
     limit = bound(planner, work, machine, prompt, reply, picks=picks)
-    return dict(seen[best], coverage=coverage(work, places, planner.PRICE, seen[best]["cpu_refills"]), bound=limit, gap_ms=seen[best]["reply_ms"]-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
+    return dict(plan, coverage=coverage(work, places, planner.PRICE, plan["cpu_refills"]), bound=limit, gap_ms=plan["reply_ms"]-limit["ms"], plans_tried=tried, standing=standing, plans_refused=refused)
 
 
 def main():
@@ -640,6 +716,7 @@ def main():
     parser.add_argument("--uniform-picks", type=int, metavar="SEED")
     parser.add_argument("--build", help="price profile in the machine file")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--every", type=Path, metavar="STATE", help="time every combination of settings on all cores; goes on from this file")
     parser.add_argument("--traffic", type=Path, help="write the chosen plan as a list a guest can play")
     args = parser.parse_args()
     import plan as planner
@@ -656,7 +733,10 @@ def main():
     elif args.uniform_picks is not None:
         picks = uniform_picks(work, args.prompt + args.reply - 1, args.uniform_picks)
         standing = f"invented: uniform, seed {args.uniform_picks}"
-    result = search(planner, work, machine, args.prompt, args.reply, picks=picks)
+    if args.every:
+        result = every(planner, work, machine, args.prompt, args.reply, picks=picks, state=args.every, say=lambda text: print(text, flush=True))
+    else:
+        result = search(planner, work, machine, args.prompt, args.reply, picks=picks)
     result["picks"] = standing
     if args.output:
         args.output.write_text(json.dumps(result, indent=1) + "\n")
@@ -682,7 +762,7 @@ def main():
     for name, row in result["bound"]["floors_ms"].items():
         print(f'  {name} needs at least: ' + ", ".join(f"{lane} {ms:.1f}" for lane, ms in row.items()) + " ms")
     print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
-          f'{result["plans_tried"]} plans tried, best found, not proven')
+          f'{result["plans_tried"]} plans tried, {result["standing"]}')
     for line in lines(result["coverage"]):
         print("  " + line)
 
