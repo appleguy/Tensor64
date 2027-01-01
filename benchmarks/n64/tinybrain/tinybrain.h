@@ -62,6 +62,9 @@ const char *tb_error(void);
  * During prompt prefill use tb_prefill for every token except the last. */
 int tb_prefill(int token);
 int tb_step(int token);
+#ifdef TB_MODEL_RSP_Q8
+void tb_next_scores(int ids[2], float scores[2]);
+#endif
 /* Consume a nonempty prompt, reusing each streamed weight band across
  * causal positions. Returns the first generated ID, or -1. */
 int tb_prompt_step(const int *tokens, int count);

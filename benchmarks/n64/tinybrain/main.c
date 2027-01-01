@@ -136,6 +136,13 @@ static void generate(const int *ids, int count, const char *question, unsigned l
         if (token < 0)
             decoder_failed("Decode");
         debugf("TB_TOKEN,%u,%d,%llu\n", generated, token, (unsigned long long)ticks);
+#ifdef TB_MODEL_RSP_Q8
+        int ids[2];
+        float scores[2];
+        tb_next_scores(ids, scores);
+        debugf("TB_SCORE,%u,top1=%d,logit1=%.8g,top2=%d,logit2=%.8g\n",
+               generated, ids[0], (double)scores[0], ids[1], (double)scores[1]);
+#endif
         if (!generated) {
             heap_sample("first");
             console_clear();

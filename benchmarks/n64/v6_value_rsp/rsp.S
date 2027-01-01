@@ -8,7 +8,11 @@ value_entry:
     addiu t0, zero, 0x800  /* 8 groups of signed i16 activations */
     addiu t1, zero, 0      /* 8 groups of rows-transposed signed weight bytes */
     addiu t2, zero, 0xa00  /* 8 pairs of 16-byte accumulator slices */
+#ifdef T64_Q8_RUNTIME_GROUPS
+    lw t3, 0xc00(zero)
+#else
     addiu t3, zero, 8
+#endif
 
 /* LPV yields a signed weight times 256. VMUDH and VMADH shift the
  * signed product another 16 bits, so ACC = dot * 2^24. */

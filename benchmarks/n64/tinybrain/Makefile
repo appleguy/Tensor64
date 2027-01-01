@@ -78,6 +78,10 @@ PWD0_REQUIRE_ARM := 1
 ifeq ($(MODEL_SD_LIST),1)
 Q8_FLAGS += -DTB_MODEL_SD_LIST
 endif
+ifeq ($(MODEL_RSP_Q8),1)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8
+SCALAR_RSP := $(BUILD_DIR)/rsp_q8_matvec.o $(BUILD_DIR)/q8_matvec.o
+endif
 endif
 ifneq ($(strip $(MODEL_PROMPT)),)
 Q8_FLAGS += '-DTB_MODEL_PROMPT_HEADER="$(abspath $(MODEL_PROMPT))"'
@@ -97,8 +101,14 @@ $(V8_OBJS):
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(V8_FLAGS) -c $< -o $@
 
-$(BUILD_DIR)/tinybrain.elf: $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o) $(SCALAR_AUX)
+$(BUILD_DIR)/tinybrain.elf: $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o) $(SCALAR_AUX) $(SCALAR_RSP)
 $(BUILD_DIR)/headcache.elf: $(addprefix $(BUILD_DIR)/,main_cache.o sd_reader.o headcache.o vocab.o)
+
+$(BUILD_DIR)/rsp_q8_matvec.o: $(SOURCE_DIR)/../v6_value_rsp/rsp.S
+
+$(BUILD_DIR)/q8_matvec.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.c $(SOURCE_DIR)/../v6_value_rsp/q8_matvec.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/scalar_aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)

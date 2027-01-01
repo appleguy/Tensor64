@@ -3,7 +3,11 @@
  * allocations. All offsets address one file via a synchronous reader. */
 #include "tinybrain.h"
 #include "vocab.h"
+#ifdef TB_MODEL_RSP_Q8
+#include "../v6_value_rsp/q8_matvec.h"
+#endif
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #ifdef TB_PACKED_GATE
@@ -406,6 +410,18 @@ static void project_value_stripes(const uint8_t *data, const struct matvec *jobs
 extern int tb_project_ahead(tb_reader source, uint32_t offset, void *dst, size_t size);
 #endif
 
+#ifdef TB_MODEL_RSP_Q8
+static struct t64_q8_input rsp_inputs[TILE];
+static float next_scores[2];
+static int next_ids[2];
+
+void tb_next_scores(int ids[2], float scores[2])
+{
+    memcpy(ids, next_ids, sizeof next_ids);
+    memcpy(scores, next_scores, sizeof next_scores);
+}
+#endif
+
 /* A null destination is used only for the one-vector vocabulary scan. */
 static int project_as(uint32_t offset, int cols, int rows,
                       const struct matvec *jobs, int count, int type) {
@@ -421,6 +437,16 @@ static int project_as(uint32_t offset, int cols, int rows,
 #endif
     int best = -1;
     float maximum = 0;
+#ifdef TB_MODEL_RSP_Q8
+    bool rsp = type == Q8_0 && jobs[0].out && cols % GROUP == 0 &&
+               cols / GROUP <= T64_Q8_MAX_GROUPS;
+    float *outputs[TILE];
+    int second = -1;
+    float runner_up = 0.0f;
+    if (rsp)
+        for (int t = 0; t < count; ++t)
+            t64_q8_prepare(&rsp_inputs[t], jobs[t].in, cols / GROUP);
+#endif
     for (int base = 0; base < rows;) {
         int n = BAND / stride;
 #ifdef TB_V8
@@ -476,6 +502,13 @@ static int project_as(uint32_t offset, int cols, int rows,
             project_value_stripes(data + skip, jobs, count, base, n);
         else
 #endif
+#ifdef TB_MODEL_RSP_Q8
+        if (rsp) {
+            for (int t = 0; t < count; ++t)
+                outputs[t] = jobs[t].out + base;
+            t64_q8_project(data + skip, n, cols / GROUP, rsp_inputs, outputs, count);
+        } else
+#endif
         for (int j = 0; j < n; ++j) {
             const uint8_t *row = data + skip + j * stride;
             for (int t = 0; t < count; ++t) {
@@ -495,9 +528,19 @@ static int project_as(uint32_t offset, int cols, int rows,
 #endif
                 if (jobs[t].out) jobs[t].out[base + j] = y;
                 else if (best < 0 || y > maximum) {
+#ifdef TB_MODEL_RSP_Q8
+                    second = best;
+                    runner_up = maximum;
+#endif
                     maximum = y;
                     best = base + j;
                 }
+#ifdef TB_MODEL_RSP_Q8
+                else if (second < 0 || y > runner_up) {
+                    second = base + j;
+                    runner_up = y;
+                }
+#endif
             }
         }
         base += n;
@@ -508,6 +551,14 @@ static int project_as(uint32_t offset, int cols, int rows,
     }
 #ifdef TB_HEAD_CACHE
     if (head) suffix_ready = reuse_ready = 1;
+#endif
+#ifdef TB_MODEL_RSP_Q8
+    if (!jobs[0].out) {
+        next_ids[0] = best;
+        next_ids[1] = second;
+        next_scores[0] = maximum;
+        next_scores[1] = runner_up;
+    }
 #endif
     return jobs[0].out ? 0 : best;
 }
