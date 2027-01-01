@@ -8,7 +8,7 @@ blocks it reads. A cost in microseconds is a number (for each position) or
 earlier position}. A stage with "positions": "last" runs for the last position
 only. A block with "choice": [group, item] is read only if a position picked it.
 A stage or block with "kind" and "either": {processor: costs} can run in more than
-one place; the planner picks one for each kind.
+one place, on top of its own costs; the planner picks one for each kind.
 Costs may also name a "job" from work["jobs"] and its "launches" (see launches.py);
 the planner then picks how many positions a launch carries and which code stays loaded.
 Nothing here knows a model's name, sizes or layer count.
@@ -26,6 +26,7 @@ from launches import Launches, kept_choices, largest
 from workload import ONCE, expand
 
 RESOURCES = ("CPU", "RSP", "PI", "SD")
+COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us")
 
 
 def cost(price, count, start):
@@ -37,6 +38,14 @@ def cost(price, count, start):
         past = count * start + count * (count - 1) // 2
         return price.get("pass", 0.) + count * price.get("position", 0.) + past * price.get("past", 0.)
     return count * price
+
+
+def together(one, two):
+    """Two costs of the same item as one."""
+    if not isinstance(one, dict) and not isinstance(two, dict):
+        return one + two
+    one, two = (row if isinstance(row, dict) else {"position": row} for row in (one, two))
+    return {key: one.get(key, 0.) + two.get(key, 0.) for key in {**one, **two}}
 
 
 def uniform_picks(work, positions, seed):
@@ -124,16 +133,23 @@ def assign(work, where):
         raise ValueError(f"no such processor choice: {where}")
 
     def settle(item):
+        block = "bytes" in item
+        runs = [(item["job"], item.get("launches", 1))] if "job" in item else []
         if "either" in item:
             kind = item["kind"]
-            item = {**{key: value for key, value in item.items() if key not in ("either", "kind")},
-                    **item["either"][where.get(kind, options[kind][0])]}
-        if "job" in item:
-            job = work["jobs"][item["job"]]
-            named = dict(kernel=job["kernel"]) if "kernel" in job and "bytes" in item else {}
-            free = dict(cpu=0., rsp=0.) if "bytes" in item else dict(pre_cpu=0., pre_rsp=0.)
-            item = {**named, **free, **item, "runs": [(item["job"], item.get("launches", 1))]}
-            del item["job"]
+            option = dict(item["either"][where.get(kind, options[kind][0])])
+            if "job" in option:
+                runs.append((option.pop("job"), option.pop("launches", 1)))
+            item = {key: value for key, value in item.items() if key not in ("either", "kind")}
+            # The choice comes on top of work the item has anyway.
+            for key, value in option.items():
+                item[key] = together(item[key], value) if key in item and key in COSTS else value
+        if runs:
+            kernel = work["jobs"][runs[0][0]].get("kernel")
+            named = dict(kernel=kernel) if kernel and block else {}
+            free = dict(cpu=0., rsp=0.) if block else dict(pre_cpu=0., pre_rsp=0.)
+            item = {**named, **free, **item, "runs": runs}
+            item.pop("job", None)
             item.pop("launches", None)
         return item
     return dict(work, stages=[settle(dict(stage, blocks=[settle(block) for block in stage["blocks"]]))

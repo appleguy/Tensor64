@@ -318,6 +318,17 @@ class WholeReply(unittest.TestCase):
         self.assertAlmostEqual(loads(()), .12)
         self.assertAlmostEqual(loads(("a",)), .10)
 
+    def test_a_choice_comes_on_top_of_the_work_an_item_has(self):
+        work = dense(1)
+        work["jobs"] = dict(rows=dict(rsp=dict(all=30.), most=1), norm=dict(rsp=dict(all=7.), most=1))
+        work["stages"][0]["blocks"] = [dict(name="w", bytes=4096, home="cart", cpu=dict(position=3.), job="rows", launches=2,
+                                            kind="norm", either=dict(cpu=dict(cpu=5.), rsp=dict(job="norm", launches=.5)))]
+        for where, cpu, rsp in (("cpu", 8., 60.), ("rsp", 3., 63.5)):
+            whole, _ = reply_work(work, 2, 1, where=(("norm", where),))
+            block = whole["stages"][0]["blocks"][0]
+            self.assertAlmostEqual(block["cpu"], 2*cpu)
+            self.assertAlmostEqual(block["rsp"], 2*rsp)
+
     def test_processor_and_launch_size_are_chosen_together(self):
         """Work goes to the RSP if its launches are cheap enough; a tie frees the CPU."""
         for fixed, item, home in ((5., 20., "rsp"), (400., 300., "cpu")):
