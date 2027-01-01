@@ -77,13 +77,14 @@ static const char *const cname[NCOND] = {"solo", "pi", "sp", "sp_compute", "pisp
 
 static inline uint32_t payload_word(uint32_t k) { return (k * 0x9E3779B1u) ^ 0xA5A5F00Du; }
 
-static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+static bool dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
     while (PI_STAT & 3u) {}
-    if (pwd == 0u) (void)t64_pwd0_arm();
+    if (pwd == 0u) return t64_pwd0_enable_or_boot();
     PI_LAT = lat; PI_PWD = pwd; PI_PGS = pgs; PI_RLS = rls;
+    return true;
 }
-static void dom1_fast(void) { dom1_set(40u, 0u, 15u, 0u); }
+static bool dom1_fast(void) { return dom1_set(40u, 0u, 15u, 0u); }
 static void dom1_control(void) { dom1_set(5u, 5u, 15u, 1u); } /* named slow control, replay only */
 static void pi_wait_idle(void) { while (PI_STAT & 3u) {} }
 
@@ -338,7 +339,7 @@ static int s9_once(uint32_t total, uint32_t chunk, int load,
     uint32_t off = 0, last_off = 0, last_len = 0;
     if (chunk == 0u || chunk > total || chunk > S9_CHUNK_MAX) return 0;
     if (load == 2) rsp_start(0);
-    dom1_fast();
+    if (!dom1_fast()) return 0;
     pi_wait_idle();
     disable_interrupts();
     const uint32_t t0 = C0_COUNT();
@@ -504,8 +505,7 @@ static void run_block(unsigned r, unsigned c, int conflict)
     for (unsigned rep = 0; rep < REPS; rep++) {
         g_seed = 0x0123456789ABCDEFull + 0x10001ull * rep + 0x100000000ull * r + 0x1000000000ull * c;
         row->prep();
-        dom1_fast();
-        if (with_pi) pi_issue();
+        if (!dom1_fast()) { debugf("T64CPU,pi_arm_failed\n"); ok[rep]=0; continue; }
         disable_interrupts();
         const uint32_t pd0 = PI_DRAM, sc0 = SP_DMEM[SP_COUNTER_OFF / 4];
         const uint32_t t0 = C0_COUNT();

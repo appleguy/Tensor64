@@ -431,12 +431,14 @@ int main(void)
         pi_reference[i]=hash32(pi_buf,bytes);
         memcpy(i ? expert_record : shared_record,pi_buf,bytes);
     }
-    if (!t64_pwd0_arm()) { PI_LAT=0x40; PI_PWD=0x12; PI_PGS=7; PI_RLS=3; } else { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; }
+    bool pwd0_arm_ok = t64_pwd0_enable_or_boot();
+    if (!pwd0_arm_ok) debugf("T64PI,pwd0_arm_failed,boot_timing\n");
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     status.phase="VERIFY"; t64_status_update(&status);
     bool ok=check_legacy_run();
+    if (!pwd0_arm_ok) ok = false;
 #if CODEC_FORMAT == 1
     ok &= check_mixed_slots();
 #endif

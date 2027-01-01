@@ -48,13 +48,14 @@
     ((PI_BSD_DOM1_PWD_REG & 0xFFu) << 8) | ((PI_BSD_DOM1_PGS_REG & 0xFu) << 16) | \
     ((PI_BSD_DOM1_RLS_REG & 0x3u) << 20))
 
-static void pi_dom1_set_packed(uint32_t packed)
+static bool pi_dom1_set_packed(uint32_t packed)
 {
-    if (((packed >> 8) & 0xFFu) == 0u) (void)t64_pwd0_arm();
+    if (((packed >> 8) & 0xFFu) == 0u && !t64_pwd0_enable_or_boot()) return false;
     PI_BSD_DOM1_LAT_REG = packed & 0xFFu;
     PI_BSD_DOM1_PWD_REG = (packed >> 8) & 0xFFu;
     PI_BSD_DOM1_PGS_REG = (packed >> 16) & 0xFu;
     PI_BSD_DOM1_RLS_REG = (packed >> 20) & 0x3u;
+    return true;
 }
 
 #define PI_DOM1_TIMINGS ((40u << 0) | (0u << 8) | (15u << 16) | (0u << 20)) /* PWD0 */
@@ -550,7 +551,7 @@ static bool pi_raw_start(work_result_t *r, uint32_t *dom1_saved)
             return false;
     }
     *dom1_saved = PI_DOM1_PACK();
-    pi_dom1_set_packed(PI_DOM1_TIMINGS);
+    if (!pi_dom1_set_packed(PI_DOM1_TIMINGS)) return false;
     PI_STATUS_REG = 2u;
     r->start = TICKS_READ();
     PI_DRAM_REG = physical_address(g_pi_buffer);

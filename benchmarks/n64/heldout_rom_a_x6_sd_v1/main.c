@@ -128,9 +128,12 @@ static bool apply_fast_dom1_once(void)
 static void restore_dom1(void)
 {
     if (!pi_dom1_changed) return;
-    if (pi_dom1_saved[1] == 0u) (void)t64_pwd0_arm();
-    PI_DOM1_LAT = pi_dom1_saved[0]; PI_DOM1_PWD = pi_dom1_saved[1];
-    PI_DOM1_PGS = pi_dom1_saved[2]; PI_DOM1_RLS = pi_dom1_saved[3];
+    if (pi_dom1_saved[1] == 0u) {
+        if (!t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,pi_pwd0_arm_failed_restore\n"); }
+    } else {
+        PI_DOM1_LAT = pi_dom1_saved[0]; PI_DOM1_PWD = pi_dom1_saved[1];
+        PI_DOM1_PGS = pi_dom1_saved[2]; PI_DOM1_RLS = pi_dom1_saved[3];
+    }
     pi_dom1_changed = false;
 }
 

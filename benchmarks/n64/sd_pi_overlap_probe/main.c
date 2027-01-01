@@ -116,10 +116,11 @@ static bool pi_idle(void)
     return true;
 }
 
-static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+static bool dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
-    if (pwd == 0u) (void)t64_pwd0_arm();
+    if (pwd == 0u) return t64_pwd0_enable_or_boot();
     PIR_LAT = lat; PIR_PWD = pwd; PIR_PGS = pgs; PIR_RLS = rls;
+    return true;
 }
 
 static bool dom1_fast_ok(void)
@@ -223,7 +224,7 @@ static bool sc_copy(uint8_t *dst, uint32_t slot0, uint32_t nslots, bool slow)
     dma_read_raw_async(dst, SC_BUF + 512u * slot0, bytes);
     dma_wait();
     if (slow) {
-        dom1_set(40u, 0u, 15u, 0u);
+        if (!dom1_set(40u, 0u, 15u, 0u)) dom1_bad++;
         if (!dom1_fast_ok()) dom1_bad++;
     }
     data_cache_hit_invalidate(dst, bytes);

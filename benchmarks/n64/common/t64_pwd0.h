@@ -45,4 +45,14 @@ static inline bool t64_pwd0_restore(void) {
     t64_pi_write_window(T64_BOOT_WINDOW);
     return t64_pwd0_disarm();
 }
+/* Arm fast mode and set PWD0 window. On failed arm, keep boot timing and
+ * return false: PWD0 without the arm gives bad reads. Caller must fail. */
+static inline bool t64_pwd0_enable_or_boot(void) {
+    if (!t64_pwd0_arm()) {
+        t64_pi_write_window(T64_BOOT_WINDOW);
+        return false;
+    }
+    t64_pi_write_window(T64_PWD0_WINDOW);
+    return true;
+}
 #endif

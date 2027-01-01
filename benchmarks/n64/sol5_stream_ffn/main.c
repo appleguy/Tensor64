@@ -236,7 +236,7 @@ static void diagnose_bank(unsigned b,unsigned bytes){
         }
         sc64aux_poll();
     }
-    if (t64_pwd0_arm()) { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; } else { PI_LAT=5; PI_PWD=5; PI_PGS=15; PI_RLS=1; }
+    if (!t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,sol5_pi_pwd0_arm_failed\n"); }
 }
 static void idle(void){for(;;){sc64aux_poll();wait_ms(10);}}
 int main(void){

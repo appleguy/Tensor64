@@ -786,7 +786,7 @@ static bool run_one_case(unsigned index)
         bool ok = true;
         stage_reset(index, rep);
         const uint32_t fast[4] = { T64_SUITE_PWD == 0 ? 40u : 5u, (uint32_t)T64_SUITE_PWD, 15, 0 };
-        if (T64_SUITE_PWD == 0) (void)t64_pwd0_arm();
+        if (T64_SUITE_PWD == 0 && !t64_pwd0_enable_or_boot()) { debugf("T64PI,pwd0_arm_failed,boot_timing\n"); pi_tuple_set(g_dom1_boot, &g_restore_tuple[index][rep]); return false; }
         if (!pi_tuple_set(fast, &g_phase_tuple[index][rep])) {
             pi_tuple_set(g_dom1_boot, &g_restore_tuple[index][rep]);
             return false;

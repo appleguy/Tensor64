@@ -1832,7 +1832,7 @@ int main(void)
 
     /* Fast cartridge timing used by every measured SC64 run in this repo. */
     #ifndef PB_HOST_PLATFORM
-    if (PEBBLE_PI_PWD == 0u) (void)t64_pwd0_arm();
+    if (PEBBLE_PI_PWD == 0u && !t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,pebble_pi_pwd0_arm_failed\n"); status.phase = "PI_ARM_FAILED"; t64_status_update(&status); for (;;) { sc64aux_poll(); wait_ms(10); } }
     #endif
     PIR_LAT = (PEBBLE_PI_PWD == 0u ? 40u : 5u); PIR_PWD = PEBBLE_PI_PWD; PIR_PGS = 15u; PIR_RLS = 0u;
 

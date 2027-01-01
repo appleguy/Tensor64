@@ -305,12 +305,13 @@ int main(void)
         data_cache_hit_invalidate(pi_buf,bytes);
         pi_reference[i]=hash32(pi_buf,bytes);
     }
-    if (!t64_pwd0_arm()) { PI_LAT=0x40; PI_PWD=0x12; PI_PGS=7; PI_RLS=3; } else { PI_LAT=40; PI_PWD=0; PI_PGS=15; PI_RLS=0; }
+    bool pwd0_arm_ok = t64_pwd0_enable_or_boot();
+    if (!pwd0_arm_ok) debugf("T64PI,pwd0_arm_failed,boot_timing\n");
     register_PI_handler(pi_isr);
     debugf("T64OCC,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     for (unsigned i=0;i<sizeof source;i++) source[i]=(uint8_t)(i*13u+(i>>8)*31u+7u);
     init_fixture(0);
-    bool ok=true;
+    bool ok=true; if (!pwd0_arm_ok) ok = false;
     for (unsigned shape=0;shape<sizeof widths/sizeof widths[0];shape++) for (unsigned dir=0;dir<2;dir++) {
         const unsigned abba[]={0,1,1,0};
         for (unsigned trial=0;trial<4;trial++) { ok &= sample(shape,dir,abba[trial],trial); sc64aux_poll(); }

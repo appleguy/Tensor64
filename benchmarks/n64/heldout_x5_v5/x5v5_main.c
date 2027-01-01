@@ -442,8 +442,8 @@ static bool sd_bringup(void) {
            g.partition_first_lba, g.partition_last_lba, g.declared_sectors);
     ok = true;
 out:
-    if (pwd == 0) (void)t64_pwd0_arm();
-    PI_REG_DOM1_LAT = lat; PI_REG_DOM1_PWD = pwd; PI_REG_DOM1_PGS = pgs; PI_REG_DOM1_RLS = rls;
+    if (pwd == 0 && !t64_pwd0_enable_or_boot()) { X5_STEP_FAIL("sd_dom1_restore", "pwd0_arm_failed"); ok = false; }
+    else { PI_REG_DOM1_LAT = lat; PI_REG_DOM1_PWD = pwd; PI_REG_DOM1_PGS = pgs; PI_REG_DOM1_RLS = rls; }
     if (PI_REG_DOM1_LAT != lat || PI_REG_DOM1_PWD != pwd || PI_REG_DOM1_PGS != pgs || PI_REG_DOM1_RLS != rls) {
         X5_STEP_FAIL("sd_dom1_restore", "lat=%u,pwd=%u", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD); ok = false;
     }
