@@ -9,20 +9,35 @@ work["jobs"] = {name: {
     "most": n,  "memory": {"room": bytes, "fixed": bytes, "item": bytes}}}
 
 Parts have free names: issue, cache write-back, DMA in, DMA out, weights, arithmetic.
-A time is a number or [number, where it comes from]. The positions in a launch are
+A time is a number, [number, where it comes from], or "library:NAME" for a program in
+codesign/kernels/costs.json, which brings its own standing (console or event). The positions in a launch are
 limited by "most" and by what fits "room". A stage's inputs are all known when the
 stage starts, so filling a launch takes no time of its own here.
 """
 
 from functools import lru_cache
+from importlib.util import module_from_spec, spec_from_file_location
 from itertools import chain, combinations
+from pathlib import Path
 
 FIELDS = {"kernel", "code_bytes", "load_us", "cpu", "cpu_item", "alone", "alone_item", "rsp", "rsp_item", "rsp_measured", "most", "memory"}
 UNSTATED = "not stated"
 
 
+@lru_cache(None)
+def library():
+    spec = spec_from_file_location("kernel_costs", Path(__file__).parents[2] / "kernels/costs.py")
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def price(value):
     """A time and where it comes from."""
+    if isinstance(value, str):
+        if not value.startswith("library:"):
+            raise ValueError(f"a time given by name must start with library: {value!r}")
+        return library().cost(value.removeprefix("library:"))
     us, source = value if isinstance(value, (list, tuple)) else (value, UNSTATED)
     if us < 0:
         raise ValueError("a time cannot be negative")

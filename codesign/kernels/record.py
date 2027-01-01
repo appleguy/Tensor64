@@ -1,0 +1,88 @@
+"""Run every known RSP program and write costs.json. Use: python3 record.py
+
+Two sources so far: the captured V6 programs, which also have console times, and
+programs assembled from their source here with made-up inputs and a plain answer
+worked out in Python. Add a shape by adding a program, never by scaling a row.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import json
+import random
+import struct
+import subprocess
+import zlib
+
+from event_run import HOST, RULES, Program, bundle, run
+
+HERE = Path(__file__).resolve().parent
+TENSOR64 = Path("/Volumes/sNVM/workspaces/Tensor64")
+CAPTURED = TENSOR64 / "work/grounding/events/card-133/probe"
+CONSOLE = Path("/Volumes/sNVM/agent-work/t64-kernels/rsp-probe/score-console-v11.tsv")
+TOOLS = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
+COUNT_PER_US = 46.875
+
+
+def assemble(source, *defines, host=HOST):
+    """Instruction memory of one RSP source file."""
+    work = "/Volumes/NVM/agent-work/t64-causal/kernel-build"
+    flags = " ".join(["-march=mips1", "-mabi=32", "-Wa,--fatal-warnings", "-nostartfiles", "-nostdlib",
+                      f"-I{TOOLS}/mips64-elf/include", *(f"-D{x}" for x in defines)])
+    script = (f"mkdir -p {work} && cat > {work}/a.S && {TOOLS}/bin/mips64-elf-gcc {flags} -c {work}/a.S -o {work}/a.o && "
+              f"{TOOLS}/bin/mips64-elf-objcopy -O binary -j .text {work}/a.o {work}/a.bin && cat {work}/a.bin")
+    done = subprocess.run(["fleet-ssh", host, script], input=Path(source).read_bytes(), capture_output=True)
+    if done.returncode or not done.stdout:
+        raise RuntimeError(done.stderr.decode())
+    return done.stdout
+
+
+def q8_tile(code, groups, seed=1):
+    """Eight rows by 32 x groups inputs, signed 8-bit weights, 12-bit inputs; one 24-bit-aligned sum a row and group."""
+    pick, dmem, answer = random.Random(seed), bytearray(4096), b""
+    for group in range(groups):
+        sums = [0] * 8
+        for column in range(32):
+            value = pick.randint(-2047, 2047)
+            weights = [pick.randint(-127, 127) for _ in range(8)]
+            struct.pack_into(">8b", dmem, 256 * group + 8 * column, *weights)
+            struct.pack_into(">h", dmem, 0x800 + 64 * group + 2 * column, value)
+            sums = [total + weight * value for total, weight in zip(sums, weights)]
+        scaled = [total << 8 for total in sums]
+        answer += struct.pack(">16H", *[x >> 16 & 0xffff for x in scaled], *[x & 0xffff for x in scaled])
+    struct.pack_into(">I", dmem, 0xc00, groups)
+    return Program(f"q8 tile 8x{32 * groups}", code, bytes(dmem), outputs=[("dmem", 0xa00, answer)])
+
+
+def console_times():
+    times = {}
+    for line in CONSOLE.read_text().splitlines():
+        part = line.split()
+        if len(part) > 6 and part[1] == "0":  # Arm 0: cartridge bus idle.
+            times[part[0]] = float(part[3]) / COUNT_PER_US
+    return times
+
+
+def main():
+    captured, source = bundle(CAPTURED), TENSOR64 / "repo/benchmarks/n64/v6_value_rsp/rsp.S"
+    code = assemble(source, "T64_Q8_RUNTIME_GROUPS=1")
+    tiles = [q8_tile(code, groups) for groups in range(1, 9)]
+    notes = {p.name: "captured from the V6 reply; its exact inputs" for p in captured}
+    notes.update({p.name: "benchmarks/n64/v6_value_rsp/rsp.S, T64_Q8_RUNTIME_GROUPS; made-up inputs" for p in tiles})
+    console, rows = console_times(), {}
+    for program, result in zip([*captured, *tiles], run([*captured, *tiles]).values()):
+        row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
+                   event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
+        if program.name in console:
+            row["console"] = dict(us=round(console[program.name], 3), source=f"{CONSOLE.name}, bus idle")
+        row["transfers"] = [[round(t["start_us"], 3), round(t["us"], 3), "store" if t["to_rdram"] else "load", t["bytes"]]
+                            for t in result["transfers"]]
+        rows[program.name] = row
+    lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
+    (HERE / "costs.json").write_text("{\n" + lines + "\n}\n")
+    for name, row in rows.items():
+        seen = row.get("console", {}).get("us")
+        print(f'{name:28} event {row["event"]["us"]:8.3f} us' + (f'  console {seen:8.3f}  {100 * (row["event"]["us"] / seen - 1):+.1f}%' if seen else ""))
+
+
+if __name__ == "__main__":
+    main()
