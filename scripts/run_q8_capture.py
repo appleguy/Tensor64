@@ -688,6 +688,7 @@ IMAGES = {
     "tinybrain-full-ax-q133peak3-routers-cold": (802816, "bafc0b5692ed61098f044c2a3545f70df01400f0b60a20f8d829544d3835dad9"),
     "tinybrain-full-ax-q133peak3-routers-filled": (802816, "bafc0b5692ed61098f044c2a3545f70df01400f0b60a20f8d829544d3835dad9"),
     "tinybrain-full-ax-q133peak3-relaxed-cold": (802816, "b9af26a4e950f14a8552435fbaed83c002f72a1875cd26daa4966e29f07e54e0"),
+    "tinybrain-full-ax-q133peak3-relaxed-filled": (802816, "b9af26a4e950f14a8552435fbaed83c002f72a1875cd26daa4966e29f07e54e0"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-haidass-check": (327680, "b7957a3b4cf9eb8e7f90056bf0380bc824c25cad758b1353ba31d395a9472b51"),
