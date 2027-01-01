@@ -28,7 +28,8 @@ class PinnedTest(unittest.TestCase):
                          ["restore", "--after", "/capture.json"]):
                 self.assertEqual(op.answer(args), 3)
                 program.assert_called_with(op.REVISION)
-                call.assert_called_with([*op.MAC, op.loader.remote_command(args)], input=expected)
+                call.assert_called_with([*op.MAC, op.remote_command(args)], input=expected)
+                self.assertIn(f"T64_SC64_LOCK_PATH={op.MAC_SC64_LOCK}", call.call_args.args[0][-1])
 
     def test_no_unreserved_or_mixed_invocation(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(subprocess, "run") as call:

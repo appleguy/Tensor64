@@ -12,6 +12,11 @@ import subprocess
 import sys
 from types import ModuleType
 
+if __package__:
+    from .run_q8_mac import MAC_SC64_LOCK, remote_command
+else:
+    from run_q8_mac import MAC_SC64_LOCK, remote_command
+
 REVISION = "5a214ffbd625c503253077522770070517bf87b3"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -109,6 +114,7 @@ def place_after_grant(out, hold_timeout=3600):
     if not reservation or os.environ.get("T64_SC64_SESSION_ACTIVE"):
         raise RuntimeError("use the HW reservation outside any existing device session")
     environment = ["T64_SC64_HOLD_PATH="+loader.OPERATOR+"/state/cdb3-hold.json",
+                   "T64_SC64_LOCK_PATH="+MAC_SC64_LOCK,
                    "T64_SC64_RESERVATION_NAME="+reservation]
     source = source_program()
     return exchange_with_mac(operator_body(out,hold_timeout),
@@ -129,7 +135,7 @@ def answer(args):
     pin = os.environ.get("T64_Q8_REVISION")
     if pin and pin != REVISION:
         raise ValueError(f"V8 runner requires {REVISION}")
-    return subprocess.run([*MAC, loader.remote_command(args)],
+    return subprocess.run([*MAC, remote_command(args)],
                           input=loader.program(REVISION)).returncode
 
 

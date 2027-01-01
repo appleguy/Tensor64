@@ -18,6 +18,7 @@ import sys
 LAUNCHER = "scripts/run_q8_mac.py"
 ROOT = Path(__file__).resolve().parents[1]
 OPERATOR = "/Users/tech/T64-build/scan32-v4"
+MAC_SC64_LOCK = "/Volumes/NVM/agent-work/tensor64-sc64-supervisor.lock"
 REUSE_LAYOUT = Path("/Volumes/sNVM/agent-work/t64-kernels/reuse-layout.json")
 SOURCES = {
     "verify_q8_band": "benchmarks/n64/tinybrain/verify_q8_band.py",
@@ -221,7 +222,8 @@ def program(revision, *, committed=True, cold=False):
 def remote_command(args):
     # Keep the Mac hold path used by sc64/n1/run_console.sh. Carry only the
     # caller's own reservation name, never lock descriptors or lease state.
-    env = [f"T64_SC64_HOLD_PATH={OPERATOR}/state/cdb3-hold.json"]
+    env = [f"T64_SC64_HOLD_PATH={OPERATOR}/state/cdb3-hold.json",
+           f"T64_SC64_LOCK_PATH={MAC_SC64_LOCK}"]
     name = os.environ.get("T64_SC64_RESERVATION_NAME")
     if name:
         env.append("T64_SC64_RESERVATION_NAME=" + name)
@@ -245,6 +247,7 @@ def main(args):
             pinned_launch = namespace.get("_launch")
             if pinned_launch is None:
                 raise SystemExit("this older pin requires its exact working-tree launcher")
+            namespace["remote_command"] = remote_command
             return pinned_launch(args, revision, committed=True)
     return _launch(args, revision, committed=bool(pin) or not args or args[0] != "replay")
 

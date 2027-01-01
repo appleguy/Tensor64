@@ -22,9 +22,8 @@ from typing import Generator, TextIO
 from t64_park_header import patch_park_header, patch_workload_header
 from sc64_hold import SC64HoldError, console_hold_active, require_console_hold
 
-LOCK_PATH = Path(os.environ.get(
-    "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
-))
+DEFAULT_LOCK_PATH = Path("/Volumes/NVM/agent-work/tensor64-sc64-supervisor.lock")
+LOCK_PATH = Path(os.environ.get("T64_SC64_LOCK_PATH", DEFAULT_LOCK_PATH))
 SCRIPTS_DIR = Path(__file__).resolve().parent
 PARK_ROM = Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64")
 PARK_SHA256 = PARK_ROM.with_suffix(".sha256")
