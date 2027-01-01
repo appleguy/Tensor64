@@ -92,9 +92,15 @@ def kept_choices(work):
 class Launches:
     """Turns the runs of one reply into processor times and keeps the count."""
 
-    def __init__(self, work, most=(), kept=(), least=False):
+    def __init__(self, work, most=(), kept=(), least=False, ahead=()):
         self.jobs, self.most, self.kept, self.least = work.get("jobs", {}), dict(most), set(kept), least
         self.loaded, self.held = None, set()
+        ahead = dict(ahead)
+        self.ready, self.start = ahead.get("ready", {}), ahead.get("start_us", {})
+        if (set(self.ready) | set(self.start)) - set(self.jobs):
+            raise ValueError("work prepared ahead names a job that is not listed")
+        if any(not 0 <= share <= 1 for row in self.ready.values() for share in row.values()):
+            raise ValueError("the share of work that is ready must be from 0 to 1")
         self.count = {name: dict(sizes={}, parts={}) for name in self.jobs}
 
     def add(self, name, lane, part, source, us):
@@ -119,6 +125,14 @@ class Launches:
                 for (part, source), us in parts.items():
                     self.add(name, lane, part, source, times * us)
                     total[lane] += times * us
+            if name in self.start:
+                us, source = price(self.start[name])
+                self.add(name, "cpu", "start of a prepared launch", source, times * us)
+                total["cpu"] += times * us
+        # Prepared while the RSP was still running: the same CPU time, without stopping the RSP.
+        moved = total["alone"] * self.ready.get(name, {}).get("launch", 0.)
+        total["alone"] -= moved
+        total["cpu"] += moved
         kernel = job.get("kernel")
         if "load_us" in job and kernel != self.loaded and kernel not in self.held:
             us, source = price(job["load_us"])

@@ -366,6 +366,25 @@ class WholeReply(unittest.TestCase):
             self.assertGreaterEqual(alone["first_ms"], rest + .9)
             self.assertLessEqual(alone["first_ms"], rest + 1.2 + 1e-9)
 
+    def test_work_prepared_ahead_leaves_the_rsp_idle_for_less_time(self):
+        work = dense(1)
+        work["stages"][0].update(pre_cpu=0., pre_rsp=0.)
+        work["jobs"] = {"row": dict(most=1, alone=dict(setup=100.), rsp=dict(run=1000.))}
+        work["stages"][0]["blocks"] = [dict(name=f"w{k}", bytes=16, home="cart", job="row", launches=2, alone_cpu_us=50.) for k in range(4)]
+        work["prepare_ahead"] = {"half": dict(ready={"row": dict(launch=.5, block=1.)}, ram_bytes=64),
+                                 "self start": dict(ready={"row": dict(launch=1., block=1.)}, start_us={"row": 7.})}
+        name = "launches prepared ahead"
+        self.assertEqual(settings(work)[name], ("none", "half", "self start"))
+        now, half, whole = (evaluate(plan, work, MACHINE, 1, 1, CHOICE[:4] + (1,), where=((name, pick),)) for pick in settings(work)[name])
+        cpu = [row["resources"]["CPU"]["busy_ms"] for row in (now, half, whole)]
+        self.assertAlmostEqual(cpu[0], cpu[1])
+        self.assertAlmostEqual(cpu[2] - cpu[0], 8 * .007)
+        # 4 blocks: 250 us of pauses each, then 100, then none. The first block also waits for its data.
+        self.assertAlmostEqual(now["first_ms"] - half["first_ms"], .6, delta=.151)
+        self.assertGreater(half["first_ms"], whole["first_ms"])
+        with self.assertRaises(ValueError):
+            evaluate(plan, dict(work, prepare_ahead={"x": dict(ready={"none such": {}})}), MACHINE, 1, 1, CHOICE, where=((name, "x"),))
+
     def test_picked_items_can_run_in_another_order(self):
         work = experts()
         picks = [{str(k): pick for k in range(7)} for pick in ([0, 1], [1, 2], [1, 2], [1, 3])]

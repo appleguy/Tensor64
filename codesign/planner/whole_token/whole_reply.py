@@ -16,6 +16,10 @@ A block's "alone_cpu_us" is CPU work between two launches: it waits for both pro
 and the RSP stands idle for it. Plain "cpu" can run beside the block's RSP time.
 Costs may also name a "job" from work["jobs"] and its "launches" (see launches.py);
 the planner then picks how many positions a launch carries and which code stays loaded.
+work["prepare_ahead"] = {option: {"ready": {job: {"launch": share, "block": share}}, "ram_bytes": n,
+"start_us": {job: us}}} lists ways to do CPU work of a job before the RSP halts: that share of the
+job's "alone" time, and of its block's "alone_cpu_us", runs beside the RSP instead. Shares come from a
+replay of single launches (launch_queue.py); start_us is extra CPU time a launch; ram_bytes is kept in RDRAM.
 The planner also picks the order in which a stage runs its picked items.
 Nothing here knows a model's name, sizes or layer count.
 """
@@ -35,6 +39,7 @@ from workload import ONCE, expand
 RESOURCES = ("CPU", "RSP", "PI", "SD")
 HEAD = "blocks of each group kept in the cartridge"
 ORDER = "order of the picked items"
+AHEAD = "launches prepared ahead"
 ORDERS = ("listed", "alternate", "most used first")
 COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us")
 
@@ -92,6 +97,10 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
     def run(item, cpu, rsp, users):
         for name, times in item.pop("runs", ()):
             added = launches.run(name, times, users)
+            share = launches.ready.get(name, {}).get("block", 0.)
+            if share and item.get("alone_cpu_us"):
+                item[cpu] += item["alone_cpu_us"] * share
+                item["alone_cpu_us"] *= 1 - share
             item[cpu] += added["cpu"]
             item[rsp] += added["rsp"]
             if added["alone"]:
@@ -161,6 +170,8 @@ def settings(work):
         found[ORDER] = ORDERS
     if any("load_us" in job for job in work.get("jobs", {}).values()):
         found["code kept loaded"] = tuple(kept_choices(work))
+    if work.get("prepare_ahead"):
+        found[AHEAD] = ("none", *work["prepare_ahead"])
     sizes = Counter(row["group"] for row in work.get("pool", ()) if "group" in row and "home" not in row)
     if sizes and "cart_head" not in work:
         # The card starts on the rest of a group while its first blocks come from the cartridge.
@@ -272,9 +283,10 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     options = settings(work)
     if set(where) - set(options) or any(where[name] not in options[name] for name in where):
         raise ValueError(f"no such choice: {where}")
+    ahead = work.get("prepare_ahead", {}).get(where.get(AHEAD), {})
     launches = Launches(work, {name: where[f"{name}: positions a launch"] for name in work.get("jobs", {})
                                if f"{name}: positions a launch" in where},
-                        where.get("code kept loaded", ()), least)
+                        where.get("code kept loaded", ()), least, ahead)
     work = assign(work, {kind: where[kind] for kind in kinds(work) if kind in where})
     pooled = "pool" in work and "small_read" not in work
     if pooled and carry > 1:
@@ -297,11 +309,13 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
             rows = [row for row, source in zip(rows, expand(work)["stages"])
                     if source.get("positions") != "last"]
         stages += rows if pooled else combine(rows, carry)
-    result = {key: value for key, value in work.items() if key not in (*ONCE, "choices", "jobs", "imem_bytes")}
+    result = {key: value for key, value in work.items() if key not in (*ONCE, "choices", "jobs", "imem_bytes", "prepare_ahead")}
     result["ram_fixed"] = [dict(name=row["name"], bytes=row["bytes"]
                                 + row.get("bytes_per_position", 0) * positions
                                 + row.get("bytes_per_batch_position", 0) * max(count for _, count in spans))
                            for row in work["ram_fixed"]]
+    if ahead.get("ram_bytes"):
+        result["ram_fixed"].append(dict(name=AHEAD, bytes=ahead["ram_bytes"]))
     result.setdefault("cart_fixed", [])
     if HEAD in where:
         result["cart_head"] = where[HEAD]
