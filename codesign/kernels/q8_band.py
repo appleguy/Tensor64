@@ -120,8 +120,10 @@ def real(half):
     return (half & 1023 | 1024) * 2. ** ((half >> 10) - 25)
 
 
-def pack(weights, scales, columns, whole=False):
-    """weights[row][column] and scales[row][column // 32] (half-float bits) in the program's order."""
+def pack(weights, scales, columns, whole=False, power=22):
+    """weights[row][column] and scales[row][column // 32] (half-float bits) in the program's order.
+
+    Whole-number scales are scale x 2^power. With power=21 the program's result is half as large."""
     check(columns)
     out = bytearray()
     for start in range(0, columns, 256):
@@ -133,7 +135,7 @@ def pack(weights, scales, columns, whole=False):
                     out += struct.pack(">8b", *(weights[row][column] for row in rows))
             for group in groups:
                 bits = [scales[row][group] for row in rows]
-                out += struct.pack(">8H", *(round(real(x) * 2**22) for x in bits)) if whole else struct.pack("<8H", *bits)
+                out += struct.pack(">8H", *(round(real(x) * 2**power) for x in bits)) if whole else struct.pack("<8H", *bits)
     return bytes(out)
 
 
