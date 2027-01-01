@@ -167,6 +167,9 @@ def apply(unit,data,fast=False):
         if os.environ.get("T64_Q4_EXP") == "1":
             from q4_exponent import gather
             data = gather(data)
+        if os.environ.get("T64_QP_READY") == "1":
+            from qp_ready import apply as ready
+            data = ready(data)
         return data
     transform={'tinybrain.c':core,'packed_kernels.c':kernels,'native.c':native}.get(unit.name)
     return transform(data) if transform else data
