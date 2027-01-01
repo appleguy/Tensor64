@@ -161,6 +161,18 @@ class ScoreRunTest(unittest.TestCase):
                 compare(new, old, **options)
         self.assertEqual(len(compare(log(extra=""), log(extra=""), clocks=(133, 133))), 4)
 
+    def test_handover_names_slower_steps_on_any_one_version(self):
+        text = "SC64,TIMING,version=console-1 card_mhz=133\n" + LOG
+        rows = [row for row in LOG.splitlines() if ",OP," in row and "i=1," in row]
+        ticks = int(rows[0].split("wall=")[1].split(",")[0])
+        for extra, flagged in ((2*46875, True), (-2*46875, False), (4687, False)):
+            slower = text.replace(rows[0], rows[0].replace(f"wall={ticks}", f"wall={ticks+extra}"))
+            lines = score_run.compare_emulated(slower, text, handover=True)
+            self.assertIn("Not a forecast", lines[0])
+            self.assertEqual(any("SLOWER" in line for line in lines), flagged)
+        with self.assertRaisesRegex(ValueError, "incompatible"):
+            score_run.compare_emulated(text, text.replace("console-1", "console-2"), handover=True)
+
     def test_nearest_earlier_prompt_and_idempotent_cli(self):
         first = self.make_run("old", 10)
         second = self.make_run("nearest", 12, LOG.replace("gap=46875","gap=93750"))

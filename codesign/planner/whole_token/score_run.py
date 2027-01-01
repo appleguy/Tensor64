@@ -78,13 +78,22 @@ def card_mhz(text):
     return next(iter(found), None)
 
 
-def compare_emulated(new_text, old_text, *, clocks=(None, None)):
-    """Differences between two emulated builds, refusing what the emulator cannot rank."""
+# A step that grows by more than this in the emulator needs a reason before the
+# build goes to the console. Equal code repeats to well under 1 ms.
+SLOWER_MS = 1.0
+
+
+def compare_emulated(new_text, old_text, *, clocks=(None, None), handover=False):
+    """Differences between two emulated builds, refusing what the emulator cannot rank.
+
+    With handover, any one emulator version serves, because the question is only
+    which steps grew. The result is a list of steps to explain, not a forecast.
+    """
     versions = [timing_version(text) for text in (new_text, old_text)]
     if None in versions:
         raise ValueError("a build comparison needs two emulator logs, not a console log")
     check_timing_versions(*versions)
-    if versions[0] not in RANKING_VERSIONS:
+    if not handover and versions[0] not in RANKING_VERSIONS:
         raise ValueError(f"emulator version {versions[0]} has not passed the console mark for ranking builds")
     mhz = []
     for text, given in zip((new_text, old_text), clocks):
@@ -106,6 +115,8 @@ def compare_emulated(new_text, old_text, *, clocks=(None, None)):
     new, old = (run["tokens"] for run in runs)
     if any("wall" not in tokens.get(1, {}) for tokens in (new, old)):
         raise ValueError("a run has no first-token time")
+    if handover:
+        return handover_lines(new, old, versions[0], mhz[0])
     lines = [f"Emulator {versions[0]}, {mhz[0]} MHz card. Differences only, new minus old, in ms"]
 
     def line(name, difference):
@@ -120,6 +131,25 @@ def compare_emulated(new_text, old_text, *, clocks=(None, None)):
     parts = [f"{op} {steps[0][op]-steps[1][op]:+.2f}" for op in sorted(steps[0].keys() & steps[1].keys())]
     if parts:
         lines.append("First token by operator, for finding causes: " + ", ".join(parts))
+    return lines
+
+
+def handover_lines(new, old, version, mhz):
+    lines = [f"Handover check, emulator {version}, {mhz} MHz card, new minus old, in ms. Not a forecast"]
+    later = sorted(new.keys() & old.keys() - {1})
+    for name, tokens in (("First token", [1]), ("Later tokens, sum", later)):
+        rows = defaultdict(float)
+        for i in tokens:
+            rows["total"] += new[i]["wall"] - old[i]["wall"]
+            steps = [run[i].get("operators", {}) for run in (new, old)]
+            for op in steps[0].keys() | steps[1].keys():
+                rows[op] += steps[0].get(op, 0) - steps[1].get(op, 0)
+        if not tokens:
+            continue
+        lines.append(f"{name} {rows.pop('total'):+.2f}")
+        for op, difference in sorted(rows.items()):
+            slower = "  SLOWER, explain before the console run" if difference > SLOWER_MS else ""
+            lines.append(f"  operator {op} {difference:+.2f}{slower}")
     return lines
 
 
@@ -594,14 +624,18 @@ def main():
     parser.add_argument("--against", type=Path, metavar="LOG",
                         help="compare two emulator logs, run_dir being the new build's log")
     parser.add_argument("--card-mhz", type=int, nargs=2, metavar=("NEW", "OLD"), default=(None, None))
+    parser.add_argument("--handover", action="store_true",
+                        help="with --against: list steps that got slower, before a console run; no ranking")
     args = parser.parse_args()
+    if args.handover and not args.against:
+        parser.error("--handover needs --against")
     if not args.against and args.card_mhz != (None, None):
         parser.error("--card-mhz needs --against")
     try:
         if args.against:
             lines = compare_emulated(args.run_dir.read_text(errors="replace"),
                                      args.against.read_text(errors="replace"),
-                                     clocks=args.card_mhz)
+                                     clocks=args.card_mhz, handover=args.handover)
         else:
             lines = score(args.run_dir, table=args.table)
         for line in lines:
