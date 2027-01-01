@@ -54,10 +54,30 @@ class CardPrice:
         return self.fixed_us + (self.jump_us if jump else 0) + size / self.rate_MBps
 
 
+def require_card_clock(selected, offered, source):
+    if offered is not None:
+        number({"sd_clock_mhz": offered}, "sd_clock_mhz", positive=True)
+    if selected is None:
+        return
+    if offered is None:
+        raise ValueError(f"missing card clock for {source}; plan requires {selected:g} MHz")
+    if selected != offered:
+        raise ValueError(f"card clock mismatch: plan requires {selected:g} MHz, "
+                         f"{source} uses {offered:g} MHz")
+
+
 class BuildPrices:
     def __init__(self, description, machine):
         build = description.get("build")
         offers = machine.get("build_prices", {})
+        plan_clock = description.get("sd_clock_mhz")
+        machine_clock = machine.get("sd", {}).get("clock_mhz")
+        if plan_clock is None:
+            raise ValueError("the plan states no card clock; set sd_clock_mhz")
+        number(description, "sd_clock_mhz", positive=True)
+        if machine_clock is not None:
+            require_card_clock(plan_clock, machine_clock, "machine card")
+        clock = plan_clock
         self.pi = {}
         for name, row in machine["pi"].get("classes", {}).items():
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
@@ -69,7 +89,9 @@ class BuildPrices:
             self.pi["default"] = TransferPrice(
                 description.get("bus_MBps", machine.get("bus_MBps",49.75)),
                 description.get("bus_start_us", machine["pi"]["min_start_us"]), 0., None)
+            require_card_clock(clock, 100, "legacy SD profile")
             row = {**machine["sd"], **machine["sd"]["clocks"]["100"]}
+            self.check_bank_clocks(description, clock)
             self.sd = {"default": CardPrice(row["rate_MBps"],row["fixed_us"],row["jump_us"])}
             return
 
@@ -84,9 +106,15 @@ class BuildPrices:
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
                                            number(row, "fixed_us"), number(row, "handover_us"), irq)
         self.sd = {}
+        profile_clock = profile.get("sd_clock_mhz")
+        if profile_clock is not None:
+            require_card_clock(clock, profile_clock, f"build {build!r}")
         for name, row in profile["sd"].items():
+            require_card_clock(clock, row.get("sd_clock_mhz", profile_clock),
+                               f"build {build!r} SD class {name!r}")
             self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
                                       number(row, "fixed_us"), number(row, "jump_us"))
+        self.check_bank_clocks(description, clock)
         stages = description["stages"]
         for stage in stages:
             if "phase" in stage and stage["phase"] not in PHASES:
@@ -95,6 +123,14 @@ class BuildPrices:
                 self.transfer(block)
             if "sd_class" in stage and stage.get("sd_class","default") not in self.sd:
                 raise ValueError(f"missing SD price for {stage['sd_class']!r}")
+
+    @staticmethod
+    def check_bank_clocks(description, clock):
+        for stage in description.get("stages", ()):
+            for job in stage.get("program", ()):
+                if "bank_samples" in job:
+                    require_card_clock(clock, job.get("sd_bank_clock_mhz"),
+                                       f"bank price for {job['id']!r}")
 
     def transfer(self, block):
         try:
@@ -116,12 +152,25 @@ def phase_errors(predicted, measured):
             for phase in PHASES}
 
 
+_BANK_CLOCKS = {"r8-108": 100, "r8-216": 100, "groupf-133": 133}
+_GROUPF_133 = {
+    "source": "Task 32 groupf console soak, quiet 45.30 and PI-active 45.24 MB/s",
+    "sd_clock_mhz": 133,
+    "bank_mask": 0x3000000,
+    "idle_us_sector": 512 / 45.30,
+    "same_us_sector": 512 / 45.24,
+    "other_us_sector": 512 / 45.24,
+}
+
+
 def priced_banks(job, machine):
     """Resolve an SD job's profile from the shared cartridge bank table."""
     from geometry import PlacementError
 
     key = job["bank_class"]
     row = machine.get("sd_bank_overlap", {}).get(key)
+    if row is None and key == "groupf-133":
+        row = _GROUPF_133
     if job["resource"] != "SD" or not row or not row.get("source"):
         raise PlacementError(f"missing sourced SD bank price {key}")
     periods = [row[k] for k in ("idle_us_sector", "same_us_sector", "other_us_sector")]
@@ -131,7 +180,11 @@ def priced_banks(job, machine):
             "bank_pi_from" not in job or not job.get("bytes") or job["bytes"] % 512 or
             type(job.get("cart_address")) is not int or job["cart_address"] < 0):
         raise PlacementError(f"invalid SD bank payload for {job['id']}")
-    result = dict(job, bank_samples=periods, bank_mask=mask)
+    source_clock = row.get("sd_clock_mhz", _BANK_CLOCKS.get(key))
+    known_clock = _BANK_CLOCKS.get(key)
+    if known_clock is not None:
+        require_card_clock(known_clock, source_clock, f"bank class {key!r}")
+    result = dict(job, bank_samples=periods, bank_mask=mask, sd_bank_clock_mhz=source_clock)
     if "small_same_bank" in row:
         small = row["small_same_bank"]
         number(small, "us_per_sector", positive=True)

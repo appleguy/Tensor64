@@ -37,5 +37,5 @@ for t,n,v in F:
 cpu(max(0.,F[-1][0]-last-idle))
 B=[b for s in S for b in s['blocks']]; c=collections.Counter(b['home'] for b in B)
 kept=sum(b['bytes'] for b in B if b['home']=='ram'); fixed=8376304-8*65536-kept             # layouts/first-8x42: bytes in use, less its 8 landings and the blocks above
-json.dump(dict(model='V6 top-d, recorded console token',measured_ms=F[-1][0]/1e3,measured_phase_ms=elapsed_ms(E,h['hz']),stages=S,ram_fixed=[dict(name='program, heap, stack, blocks this token does not read',bytes=fixed)],cart_fixed=[]),open(sys.argv[2],'w'),indent=0)
+json.dump(dict(sd_clock_mhz=100,model='V6 top-d, recorded console token',measured_ms=F[-1][0]/1e3,measured_phase_ms=elapsed_ms(E,h['hz']),stages=S,ram_fixed=[dict(name='program, heap, stack, blocks this token does not read',bytes=fixed)],cart_fixed=[]),open(sys.argv[2],'w'),indent=0)
 print(len(S),'stages',len(B),'blocks',dict(c),'guessed',sum('guess' in b for b in B),'MB from card',round(sum(b['bytes'] for b in B if b['home']=='card')/1e6,1),'over the bus',round(sum(b['bytes'] for b in B if b['home']!='ram')/1e6,1),'RSP',round(sum(b['rsp'] for b in B)/1e3),'CPU',round((sum(b['cpu'] for b in B)+sum(s['pre_cpu'] for s in S))/1e3),'measured',round(F[-1][0]/1e3,1))

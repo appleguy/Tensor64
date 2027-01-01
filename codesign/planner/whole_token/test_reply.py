@@ -5,7 +5,7 @@ from reply import evaluate
 
 class ReplyTest(unittest.TestCase):
     def test_kept_contents_remove_the_startup_command(self):
-        workload = dict(stages=[dict(op="load", pre_cpu=0, pre_rsp=0, blocks=[
+        workload = dict(sd_clock_mhz=100, stages=[dict(op="load", pre_cpu=0, pre_rsp=0, blocks=[
             dict(name="resident", home="ram", bytes=512, cpu=1000, rsp=2000)
         ])], ram_fixed=[], cart_fixed=[])
         machine = dict(pi=dict(min_start_us=10), sd=dict(clocks={"100": dict(

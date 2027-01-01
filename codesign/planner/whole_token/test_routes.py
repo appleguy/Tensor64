@@ -4,7 +4,7 @@ from route_workload import expand_routes
 
 class RoutesTest(unittest.TestCase):
     def test_vary_experts_and_physical_groups(self):
-        workload = dict(stages=[dict(op="mix", blocks=[], route_layer="mix",
+        workload = dict(sd_clock_mhz=100, stages=[dict(op="mix", blocks=[], route_layer="mix",
                                      known_after="router")],
                         routes={"mix": ["y", "x"]},
                         route_layers={"mix": {

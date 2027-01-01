@@ -6,7 +6,7 @@ from route_workload import expand_routes
 
 def workload(guesses=None):
     expert = lambda name, sector: [[dict(name=name, bytes=512, cpu=0, rsp=10, home="card", sd_sector=sector)]]
-    d = dict(model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
+    d = dict(sd_clock_mhz=100, model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
         dict(op="dense", pre_rsp=0, pre_cpu=0, blocks=[
             dict(name="router", bytes=512, cpu=0, rsp=100, home="cart"),
             dict(name="attention", bytes=512, cpu=0, rsp=5000, home="cart")]),

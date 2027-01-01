@@ -13,7 +13,7 @@ RESERVATION = dict(owner="table", base=0x10000400, bytes=1024, through="output")
 OPTIONS = dict(prices=dict(sector_bytes=512, max_sectors=1, sector_ns=512_000,
                            post_ns=5_000, start_ns=10_000, jump_ns=1_000, restart_ns=11_000),
                free_credits=1, serial_upper_MBps={"RSP": 500})
-DESC = dict(ram_fixed=[],cart_fixed=[],stages=[dict(op="later", blocks=[], pre_cpu=60, pre_rsp=0)],
+DESC = dict(sd_clock_mhz=100, ram_fixed=[],cart_fixed=[],stages=[dict(op="later", blocks=[], pre_cpu=60, pre_rsp=0)],
             read_ahead_layers=[dict(certain_reads=[SPAN], cart_reservations=[RESERVATION])],
             prompt_read_ahead=OPTIONS)
 PROGRAM = [

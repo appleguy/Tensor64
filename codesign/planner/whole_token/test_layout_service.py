@@ -37,7 +37,7 @@ class LayoutServiceTest(unittest.TestCase):
         self.program = [dict(id="device", resource="RSP", work_us=10),
                         dict(id="cpu", resource="CPU", work_us=5),
                         dict(id="join", resource="fence", after=["device", "cpu"])]
-        self.desc = dict(model="fixture", ram_fixed=[], cart_fixed=[], score_once=True,
+        self.desc = dict(sd_clock_mhz=100, model="fixture", ram_fixed=[], cart_fixed=[], score_once=True,
                          stages=[dict(op="wave", blocks=[], pre_cpu=0, pre_rsp=0,
                                       program=self.program)])
 

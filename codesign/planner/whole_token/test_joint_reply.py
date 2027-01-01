@@ -7,7 +7,7 @@ import plan
 MACHINE = dict(memory=dict(rdram_total=8*1024**2), cart=dict(total=64*1024**2),
                pi=dict(min_start_us=10),
                sd=dict(clocks={"100": dict(rate_MBps=20, fixed_us=30, jump_us=0)}))
-WORK = dict(stages=[dict(op="body", pre_cpu=0, pre_rsp=0, blocks=[
+WORK = dict(sd_clock_mhz=100, stages=[dict(op="body", pre_cpu=0, pre_rsp=0, blocks=[
     dict(name="weight", pool="weight", bytes=512, cpu=0, rsp=1000)])],
     pool=[dict(name="weight", bytes=512, uses=1)], ram_fixed=[], cart_fixed=[])
 

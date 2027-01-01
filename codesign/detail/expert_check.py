@@ -45,7 +45,7 @@ def raw_expert():
     from cache_replay import rows
     from prices import BuildPrices
 
-    price = BuildPrices(dict(build="prompt-fixed-queue", stages=[]), read(SIM/"machine.json"))
+    price = BuildPrices(dict(build="prompt-fixed-queue", sd_clock_mhz=100, stages=[]), read(SIM/"machine.json"))
     size_prices = read(LAYOUT/"prices.json")
     source = EVENTS/"cache-flowan-s02-cold.bin.gz"
     trace = EVENTS/"cache-offload/run-on-out/run.3JRGiU5G/requested"

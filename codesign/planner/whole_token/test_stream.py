@@ -13,7 +13,7 @@ class StreamTest(unittest.TestCase):
         import plan
         blocks = [dict(name=str(i), home="card", bytes=1024, cpu=0, rsp=5, sd_sector=100+i*2)
                   for i in range(2)]
-        description = dict(stages=[dict(op="pair", pre_cpu=0, pre_rsp=0, blocks=blocks)],
+        description = dict(sd_clock_mhz=100, stages=[dict(op="pair", pre_cpu=0, pre_rsp=0, blocks=blocks)],
                            ram_fixed=[], cart_fixed=[])
         machine = dict(pi=dict(min_start_us=10), sd=dict(join_lead_us=0, short_skip_us=20,
             short_skip_sectors=512, clocks={"100": dict(rate_MBps=20, fixed_us=30, jump_us=0)}))

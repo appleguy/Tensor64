@@ -6,7 +6,7 @@ from stream import joins
 
 class CountedSDTest(unittest.TestCase):
     def test_adjacent_sectors_form_one_command_with_both_uses(self):
-        d = dict(model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
+        d = dict(sd_clock_mhz=100, model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
             dict(op="expert",pre_rsp=0,pre_cpu=0,blocks=[
                 dict(name="first",bytes=512,cpu=0,rsp=10,home="card",sd_sector=100),
                 dict(name="second",bytes=512,cpu=0,rsp=10,home="card",sd_sector=101),

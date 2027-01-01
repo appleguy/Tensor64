@@ -7,7 +7,7 @@ class HandoverTest(unittest.TestCase):
     def test_stopped_and_beside_work(self):
         kind = dict(bytes=512, cpu_us=0, rsp_cycles=6250,
                     handover=dict(stopped_us=10, beside_us=20))
-        desc = dict(stages=[dict(op="jobs", phase="expert", pre_cpu=0, pre_rsp=0, blocks=[
+        desc = dict(sd_clock_mhz=100, stages=[dict(op="jobs", phase="expert", pre_cpu=0, pre_rsp=0, blocks=[
             dict(name=name, kind="tile", home="cart") for name in ("a", "b")
         ])], packet_kinds={"tile": kind}, ram_fixed=[], cart_fixed=[])
         machine = dict(rsp=dict(clock_mhz=62.5), pi=dict(min_start_us=0),

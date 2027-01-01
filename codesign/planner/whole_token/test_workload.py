@@ -10,7 +10,7 @@ class OutputTest(unittest.TestCase):
                     blocks=[dict(name="index", bytes=512, home="cart", cpu=0, rsp=100)])
         selected = dict(op="selected", pre_cpu=0, pre_rsp=0, row_count=2,
                         blocks=[dict(name="pair", bytes=1024, home="cart", cpu=2, rsp=5, rows=2)])
-        workload = dict(stages=[], output=dict(scan=scan, selection=selected),
+        workload = dict(sd_clock_mhz=100, stages=[], output=dict(scan=scan, selection=selected),
                         ram_fixed=[], cart_fixed=[])
         machine = dict(pi=dict(min_start_us=10), sd=dict(clocks={"100": dict(
             rate_MBps=20, fixed_us=30, jump_us=0)}))
@@ -33,11 +33,11 @@ class HostJobTest(unittest.TestCase):
             dict(id="make", resource="CPU", host_cost="enc", calls=3, produces=["x"]),
             dict(id="use", resource="RSP", work_us=1, reads=["x"])])
         machine = dict(host_costs=dict(enc=dict(us_per_call=2.5, source="probe")))
-        jobs = expand_host_jobs(dict(stages=[stage]), machine)["stages"][0]["program"]
+        jobs = expand_host_jobs(dict(sd_clock_mhz=100, stages=[stage]), machine)["stages"][0]["program"]
         self.assertEqual(jobs[0]["work_us"], 7.5)
         self.assertEqual(jobs[1]["after"], ["make"])
         with self.assertRaisesRegex(ValueError, "sourced price"):
-            expand_host_jobs(dict(stages=[stage]), {})
+            expand_host_jobs(dict(sd_clock_mhz=100, stages=[stage]), {})
 
 
 if __name__ == "__main__":

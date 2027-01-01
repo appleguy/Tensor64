@@ -5,7 +5,7 @@ import plan
 
 class PacketKindsTest(unittest.TestCase):
     def test_counted_kinds_match_inline_work(self):
-        typed = dict(stages=[dict(op="work", pre_cpu=0, pre_rsp=0, blocks=[
+        typed = dict(sd_clock_mhz=100, stages=[dict(op="work", pre_cpu=0, pre_rsp=0, blocks=[
             dict(name="a", home="cart", kind="tile", count=2),
             dict(name="b", home="cart", kind="other"),
         ])], ram_fixed=[], cart_fixed=[], packet_kinds={

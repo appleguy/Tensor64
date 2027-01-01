@@ -23,7 +23,7 @@ class FixedJointProgramTest(unittest.TestCase):
                      known_after="prefix"),
             ]),
         ]
-        d = dict(model="fixture", stages=stages, ram_fixed=[], cart_fixed=[])
+        d = dict(sd_clock_mhz=100, model="fixture", stages=stages, ram_fixed=[], cart_fixed=[])
         result = joint.solve(plan, d, machine, SimpleNamespace(repeat=1, seed=(2,1,1,0), seconds=2))
         self.assertGreater(result["replay_ms"], 0.3)
         self.assertAlmostEqual(result["nominal"]["resources_ms"]["RSP"], 0.34)

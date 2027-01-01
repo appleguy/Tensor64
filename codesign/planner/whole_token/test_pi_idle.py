@@ -8,7 +8,7 @@ class PiIdleTest(unittest.TestCase):
         machine = dict(memory=dict(rdram_total=8*1024**2), cart=dict(total=64*1024**2),
                        pi=dict(min_start_us=10), sd=dict(clocks={"100": dict(
                        rate_MBps=20, fixed_us=30, jump_us=0)}))
-        d = dict(model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
+        d = dict(sd_clock_mhz=100, model="fixture", ram_fixed=[], cart_fixed=[], score_once=True, stages=[
             dict(op="packet", pre_rsp=0, pre_cpu=0, blocks=[
                 dict(name="weights", bytes=512, cpu=10, rsp=40, home="cart", known_at=100.),
             ]),

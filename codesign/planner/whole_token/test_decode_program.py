@@ -24,7 +24,7 @@ class DecodeProgramTests(unittest.TestCase):
         self.assertEqual((wall, work["SP"], work["CPU"], work["PI"]), (30, 2, 7, 11))
 
     def test_decode_expansion_runs_only_the_selected_token(self):
-        source = dict(stages=[], output={"old": 1}, work_source="old", decode_program={
+        source = dict(sd_clock_mhz=100, stages=[], output={"old": 1}, work_source="old", decode_program={
             "source": "test receipt", "jobs": [dict(id="a", resource="CPU", work_us=3)],
             "phase_marks": [dict(end="a", phase="expert")], "inputs": ["history"]})
         result = expand_decode(source)
