@@ -442,8 +442,9 @@ static bool sd_bringup(void) {
            g.partition_first_lba, g.partition_last_lba, g.declared_sectors);
     ok = true;
 out:
-    PI_REG_DOM1_LAT = lat; PI_REG_DOM1_PWD = pwd; PI_REG_DOM1_PGS = pgs; PI_REG_DOM1_RLS = rls;
-    if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) {
+    if (pwd == 0 && !t64_pwd0_enable_or_boot()) { X5_STEP_FAIL("sd_dom1_restore", "pwd0_arm_failed"); ok = false; }
+    else { PI_REG_DOM1_LAT = lat; PI_REG_DOM1_PWD = pwd; PI_REG_DOM1_PGS = pgs; PI_REG_DOM1_RLS = rls; }
+    if (PI_REG_DOM1_LAT != lat || PI_REG_DOM1_PWD != pwd || PI_REG_DOM1_PGS != pgs || PI_REG_DOM1_RLS != rls) {
         X5_STEP_FAIL("sd_dom1_restore", "lat=%u,pwd=%u", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD); ok = false;
     }
     sd_ready = ok;
@@ -1031,8 +1032,9 @@ int main(void) {
     w7_log("T64BENCH,X5V5_CONTRACT,ffn=%u,cases=%u,sd_reads_per_token=8,sd_sector_bytes=512,engram_vector=512,engram_gemv=512x512_int4,trace_event_bytes=8,trace_main_cap=%u,trace_isr_cap=%u,rdram_limit=%u\n",
            (unsigned)E_F, (unsigned)N_CASES, (unsigned)TRACE_MAIN_CAP, (unsigned)TRACE_ISR_CAP, (unsigned)X5V5_RDRAM_LIMIT);
     if (get_memory_size() != 8388608 || dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) goto failed;
-    PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
-    if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
+    if (!t64_pwd0_arm()) goto failed;
+    PI_REG_DOM1_LAT = 40; PI_REG_DOM1_PWD = 0; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 0;
+    if (PI_REG_DOM1_LAT != 40 || PI_REG_DOM1_PWD != 0 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 0) goto failed;
     w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
     int cart_rc = cart_init();
     if (cart_rc != 0 || cart_type != CART_SC) {

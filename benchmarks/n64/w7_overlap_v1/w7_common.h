@@ -12,6 +12,7 @@
 #include "e2e_core.h"
 #include "hardware_telemetry.h"
 #include "sc64aux.h"
+#include "common/t64_pwd0.h"
 
 enum { DOT_BYTES = 65536, GUARD_BYTES = 64 };
 #define PI_REG_DOM1_LAT (*(volatile uint32_t *)0xA4600014u)

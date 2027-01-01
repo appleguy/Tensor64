@@ -823,8 +823,9 @@ int main(void) {
     w7_log("T64BENCH,X5_SOL5_PROFILE,library=video_cached_wait_build1,gemv_overlay=scaled_gemv_cached_wait,batch_linears=0,swiglu_execution=prepared_cpu,profile_core=1\n");
     w7_log("T64BENCH,X5_CONTRACT,context=128,prompt_tokens=128,generated_tokens=1,kv_cache_layers=6,groups=3,layers_per_group=2,loops_per_group=2,ffn=1024\n");
     if (get_memory_size() != 8388608 || dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) goto failed;
-    PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
-    if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
+    if (!t64_pwd0_arm()) goto failed;
+    PI_REG_DOM1_LAT = 40; PI_REG_DOM1_PWD = 0; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 0;
+    if (PI_REG_DOM1_LAT != 40 || PI_REG_DOM1_PWD != 0 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 0) goto failed;
     w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
     /* Same cart_init as X5 v3 (no SD init, no SD reads), so the PI state matches the accepted baseline. */
     int cart_rc = cart_init();

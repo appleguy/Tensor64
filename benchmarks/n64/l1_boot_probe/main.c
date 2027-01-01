@@ -10,8 +10,8 @@
 #include "../common/t64_pi_profile.h"
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
-#if T64_PI_PWD != 3
-#error Require the qualified E3fix Domain 1 profile
+#if T64_PI_PWD != 0 && T64_PI_PWD != 3
+#error Require PWD0 (default) or qualified E3fix Domain 1 profile
 #endif
 typedef struct { uint32_t bus, dst, size, crc; } command_t;
 typedef struct { uint32_t first, count, bytes, crc; } phase_t;

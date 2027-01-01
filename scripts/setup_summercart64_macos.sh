@@ -185,7 +185,7 @@ prepare_payload() {
             FALCON_PIN_SLABS=0 \
             MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f \
             SMOL_MAX_NEW=24 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1 \
-            SMOL_PI_LAT=5 SMOL_PI_PWD=12 SMOL_PI_PGS=15 SMOL_PI_RLS=2 \
+            SMOL_PI_LAT=40 SMOL_PI_PWD=0 SMOL_PI_PGS=15 SMOL_PI_RLS=0 \
             FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1
     )
     require_main_only_checkout

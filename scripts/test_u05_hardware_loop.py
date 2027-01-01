@@ -235,8 +235,8 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                         "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
                         "U05_RSP_DIAGNOSTICS=0 COST_PRIMITIVE_SCOPE=rsp_compute "
                         "CALIBRATION_AUTORUN_DELAY_MS=1500 "
-                        "BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 "
-                        "BENCH_PI_RLS=1"
+                        "BENCH_PI_LAT=40 BENCH_PI_PWD=0 BENCH_PI_PGS=15 "
+                        "BENCH_PI_RLS=0"
                     ),
                 }
             ),

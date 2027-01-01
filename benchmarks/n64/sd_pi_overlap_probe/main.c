@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <libcart/cart.h>
 #include <malloc.h>
 
@@ -115,14 +116,16 @@ static bool pi_idle(void)
     return true;
 }
 
-static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+static bool dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
+    if (pwd == 0u) return t64_pwd0_enable_or_boot();
     PIR_LAT = lat; PIR_PWD = pwd; PIR_PGS = pgs; PIR_RLS = rls;
+    return true;
 }
 
 static bool dom1_fast_ok(void)
 {
-    return PIR_LAT == 5u && PIR_PWD == 5u && PIR_PGS == 15u && PIR_RLS == 1u;
+    return PIR_LAT == 40u && PIR_PWD == 0u && PIR_PGS == 15u && PIR_RLS == 0u;
 }
 
 /* libcart sc_init sets __cart_dom1 = 0x802F0C05: LAT 5, PWD 0x0C, PGS 0xF, RLS 2. */
@@ -136,7 +139,7 @@ static bool acs_get(void)
 static void acs_rel(void)
 {
     (void)pi_idle();
-    dom1_set(5u, 5u, 15u, 1u);
+    dom1_set(40u, 0u, 15u, 0u);
     if (!dom1_fast_ok()) dom1_bad++;
 }
 
@@ -221,7 +224,7 @@ static bool sc_copy(uint8_t *dst, uint32_t slot0, uint32_t nslots, bool slow)
     dma_read_raw_async(dst, SC_BUF + 512u * slot0, bytes);
     dma_wait();
     if (slow) {
-        dom1_set(5u, 5u, 15u, 1u);
+        if (!dom1_set(40u, 0u, 15u, 0u)) dom1_bad++;
         if (!dom1_fast_ok()) dom1_bad++;
     }
     data_cache_hit_invalidate(dst, bytes);
@@ -622,7 +625,7 @@ static bool ref_crc(uint32_t cart_off, uint32_t *out)
     data_cache_hit_writeback_invalidate(wbuf[0], CHUNK);
     dma_read_raw_async(wbuf[0], CART + cart_off, CHUNK);
     dma_wait();
-    dom1_set(5u, 5u, 15u, 1u);
+    dom1_set(40u, 0u, 15u, 0u);
     data_cache_hit_invalidate(wbuf[0], CHUNK);
     *out = crc32(wbuf[0], CHUNK);
     return dom1_fast_ok();
@@ -697,8 +700,8 @@ static bool run_probe(void)
     debugf("STATUS,sd_geometry,validated\n");
 
     if (!boot_refs()) { debugf("STATUS,boot_refs,failed\n"); return false; }
-    dom1_set(5u, 5u, 15u, 1u);
-    debugf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    dom1_set(40u, 0u, 15u, 0u);
+    debugf("STATUS,pi_timing_set,lat=40,pwd=0,pgs=15,rls=0\n");
 
     bool ok = run_c0() && run_c1()
         && run_c2("C2_DMA_ALONE_4K", 0, 4096u, SEED_C1 + 1u)

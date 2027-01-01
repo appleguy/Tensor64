@@ -116,10 +116,10 @@ def build_decoder_rom(pak_path: Path, prompt_index: int) -> Path:
         "MODEL_T64_Q1_DECODER=1",
         "ROM_TARGET=t64_q1",
         f"MODEL_WEIGHTS_FILE={pak_path.resolve()}",
-        "BENCH_PI_LAT=5",
-        "BENCH_PI_PWD=5",
+        "BENCH_PI_LAT=40",
+        "BENCH_PI_PWD=0",
         "BENCH_PI_PGS=15",
-        "BENCH_PI_RLS=1",
+        "BENCH_PI_RLS=0",
         f"Q1_PROMPT={prompt_index}",
     ]
 

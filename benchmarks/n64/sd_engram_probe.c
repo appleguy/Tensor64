@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <libdragon.h>
+#include "common/t64_pwd0.h"
 #include <libcart/cart.h>
 #include <malloc.h>
 
@@ -69,13 +70,16 @@ static uint32_t ticks_to_us(uint32_t ticks)
     return (uint32_t)(((uint64_t)ticks * 1000000ULL) / SD_TICKS_PER_SEC);
 }
 
-static void pi_set_timing(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+static bool pi_set_timing(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
     while (PI_REG_STATUS & 3u) {}
+    if (pwd == 0u && !t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,pi_pwd0_arm_failed\n"); return false; }
+    if (pwd == 0u) { /* helper already set PWD0 window */ return true; }
     PI_REG_DOM1_LAT = lat;
     PI_REG_DOM1_PWD = pwd;
     PI_REG_DOM1_PGS = pgs;
     PI_REG_DOM1_RLS = rls;
+    return true;
 }
 
 static bool analyze_and_log(const char *name, uint32_t sectors,
@@ -345,14 +349,14 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     }
     t64_hwtelemetry_logf("T64BENCH,SD_CARD_INIT,status=ok\n");
 
-    /* Save boot PI timing and set uniform PWD=5 timing for ALL benchmark sections */
+    /* Save boot PI timing and set PWD0 timing for ALL benchmark sections */
     uint32_t old_pi_lat = PI_REG_DOM1_LAT;
     uint32_t old_pi_pwd = PI_REG_DOM1_PWD;
     uint32_t old_pi_pgs = PI_REG_DOM1_PGS;
     uint32_t old_pi_rls = PI_REG_DOM1_RLS;
-    pi_set_timing(5, 5, 15, 1);
-    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
-    debugf("PI timing configured: lat=5, pwd=5, pgs=15, rls=1 for all sections\n");
+    if (!pi_set_timing(40, 0, 15, 0)) { t64_hwtelemetry_logf("STATUS,pi_timing_set,failed,pwd0_arm\n"); return false; }
+    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT & 0xFFu, PI_REG_DOM1_PWD & 0xFFu, PI_REG_DOM1_PGS & 0xFu, PI_REG_DOM1_RLS & 0x3u);
+    debugf("PI timing configured: lat=40, pwd=0, pgs=15, rls=0 (PWD0) for all sections\n");
 
     /* Allocate uncached 64 KiB RDRAM transfer buffer & 64 KiB PI DMA buffer */
     uint8_t *rdram_buf = malloc_uncached(65536u);
@@ -556,7 +560,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     /* -------------------------------------------------------------
      * SECTION 3: Microsecond-Resolution Contention & Concurrency Tests at PWD=5
      * ------------------------------------------------------------- */
-    debugf("\n--- SECTION 3: PI DMA CONTENTION & CONCURRENCY TESTS (PWD=5) ---\n");
+    debugf("\n--- SECTION 3: PI DMA CONTENTION & CONCURRENCY TESTS (PWD0) ---\n");
 
     /* TEST 10: 64 KiB PI DMA from Cartridge SDRAM alone */
     for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {

@@ -22,6 +22,7 @@
 
 #include "../crash_recovery.h"
 #include "../common/t64_status.h"
+#include "../common/t64_pwd0.h"
 
 #define TPS 46875000u
 #define TIMEOUT_TICKS (2u * TPS)
@@ -67,9 +68,9 @@ typedef struct {
 } soak_config_t;
 
 #define TIM(l, w, g, r, sz, off) {l, w, g, r, false, sz, off, 0}
-#define CTL(sz, off) {5, 5, 15, 1, true, sz, off, 0}
+#define CTL(sz, off) {40, 0, 15, 0, true, sz, off, 0}
 #define CAN(sz, off) {5, 4, 15, 0, false, sz, off, 0}
-#define CTLL(sz, off, ld) {5, 5, 15, 1, true, sz, off, ld}
+#define CTLL(sz, off, ld) {40, 0, 15, 0, true, sz, off, ld}
 #define CANL(sz, off, ld) {5, 4, 15, 0, false, sz, off, ld}
 
 #ifdef T64_SOAK_HEADROOM
@@ -171,8 +172,8 @@ static inline bool dom1_check(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t
 
 static inline void dom1_restore_control(void)
 {
-    dom1_set(5u, 5u, 15u, 1u);
-    if (!dom1_check(5u, 5u, 15u, 1u)) {
+    dom1_set(40u, 0u, 15u, 0u);
+    if (!dom1_check(40u, 0u, 15u, 0u)) {
         dom1_bad++;
     }
 }
@@ -223,8 +224,9 @@ static bool run_soak(uint32_t payload_cart_base)
 {
     bool all_control_ok = true;
 
-    dom1_set(5u, 5u, 15u, 1u);
-    if (!dom1_check(5u, 5u, 15u, 1u)) {
+    if (!t64_pwd0_arm()) dom1_bad++;
+    dom1_set(40u, 0u, 15u, 0u);
+    if (!dom1_check(40u, 0u, 15u, 0u)) {
         dom1_bad++;
     }
 
@@ -335,6 +337,7 @@ static bool run_soak(uint32_t payload_cart_base)
             all_control_ok = false;
         }
     }
+    t64_pwd0_restore();
     return all_control_ok;
 }
 

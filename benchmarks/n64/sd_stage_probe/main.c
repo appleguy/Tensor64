@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <libcart/cart.h>
 #include <malloc.h>
 
@@ -96,14 +97,16 @@ static bool pi_idle(void)
     return true;
 }
 
-static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+static bool dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
 {
+    if (pwd == 0u) return t64_pwd0_enable_or_boot();
     PIR_LAT = lat; PIR_PWD = pwd; PIR_PGS = pgs; PIR_RLS = rls;
+    return true;
 }
 
 static bool dom1_fast_ok(void)
 {
-    return PIR_LAT == 5u && PIR_PWD == 5u && PIR_PGS == 15u && PIR_RLS == 1u;
+    return PIR_LAT == 40u && PIR_PWD == 0u && PIR_PGS == 15u && PIR_RLS == 0u;
 }
 
 static bool acs_get(void)
@@ -116,7 +119,7 @@ static bool acs_get(void)
 static void acs_rel(void)
 {
     (void)pi_idle();
-    dom1_set(5u, 5u, 15u, 1u);
+    if (!dom1_set(40u, 0u, 15u, 0u)) dom1_bad++;
     if (!dom1_fast_ok()) dom1_bad++;
 }
 
@@ -201,7 +204,7 @@ static bool land_read(uint32_t cart_off, uint32_t bytes)
         dma_read_raw_async(land_buf + o, CART + cart_off + o, n);
         dma_wait();
     }
-    dom1_set(5u, 5u, 15u, 1u);
+    dom1_set(40u, 0u, 15u, 0u);
     data_cache_hit_invalidate(land_buf, bytes);
     return dom1_fast_ok();
 }
@@ -287,9 +290,14 @@ static bool run_slots(void)
  * against a read at the SC64 profile 05/0C/0F/02. 4 fills x 5 reps = 20 reps per PWD. */
 static bool run_pwd_sweep(void)
 {
-    static const uint32_t pwds[] = {12u, 7u, 5u, 4u, 3u, 5u, 4u, 4u, 3u, 3u};
-    static const uint32_t rlss[] = {2u, 2u, 2u, 2u, 2u, 0u, 0u, 1u, 0u, 1u};
-    enum { NC = 10 };
+    static const uint32_t pwds[] = {0u, 12u, 7u, 5u, 4u, 3u, 5u, 4u, 4u, 3u, 3u};
+    static const uint32_t rlss[] = {0u, 2u, 2u, 2u, 2u, 2u, 0u, 0u, 1u, 0u, 1u};
+    enum { NC = 11 };
+    _Static_assert(sizeof(pwds) / sizeof(pwds[0]) == NC, "pwds must have NC entries");
+    _Static_assert(sizeof(rlss) / sizeof(rlss[0]) == NC, "rlss must have NC entries");
+    debugf("T64BENCH,PWD_SWEEP_PAIRS,");
+    for (uint32_t k = 0; k < NC; ++k) debugf("pwd=%lu,rls=%lu ", (unsigned long)pwds[k], (unsigned long)rlss[k]);
+    debugf("\n");
     uint32_t bad[NC] = {0}, ticks[NC] = {0}, best[NC] = {0}, n[NC] = {0};
     debugf("T64BENCH,PWD_BOOT,lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n", D(slow_dom1[0]), D(slow_dom1[1]),
            D(slow_dom1[2]), D(slow_dom1[3]));
@@ -306,7 +314,7 @@ static bool run_pwd_sweep(void)
         for (uint32_t k = 0; k < NC; ++k) {
             for (uint32_t r = 0; r < 5u; ++r) {
                 if (!pi_idle()) return false;
-                dom1_set(5u, pwds[k], 15u, rlss[k]);
+                if (!dom1_set(pwds[k] == 0u ? 40u : 5u, pwds[k], 15u, rlss[k])) bad[k]++;
                 data_cache_hit_writeback_invalidate(fast_buf, SLOT_BYTES);
                 uint32_t f0 = TICKS_READ();
                 dma_read_raw_async(fast_buf, CART + STAGE_OFF, SLOT_BYTES);
@@ -323,8 +331,8 @@ static bool run_pwd_sweep(void)
     }
     dom1_set(slow_dom1[0], slow_dom1[1], slow_dom1[2], slow_dom1[3]);
     for (uint32_t k = 0; k < NC; ++k)
-        debugf("T64BENCH,PWD_SWEEP,pwd=%lu,lat=5,pgs=15,rls=%lu,reps=%lu,crc_bad=%lu,mean_ticks=%lu,best_ticks=%lu,bytes=%lu\n",
-               D(pwds[k]), D(rlss[k]), D(n[k]), D(bad[k]), D(ticks[k] / n[k]), D(best[k]), D(SLOT_BYTES));
+        debugf("T64BENCH,PWD_SWEEP,pwd=%lu,lat=%lu,pgs=15,rls=%lu,reps=%lu,crc_bad=%lu,mean_ticks=%lu,best_ticks=%lu,bytes=%lu\n",
+               D(pwds[k]), D(pwds[k] == 0u ? 40u : 5u), D(rlss[k]), D(n[k]), D(bad[k]), D(ticks[k] / n[k]), D(best[k]), D(SLOT_BYTES));
     for (uint32_t k = 0; k < NC; ++k) if (bad[k] && pwds[k] >= 4u && rlss[k] == 2u) g_pass = false;
     return true;
 }
@@ -365,8 +373,8 @@ static bool run_probe(void)
         return false;
     }
     debugf("STATUS,sd_geometry,validated\n");
-    dom1_set(5u, 5u, 15u, 1u);
-    debugf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    dom1_set(40u, 0u, 15u, 0u);
+    debugf("STATUS,pi_timing_set,lat=40,pwd=0,pgs=15,rls=0\n");
 
     bool ok = run_pwd_sweep() && run_libcart(16u, 20u) && run_libcart(SLOT_SECTORS, 5u)
         && run_stage(16u, 30u) && run_stage(128u, 20u) && run_stage(512u, 20u)

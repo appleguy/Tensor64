@@ -1,6 +1,7 @@
 #include "e2e_core.h"
 #include "moe_contract.h"
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <libcart/cart.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -199,7 +200,7 @@ int main(void){
     rspq_init();gemv_overlay=rspq_overlay_register(&rsp_scaled_i4);kv_overlay=rspq_overlay_register(&rsp_attention_kv);
     if(!load_asset("router.bin",(void**)&router_blob,&prompt_bytes)||prompt_bytes!=3*T64_MOE_EXPERTS*E_D){t64_hwtelemetry_logf("ERROR,router_asset\n");goto failed;}
     for(unsigned f=0;f<2;f++)for(unsigned l=0;l<3;l++)for(unsigned e=0;e<T64_MOE_EXPERTS;e++){char n[32];snprintf(n,sizeof n,"%sl%u_e%02u.bin",f?"w_":"t2_",l,e);if(!dfs_rom_addr(n)||dfs_rom_size(n)!=(int)t64_moe_bank_bytes(f?768:256)){t64_hwtelemetry_logf("ERROR,bank_asset,name=%s\n",n);goto failed;}}
-    dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1){t64_hwtelemetry_logf("ERROR,pi_dom1_readback\n");goto failed;}
+    dma_wait();if(!t64_pwd0_arm()){t64_hwtelemetry_logf("ERROR,pi_pwd0_arm\n");goto failed;}PI_LAT=40;PI_PWD=0;PI_PGS=15;PI_RLS=0;if(PI_LAT!=40||PI_PWD!=0||PI_PGS!=15||PI_RLS!=0){t64_hwtelemetry_logf("ERROR,pi_dom1_readback\n");goto failed;}
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,status=%u\n",(unsigned)PI_LAT,(unsigned)PI_PWD,(unsigned)PI_PGS,(unsigned)PI_RLS,(unsigned)PI_STATUS);
     /* boot-time SD init and read-only geometry check, as v2.3 (no SD reads in the decode cases of v3) */
     if(!sd_geometry_check())goto failed;

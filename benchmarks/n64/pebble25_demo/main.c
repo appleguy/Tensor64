@@ -15,6 +15,7 @@
  * Evidence class: everything printed by this ROM is PHYSICAL. */
 
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <inttypes.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -143,7 +144,7 @@ static uint16_t pick_next(pb_model *m)
 
 #define TPS 46875000.0
 #ifndef PEBBLE_PI_PWD
-#define PEBBLE_PI_PWD 3u
+#define PEBBLE_PI_PWD 0u
 #endif
 #ifdef PB_HOST_PLATFORM
 /* Host harness (host_demo.c) substitutes plain variables for the PI registers. */
@@ -1830,7 +1831,10 @@ int main(void)
     }
 
     /* Fast cartridge timing used by every measured SC64 run in this repo. */
-    PIR_LAT = 5u; PIR_PWD = PEBBLE_PI_PWD; PIR_PGS = 15u; PIR_RLS = 0u;
+    #ifndef PB_HOST_PLATFORM
+    if (PEBBLE_PI_PWD == 0u && !t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,pebble_pi_pwd0_arm_failed\n"); status.phase = "PI_ARM_FAILED"; t64_status_update(&status); for (;;) { sc64aux_poll(); wait_ms(10); } }
+    #endif
+    PIR_LAT = (PEBBLE_PI_PWD == 0u ? 40u : 5u); PIR_PWD = PEBBLE_PI_PWD; PIR_PGS = 15u; PIR_RLS = 0u;
 
 #if PEBBLE_NO_FENCES
     build_ban_mask(vocab_raw, vocab_count);

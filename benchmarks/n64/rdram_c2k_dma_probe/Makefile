@@ -6,7 +6,7 @@ BUILD_DIR := obj
 N64_MKDFS_ROOT := $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 R1 DMA v2"
-T64_PI_PWD ?= 3
+T64_PI_PWD ?= 0
 T64_DMA_SMOKE ?= 0
 T64_CACHE_PANEL ?= 0
 CFLAGS += -DT64_DMA_SMOKE=$(T64_DMA_SMOKE) -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
