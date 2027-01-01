@@ -573,6 +573,11 @@ def main():
     rsp = "--rsp" in sys.argv
     if rsp:
         sys.argv.remove("--rsp")
+    groups = "--att-groups" in sys.argv
+    if groups:
+        sys.argv.remove("--att-groups")
+        if not (flow and folds and rsp and beside and prompt_queue and history):
+            raise ValueError("--att-groups needs the ax-link1184 attention path")
 
     first = long_reply.FIRST + (len(opening["ids"]) if opening else 0)
     fold = queue_fold.folded(order)
@@ -692,6 +697,9 @@ def main():
             if history:
                 import history_room
                 data = history_room.apply(unit, data)
+            if groups and unit.name == "packed_kernels.c":
+                import att_groups
+                data = att_groups.apply(data)
             if say_halt and unit.name == "tinybrain.c":
                 data = prompt_attention.say_places(data)
             if joint_wave_v8.SPAN > 1 and unit.name == "native.c":
@@ -725,7 +733,13 @@ def main():
         def prepare(*args):
             before(*args)
             if rsp:
-                queue_rsp.prepare(*args)
+                if groups:
+                    queue_rsp.assemble_router(*args)
+                    queue_rsp.assemble_payload(*args, "attention",
+                        (queue_rsp.KERNEL.parent / "tinybrain_staged_native/att_groups.S").read_text(),
+                        "dadfd7aaefb60167d235bb99cc6154ecc60766e94492ebf76897673f4e9fe011")
+                else:
+                    queue_rsp.prepare(*args)
             if fold:
                 queue_fold.prepare(*args)
         kwargs["prepare_embed"] = prepare
