@@ -161,6 +161,10 @@ class ScoreRunTest(unittest.TestCase):
                 compare(new, old, **options)
         self.assertEqual(len(compare(log(extra=""), log(extra=""), clocks=(133, 133))), 4)
 
+    def test_receipt_refuses_words_only(self):
+        with self.assertRaisesRegex(ValueError, "words-only"):
+            receipt("SC64,TIMING,version=words-only\n" + LOG)
+
     def test_handover_names_slower_steps_on_any_one_version(self):
         text = "SC64,TIMING,version=console-1 card_mhz=133\n" + LOG
         rows = [row for row in LOG.splitlines() if ",OP," in row and "i=1," in row]

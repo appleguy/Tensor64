@@ -243,8 +243,11 @@ def receipt(text):
     route = tuple(fans[i] for i in sorted(fans)) if fans and sorted(fans) == list(range(len(fans))) else ()
     prompt = (int(end["prompt"]), route) if route and "prompt" in end else None
     reply = ms(ids["total"]) if "total" in ids else None
+    version = timing_version(text)
+    if version == "words-only":
+        raise ValueError("words-only build: no PHASE timing, do not score times")
     return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply, steps=steps,
-                timing_version=timing_version(text))
+                timing_version=version)
 
 
 def add_stages(row, operators):
