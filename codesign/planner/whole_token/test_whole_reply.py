@@ -489,6 +489,14 @@ class WholeReply(unittest.TestCase):
             self.assertAlmostEqual(block["cpu"], 2*cpu)
             self.assertAlmostEqual(block["rsp"], 2*rsp)
 
+    def test_a_choice_with_the_wrong_cost_name_is_refused(self):
+        """A step's "cpu" used to be dropped without a word, so its work cost nothing."""
+        for change in (dict(kind="norm", either=dict(cpu=dict(cpu=200.))), dict(kind="norm", either=dict(cpu=dict(pre_cpus=200.))), dict(rsp=3.)):
+            work = dense(1)
+            work["stages"][0].update(change)
+            with self.assertRaisesRegex(ValueError, "no such cost here"):
+                reply_work(work, 2, 1)
+
     def test_processor_and_launch_size_are_chosen_together(self):
         """Work goes to the RSP if its launches are cheap enough; a tie frees the CPU."""
         for fixed, item, home in ((5., 20., "rsp"), (400., 300., "cpu")):

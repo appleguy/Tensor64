@@ -23,8 +23,13 @@ from pathlib import Path
 LANES = "SD", "PI", "RSP", "CPU"
 
 
-def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4):
-    """Jobs of stages lo to hi of pass number word (0 is the prompt): {name: dict(lanes, ns, after, page, space)}."""
+def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False):
+    """Jobs of stages lo to hi of pass number word (0 is the prompt): {name: dict(lanes, ns, after, until, space)}.
+
+    one_thread: a guest whose CPU does one thing at a time. It starts the next transfer of a matrix right after a launch and
+    waits for it before it uses the launch's results; a new matrix begins when the last one is finished. Only blocks that
+    were picked are read from the card ahead of that. A matrix is the blocks whose names differ in the last word only.
+    """
     from whole_reply import reply_work
     whole, _ = reply_work(work, prompt, reply, picks=picks, where=where)
     planner.configure(whole, machine)
@@ -32,6 +37,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     stages = planner.S[starts[word]:(starts + [len(planner.S)])[word + 1]][lo:hi]
     pool = {row["name"]: row for row in planner.D.get("pool", ())}
     price, place = planner.PRICE, {name: k for k, name in enumerate(pool)}
+    sectors = lambda block: -(-block["bytes"] // 512)
     home = lambda block: block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
     jobs, ends, rank = {}, {}, 0
 
@@ -49,19 +55,26 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate)]
         if stage["pre_rsp"]:
             gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate)]
+        matrix = lambda block: block["name"].rsplit(" ", 1)[0]
+        turn = lambda prior, block, gate: gate if prior is None else prior[1] if prior[0] == matrix(block) else [prior[2]]
         reads, done, items = [], [], defaultdict(lambda: dict(done=[], wall=[]))
         for block in stage["blocks"]:
             at = place.get(block.get("pool"))
             last = reads[-1] if reads else None
             if last and at is not None and at == last[-1][0] + 1 and len(last) < read_blocks and block.get("joins", True) and (
-                    home(block) == home(last[-1][1]) == "card"):
+                    home(block) == home(last[-1][1]) == "card") and (
+                    not read_sectors or sum(sectors(b) for _, b in last) + sectors(block) <= read_sectors) and (
+                    not one_thread or matrix(block) == matrix(last[-1][1])):
                 last.append((at, block))
             else:
                 reads.append([(at, block)])
+        prior = None                                 # one thread: matrix, set-up and CPU work of the block before
         for r, group in enumerate(reads):
             first = group[0][1]
             address = ends.get(first["known_after"], []) if "known_after" in first else known
-            size = sum(-(-block["bytes"] // 512) * 512 for _, block in group)
+            size = sum(sectors(block) * 512 for _, block in group)
+            if one_thread and "known_after" not in {**stage, **first}:
+                address = address + turn(prior, first, gate)
             held = address                           # what the group's transfers wait for
             if home(first) == "card":
                 sd = price.read(stage)
@@ -71,20 +84,29 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
                 item = items[json.dumps(block.get("choice", [op, r]))]
-                landed = []
-                if home(block) != "ram":
-                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held)] if bus.cpu_us else held
-                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask, space=block["bytes"])]
-                    moves += landed
                 alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"]
+                free = []                            # when the one thread may ask for this block
+                if one_thread:
+                    free = turn(prior, block, gate)
+                    ready = ready + ([prior[2]] if prior else [])
                 if alone > 50.:                      # More than a launch: it uses what this item's blocks before it made.
                     ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"])]
-                elif alone:
+                    free = ready if one_thread else free
+                landed = []
+                if home(block) != "ram":
+                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held + free)] if bus.cpu_us else held + free
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask, space=block["bytes"])]
+                    moves += landed
+                if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
                 run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
                 for move in landed:
                     jobs[move]["until"] = run
                 after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run])
+                if one_thread:
+                    if prior and prior[0] == matrix(block) and landed:
+                        jobs[prior[2]]["after"] = sorted({*jobs[prior[2]]["after"], *landed})
+                    prior = matrix(block), sorted({*ready, *landed}), after
                 item["done"].append(after)
                 done.append(after)
             if home(first) == "card":
@@ -243,6 +265,8 @@ def main():
     parser.add_argument("--word", type=int, default=1, help="pass number; 0 is the prompt")
     parser.add_argument("--stages", type=int, nargs=2, default=(0, None))
     parser.add_argument("--read-blocks", type=int, default=4)
+    parser.add_argument("--read-sectors", type=int)
+    parser.add_argument("--one-thread", action="store_true", help="replay a guest whose CPU does one thing at a time; no search")
     parser.add_argument("--pages", type=int, default=8)
     parser.add_argument("--landings", type=int, default=24)
     parser.add_argument("--seconds", type=float, help="stop early; the result then says so")
@@ -252,8 +276,16 @@ def main():
     work, machine = json.loads(args.work.read_text()), json.loads(args.machine.read_text())
     work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
     jobs = stretch(plan, work, machine, args.prompt, args.reply, args.word, *args.stages, read_blocks=args.read_blocks,
+                   read_sectors=args.read_sectors, one_thread=args.one_thread,
                    picks=json.loads(args.picks.read_text()) if args.picks else None, where=tuple(args.where.items()))
     room = args.landings * max(job.get("space", 0) for job in jobs.values())
+    if args.one_thread:
+        start = listed(jobs, args.pages, room)
+        if wrong := check(jobs, start, args.pages, room):
+            raise ValueError("; ".join(wrong[:5]))
+        print(f"{max(start[n] + job['ns'] for n, job in jobs.items()) / 1e6:.1f} ms; busy " + ", ".join(
+            f"{lane} {sum(job['ns'] for job in jobs.values() if lane in job['lanes']) / 1e6:.1f}" for lane in LANES))
+        return
     result = both(jobs, args.pages, room, seconds=args.seconds, name=f"window {work['model']} {args.word} {args.stages}")
     if args.output:
         args.output.write_text(json.dumps(result) + "\n")

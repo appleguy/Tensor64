@@ -34,6 +34,19 @@ class Window(unittest.TestCase):
         count = lambda lane: sum(job["lanes"] == (lane,) for job in jobs.values())
         self.assertEqual((count("SD"), count("PI"), count("RSP")), (1, 3, 4))
 
+    def test_one_thread_waits_for_each_transfer(self):
+        """Transfer b+1 is asked for once launch b has begun, and the work on b's results waits for it to land."""
+        work = card(dense(1))
+        for k, block in enumerate(work["stages"][0]["blocks"]):
+            block["name"] = f"w {k}"
+        jobs = built(work, cpu_us=5., one_thread=True)
+        ask, cpu = jobs["0.1.0 ask bus"], jobs["0.0.0 cpu"]
+        self.assertIn("0.0.0 bus", ask["after"])
+        self.assertNotIn("0.0.0 rsp", ask["after"])
+        self.assertIn("0.1.0 bus", cpu["after"])
+        room = 2*max(job.get("space", 0) for job in jobs.values())
+        self.assertEqual(check(jobs, listed(jobs, 1, room), 1, room), [])
+
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
         room = 2*max(job.get("space", 0) for job in jobs.values())
