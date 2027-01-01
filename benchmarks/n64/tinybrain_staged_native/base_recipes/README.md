@@ -54,4 +54,19 @@ O projection work. It uses the existing queue and drain. TBDS,ROWS reports
 the ready sectors and idle reads. The filled path leaves the idle count at
 zero. The optional `--check-demand` build is for the directed Ares check.
 
+## First-token Q6 activation peak trial
+
+Run after building Claim3speed.
+
+```sh
+python3 -B "$recipe/q6_peak.py" "$out/rebuild-claim3speed" "$out/rebuild-q6-peak"
+(cd "$out/rebuild-q6-peak" && zhash -c "$recipe/q6-peak.zhash")
+```
+
+The first-token Q6 activation callback captures the rounded activation's
+maximum and subnormal flag in four bands. The Q6 scale hook consumes a
+complete record or runs the original scan. The recipe checks the four
+patched words, fixed symbols, and unused executable ELF space.
+Use the same generic ROM and fill procedure as Claim3speed.
+
 — t64-build (gpt-6.2-sol, medium)
