@@ -47,3 +47,10 @@ class DecodeProgramTests(unittest.TestCase):
         jobs = [dict(id="p0", resource="PI", after=["work"]),
                 dict(id="p1", resource="PI"), dict(id="work", resource="CPU")]
         self.assertEqual([row["id"] for row in ordered(jobs)], ["work", "p0", "p1"])
+
+    def test_named_input_keeps_a_cross_lane_producer_before_its_consumer(self):
+        jobs = [dict(id="route", resource="CPU", after=["ready"], produces=["ids"]),
+                dict(id="preload", resource="PI", reads=["ids", "history"]),
+                dict(id="ready", resource="fence")]
+        self.assertEqual([row["id"] for row in ordered(jobs, ["history"])],
+                         ["ready", "route", "preload"])

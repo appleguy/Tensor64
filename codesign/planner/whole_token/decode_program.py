@@ -3,14 +3,24 @@
 from graphlib import TopologicalSorter
 
 
-def ordered(jobs):
+def ordered(jobs, inputs=()):
     """Keep the recorded submit order on each exclusive lane."""
     deps, previous, source = {}, {}, {}
+    producers = dict.fromkeys(inputs)
     for row in jobs:
         name, lane = row["id"], row["resource"]
         if name in deps:
             raise ValueError(f"duplicate decode job {name}")
         keys = set()
+        for value in row.get("reads", ()):
+            if value not in producers:
+                raise ValueError(f"{name}: program input {value!r} has no earlier producer")
+            if producers[value] is not None:
+                keys.add(producers[value])
+        for value in row.get("produces", ()):
+            if value in producers:
+                raise ValueError(f"{name}: program value {value!r} is already defined")
+            producers[value] = name
         for field in ("after", "after_start", "post_after", "after_delay",
                       "after_start_delay", "copying_from", "bank_pi_from"):
             keys.update(row.get(field, ()))
@@ -32,7 +42,8 @@ def expand_decode(description):
     if "decode_program" not in description:
         return description
     program = description["decode_program"]
-    jobs = ordered(program["jobs"])
+    inputs = program.get("inputs", ())
+    jobs = ordered(program["jobs"], inputs)
     if not jobs or not program.get("source"):
         raise ValueError("a decode program needs jobs and a source")
     ids = {row["id"] for row in jobs}
@@ -43,7 +54,7 @@ def expand_decode(description):
               if key not in ("decode_program", "output")}
     result["stages"] = [dict(op=program.get("op", "decode"), phase="other",
                              pre_cpu=0, pre_rsp=0, blocks=[], program=jobs,
-                             program_marks=marks, program_inputs=program.get("inputs", ()))]
+                             program_marks=marks, program_inputs=inputs)]
     result["score_once"] = True
     result["work_source"] = program["source"]
     return result
