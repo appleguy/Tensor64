@@ -16,6 +16,7 @@ import zlib
 
 from event_run import HOST, RULES, Program, bundle, run, words
 import q8_band
+import router
 
 HERE = Path(__file__).resolve().parent
 TENSOR64 = Path("/Volumes/sNVM/workspaces/Tensor64")
@@ -174,11 +175,13 @@ def main():
     code = assemble(source, "T64_Q8_RUNTIME_GROUPS=1")
     tiles = [q8_tile(code, groups) for groups in range(1, 9)]
     bands, scans = q8_bands(captured), word_scan()
+    routers = [router.program(assemble(router.source(columns, rows)), columns, rows) for columns, rows in ((768, 24), (512, 36))]
     notes = {p.name: "captured from the V6 reply; its exact inputs" for p in captured}
     notes.update({p.name: "benchmarks/n64/v6_value_rsp/rsp.S, T64_Q8_RUNTIME_GROUPS; made-up inputs" for p in tiles})
     notes.update({p.name: "q8_band.py from value_rsp.S; made-up inputs, checked against plain sums" for p in bands})
     notes.update({p.name: "word_scan/build.py q8n 512 32000; made-up rows and state" for p in scans})
-    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands, *scans]
+    notes.update({p.name: "router.py from router_stage.S; made-up inputs, answers exact" for p in routers})
+    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands, *scans, *routers]
     for program, result in zip(programs, run(programs).values()):
         row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
                    event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
