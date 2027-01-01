@@ -38,21 +38,24 @@ def source(layout):
     return "\n".join(declarations) + "\n"
 
 
-def payload(out, bin_dir, layout):
+def payload(out, bin_dir, layout, *, text=TEXT, limit=LIMIT, head6_start=None):
     flags = ("-march=vr4300", "-mabi=o64", "-mno-abicalls", "-fno-pic", "-G0")
     objects = []
+    switches = ("-DHEAD6_LIFECYCLE=1",) if head6_start is not None else ()
     for filename in ("reuse_guest.c", "reuse_guest.S"):
         obj = out / (filename + ".o")
-        tool(bin_dir, "gcc", *flags, "-Os", "-ffreestanding", "-Wall", "-Wextra",
+        tool(bin_dir, "gcc", *flags, *switches, "-Os", "-ffreestanding", "-Wall", "-Wextra",
              "-c", HERE / filename, "-o", obj)
         objects.append(obj)
     const = out / "reuse_layout.o"
     tool(bin_dir, "gcc", *flags, "-ffreestanding", "-I", HERE, "-x", "c", "-c", "-o", const, "-",
          input=source(layout).encode())
     script = out / "reuse.ld"
-    script.write_text(f"SECTIONS {{ .payload {TEXT:#x} : {{ *(.text*) *(.rodata*) *(.data*) *(.bss*) }} }}\n")
+    script.write_text(f"SECTIONS {{ .payload {text:#x} : {{ *(.text*) *(.rodata*) *(.data*) *(.bss*) }} }}\n")
     mark = layout["mark_address"]
     symbols = SYMBOLS | {"reuse_mark_start": mark, "reuse_mark_end": mark + layout["mark_bytes"]}
+    if head6_start is not None:
+        symbols["head6_start_cold"] = head6_start
     links = [f"--defsym={name}={address:#x}" for name, address in symbols.items()]
     elf = out / "reuse-overlay.elf"
     tool(bin_dir, "ld", "-T", script, "-e", "reuse_start_hook", *links, "-o", elf, *objects, const)
@@ -63,7 +66,7 @@ def payload(out, bin_dir, layout):
     binary = out / "reuse.bin"
     tool(bin_dir, "objcopy", "-j", ".payload", "-O", "binary", elf, binary)
     data = binary.read_bytes()
-    if TEXT + len(data) > LIMIT:
+    if text + len(data) > limit:
         raise ValueError("reuse overlay exceeds the reserved LOAD")
     return names, data
 
@@ -72,20 +75,24 @@ def jump(address):
     return jal(address) ^ 0x04000000
 
 
+def reuse_spans(names):
+    edits = {
+        0x800017F4: (jal(SYMBOLS["reuse_open_mode"]), jal(names["reuse_start_hook"])),
+        0x800277C4: (0x10A00064, jump(names["reuse_attention_hook"])),
+        0x8002A6C8: (0x10400003, jump(names["reuse_table_hook"])),
+        0x8002E800: (jal(SYMBOLS["reuse_close_reply"]), jal(names["reuse_finish_hook"])),
+    }
+    return [(address, word(before), word(after)) for address, (before, after) in edits.items()]
+
+
 def build(base, out, bin_dir, layout, originals):
     digest = subprocess.check_output(["zhash", str(base / "full.z64")], text=True).split()[0]
     if digest != layout["source_image_zhash"]:
         raise ValueError("reuse layout belongs to a different base ROM")
     out.mkdir()
     names, data = payload(out, bin_dir, layout)
-    edits = {
-        0x800017F4: (jal(SYMBOLS["reuse_open_mode"]), jal(names["reuse_start_hook"])),
-        0x800277C4: (0x10A00064, jump(names["reuse_attention_hook"])),
-        0x8002A6C8: (0x10400003, jump(names["reuse_table_hook"])),
-        0x8002E6F4: (0x34035800, 0x34030000 | (TEXT & 0xffff)),
-        0x8002E800: (jal(SYMBOLS["reuse_close_reply"]), jal(names["reuse_finish_hook"])),
-    }
-    spans = [(address, word(before), word(after)) for address, (before, after) in edits.items()]
+    spans = reuse_spans(names)
+    spans.append((0x8002E6F4, word(0x34035800), word(0x34030000 | (TEXT & 0xffff))))
     reference = base / f"{STEM}.elf"
     linked = out / reference.name
     linked.write_bytes(add_load(apply_spans(reference.read_bytes(), spans), data, False))

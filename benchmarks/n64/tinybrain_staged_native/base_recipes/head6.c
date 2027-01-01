@@ -30,6 +30,35 @@ extern void h6_poke(struct controller *, uint32_t, uint32_t);
 extern void h6_retain(struct controller *, unsigned);
 extern void h6_disable_interrupts(void), h6_enable_interrupts(void);
 
+#ifdef HEAD6_LIFECYCLE
+struct head6_instruction {
+    volatile uint32_t *address;
+    uint32_t native, active;
+};
+extern const struct head6_instruction head6_patch_table[];
+extern void head6_writeback(const volatile void *, unsigned);
+extern void head6_invalidate_instruction(const volatile void *, unsigned);
+
+static void set_hooks(bool enabled)
+{
+    h6_disable_interrupts();
+    for (const struct head6_instruction *p = head6_patch_table; p->address; ++p)
+        if (*p->address != (enabled ? p->native : p->active))
+            h6_retain(&h6_controller, 254);
+    for (const struct head6_instruction *p = head6_patch_table; p->address; ++p) {
+        *p->address = enabled ? p->active : p->native;
+        head6_writeback(p->address, sizeof(uint32_t));
+        head6_invalidate_instruction(p->address, sizeof(uint32_t));
+    }
+    h6_enable_interrupts();
+}
+
+void head6_start_cold(void)
+{
+    set_hooks(true);
+}
+#endif
+
 struct layer_log {
     unsigned front, back, queued, budget, reads, empty, done;
 };
@@ -399,6 +428,9 @@ void head6_output(unsigned front)
     head6_before_boundary();
     head.late = distance(head.completed, front);
     h6_early = HEAD_END - head.late;
+#ifdef HEAD6_LIFECYCLE
+    set_hooks(false);
+#endif
 }
 
 void head6_report(void)

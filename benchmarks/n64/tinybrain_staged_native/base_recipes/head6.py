@@ -33,7 +33,7 @@ SYMBOLS = {
 }
 
 
-def payload(out, bin_dir, values, *, text=TEXT):
+def payload(out, bin_dir, values, *, text=TEXT, limit=LIMIT, extra_symbols=None):
     core, wrapper, linked = (out / filename for filename in ("head6.o", "head6-wrap.o", "head6.elf"))
     options = {k.upper(): v for k, v in values.items()}
     options.update(START_TICKS=math.ceil((257 + 120) * 46.875),
@@ -48,14 +48,15 @@ def payload(out, bin_dir, values, *, text=TEXT):
         .payload {text:#x} : {{ *(.text*) *(.rodata*) *(.data*) *(.bss*) }}
     }}
 """)
-    symbols = [f"--defsym={name}={value:#x}" for name, value in SYMBOLS.items()]
+    linked_symbols = SYMBOLS | (extra_symbols or {})
+    symbols = [f"--defsym={name}={value:#x}" for name, value in linked_symbols.items()]
     tool(bin_dir, "ld", "-T", script, "-e", "head6_init_hook", *symbols, "-o", linked, wrapper, core)
     names = {fields[2]: int(fields[0], 16) for row in tool(bin_dir, "nm", linked).decode().splitlines()
              if len(fields := row.split()) == 3}
     binary = out / "head6.bin"
     tool(bin_dir, "objcopy", "-j", ".payload", "-O", "binary", linked, binary)
     data = binary.read_bytes()
-    if text + len(data) > LIMIT:
+    if text + len(data) > limit:
         raise ValueError(f"head6 needs {len(data)} bytes below Peak2/3")
     return names, data
 

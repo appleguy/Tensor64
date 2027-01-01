@@ -24,6 +24,53 @@ reuse_table_hook:
     j     reuse_table_ready
      nop
 .Ltable_cold:
+#ifdef HEAD6_LIFECYCLE
+    addiu $sp, $sp, -192
+    sd    $ra, 184($sp)
+    sd    $v0, 176($sp)
+    sd    $v1, 168($sp)
+    sd    $a0, 160($sp)
+    sd    $a1, 152($sp)
+    sd    $a2, 144($sp)
+    sd    $a3, 136($sp)
+    sd    $t0, 128($sp)
+    sd    $t1, 120($sp)
+    sd    $t2, 112($sp)
+    sd    $t3, 104($sp)
+    sd    $t4, 96($sp)
+    sd    $t5, 88($sp)
+    sd    $t6, 80($sp)
+    sd    $t7, 72($sp)
+    sd    $t8, 64($sp)
+    sd    $t9, 56($sp)
+    mfhi  $t0
+    mflo  $t1
+    sd    $t0, 48($sp)
+    jal   head6_start_cold
+     sd   $t1, 40($sp)
+    ld    $t0, 48($sp)
+    ld    $t1, 40($sp)
+    mthi  $t0
+    mtlo  $t1
+    ld    $t9, 56($sp)
+    ld    $t8, 64($sp)
+    ld    $t7, 72($sp)
+    ld    $t6, 80($sp)
+    ld    $t5, 88($sp)
+    ld    $t4, 96($sp)
+    ld    $t3, 104($sp)
+    ld    $t2, 112($sp)
+    ld    $t1, 120($sp)
+    ld    $t0, 128($sp)
+    ld    $a3, 136($sp)
+    ld    $a2, 144($sp)
+    ld    $a1, 152($sp)
+    ld    $a0, 160($sp)
+    ld    $v1, 168($sp)
+    ld    $v0, 176($sp)
+    ld    $ra, 184($sp)
+    addiu $sp, $sp, 192
+#endif
     j     reuse_table_cold
      nop
 
