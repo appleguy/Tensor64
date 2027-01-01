@@ -63,12 +63,12 @@ def check_timing_versions(left, right):
 
 # Emulator versions that passed the five-build console mark, and what that mark
 # does not cover (work/grounding/events/ATTN-PRICES.md).
-RANKING_VERSIONS = {"console-port16-flush-1", "console-2", "console-3"}
+RANKING_VERSIONS = {"console-port16-flush-1", "console-2", "console-3", "console-3b"}
 # Largest first-token error seen so far: 10.5 ms between layouts, 11.6 ms for a
 # change that overlaps CPU and RSP work at identical addresses.
 CONSOLE_DECIDES_MS = 12.0
 # console-3 over nine build pairs: largest 8.4 (work/general-model/window/Q6-CONSOLE-SCORE.md).
-CONSOLE_DECIDES_BY_VERSION = {"console-3": 9.0}
+CONSOLE_DECIDES_BY_VERSION = {"console-3": 9.0, "console-3b": 9.0}
 CARD_MHZ = re.compile(r"\bcard_mhz=(\d+)")
 
 
