@@ -1145,6 +1145,9 @@ PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
 # The padded 250-band fixture ends at 0x1968000, below the linked USB buffer at
 # 0x03800000. Every upload still requires its registered size and digest.
 ROM_LIMIT = max(length for length, _ in IMAGES.values())
+# A generic image is not registered, so only the USB buffer bounds it.
+# ROM_LIMIT stays separate: reuse marks must start above it.
+GENERIC_ROM_LIMIT = 0x03800000
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
@@ -1170,9 +1173,13 @@ def digest(data):
     return output[0].decode("ascii")
 
 
+def rom_limit(fixture):
+    return GENERIC_ROM_LIMIT if fixture == "generic-plain" else ROM_LIMIT
+
+
 def load_image(fixture, path):
     length, wanted = IMAGES[fixture]
-    if path.stat().st_size != length or not 0 < length <= ROM_LIMIT:
+    if path.stat().st_size != length or not 0 < length <= rom_limit(fixture):
         raise ValueError("wrong ROM length")
     image = path.read_bytes()
     if len(image) != length or digest(image) != wanted:
@@ -1229,6 +1236,7 @@ class Wire:
     def __init__(self, link, output, fixture=None):
         self.link = link
         self.output = output
+        self.rom_limit = rom_limit(fixture)
         self.text_limit = RANGE_TEXT_LIMIT if fixture in ("sd-range", "sd-table") else TEXT_LIMIT
         self.listening = False
         self.text = bytearray()
@@ -1279,7 +1287,7 @@ class Wire:
         # Only volatile SDRAM uploads and read-only SD operations are admitted.
         payload = b""
         if image is not None:
-            if (code != b"M" or arg or not 0 < size == len(image) <= ROM_LIMIT
+            if (code != b"M" or arg or not 0 < size == len(image) <= self.rom_limit
                     or header is not None or sector is not None):
                 raise ValueError("invalid ROM window")
             payload = image
@@ -2186,6 +2194,8 @@ def run(args, *, session, serial, revision, physical=False,
     layout_data = getattr(args, "reuse_layout_data", None)
     layout = json.loads(layout_data) if layout_data is not None else {}
     marks = reuse_mark_window(layout) if layout_data is not None else None
+    if marks is not None and marks[0] < len(image):
+        raise ValueError("reuse marks overlap the ROM image")
     validate_mark_disjoint(fill, marks)
     mailbox_data = getattr(args, "reuse_mailbox_data", None)
     mailbox = None
@@ -2338,7 +2348,7 @@ def main(argv=None, *, source_revision=None):
             parser.error("generic-plain requires --rom and a full lowercase --zhash")
         if not args.end_prefix or not re.fullmatch(r"[A-Za-z0-9_,=-]{1,96}", args.end_prefix):
             parser.error("generic-plain requires a printable --end-prefix")
-        if not 0 < args.rom.stat().st_size <= ROM_LIMIT:
+        if not 0 < args.rom.stat().st_size <= GENERIC_ROM_LIMIT:
             parser.error("generic ROM size outside supported window")
         IMAGES[args.fixture] = (args.rom.stat().st_size, args.zhash)
         logs.GENERIC_PREFIX = args.end_prefix

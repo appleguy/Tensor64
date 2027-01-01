@@ -1,6 +1,7 @@
 """CPU-only Q8 capture tests. No console modules or device handles."""
 
 from collections import deque
+import contextlib
 from contextlib import contextmanager
 import io
 import json
@@ -13,6 +14,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1858,6 +1860,62 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if handoff:
         terminal = h.DEPTH_END if depth_sweep else h.WATCH_END if watch else h.RANK_END if rank else h.TERMINAL
     return ("\n".join(rows+[terminal])+"\n").encode()
+
+
+class GenericRomLimit(unittest.TestCase):
+    """A generic image may reach the USB buffer. Registered images keep ROM_LIMIT."""
+
+    class Sent(Exception):
+        pass
+
+    def upload(self, fixture, size):
+        link = mock.Mock(timeout=1)
+        link._write_all.side_effect = self.Sent
+        wire = runner.Wire(link, io.BytesIO(), fixture)
+        wire.exchange(b"M", 0, size, image=bytes(size))
+
+    def test_upload_boundary(self):
+        for fixture, limit in (("generic-plain", 0x03800000), ("idle", runner.ROM_LIMIT), (None, runner.ROM_LIMIT)):
+            with self.subTest(fixture=fixture):
+                with self.assertRaises(self.Sent):
+                    self.upload(fixture, limit)
+                with self.assertRaisesRegex(ValueError, "invalid ROM window"):
+                    self.upload(fixture, limit + 1)
+
+    def test_load_boundary_and_digest(self):
+        with tempfile.TemporaryDirectory(dir=fixture_parent()) as folder:
+            path = Path(folder) / "image.z64"
+            for fixture, limit in (("generic-plain", 0x03800000), ("idle", runner.ROM_LIMIT)):
+                for size in (limit, limit + 1):
+                    with path.open("wb") as file:
+                        file.truncate(size)
+                    with self.subTest(fixture=fixture, size=size), \
+                            mock.patch.dict(runner.IMAGES, {fixture: (size, "a" * 64)}), \
+                            mock.patch.object(runner, "digest", return_value="a" * 64) as digest:
+                        if size > limit:
+                            with self.assertRaisesRegex(ValueError, "wrong ROM length"):
+                                runner.load_image(fixture, path)
+                        else:
+                            self.assertEqual(len(runner.load_image(fixture, path)), size)
+                            digest.return_value = "b" * 64
+                            with self.assertRaisesRegex(ValueError, "wrong ROM bytes"):
+                                runner.load_image(fixture, path)
+
+    def test_command_line_boundary(self):
+        with tempfile.TemporaryDirectory(dir=fixture_parent()) as folder:
+            path = Path(folder) / "image.z64"
+            for size in (0x03800000, 0x03800001):
+                with path.open("wb") as file:
+                    file.truncate(size)
+                error = io.StringIO()
+                with self.subTest(size=size), mock.patch.dict(runner.IMAGES), \
+                        mock.patch.object(runner.logs, "GENERIC_PREFIX", None), \
+                        contextlib.redirect_stderr(error), self.assertRaises(SystemExit):
+                    # The too-long deadline stops a size that is accepted.
+                    runner.main(["capture", "generic-plain", "--rom", str(path), "--zhash", "a" * 64,
+                                 "--end-prefix", "END", "--serial", "none", "--out", folder + "/out", "--timeout", "3601"])
+                self.assertIn("outside supported window" if size > 0x03800000 else "deadline above",
+                              error.getvalue())
 
 
 class Transport(unittest.TestCase):
