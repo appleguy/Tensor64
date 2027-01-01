@@ -5,8 +5,15 @@
 
 int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
                           unsigned weight_shift, unsigned alpha_limit, unsigned positions,
-                          const float *const *input, float *const *output);
+                          const float *const *input, float *const *output
+#ifdef TB_MODEL_RSP_Q8_PIECES
+                          , int (*publish)(void *, unsigned), void *stream
+#endif
+                          );
 void t64_q8_matrix_report(unsigned token);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+uint64_t t64_q8_matrix_prepare_ticks(void);
+#endif
 
 void t64_q8_matrix_forget(void);
 

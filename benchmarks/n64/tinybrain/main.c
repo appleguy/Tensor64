@@ -152,6 +152,9 @@ static void generate(const int *ids, int count, const char *question, unsigned l
         debugf("TB_SCORE,%u,top1=%d,logit1=%.8g,top2=%d,logit2=%.8g\n",
                generated, ids[0], (double)scores[0], ids[1], (double)scores[1]);
 #endif
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        tb_cpu_report(generated);
+#endif
 #if defined(TB_MODEL_RSP_Q8_MATRIX)
         t64_q8_matrix_report(generated);
 #elif defined(TB_MODEL_RSP_Q8_BANDS)

@@ -89,6 +89,9 @@ endif
 SCALAR_RSP += $(BUILD_DIR)/q8_band_ucode.o $(BUILD_DIR)/q8_band.o
 ifneq ($(strip $(MODEL_RSP_Q8_MATRIX_ROOT)),)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8_MATRIX
+ifeq ($(MODEL_RSP_Q8_PIECES),1)
+Q8_FLAGS += -DTB_MODEL_RSP_Q8_PIECES
+endif
 SCALAR_RSP += $(BUILD_DIR)/q8_matrix_ucode.o $(BUILD_DIR)/q8_matrix_guest.o
 endif
 ifneq ($(strip $(MODEL_RSP_Q8_SCAN_ROOT)),)

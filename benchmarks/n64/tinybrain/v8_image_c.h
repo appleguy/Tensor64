@@ -40,6 +40,9 @@ static inline bool v8c_admitted(uint32_t lba,uint32_t sectors)
 
 struct v8_image_c {
     bool active, acquired, cart_irq, pi_irq, quiesced;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    bool rsp_only_destination;
+#endif
     uint32_t failure, epoch, guard[2], cfg_before, cfg_init, cfg_end, flags;
     uint32_t calls, sectors, stages, armed, restored, last_pi, last_mode, last_sd, first_pi;
     uint64_t select_ticks, sd_ticks, cache_ticks, arm_ticks, pi_ticks, join_ticks, restore_ticks;
@@ -211,7 +214,10 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     if (!v8c_command(c,'s',V8C_CART,sectors)) return v8c_fail(c,7);
     uint32_t ready=v8c_clock();
     ++c->stages;
-    data_cache_hit_writeback_invalidate(ram,bytes);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    if (!c->rsp_only_destination)
+#endif
+        data_cache_hit_writeback_invalidate(ram,bytes);
     uint32_t clean=v8c_clock();
 #if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
     if (!tb_list_active)

@@ -6,6 +6,9 @@
 
 #include "matrix.h"
 #include "q8_band.h"
+#ifdef TB_MODEL_RSP_Q8_PIECES
+#include "q8_plain_rsp.h"
+#endif
 
 enum { MAX_POSITIONS = 32, MAX_BLOCKS = 12, MAX_QUARTETS = 6, MATRIX_CONFIG = 0xfe0 };
 extern const uint8_t rsp_q8_matrix_text_start[], rsp_q8_matrix_text_end[];
@@ -15,12 +18,19 @@ static _Alignas(16) int32_t result[MAX_POSITIONS * MAX_BLOCKS][T64_Q8_BAND_ROWS]
 static bool loaded;
 static struct {
     uint64_t prepare, setup, start, wait, convert;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    uint64_t prime, ahead;
+#endif
     unsigned launches;
 } measure;
 
 int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
                           unsigned weight_shift, unsigned alpha_limit, unsigned positions,
-                          const float *const *input, float *const *output)
+                          const float *const *input, float *const *output
+#ifdef TB_MODEL_RSP_Q8_PIECES
+                          , int (*publish)(void *, unsigned), void *stream
+#endif
+                          )
 {
     const unsigned blocks = (rows + T64_Q8_BAND_ROWS - 1) / T64_Q8_BAND_ROWS;
     const unsigned quartets = cols / 128;
@@ -49,6 +59,50 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
         loaded = true;
     }
     data_cache_hit_writeback(activation, positions * quartets * sizeof activation[0]);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    const unsigned block_bytes = quartets * 8704u;
+    uint64_t prime = get_ticks();
+    if (publish(stream, block_bytes)) return -1;
+    measure.prime += get_ticks() - prime;
+    measure.prepare += setup - begin;
+    measure.setup += prime - setup;
+
+    for (unsigned b = 0; b < blocks; ++b) {
+        const unsigned base = b * T64_Q8_BAND_ROWS;
+        const unsigned left = rows - base;
+        const unsigned n = left < T64_Q8_BAND_ROWS ? left : T64_Q8_BAND_ROWS;
+        uint64_t command_start = get_ticks();
+        data_cache_hit_invalidate(result, positions * sizeof result[0]);
+        _Alignas(16) struct matrix_command command = matrix_command(
+            PhysicalAddr(weights + b * block_bytes), PhysicalAddr(activation),
+            PhysicalAddr(result), n, cols / 32, positions);
+        data_cache_hit_writeback(&command, sizeof command);
+        rsp_load_data(&command, sizeof command, MATRIX_CONFIG);
+        uint64_t start = get_ticks();
+        t64_q8_rsp_start();
+        uint64_t ahead = get_ticks();
+        /* The callback appends sectors strictly after the landed block.
+         * This one-block RSP command cannot prefetch the next block. */
+        int io = b + 1 < blocks ? publish(stream, (b + 2) * block_bytes) : 0;
+        uint64_t wait = get_ticks();
+        if (!t64_q8_rsp_wait() || io) return -1;
+        uint64_t convert = get_ticks();
+        for (unsigned t = 0; t < positions; ++t) {
+            const int32_t *raw = result[matrix_index(positions, t, 1, 0)];
+            if (n == T64_Q8_BAND_ROWS)
+                matrix_decode64(output[t] + base, raw, scale[t]);
+            else
+                for (unsigned r = 0; r < n; ++r)
+                    output[t][base + r] = (float)raw[r] * scale[t];
+        }
+        measure.setup += start - command_start;
+        measure.start += ahead - start;
+        measure.ahead += wait - ahead;
+        measure.wait += convert - wait;
+        measure.convert += get_ticks() - convert;
+        ++measure.launches;
+    }
+#else
     data_cache_hit_invalidate(result, positions * blocks * sizeof result[0]);
     _Alignas(16) struct matrix_command command = matrix_command(
         PhysicalAddr(weights), PhysicalAddr(activation), PhysicalAddr(result), rows, cols / 32, positions);
@@ -78,8 +132,16 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
     measure.wait += convert - wait;
     measure.convert += get_ticks() - convert;
     ++measure.launches;
+#endif
     return 0;
 }
+
+#ifdef TB_MODEL_RSP_Q8_PIECES
+uint64_t t64_q8_matrix_prepare_ticks(void)
+{
+    return measure.prepare;
+}
+#endif
 
 void t64_q8_matrix_report(unsigned token)
 {
@@ -87,6 +149,10 @@ void t64_q8_matrix_report(unsigned token)
            token, measure.launches, (unsigned long long)measure.prepare,
            (unsigned long long)measure.setup, (unsigned long long)measure.start,
            (unsigned long long)measure.wait, (unsigned long long)measure.convert);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    debugf("TB_Q8_PIECE,%u,prime=%llu,ahead=%llu\n", token,
+           (unsigned long long)measure.prime, (unsigned long long)measure.ahead);
+#endif
     memset(&measure, 0, sizeof measure);
 }
 

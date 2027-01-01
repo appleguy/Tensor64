@@ -29,6 +29,10 @@ enum {
 };
 static uint32_t list_slot, list_refresh, list_rate3, active_status;
 static bool decode_active, list_pi_irq, list_cart_irq;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+static uint32_t refresh_gap_readback;
+static bool refresh_gap_logged;
+#endif
 static uint32_t scratch_guards[2];
 
 static void tb_list_settle(struct v8_image_c *c)
@@ -50,6 +54,11 @@ static void tb_list_begin(struct v8_image_c *c)
     v8c_poke(c, V8C_MODE, TB_LIST_MODE);
     if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
         v8c_retain(c, 251);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    v8c_poke(c, TB_LIST_PHASE, 0x5c010000u);
+    if (!refresh_gap_logged)
+        refresh_gap_readback = v8c_peek(c, TB_LIST_PHASE);
+#endif
     v8c_poke(c, V8C_LIST, TB_LIST_START);
     if ((v8c_peek(c, V8C_LIST) & ~0x00c01fc0u) != 0x80000000u)
         v8c_retain(c, 251);
@@ -65,7 +74,9 @@ static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors)
     if (now - list_refresh >= TICKS_FROM_MS(4000)) {
         if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
             v8c_retain(c, 259);
+#ifndef TB_MODEL_RSP_Q8_PIECES
         v8c_poke(c, V8C_MODE, TB_LIST_MODE);
+#endif
         if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
             v8c_retain(c, 259);
         list_refresh = now;
@@ -276,6 +287,20 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     return -1;
 }
 
+#ifdef TB_MODEL_RSP_Q8_PIECES
+int tb_sd_read_rsp_at(uint32_t offset, void *dst, size_t size)
+{
+    error[0] = 0;
+    if (!ready || !dst || ((offset | size) % SECTOR_BYTES) || (uintptr_t)dst % CACHE_LINE ||
+        offset > disk.bytes || size > disk.bytes - offset)
+        return message("Invalid RSP-only model read");
+    phase_io->rsp_only_destination = true;
+    int rc = read_sectors(disk.base + offset / SECTOR_BYTES, dst, size / SECTOR_BYTES);
+    phase_io->rsp_only_destination = false;
+    return rc;
+}
+#endif
+
 int tb_sd_read_at(uint32_t offset, void *dst, size_t size)
 {
     error[0] = 0;
@@ -339,6 +364,12 @@ void tb_sd_end_token(void)
     c->select_ticks += v8c_clock() - start;
     set_PI_interrupt(list_pi_irq);
     set_CART_interrupt(list_cart_irq);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    if (!refresh_gap_logged) {
+        debugf("TB_REFRESH_GAP,requested=5c01,readback=%08" PRIx32 "\n", refresh_gap_readback);
+        refresh_gap_logged = true;
+    }
+#endif
 }
 #endif
 

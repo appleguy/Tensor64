@@ -6,6 +6,10 @@
 
 int tb_sd_open(const char *path, uint32_t expected_bytes);
 int tb_sd_read_at(uint32_t offset, void *dst, size_t size);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+/* Caller owns the aligned range and has invalidated it before its first DMA. */
+int tb_sd_read_rsp_at(uint32_t offset, void *dst, size_t size);
+#endif
 const char *tb_sd_error(void);
 void tb_sd_close(void);
 #ifdef TB_MODEL_CONFIG

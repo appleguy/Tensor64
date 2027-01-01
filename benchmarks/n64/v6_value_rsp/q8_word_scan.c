@@ -3,6 +3,9 @@
 #include <libdragon.h>
 #include "tinybrain.h"
 #include "inputs.h"
+#ifdef TB_MODEL_RSP_Q8_PIECES
+#include "q8_plain_rsp.h"
+#endif
 
 enum {
     SCAN_ROWS = 128, SCAN_STRIDE = TB_D / 32 * 34, SECTOR_BYTES = 512,
@@ -20,6 +23,9 @@ SCAN_IMAGE(q8);
 static _Alignas(16) uint8_t lut[512], fixed[2 * TB_D], raw[4 * TB_D];
 static struct {
     uint64_t read, wait;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    uint64_t prepare, start;
+#endif
     unsigned launches, replays, fallback;
 } scan_ticks;
 
@@ -56,7 +62,15 @@ static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, voi
         SP_DMEM[STATUS / 4] = 0;
         MEMORY_BARRIER();
         begin = get_ticks();
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        t64_q8_rsp_start();
+        uint64_t waiting = get_ticks();
+        scan_ticks.start += waiting - begin;
+        begin = waiting;
+        if (!t64_q8_rsp_wait()) return -1;
+#else
         rsp_run();
+#endif
         scan_ticks.wait += get_ticks() - begin;
         ++scan_ticks.launches;
         if (SP_DMEM[STATUS / 4] != 1) return 1;
@@ -73,12 +87,19 @@ static int scan_pass(uint8_t *buffer, uint32_t offset, int (*read)(uint32_t, voi
 int t64_q8_word_scan(uint8_t *buffer, uint32_t offset, const float *state,
                      int (*read)(uint32_t, void *, size_t), int ids[2], float scores[2])
 {
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    const uint64_t begin = get_ticks();
+#endif
     if (offset % 8 || !ws_q8(fixed, raw, state, TB_D)) return 1;
     ws_lookup(lut);
     data_cache_hit_writeback(lut, sizeof lut);
     data_cache_hit_writeback(fixed, sizeof fixed);
     data_cache_hit_writeback(raw, sizeof raw);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    scan_ticks.prepare += get_ticks() - begin;
+#else
     rsp_wait();
+#endif
     int result = scan_pass(buffer, offset, read, true, ids, scores);
     if (result == 1) {
         ++scan_ticks.fallback;
@@ -87,10 +108,21 @@ int t64_q8_word_scan(uint8_t *buffer, uint32_t offset, const float *state,
     return result;
 }
 
+#ifdef TB_MODEL_RSP_Q8_PIECES
+uint64_t t64_q8_scan_prepare_ticks(void)
+{
+    return scan_ticks.prepare;
+}
+#endif
+
 void t64_q8_word_scan_report(unsigned token)
 {
     debugf("TB_Q8_SCAN,%u,launches=%u,replays=%u,fallback=%u,read=%llu,run=%llu\n",
            token, scan_ticks.launches, scan_ticks.replays, scan_ticks.fallback,
            (unsigned long long)scan_ticks.read, (unsigned long long)scan_ticks.wait);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    debugf("TB_Q8_SCAN_CPU,%u,prepare=%llu,start=%llu\n", token,
+           (unsigned long long)scan_ticks.prepare, (unsigned long long)scan_ticks.start);
+#endif
     memset(&scan_ticks, 0, sizeof scan_ticks);
 }

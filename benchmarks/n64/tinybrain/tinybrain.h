@@ -73,4 +73,8 @@ void tb_next_scores(int ids[2], float scores[2]);
 int tb_prompt_step(const int *tokens, int count);
 int tb_piece(int token, char *out, int capacity);
 
+#ifdef TB_MODEL_RSP_Q8_PIECES
+void tb_cpu_report(unsigned token);
+#endif
+
 #endif

@@ -3,6 +3,10 @@
  * allocations. All offsets address one file via a synchronous reader. */
 #include "tinybrain.h"
 #include "vocab.h"
+#ifdef TB_MODEL_RSP_Q8_PIECES
+#include "sd_reader.h"
+#include <libdragon.h>
+#endif
 #ifdef TB_MODEL_RSP_Q8
 #include "../v6_value_rsp/q8_matvec.h"
 #endif
@@ -485,6 +489,45 @@ enum { MATRIX_MAX_DIM = D > HIDDEN ? D : HIDDEN,
        MATRIX_WEIGHT_BYTES = ((MATRIX_MAX_DIM + 63) / 64) * ((MATRIX_MAX_DIM + 127) / 128) * 8704 };
 static _Alignas(64) uint8_t matrix_weights[MATRIX_WEIGHT_BYTES + SECTOR];
 
+#ifdef TB_MODEL_RSP_Q8_PIECES
+static struct {
+    uint64_t attention, router, activation, scan;
+} cpu_ticks;
+
+struct matrix_stream {
+    uint32_t offset;
+    unsigned skip, span, published;
+};
+
+static int publish_matrix(void *ctx, unsigned need)
+{
+    struct matrix_stream *stream = ctx;
+    if (need > stream->span - stream->skip) return -1;
+    while (stream->published < stream->skip + need) {
+        const unsigned remaining = stream->span - stream->published;
+        const unsigned limit = 128u * SECTOR;
+        const unsigned size = remaining < limit ? remaining : limit;
+        if (tb_sd_read_rsp_at(stream->offset + stream->published,
+                              matrix_weights + stream->published, size)) return -1;
+        stream->published += size;
+    }
+    return 0;
+}
+
+void tb_cpu_report(unsigned token)
+{
+    uint64_t input = t64_q8_matrix_prepare_ticks();
+#ifdef TB_MODEL_RSP_Q8_SCAN
+    input += t64_q8_scan_prepare_ticks();
+#endif
+    debugf("TB_CPU,%u,input=%llu,attention=%llu,router=%llu,activation=%llu,word_scan=%llu\n",
+           token, (unsigned long long)input, (unsigned long long)cpu_ticks.attention,
+           (unsigned long long)cpu_ticks.router, (unsigned long long)cpu_ticks.activation,
+           (unsigned long long)cpu_ticks.scan);
+    memset(&cpu_ticks, 0, sizeof cpu_ticks);
+}
+#endif
+
 static int project_q8_bands(uint32_t offset, int cols, int rows, const struct matvec *jobs,
                             int count, unsigned weight_shift, unsigned alpha_limit)
 {
@@ -493,9 +536,12 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
     const unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
     if (bytes > MATRIX_WEIGHT_BYTES || skip % 16)
         return fail("Invalid whole Q8 matrix staging geometry");
-    /* Wait for the entire extent. This kernel has no published-row check
-     * and may prefetch the next block before writing the current result. */
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    struct matrix_stream stream = {.offset=offset-skip, .skip=skip, .span=span};
+#else
+    /* A multi-block command can prefetch any block in its extent. */
     if (tb_read(offset - skip, matrix_weights, span)) return -1;
+#endif
     const float *input[TILE];
     float *output[TILE];
     for (int t = 0; t < count; ++t) {
@@ -503,8 +549,16 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
         output[t] = jobs[t].out;
     }
     if (t64_q8_matrix_project(matrix_weights + skip, rows, cols, weight_shift,
-                              alpha_limit, count, input, output))
+                              alpha_limit, count, input, output
+#ifdef TB_MODEL_RSP_Q8_PIECES
+                              , publish_matrix, &stream
+#endif
+                              ))
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        return fail("Q8 matrix projection failed");
+#else
         return fail("Whole Q8 matrix projection failed");
+#endif
     return 0;
 }
 #else
@@ -600,7 +654,14 @@ static int project_as(uint32_t offset, int cols, int rows,
 #ifdef TB_MODEL_RSP_Q8_SCAN
     if (offset == table && type == Q8_0 && count == 1 && !jobs[0].out) {
         _Static_assert(BAND >= 128 * (D / GROUP) * BLOCK, "Q8 scan staging buffer");
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        /* The RSP checks all narrow replays. The CPU touches the buffer only
+         * after a normal cache-maintained read on the scalar fallback path. */
+        data_cache_hit_writeback_invalidate(buffer, sizeof buffer);
+        const int scan = t64_q8_word_scan(buffer, offset, jobs[0].in, tb_sd_read_rsp_at, next_ids, next_scores);
+#else
         const int scan = t64_q8_word_scan(buffer, offset, jobs[0].in, tb_read, next_ids, next_scores);
+#endif
 #ifdef TB_MODEL_RSP_Q8_MATRIX
         t64_q8_matrix_forget();
 #else
@@ -850,12 +911,23 @@ static int attention_rows(int layer, int count, int first) {
     } else
 #endif
     if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    uint64_t attention_start = get_ticks();
+#endif
     for (int i = 0; i < first; ++i) append_attention(layer, i, 0);
-    if (first == count) return 0;
+    if (first == count) {
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        cpu_ticks.attention += get_ticks() - attention_start;
+#endif
+        return 0;
+    }
     for (int i = first; i < count; ++i) {
         attend(layer, i);
         jobs[i] = (struct matvec){.in=tile[i].attn.attended, .out=tile[i].attn.q};
     }
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    cpu_ticks.attention += get_ticks() - attention_start;
+#endif
     if (project_as(l->o, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
     for (int i = first; i < count; ++i)
         for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];
@@ -939,6 +1011,9 @@ static int expert(const struct layer *l, int e, int count) {
     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
     if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     }
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    uint64_t activation_start = get_ticks();
+#endif
     for (int j = 0; j < n; ++j) {
         float *gate = active[j]->ffn.gate, *up = active[j]->ffn.up;
         for (int i = 0; i < HIDDEN; ++i) {
@@ -955,6 +1030,9 @@ static int expert(const struct layer *l, int e, int count) {
         }
 #endif
     }
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    cpu_ticks.activation += get_ticks() - activation_start;
+#endif
     return project_as(l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, jobs, n, down);
 }
 
@@ -1023,7 +1101,13 @@ static int mix(int layer, int count) {
     const struct layer *l = &layers[layer];
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
     for (int t = 0; t < count; ++t) {
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        uint64_t route_start = get_ticks();
+#endif
         route(&tile[t]);
+#ifdef TB_MODEL_RSP_Q8_PIECES
+        cpu_ticks.router += get_ticks() - route_start;
+#endif
 #ifdef TB_PACKED_GATE
         if (packed_reader && !tb_pk_prepare(&packed_gate_input[t], TB_PK_Q4, tile[t].x, D))
             return fail("packed gate preparation failed");
@@ -1084,6 +1168,10 @@ int tb_init(tb_reader read_at) {
     suffix_ready = reuse_ready = 0;
 #endif
     reader = read_at;
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    /* The matrix staging range is DMA-only after initialization. */
+    data_cache_hit_writeback_invalidate(matrix_weights, sizeof matrix_weights);
+#endif
     initialized = 0;
     error = NULL;
 #ifdef TB_V8
@@ -1136,7 +1224,14 @@ static int forward(const int *ids, int count, int predict) {
 #endif
     if (norm(final_norm, 1)) return -1;
     const struct matvec scan = {.in=tile[0].x, .out=NULL};
+#ifdef TB_MODEL_RSP_Q8_PIECES
+    uint64_t scan_start = get_ticks();
+    int next = project(table, D, TB_VOCAB, &scan, 1);
+    cpu_ticks.scan += get_ticks() - scan_start;
+    return next;
+#else
     return project(table, D, TB_VOCAB, &scan, 1);
+#endif
 }
 
 int tb_prefill(int token) { return forward(&token, 1, 0); }
