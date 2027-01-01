@@ -224,6 +224,12 @@ def main():
         if control:
             raise ValueError("--sd-retry needs the wave queue")
         import sd_card_retry
+    groupf = "--sd133" in sys.argv
+    if groupf:
+        sys.argv.remove("--sd133")
+        if not card_retry or not {"--sd100", "--quick", "--lean"} <= set(sys.argv) or "--dma-post" in sys.argv:
+            raise ValueError("--sd133 needs the lean retry queue with CPU descriptor writes")
+        import sd133
     cpu_mode = None
     if "--cpu-yield" in sys.argv:
         at = sys.argv.index("--cpu-yield")
@@ -711,6 +717,8 @@ def main():
                     from two_blocks import apply as emit
                 data = emit(data, rom_preload, [[preview, rows, preload.rows_place(data)],
                             [preview + rows, stream[0]*stream_head.PACKET//512, stream[1]]])
+            if groupf and unit.name == "native.c":
+                data = sd133.apply(data)
             return data
         before = kwargs.pop("prepare_embed")
 
@@ -722,7 +730,8 @@ def main():
                 queue_fold.prepare(*args)
         kwargs["prepare_embed"] = prepare
         if lean:
-            kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"), step_gap=step_gap)
+            kwargs["link_inputs"] = partial(hot_text.link, base=kwargs.get("link_inputs"),
+                                            step_gap=step_gap, tail=groupf)
         if not short:
             return original(adapt=source, **kwargs)
         name = "v8_lookup_generated.h"

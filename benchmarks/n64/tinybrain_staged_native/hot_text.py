@@ -40,7 +40,7 @@ def apply(unit, data):
     return part(data) if part else data
 
 
-def link(args, sdk, *, base=None, step_gap=0):
+def link(args, sdk, *, base=None, step_gap=0, tail=False):
     """Put HOT first in .text, in whatever linker script the build already uses."""
     from bank_link import redirect
     cmd = list(base(args, sdk) if base else args)
@@ -56,8 +56,11 @@ def link(args, sdk, *, base=None, step_gap=0):
     at, script = cmd.index("staged") - 1, shlex.quote(sdk + "/mips64-elf/lib/n64.ld")
     if cmd[at].count(script) != 1:
         raise ValueError("unexpected SDK linker stream: " + cmd[at][:600])
+    awk = "/^[[:space:]]*[*][(][.]text[)]/{print hot} {print}"
+    if tail:
+        awk = '/^[[:space:]]*__text_end[[:space:]]*=/{print "*(.groupf.text) . = ALIGN(16);"} ' + awk
     cmd[at] = cmd[at].replace(script, "<(awk -v hot=" + shlex.quote(rows) +
-                              " '/^[[:space:]]*[*][(][.]text[)]/{print hot} {print}' " + script + ")")
+                              " " + shlex.quote(awk) + " " + script + ")")
     return cmd
 
 # Author · t64-kernels · Claude Opus 5.6 · 0adf7647-0c74-42ef-8b6b-1d5158d90c6c
