@@ -1,54 +1,53 @@
-"""Where RSP programs sit in RDRAM: alignment rule for new plans, price for recorded builds."""
-
-from geometry import PlacementError
+"""Where RSP programs sit in RDRAM: placement notes, and a price only where one was measured."""
 
 ALIGN, ROW = 64, 2048
 
 
-def from_symbols(symbols, loads=None):
-    """Pair linked NAME_start / NAME_end symbols; loads maps NAME to (first, later) reload counts."""
-    loads = loads or {}
-    images = []
-    for symbol, address in sorted(symbols.items(), key=lambda item: (item[1], item[0])):
-        name = symbol.removesuffix("_start")
-        end = symbols.get(name + "_end")
-        if name != symbol and end is not None and end > address:
-            first, later = loads.get(name, (0, 0))
-            images.append(dict(name=name, address=address, bytes=end-address, first=first, later=later))
-    return images
+def from_transfers(transfers, symbols=None, later_tokens=1):
+    """Images really sent to the RSP: recorded (RDRAM address, bytes, token) program loads.
+
+    later is the mean per later token. Symbols only name an address; a linked image that was never sent does not appear.
+    """
+    names = {address: name for name, address in sorted((symbols or {}).items(), reverse=True)}
+    counts = {}
+    for address, size, token in transfers:
+        row = counts.setdefault((address, size), [0, 0])
+        row[token > 0] += 1
+    return [dict(name=names.get(address, f"{address:#x}"), address=address, bytes=size,
+                 first=first, later=later/later_tokens)
+            for (address, size), (first, later) in sorted(counts.items())]
 
 
 def faults(image):
-    """A small table needs only its natural alignment; a program needs a full 64 B start."""
+    """A small table needs only its natural alignment; a program should touch no extra row."""
     address, size = image["address"], image["bytes"]
     if size < 1:
-        raise PlacementError(f"empty program image {image['name']}")
+        raise ValueError(f"empty program image {image['name']}")
     need = min(ALIGN, 1 << (size-1).bit_length())
     found = []
     if address % need:
         found.append(f"starts {address % need} B past a {need} B boundary")
-    if size <= ROW and address // ROW != (address+size-1) // ROW:
-        found.append("crosses an RDRAM row it could fit in")
+    rows = (address+size-1) // ROW - address // ROW + 1
+    if rows > -(-size // ROW):
+        found.append(f"touches {rows} RDRAM rows, {-(-size // ROW)} would do")
     return found
 
 
 def reload_cost(layout, machine):
-    """Return first and later token ms, and the faults that have no price.
+    """Return first and later token ms, and the loaded images whose placement has no price.
 
-    New plans must have no fault. A recorded build replays with the measured cost.
+    An image is charged only under machine["program_reload"][name], in extra us a load.
     """
     first = later = 0.
     unpriced = []
     for image in layout.get("programs", ()):
-        found = faults(image)
-        if not found:
+        loads = image.get("first", 0), image.get("later", 0)
+        if not any(loads) or not faults(image):
             continue
-        if not layout.get("recorded"):
-            raise PlacementError(f"program image {image['name']} " + " and ".join(found))
-        price = machine.get("program_reload", {})
-        if price and image["address"] % 32 == 16 and image["bytes"] >= price["min_bytes"]:
-            first += image.get("first", 0) * price["extra_us"] / 1000
-            later += image.get("later", 0) * price["extra_us"] / 1000
-        else:
+        price = machine.get("program_reload", {}).get(image["name"])
+        if price is None:
             unpriced.append(image["name"])
+        else:
+            first += loads[0] * price["extra_us"] / 1000
+            later += loads[1] * price["extra_us"] / 1000
     return first, later, unpriced
