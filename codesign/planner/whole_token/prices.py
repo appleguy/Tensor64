@@ -6,6 +6,25 @@ from math import isfinite
 PHASES = ("dense", "expert", "head", "other")
 
 
+def prompt_pi_join_margin_us(jobs, machine):
+    """Score explicit first-token PI spans without altering physical service."""
+    from geometry import PlacementError
+
+    joins = 0
+    for job in jobs:
+        members = job.get("prompt_pi_join_members", 1)
+        if type(members) is not int or members < 1 or (members > 1 and (
+                job["resource"] != "PI" or job.get("starts") != 1)):
+            raise PlacementError(f"invalid prompt PI join for {job['id']}")
+        joins += members - 1
+    if not joins:
+        return 0.
+    try:
+        return joins * number(machine.get("pi", {}), "join_extra_us", positive=True)
+    except ValueError as error:
+        raise PlacementError("prompt PI join requires machine pi.join_extra_us") from error
+
+
 def number(record, name, *, positive=False):
     value = record.get(name)
     if (type(value) not in (int, float) or not isfinite(value) or value < 0

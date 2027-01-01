@@ -886,6 +886,8 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                 order = layout.get("prompt_sd_order", {}).get(case["name"])
                 if order is not None or any("sector" in j for j in program if j["resource"] == "SD"):
                     program = card_program(program, order, homes["geometry"], machine["sd"])
+                from prices import prompt_pi_join_margin_us
+                pi_join_ms = prompt_pi_join_margin_us(program, machine) / 1000
                 routes = apply_expert_order(work, case["routes"], layout.get("expert_order", {}))
                 horizons = max(lengths) - 1
                 receipt = dict(occupancy=bool(layout.get("rdram_leases")))
@@ -907,14 +909,17 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                                                                routes[:length-1], layout["choice"],
                                                                receipt=prefix)
                         details = prefix["details"]
-                    first = prefix_walls[0] + reload_first
-                    wall = prefix_walls[length-1] + reload_first + (length-1)*reload_later
+                    first = prefix_walls[0] + reload_first + pi_join_ms
+                    replay_wall = prefix_walls[length-1] + reload_first + (length-1)*reload_later
+                    wall = replay_wall + pi_join_ms
                     floor = prefix_floors[length-1]
                     resource = max(floor, key=floor.get)
                     if floor[resource] > wall + 1e-8:
                         raise ValueError("resource floor exceeds checked replay")
                     rows.append(dict(prompt=case["name"], prompt_tokens=case["prompt_tokens"],
                                      length=length, wall_ms=wall, first_ms=first,
+                                     **({"prompt_pi_join_margin_ms": pi_join_ms,
+                                         "wall_before_pi_join_margin_ms": replay_wall} if pi_join_ms else {}),
                                      later_ms=wall-first, cpu_ms=sum(prefix_cpu[:length]),
                                      cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
                                      bound_ms=floor[resource], resource=resource,

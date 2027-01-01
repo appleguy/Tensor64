@@ -5,7 +5,7 @@ from geometry import PlacementError
 from replay_idle import describe
 from io_program import run_program
 from layout_service import attach_layout_service, prefix_layout_trace
-from prices import priced_banks
+from prices import priced_banks, prompt_pi_join_margin_us
 from workload import expand
 
 
@@ -127,6 +127,8 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
             if resource == "PI" and not starts:
                 raise ValueError("prompt PI data needs a counted start")
             row.update(resource=resource, bytes=size, starts=starts, **{lane_class:key})
+            if resource == "PI" and "prompt_pi_join_members" in source:
+                row["prompt_pi_join_members"] = source["prompt_pi_join_members"]
             if resource == "SD" and "jumps" in source:
                 row["jumps"] = source["jumps"]
         else:
@@ -142,6 +144,7 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
 
 def replay_case(planner, description, machine, program, routes, choice, *, receipt=None):
     """Return one prefix-scored reply using the same addresses for every token."""
+    prompt_pi_join_margin_us(program, machine)
     tokens = routed_stages(description, routes)
     workload = dict(description)
     for key in ("output", "routes", "route_layers"):
