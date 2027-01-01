@@ -6,7 +6,7 @@ import plan
 from play_list import play
 from geometry import PlacementError
 from launches import best_split, kept_choices, largest, launch
-from whole_reply import bound, combine, cost, evaluate, reply_work, search, settings, traffic, uniform_picks
+from whole_reply import bound, combine, cost, evaluate, reply_work, search, settings, traffic, under, uniform_picks
 
 MACHINE = dict(pi=dict(min_start_us=20), bus_MBps=50.,
                sd=dict(clock_mhz=100, join_lead_us=50, short_skip_us=20, short_skip_sectors=512,
@@ -99,6 +99,25 @@ class WholeReply(unittest.TestCase):
         rows = [t for t in out[3] if plan.B[t["i"]]["name"] == "row 0"]
         self.assertEqual(len(rows), 2)
         self.assertGreaterEqual(rows[0]["start"], scan)
+
+    def test_planner_picks_the_program_and_bounds_every_one(self):
+        work = dense(2, options={"scan": ["all", "two"]})
+        block = lambda name, size, rsp, **more: dict(name=name, bytes=size, cpu=5., rsp=rsp, home="cart", **more)
+        work["stages"] += [
+            dict(op="all rows", positions="last", pre_cpu=0., pre_rsp=0., when={"scan": ["all"]},
+                 blocks=[block(f"t{k}", 64000, 900.) for k in range(8)]),
+            dict(op="coarse", positions="last", pre_cpu=0., pre_rsp=0., when={"scan": ["two"]},
+                 blocks=[block(f"c{k}", 16000, 300.) for k in range(8)]),
+            dict(op="chosen", positions="last", pre_cpu=0., pre_rsp=0., when={"scan": ["two"]},
+                 blocks=[block(f"r{k}", 512, 9., known_after="coarse", joins=False) for k in range(4)])]
+        result = search(plan, work, MACHINE, 3, 2)
+        self.assertEqual(result["choice"]["processors"]["scan"], "two")
+        self.assertLessEqual(bound(plan, work, MACHINE, 3, 2)["ms"], result["reply_ms"])
+        names = lambda way: [stage["op"] for stage in under(work, {"scan": way})["stages"]]
+        self.assertIn("all rows", names("all"))
+        self.assertNotIn("all rows", names("two"))
+        with self.assertRaisesRegex(ValueError, "no such option"):
+            under(work, {"scan": "three"})
 
     def test_combined_transfers_keep_bytes_and_work(self):
         stages = dense()["stages"]

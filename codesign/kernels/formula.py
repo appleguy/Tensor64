@@ -92,6 +92,10 @@ def price(kernel, positions=1):
                                                                            ("position", each))},
                     standing="formula", plan=dict(many=plan, one=one),
                     basis="Q8 whole-matrix launches by weights, unpacking from V6's launches, loop order searched")
+    if m := re.fullmatch(r"coarse word scan (\d+)x(\d+)", kernel):   # V6's head: top 2 bits, 82 bytes for 256 weights
+        us = costs.cost("head")[0] / 65536 * int(m[1]) * int(m[2])
+        return dict({"pass": [us, us, us * 1.1], "position": [0.] * 3}, standing="formula", plan=None,
+                    basis="V6's coarse scan launch (console), by weights")
     if m := re.fullmatch(r"gdn2 step (\d+)x(\d+)", kernel):
         heads, size = int(m[1]), int(m[2])
         part = 2 * size * 8                       # 8 value columns of one head, kept while every position passes

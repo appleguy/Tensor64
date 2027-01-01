@@ -27,6 +27,9 @@ LIBRARY = HERE.parent / "kernels/costs.json"
 ROWS = 128                                       # rows a block
 # How weights may be stored: bits a value, values that share a scale, bytes of that scale.
 FORMATS = {"q8": (8, 32, 2), "q6": (6, 32, 1), "q5": (5, 32, 1), "q4": (4, 32, 1), "f16": (16, 1, 0)}
+COARSE = (2, 256, 18)                            # first pass of a two-step word scan: top 2 bits and their scales
+PICK_ROW = .33                                   # CPU us a row to keep the best candidates: V6's coarse scan, recorded
+SCAN, ONE, CART, CARD = "word scan", "one pass", "two steps, other bits in the cartridge", "two steps, other bits on the card"
 START = [10., 20., 70.]                          # CPU us to start a launch: queue work at best; V6's slowest handovers
 
 
@@ -76,9 +79,46 @@ def price_of(library, kernel, positions, edge=1):
     return None, "none", "no program, event price or formula"
 
 
-def planner_work(records, library, name="graph", formats=None, positions=1, small=0, edge=1):
-    """(planner file, coverage rows). Rows: kernel, uses, standing, basis, RSP ms of the first word and of a later one."""
-    stages, rows, formats, lookups = [], {}, formats or {}, []
+def planner_work(records, library, name="graph", formats=None, positions=1, small=0, edge=1, candidates=0):
+    """(planner file, coverage rows). Rows: kernel, uses, standing, basis, RSP ms of the first word and of a later one.
+
+    candidates > 0 also offers the two-step scan of an output table: coarse bits of every row, then the other
+    bits of that many rows, scattered. How many are needed for the right word is a question for quality tests."""
+    stages, rows, formats, lookups, cart, options = [], {}, formats or {}, [], [], {}
+
+    def add_row(kernel, price, standing, basis, count, option=None):
+        row = rows.setdefault(kernel, dict(kernel=kernel, uses=0, standing=standing, basis=basis, first_ms=0., later_ms=0., option=option))
+        row["uses"] += 1
+        cost = price or {"pass": 0., "position": 0.}
+        row["first_ms"] += (cost["pass"] + count * cost["position"] + cost.get("past", 0.) * count * (count - 1) / 2) / 1000
+        row["later_ms"] += (cost["pass"] + cost["position"] + cost.get("past", 0.) * positions) / 1000
+        return cost
+
+    def two_steps(weight, high, wide, kind, op):
+        """Stages and cartridge room of both two-step programs. All read the same coarse table."""
+        options[SCAN] = [ONE, CART, CARD]
+        coarse, fine = f"coarse word scan {high}x{wide}", f"{kind} matrix {candidates}x{wide}"
+        first, second = (add_row(k, *price_of(library, k, 1, edge), 1, SCAN) for k in (coarse, fine))
+        parts, both = math.ceil(high / ROWS), [CART, CARD]
+        bits, block, scale = COARSE
+        yield dict(op=f"{op} coarse", phase="head", positions="last", pre_cpu=0., pre_rsp=0., when={SCAN: both}, blocks=[
+            dict(name=f"{weight}.coarse.{k}", bytes=math.ceil(min(ROWS, high - k * ROWS) * wide * (bits / 8 + scale / block) / 16) * 16,
+                 kernel=coarse, cpu={"pass": START[edge] + ROWS * PICK_ROW}, rsp={"pass": first["pass"] / parts}) for k in range(parts)])
+        # The second pass needs the whole value, so a candidate's coarse bits cross the bus again. Rows are scattered:
+        # each is its own transfer, and its own card read.
+        coarse_row = math.ceil(wide * (bits / 8 + scale / block) / 16) * 16
+        rest = math.ceil((size_of(wide, kind) - wide * bits // 8) / 16) * 16
+        share, starts = (second["pass"] + second["position"]) / candidates, math.ceil(candidates / ROWS) * START[edge]
+        for home, where in (("cart", CART), ("card", CARD)):
+            size = math.ceil(rest / 512) * 512 if home == "card" else rest
+            gate = dict(known_after=f"{op} coarse", joins=False)
+            yield dict(op=f"{op} candidates, {home}", phase="head", positions="last", pre_cpu=starts, pre_rsp=0., when={SCAN: [where]}, blocks=[
+                row for k in range(candidates) for row in (
+                    dict(gate, name=f"{weight}.coarse bits again {k}", bytes=coarse_row, home="cart", cpu=0., rsp=0.),
+                    dict(gate, name=f"{weight}.{home} candidate {k}", bytes=size, home=home, kernel=fine, cpu=0., rsp=share,
+                         **(dict(lookup=True) if home == "card" else {})))])
+        cart.append(dict(name=f"{weight}: other bits of every row", bytes=(high - candidates) * rest, when={SCAN: [CART]}))
+
     for index, r in enumerate(records):
         stage = dict(op=f"{index} {r['name']}", phase="dense", pre_cpu=0., pre_rsp=0., blocks=[])
         scan = r["kind"] == "output scan" or (r is records[-1] and r["kind"] == "matrix")
@@ -89,12 +129,7 @@ def planner_work(records, library, name="graph", formats=None, positions=1, smal
             kernel = f"{kind} {'word scan' if scan else 'matrix'} {high}x{wide}"
         if kernel:
             price, standing, basis = price_of(library, kernel, positions, edge)
-            row = rows.setdefault(kernel, dict(kernel=kernel, uses=0, standing=standing, basis=basis, first_ms=0., later_ms=0.))
-            row["uses"] += 1
-            cost = price or {"pass": 0., "position": 0.}
-            count = 1 if last else positions
-            row["first_ms"] += (cost["pass"] + count * cost["position"] + cost.get("past", 0.) * count * (count - 1) / 2) / 1000
-            row["later_ms"] += (cost["pass"] + cost["position"] + cost.get("past", 0.) * positions) / 1000
+            cost = add_row(kernel, price, standing, basis, 1 if last else positions)
         if r["matrices"]:
             if scan:
                 stage.update(positions="last", phase="head")
@@ -110,11 +145,16 @@ def planner_work(records, library, name="graph", formats=None, positions=1, smal
             size = size_of(wide, format_of(table, formats)) * r.get("rows", 1)
             lookups.append((stage["op"], dict(name=f"{index}.{table}.row", bytes=-(-size // 512) * 512)))
         stages.append(stage)
+        if scan and candidates and r["matrices"]:
+            stage["when"] = {SCAN: [ONE]}
+            stages += two_steps(weight, high, wide, kind, stage["op"])
     ram = [dict(name=s["name"], bytes=0, bytes_per_position=2 * s["values"]) if s["kind"] == "grows" else
            dict(name=s["name"], bytes=2 * s["values"]) for s in (r["state"] for r in records) if s]
     if small:
         ram.append(dict(name="weights outside matrices and tables, 16 bits", bytes=2 * small))
-    work = dict(model=name, sd_clock_mhz=133, stages=[s for s in stages if s["blocks"] or s["pre_rsp"]], ram_fixed=ram, cart_fixed=[])
+    work = dict(model=name, sd_clock_mhz=133, stages=[s for s in stages if s["blocks"] or s["pre_rsp"]], ram_fixed=ram, cart_fixed=cart)
+    if options:
+        work["options"] = options
     if lookups:
         ops = [s["op"] for s in work["stages"]]
         work["small_read"] = [dict(row, needed_before=op if op in ops else ops[0]) for op, row in lookups]
@@ -144,11 +184,14 @@ def load(source):
 
 def table(rows):
     """The coverage list as text: every kernel, where its time comes from and its share of RSP time."""
+    extra, rows = [row for row in rows if row["option"]], [row for row in rows if not row["option"]]
     first, later = (sum(row[key] for row in rows) or 1. for key in ("first_ms", "later_ms"))
     yield f"{'kernel':46} {'uses':>4}  {'price':8} {'first word ms':>13} {'share':>6} {'later ms':>9} {'share':>6}"
     for row in rows:
         yield (f"{row['kernel']:46} {row['uses']:4}  {row['standing']:8} {row['first_ms']:13,.1f} {row['first_ms']/first:6.1%} "
                f"{row['later_ms']:9,.1f} {row['later_ms']/later:6.1%}")
+    for row in extra:
+        yield f"{row['kernel']:46} {row['uses']:4}  {row['standing']:8} {row['first_ms']:13,.1f} {'':6} {row['later_ms']:9,.1f}   other program for: {row['option']}"
     for key, name in (("first_ms", "first word"), ("later_ms", "later word")):
         by = {}
         for row in rows:
@@ -166,13 +209,14 @@ def main():
     parser.add_argument("--work", type=Path, required=True, help="where the planner file goes")
     parser.add_argument("--formats", type=Path, help="how each weight is stored; without it everything is q8")
     parser.add_argument("--edge", choices=("low", "middle", "high"), default="middle", help="which end of formula prices")
+    parser.add_argument("--candidates", type=int, default=64, help="rows a two-step word scan scores again; 0: offer one pass only. An assumption")
     parser.add_argument("--only-list", action="store_true", help="write the planner file and the coverage list, no plan")
     args = parser.parse_args()
     graph = load(args.graph)
     records, unknown = operators.describe(graph)
     formats = json.loads(args.formats.read_text()) if args.formats else {}
     work, rows = planner_work(records, json.loads(LIBRARY.read_text()), args.graph, formats, args.prompt,
-                              other_weights(graph, records), ("low", "middle", "high").index(args.edge))
+                              other_weights(graph, records), ("low", "middle", "high").index(args.edge), args.candidates)
     missing = {row["kernel"]: row["uses"] for row in rows if row["standing"] == "none"}
     args.work.write_text(json.dumps(work))
     print("\n".join(table(rows)), flush=True)

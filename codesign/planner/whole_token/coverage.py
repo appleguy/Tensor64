@@ -22,6 +22,8 @@ def coverage(work, settings, prices, refills):
         ("prompt positions a pass", CHOSEN, "whole prompt or 2, 3, 4, 8 parts"),
         ("prompt positions a launch", CHOSEN, ", ".join(sorted(jobs))) if has("positions a launch") else
         ("prompt positions a launch", MISSING, "no launch jobs described: each position is priced alone"),
+        *([("program for the same result", CHOSEN, "; ".join(f"{name}: {len(names)} ways" for name, names in work["options"].items()))]
+          if work.get("options") else []),
         ("CPU or RSP", CHOSEN, ", ".join(sorted(kinds))) if kinds else
         ("CPU or RSP", MISSING, "no work offers both processors"),
         ("order: picked items of a stage", CHOSEN, "three rules, not every order") if has("order of the picked items") else

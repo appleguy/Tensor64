@@ -22,6 +22,8 @@ job's "alone" time, and of its block's "alone_cpu_us", runs beside the RSP inste
 replay of single launches (launch_queue.py); start_us is extra CPU time a launch; ram_bytes is kept in RDRAM.
 A stage's "codes": [{"input": name, "format": number format, "us": cost}] lists the vectors its matrices read and the
 CPU cost to code each. Name it at every stage that needs it: it is charged once a pass and format, at its first use.
+work["options"] = {name: [option, ...]} offers different programs for the same result. A stage, or a row of ram_fixed,
+cart_fixed or small_read, with "when": {name: [options]} exists only under those options; the planner picks one of each.
 The planner also picks the order in which a stage runs its picked items.
 Nothing here knows a model's name, sizes or layer count.
 """
@@ -170,9 +172,31 @@ def kinds(work):
     return found
 
 
+def under(work, where):
+    """The work left when one option of each name in work["options"] is taken; the first is the default."""
+    options = work.get("options", {})
+    taken = {name: where.get(name, names[0]) for name, names in options.items()}
+    if any(taken[name] not in names for name, names in options.items()):
+        raise ValueError(f"no such option: {taken}")
+
+    def kept(rows):
+        for row in rows:
+            when = row.get("when", {})
+            if unknown := {name for name, names in when.items() if not set(names) <= set(options.get(name, ()))}:
+                raise ValueError(f"when names options nobody offers: {sorted(unknown)}")
+            if all(taken[name] in names for name, names in when.items()):
+                yield {key: value for key, value in row.items() if key != "when"}
+    lists = {key: list(kept([work[key]] if isinstance(work[key], dict) else work[key]))
+             for key in ("stages", "ram_fixed", "cart_fixed", "small_read") if work.get(key)}
+    return {**{key: value for key, value in work.items() if key != "options"}, **lists}
+
+
 def settings(work):
-    """All choices about processors, launch sizes and loaded code: {name: options}."""
-    found = {kind: names for kind, names in kinds(work).items()}
+    """All choices about programs, processors, launch sizes and loaded code: {name: options}."""
+    found = {name: tuple(names) for name, names in work.get("options", {}).items()}
+    if set(found) & set(kinds(work)):
+        raise ValueError("an option and a kind of work share a name")
+    found.update({kind: names for kind, names in kinds(work).items()})
     found.update({f"{name}: positions a launch": tuple(range(largest(job), 0, -1))
                   for name, job in work.get("jobs", {}).items()})
     if any("choice" in block for stage in work["stages"] for block in stage["blocks"]):
@@ -304,6 +328,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     if set(where) - set(options) or any(where[name] not in options[name] and not (
             name == BANKS and where[name] and set(where[name]) <= set(work["card_page_banks"])) for name in where):
         raise ValueError(f"no such choice: {where}")
+    work = under(work, where)
     ahead = work.get("prepare_ahead", {}).get(where.get(AHEAD), {})
     launches = Launches(work, {name: where[f"{name}: positions a launch"] for name in work.get("jobs", {})
                                if f"{name}: positions a launch" in where},
@@ -360,6 +385,10 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     left out, so the true limit is higher.
     """
     options = kinds(work)
+    if work.get("options"):          # The least over every program; each has its own fixed memory and its own passes.
+        programs = [bound(planner, under(work, dict(zip(work["options"], names))), machine, prompt, reply, picks=picks)
+                    for names in itertools.product(*work["options"].values())]
+        return min(programs, key=lambda row: row["ms"])
     best = None
     for names in itertools.product(*options.values()):
         whole, first = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)), least=True)
