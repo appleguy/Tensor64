@@ -263,7 +263,7 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     options = kinds(work)
     best = None
     for names in itertools.product(*options.values()):
-        whole, _ = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)), least=True)
+        whole, first = reply_work(work, prompt, reply, picks=picks, where=tuple(zip(options, names)), least=True)
         planner.configure(whole, machine)
         passes = []
         for stage in planner.S:
@@ -284,8 +284,8 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
                 raise ValueError(f'{stage["op"]}: no bound yet for an ordered program')
         compute = sum(max(row["cpu"], row["rsp"]) for row in passes) / 1000
         if best is None or compute < best[0]:
-            best = compute, passes
-    compute, passes = best
+            best = compute, passes, first
+    compute, passes, first = best
     positions = prompt + reply - 1
     used = sum(row["bytes"] + row.get("bytes_per_position", 0) * positions
                + row.get("bytes_per_batch_position", 0) for row in work["ram_fixed"])
@@ -294,11 +294,16 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     moved = [sum(row["bytes"].values()) for row in passes]
     pi = max(price.rate_MBps for price in planner.PRICE.pi.values())
     sd = max(price.rate_MBps for price in planner.PRICE.sd.values())
-    limits = {"processors": compute,
-              "PI": sum(max(0, size - ram) + row["card"] for size, row in zip(moved, passes)) / pi / 1000,
-              "SD": sum(max(0, size - ram - cart) + row["card"] for size, row in zip(moved, passes)) / sd / 1000}
+    def floors(moved, passes):
+        return {"CPU": sum(row["cpu"] for row in passes) / 1000, "RSP": sum(row["rsp"] for row in passes) / 1000,
+                "PI": sum(max(0, size - ram) + row["card"] for size, row in zip(moved, passes)) / pi / 1000,
+                "SD": sum(max(0, size - ram - cart) + row["card"] for size, row in zip(moved, passes)) / sd / 1000}
+    alone = floors(moved, passes)
+    limits = {"processors": compute, "PI": alone["PI"], "SD": alone["SD"]}
     name = max(limits, key=limits.get)
-    return dict(ms=limits[name], limit=name, limits_ms=limits)
+    return dict(ms=limits[name], limit=name, limits_ms=limits,
+                # Each resource by itself, for the processors picked in this bound.
+                floors_ms=dict(first=floors(moved[:first], passes[:first]), reply=alone))
 
 
 def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
@@ -537,6 +542,8 @@ def main():
         print("       " + "; ".join(f'{part["processor"]} {part["part"]} {part["ms"]:.1f} ({part["source"]})'
                                     for part in row["ms"] if part["ms"] >= .05))
     print(f'  bound {result["bound"]["ms"]:.1f} ms ({result["bound"]["limit"]}), gap {result["gap_ms"]:.1f}')
+    for name, row in result["bound"]["floors_ms"].items():
+        print(f'  {name} needs at least: ' + ", ".join(f"{lane} {ms:.1f}" for lane, ms in row.items()) + " ms")
     print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
           f'{result["plans_tried"]} plans tried, best found, not proven')
 

@@ -286,6 +286,10 @@ class WholeReply(unittest.TestCase):
         self.assertEqual(found["choice"]["processors"]["rows: positions a launch"], 2)
         self.assertLessEqual(found["bound"]["ms"], found["reply_ms"])
         self.assertEqual({part["source"] for part in found["launches"]["rows"]["ms"]}, {"console", "counted"})
+        first, whole = (found["bound"]["floors_ms"][name] for name in ("first", "reply"))
+        self.assertAlmostEqual(whole["RSP"], 42*2*(.205653+.339))
+        self.assertAlmostEqual(whole["RSP"] - first["RSP"], 42*.205653)
+        self.assertLessEqual(max(first.values()), found["first_ms"])
 
     def test_neighbors_in_one_transfer_keep_their_launches(self):
         picks = [{str(k): [0, 1] for k in range(7)}]*3
