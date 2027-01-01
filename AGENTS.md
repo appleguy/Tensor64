@@ -16,6 +16,8 @@ The current program is **not** primarily a Falcon-H1-90M optimization effort. Fa
 
 Use the [Tensor64 APM project guide](docs/TENSOR64_APM.md) alongside the assigned role and the explicit task. It applies to all Tensor64 seats and project workers, including names beginning with `t64` or `tensor64`.
 
+**Pick the class that fits your task.** Your brief's `CLASS:` line sets your base. If the task is a review or red team, load the `class-audit` skill as well; one decision answered from sources and our own evidence, `class-research`; a bounded operation with a clear check, `class-mechanical`. Otherwise `class-lane` (lasting lead or expert seats: `class-seat`). A class changes how you work, never what you are allowed to do.
+
 At startup and handoff follow the [lead operating procedure](docs/TENSOR64_LEAD.md). Before relying on a consequential change, run complementary local or free-model reviews against a pinned snapshot. Use the [versioned prompts and review record](docs/lead-review/README.md). Ask separately for reproducible faults and architectural simplifications, verify each finding and carry open risks into the Reviews section of the briefing. Record any coverage gap. Preserve the current objective, pauses and single-writer ownership.
 
 ## Training task names
