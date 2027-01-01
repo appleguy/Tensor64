@@ -4,6 +4,52 @@ from decode_program import expand_decode
 from route_workload import expand_routes
 
 
+ONCE = ("output", "routes", "route_layers", "small_read")
+
+
+def expand_small_reads(description):
+    """Turn rows looked up on the card into ordinary packets.
+
+    Each row names the stage that needs it. Its address is known when the
+    token starts, or after the stage in known_after. The row's only home is the
+    card, so page lease, landing and use are checked like any other packet.
+    """
+    rows = description["small_read"]
+    rows = [rows] if isinstance(rows, dict) else list(rows or ())
+    result = {key: value for key, value in description.items() if key != "small_read"}
+    stages = [dict(stage) for stage in result["stages"]]
+    at = {stage["op"]: index for index, stage in enumerate(stages)}
+    pool, added = list(result.get("pool", ())), {}
+    for row in rows:
+        name, size, need = row["name"], row["bytes"], row["needed_before"]
+        if type(size) is not int or size < 1:
+            raise ValueError(f"{name}: a small read needs a positive byte count")
+        if need not in at:
+            raise ValueError(f"{name}: no stage is called {need!r}")
+        block = dict(name=name, bytes=size, rsp=row.get("rsp_us", 0.), cpu=row.get("cpu_us", 0.),
+                     home="card", joins=False, lookup=True)
+        for key in ("sd_sector", "pi_class"):
+            if key in row:
+                block[key] = row[key]
+        source = row.get("known_after")
+        if source is None:
+            block["known_at"] = 0.
+        elif at.get(source, len(stages)) < at[need]:
+            block["known_after"] = source
+        else:
+            raise ValueError(f"{name}: {source!r} does not finish before {need!r}")
+        if pool:
+            block["pool"] = name
+            pool.append(dict(name=name, bytes=size, uses=1, home="card"))
+        added.setdefault(at[need], []).append(block)
+    for index, blocks in added.items():
+        stages[index]["blocks"] = [*blocks, *stages[index]["blocks"]]
+    result["stages"] = stages
+    if pool:
+        result["pool"] = pool
+    return result
+
+
 def expand(description):
     """Append an always-read scan and a causally selected row batch.
 
@@ -12,6 +58,8 @@ def expand(description):
     with physical rows per packet. Pool entries and linked homes use the
     existing description fields.
     """
+    if "small_read" in description:
+        description = expand_small_reads(description)
     if "decode_program" in description:
         return expand_decode(description)
     description = expand_routes(description)

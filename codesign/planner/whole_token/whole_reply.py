@@ -1,0 +1,248 @@
+"""One command for any model: work, prompt length and reply length to times and idle.
+
+    whole_reply.py WORK.json MACHINE.json --prompt 22 --reply 10 [--picks PICKS.json | --uniform-picks SEED]
+
+WORK.json describes one pass over the model: stages in order, and per stage the
+blocks it reads. A cost in microseconds is a number (for each position) or
+{"pass": once, "position": for each position, "past": for each position and each
+earlier position}. A stage with "positions": "last" runs for the last position
+only. A block with "choice": [group, item] is read only if a position picked it.
+Nothing here knows a model's name, sizes or layer count.
+"""
+
+import argparse
+import json
+import random
+from copy import deepcopy
+from pathlib import Path
+
+from geometry import PlacementError
+from workload import ONCE, expand
+
+RESOURCES = ("CPU", "RSP", "PI", "SD")
+
+
+def cost(price, count, start):
+    """Microseconds for count positions that follow start earlier ones."""
+    if isinstance(price, dict):
+        unknown = set(price) - {"pass", "position", "past"}
+        if unknown:
+            raise ValueError(f"unknown cost parts {sorted(unknown)}")
+        past = count * start + count * (count - 1) // 2
+        return price.get("pass", 0.) + count * price.get("position", 0.) + past * price.get("past", 0.)
+    return count * price
+
+
+def uniform_picks(work, positions, seed):
+    """Stated stand-in for a recorded choice: every item equally likely."""
+    draw = random.Random(seed)
+    return [{group: draw.sample(range(row["items"]), row["take"])
+             for group, row in work["choices"].items()} for _ in range(positions)]
+
+
+def pass_stages(work, start, count, picks, prefix):
+    """Stages of one pass over count positions, with names of their own."""
+    work = dict(work)
+    rows = work.get("small_read") or ()
+    rows = [rows] if isinstance(rows, dict) else rows
+    # Every position looks up a row of its own.
+    work["small_read"] = [dict(row, name=f'{row["name"]} {prefix}{k}') for row in rows
+                          for k in range(1 if row.get("positions") == "last" else count)]
+    stages = []
+    for index, source in enumerate(expand(work)["stages"]):
+        stage = deepcopy(source)
+        here = 1 if stage.pop("positions", "all") == "last" else count
+        begin = start + count - here
+        stage["op"] = prefix + stage["op"]
+        stage["token_start"] = index == 0
+        for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us"):
+            if key in stage:
+                stage[key] = cost(stage[key], here, begin)
+        blocks = []
+        for block in stage["blocks"]:
+            users = here
+            choice = block.pop("choice", None)
+            if choice is not None:
+                group, item = choice
+                users = sum(item in pick[group] for pick in picks[count-here:])
+                if not users:
+                    continue
+            if not block.get("lookup"):
+                for key in ("cpu", "rsp", "parallel_cpu_us"):
+                    if key in block:
+                        block[key] = cost(block[key], users, begin)
+            blocks.append(block)
+        stage["blocks"] = blocks
+        for use in (stage, *blocks):
+            if "known_after" in use:
+                use["known_after"] = prefix + use["known_after"]
+        stages.append(stage)
+    return stages
+
+
+def combine(stages, most):
+    """Let one cartridge transfer carry up to most neighboring blocks of a stage."""
+    if most < 2:
+        return stages
+    plain = {"name", "bytes", "cpu", "rsp", "joins"}
+    result = []
+    for stage in stages:
+        blocks, held = [], 0
+        for block in stage["blocks"]:
+            last = blocks[-1] if blocks else None
+            if last is not None and held < most and set(last) <= plain and set(block) <= plain:
+                blocks[-1] = dict(last, name=f'{last["name"]} + {block["name"]}',
+                                  **{key: last[key] + block[key] for key in ("bytes", "cpu", "rsp")})
+                held += 1
+            else:
+                blocks.append(block)
+                held = 1
+        result.append(dict(stage, blocks=blocks))
+    return result
+
+
+def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1):
+    """Whole reply as one replay. The first token is the prompt, in passes of at most batch."""
+    if min(prompt, reply) < 1:
+        raise ValueError("prompt and reply need at least one token")
+    batch = batch or prompt
+    positions = prompt + reply - 1
+    if "routes" in work or "decode_program" in work:
+        raise ValueError("this entry needs choices on the blocks, not one token's recorded routes")
+    chosen = [block for stage in work["stages"] for block in stage["blocks"] if "choice" in block]
+    if chosen and (picks is None or len(picks) < positions):
+        raise ValueError(f"blocks depend on a choice: give picks for {positions} positions")
+    picks = picks or [{}] * positions
+    spans = [(at, min(batch, prompt-at)) for at in range(0, prompt, batch)]
+    spans += [(at, 1) for at in range(prompt, positions)]
+    stages = []
+    for index, (start, count) in enumerate(spans):
+        rows = pass_stages(work, start, count, picks[start:start+count], f"pass.{index}.")
+        if start + count < prompt:
+            # Only the last prompt position produces a token.
+            rows = [row for row, source in zip(rows, expand(work)["stages"])
+                    if source.get("positions") != "last"]
+        stages += combine(rows, carry)
+    result = {key: value for key, value in work.items() if key not in ONCE and key != "choices"}
+    result["ram_fixed"] = [dict(name=row["name"], bytes=row["bytes"]
+                                + row.get("bytes_per_position", 0) * positions
+                                + row.get("bytes_per_batch_position", 0) * max(count for _, count in spans))
+                           for row in work["ram_fixed"]]
+    result.setdefault("cart_fixed", [])
+    if chosen and "pool" not in result:
+        raise ValueError("chosen blocks need a pool that lists every block with its use rate")
+    result.update(stages=stages, score_once=True, replay_epoch=0)
+    return result, sum(start < prompt for start, _ in spans)
+
+
+def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1):
+    """Times of one checked plan in milliseconds, or PlacementError."""
+    whole, passes = reply_work(work, prompt, reply, picks=picks, batch=batch, carry=carry)
+    planner.configure(whole, machine)
+    result = planner.run(tuple(choice), emit=True)
+    if len(result) != 9:
+        raise PlacementError(result[1])
+    _, stats, homes, transfers, reads, details, _, far, _ = result
+    marks = details["token_marks_ms"]
+    first, total = marks[passes-1], marks[-1]
+    pieces = details["token_pieces"]
+    lanes = {name: [row[name.lower()]["busy"]["total_ms"] for row in pieces] for name in ("CPU", "RSP")}
+    # A transfer also holds the bus until the next one can start.
+    for name, rows, extra in (("PI", transfers, True), ("SD", reads, False)):
+        busy = [0.] * len(marks)
+        for row in rows:
+            after = planner.PRICE.transfer(planner.B[row["i"]]).handover_us if extra else 0.
+            lo, hi, left = row["start"]/1000, (row["end"]+after)/1000, 0.
+            for index, right in enumerate(marks):
+                busy[index] += max(0., min(hi, right) - max(lo, left))
+                left = right
+        lanes[name] = busy
+    resources = {}
+    for name in RESOURCES:
+        split = sum(lanes[name][:passes]), sum(lanes[name][passes:])
+        resources[name] = dict(busy_ms=sum(split), idle_ms=total-sum(split),
+                               first=dict(busy_ms=split[0], idle_ms=first-split[0]),
+                               later=dict(busy_ms=split[1], idle_ms=total-first-split[1]))
+    resources["PI"]["idle_by_cause_ms"] = details["pi_idle_ms"]
+    resources["SD"]["idle_by_cause_ms"] = {key: row["total_ms"] for key, row in
+                                           details["card_idle"]["causes"].items()}
+    return dict(model=work["model"], prompt=prompt, reply=reply, prompt_passes=passes,
+                first_ms=first, later_ms=[b-a for a, b in zip(marks[passes-1:], marks[passes:])],
+                reply_ms=total, resources=resources,
+                bytes=dict(cartridge_to_ram=sum(row["bytes"] for row in transfers),
+                           card=sum(row["bytes"] for row in reads)),
+                transfers=len(transfers), card_reads=len(reads),
+                kept_bytes=sum(z for space, _, z, name in homes if space == "ram" and name[0] != "fix"),
+                prices=dict(name=planner.PRICE.profile, source=planner.PRICE.source),
+                choice=dict(zip(("landings", "blocks_a_read", "pages", "ram_rule", "cpu_beside_rsp"), choice),
+                            batch=batch or prompt, blocks_a_transfer=carry))
+
+
+def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 3, 4)):
+    """Change one setting at a time until none shortens the reply. Not a proof."""
+    batches = list(dict.fromkeys(max(1, -(-prompt//k)) for k in (1, 2, 3, 4, 8)))
+    options = [(2, 4, 8, 12, 16, 20, 24, 32), (1, 2, 3, 4), (1, 2, 4, 6, 8), planner.RAM_RULES, (0, 1),
+               batches, carries]
+    seen, refused = {}, {}
+
+    def score(point):
+        if point not in seen:
+            try:
+                seen[point] = evaluate(planner, work, machine, prompt, reply, point[:5], picks=picks,
+                                       batch=point[5], carry=point[6])
+            except PlacementError as problem:
+                seen[point] = None
+                refused[point] = str(problem)
+        return seen[point]["reply_ms"] if seen[point] else float("inf")
+
+    starts = [(8, 1, 2, "first", overlap, batch, 1) for overlap in (1, 0) for batch in batches]
+    best = min(starts, key=score)
+    while True:
+        before = score(best)
+        for place, values in enumerate(options):
+            best = min([best, *(best[:place] + (value,) + best[place+1:] for value in values)], key=score)
+        if not score(best) < before:
+            break
+    if seen[best] is None:
+        raise PlacementError(f"no plan fits: {next(iter(refused.values()))}")
+    return dict(seen[best], plans_tried=len(seen), plans_refused=len(refused))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("work", type=Path)
+    parser.add_argument("machine", type=Path)
+    parser.add_argument("--prompt", type=int, required=True)
+    parser.add_argument("--reply", type=int, required=True)
+    parser.add_argument("--picks", type=Path)
+    parser.add_argument("--uniform-picks", type=int, metavar="SEED")
+    parser.add_argument("--build", help="price profile in the machine file")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    import plan as planner
+    work = json.loads(args.work.read_text())
+    machine = json.loads(args.machine.read_text())
+    if args.build:
+        work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
+    picks, standing = None, "none needed"
+    if args.picks:
+        picks, standing = json.loads(args.picks.read_text()), f"recorded: {args.picks.name}"
+    elif args.uniform_picks is not None:
+        picks = uniform_picks(work, args.prompt + args.reply - 1, args.uniform_picks)
+        standing = f"invented: uniform, seed {args.uniform_picks}"
+    result = search(planner, work, machine, args.prompt, args.reply, picks=picks)
+    result["picks"] = standing
+    if args.output:
+        args.output.write_text(json.dumps(result, indent=1) + "\n")
+    later = result["later_ms"]
+    print(f'{result["model"]}: first {result["first_ms"]:.1f} ms, later '
+          f'{sum(later)/len(later) if later else 0:.1f} ms each, reply {result["reply_ms"]:.1f} ms')
+    for name, row in result["resources"].items():
+        print(f'  {name:3} busy {row["busy_ms"]:9.1f}  idle {row["idle_ms"]:9.1f}  '
+              f'(first {row["first"]["idle_ms"]:.1f}, later {row["later"]["idle_ms"]:.1f})')
+    print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
+          f'{result["plans_tried"]} plans tried, best found, not proven')
+
+
+if __name__ == "__main__":
+    main()

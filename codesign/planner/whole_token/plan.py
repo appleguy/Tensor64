@@ -198,6 +198,10 @@ def place(slots,join,pages,where, *, keep_bytes=None):
     far_u = [i for i in rest if forced.get(i) == 'card']
     occupied = sum(up(B[i]['bytes'], SEC) for i in rest if i not in far_u)
     need = occupied - free
+    if need > 0 and pagez < join*up(SLOT,SEC):
+        # Ordinary blocks go to the card too, so a page must hold the largest.
+        need += pages*(join*up(SLOT,SEC)-pagez)
+        pagez = join*up(SLOT,SEC)
     if need > 0:
         candidates = [i for i in rest if i not in forced]
         # Prefer full groups in read order, but smaller blocks can finish a fit.
@@ -369,8 +373,6 @@ def _run(a, emit=False, layout=None, force_start=()):
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
     g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez, keep_bytes=keep_bytes)
     ring = g.landing
-    if D.get('small_read'):
-        raise PlacementError('small_read needs address, page lease and use events')
     ptr, entry = entry_landings(g, rs, fs)
     initial = []
     cardf=rspf=cpuf=0.; last=None; live=[]; pg=[0.]*pages; w=0; reads=[]; rd={}; tr=[]; uses=[]; mark=[]; tok=0.; q=0; stat=dict(rsp=0.,cpu=0.,bus=0.,card=0.); wait=dict(bus=0.,rsp=0.)

@@ -7,7 +7,7 @@ from io_program import run_program
 from prompt_reads import run_options
 from layout_service import attach_layout_service, prefix_layout_trace
 from prices import priced_banks, prompt_pi_join_margin_us
-from workload import expand
+from workload import ONCE, expand
 
 
 def routed_stages(description, routes):
@@ -40,7 +40,7 @@ def evaluate(planner, description, machine, prompt, routes, choice):
     output = {}
     for state in ("cold", "preloaded"):
         workload = dict(description)
-        for key in ("output", "routes", "route_layers"):
+        for key in ONCE:
             workload.pop(key, None)
         first = dict(op="prompt", phase="other", pre_cpu=0, pre_rsp=0, blocks=[],
                      program=prompt[state])
@@ -149,7 +149,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
     prompt_pi_join_margin_us(program, machine)
     tokens = routed_stages(description, routes)
     workload = dict(description)
-    for key in ("output", "routes", "route_layers"):
+    for key in ONCE:
         workload.pop(key, None)
     prefix_layout_trace(workload, len(routes))
     program = priced_copying(program, machine)
