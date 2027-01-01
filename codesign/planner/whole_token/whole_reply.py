@@ -368,7 +368,12 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     if chosen and (picks is None or len(picks) < positions):
         raise ValueError(f"blocks depend on a choice: give picks for {positions} positions")
     picks = picks or [{}] * positions
-    spans = [(at, min(batch, prompt-at)) for at in range(0, prompt, batch)]
+    if isinstance(batch, tuple):                     # These parts of the prompt, in order.
+        if min(batch) < 1 or sum(batch) != prompt:
+            raise ValueError("the parts of the prompt must add up to it")
+        spans = [(sum(batch[:k]), count) for k, count in enumerate(batch)]
+    else:
+        spans = [(at, min(batch, prompt-at)) for at in range(0, prompt, batch)]
     spans += [(at, 1) for at in range(prompt, positions)]
     stages = []
     for index, (start, count) in enumerate(spans):

@@ -23,14 +23,26 @@ from pathlib import Path
 LANES = "SD", "PI", "RSP", "CPU"
 
 
-def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False):
+def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False, scouts=0):
     """Jobs of stages lo to hi of pass number word (0 is the prompt): {name: dict(lanes, ns, after, until, space)}.
 
     one_thread: a guest whose CPU does one thing at a time. It starts the next transfer of a matrix right after a launch and
     waits for it before it uses the launch's results; a new matrix begins when the last one is finished. Only blocks that
     were picked are read from the card ahead of that. A matrix is the blocks whose names differ in the last word only.
+
+    scouts: so many of the first positions of a prompt run ahead. A position needs only itself and earlier ones, so once the
+    items the first few use are done, those go on to the next choice and name items to read while the other items still run.
+    Each item still runs once for all its positions, so results do not change. Steps between choices run in two parts and
+    bring their weights from the cartridge twice.
     """
     from whole_reply import reply_work
+    halves = None
+    if scouts:
+        if word or one_thread or not 0 < scouts < prompt:
+            raise ValueError("only some of the positions of a prompt can run ahead")
+        split, _ = reply_work(work, prompt, reply, picks=picks, where=where, batch=(scouts, prompt - scouts))
+        planner.configure(split, machine)
+        halves = [{stage["op"].split(".", 2)[2]: dict(stage) for stage in planner.S if stage["op"].startswith(f"pass.{k}.")} for k in (0, 1)]
     whole, _ = reply_work(work, prompt, reply, picks=picks, where=where)
     planner.configure(whole, machine)
     starts = [k for k, stage in enumerate(planner.S) if stage.get("token_start") or k == 0]
@@ -39,18 +51,55 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     price, place = planner.PRICE, {name: k for k, name in enumerate(pool)}
     sectors = lambda block: -(-block["bytes"] // 512)
     home = lambda block: block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
-    jobs, ends, rank = {}, {}, 0
+    jobs, ends, rank, turn_of, slot = {}, {}, 0, [None], [None]
 
     def add(name, lanes, us, after=(), **more):
         nonlocal rank
         jobs[name] = dict(lanes=lanes, ns=round(us * 1000), after=sorted(set(after)), rank=rank, **more)
+        if turn_of[0] is not None:                   # Positions that run ahead come right after the items they needed.
+            jobs[name]["turn"] = turn_of[0] + rank / 1e7
         rank += 1
         return name
 
-    before = []                                      # what the next stage waits for
-    for number, stage in enumerate(stages):
-        op, gate = f"{lo + number}", before
-        known = ends.get(stage["known_after"], []) if "known_after" in stage else []
+    def steps():
+        """(label, stage, its blocks, what it waits for, what names a block, what else a block's launch waits for)."""
+        before = []                                  # what the next stage waits for
+        for number, stage in enumerate(stages):
+            op, at = f"{lo + number}", stage["op"]
+            known = ends.get(stage["known_after"], []) if "known_after" in stage else []
+            if not halves:
+                yield op, stage, stage["blocks"], before, lambda block: ends.get(block["known_after"], []) if "known_after" in block else known, None
+                before = ends[at]
+                continue
+            name = at.split(".", 2)[2]
+            first, second = (half.get(name) for half in halves)
+            if "known_after" not in stage or first is None:
+                for k, part in ((0, first), (1, second)):
+                    turn_of[0] = None if k else slot[0]
+                    if part is not None:             # The later positions also need what the first ones left behind here.
+                        yield f"{op}{'ab'[k]}", part, part["blocks"], fronts[k] + (ends.get((0, name), []) if k else []), lambda block: known, None
+                        fronts[k] = ends[k, name] = ends[part["op"]]
+                continue
+            # Picked items: the first positions' items first, each as soon as it is named and all its positions are ready.
+            gates = []
+            for k, part in ((0, first), (1, second)):
+                turn_of[0] = None if k else slot[0]
+                work_us = part["pre_cpu"] + part.get("parallel_cpu_us", 0.)
+                gates.append([add(f"{op}{'ab'[k]} cpu", ("CPU",), work_us, fronts[k])] if work_us else list(fronts[k]))
+            early, late = ({block["name"] for block in part["blocks"]} for part in (first, second))
+            told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
+            order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
+            turn_of[0] = None
+            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0.), order, [],
+                   lambda block: told[block["name"] not in early], lambda block: gates[block["name"] in late])
+            slot[0] = max((jobs[job]["rank"] for job, name in finished.items() if name in early), default=rank) + .5
+            fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
+            fronts[1] = gates[1] + list(ends[at])
+
+    fronts, finished, reader = [[], []], {}, {}
+    for op, stage, listed_blocks, before, told, wait in steps():
+        finished.clear()
+        gate = before
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
             gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate)]
         if stage["pre_rsp"]:
@@ -58,7 +107,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
         turn = lambda prior, block, gate: gate if prior is None else prior[1] if prior[0] == matrix(block) else [prior[2]]
         reads, done, items = [], [], defaultdict(lambda: dict(done=[], wall=[]))
-        for block in stage["blocks"]:
+        for block in listed_blocks:
             at = place.get(block.get("pool"))
             last = reads[-1] if reads else None
             if last and at is not None and at == last[-1][0] + 1 and len(last) < read_blocks and block.get("joins", True) and (
@@ -71,12 +120,15 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         prior = None                                 # one thread: matrix, set-up and CPU work of the block before
         for r, group in enumerate(reads):
             first = group[0][1]
-            address = ends.get(first["known_after"], []) if "known_after" in first else known
+            address = told(first)
             size = sum(sectors(block) * 512 for _, block in group)
             if one_thread and "known_after" not in {**stage, **first}:
                 address = address + turn(prior, first, gate)
             held = address                           # what the group's transfers wait for
-            if home(first) == "card":
+            again = home(first) == "card" and first["name"] in reader
+            if again:                                # Its page is still in the cartridge.
+                held = [reader[first["name"]]]
+            elif home(first) == "card":
                 sd = price.read(stage)
                 ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
                 held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False), ask)]
@@ -84,7 +136,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
                 item = items[json.dumps(block.get("choice", [op, r]))]
-                alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"]
+                alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"] + (wait(block) if wait else [])
                 free = []                            # when the one thread may ask for this block
                 if one_thread:
                     free = turn(prior, block, gate)
@@ -109,9 +161,12 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     prior = matrix(block), sorted({*ready, *landed}), after
                 item["done"].append(after)
                 done.append(after)
+                finished[after] = block["name"]
+                if halves and home(block) == "card" and not wait:
+                    reader[block["name"]] = held[0]
             if home(first) == "card":
-                jobs[held[0]]["until"] = moves
-        before = ends[stage["op"]] = done or gate
+                jobs[held[0]]["until"] = jobs[held[0]].get("until", []) + moves
+        ends[stage["op"]] = done or gate
     return jobs
 
 
@@ -173,6 +228,113 @@ def listed(jobs, pages, room):
                     heapq.heappush(ready, (jobs[other]["rank"], other))
     if len(start) < len(jobs):
         raise ValueError("the listed order cannot finish with so few pages or so little landing space")
+    return start
+
+
+def ahead(jobs, pages, room):
+    """Starts when every lane takes the first ready job in listed order, skipping those that cannot start yet.
+
+    The last page and landing space are kept for the first listed job still to start, so the plan cannot lock itself up.
+    What nobody can use yet fills at most half of the pages and of the landing space.
+    """
+    nexts, waiting = defaultdict(list), {name: len(job["after"]) for name, job in jobs.items()}
+    for name, job in jobs.items():
+        for other in job["after"]:
+            nexts[other].append(name)
+    turn = {name: job.get("turn", job["rank"]) for name, job in jobs.items()}
+    frees, left = defaultdict(list), {}
+    for name, job in jobs.items():
+        if "until" in job:
+            users = job["until"] if job["lanes"] == ("SD",) else [job["until"]]
+            left[name] = len(users)
+            for other in users:
+                frees[other].append(name)
+    lane_of = lambda job: "both" if len(job["lanes"]) > 1 else job["lanes"][0]
+    ready, queue, head = defaultdict(list), defaultdict(list), defaultdict(int)
+    for name in sorted(jobs, key=turn.get):
+        queue[lane_of(jobs[name])].append(name)
+        if not waiting[name]:
+            ready[lane_of(jobs[name])].append((turn[name], name))
+    for rows in ready.values():
+        heapq.heapify(rows)
+    biggest = max((job.get("space", 0) for job in jobs.values()), default=0)
+    half, parked = dict(SD=pages / 2, PI=room / 2), dict(SD=0, PI=0)
+
+    def needs(move):
+        """What the launch that uses a landed block waits for, apart from that block."""
+        found, look = set(), [jobs[move]["until"]]
+        while look:
+            for other in jobs[look.pop()]["after"]:
+                if move in jobs[other]["after"]:     # Its set-up, which waits for the block too.
+                    look.append(other)
+                elif other != move:
+                    found.add(other)
+        return found
+    user = {name: needs(name) for name, job in jobs.items() if job["lanes"] == ("PI",) and "until" in job}
+    user.update({name: set().union(*(user[move] for move in job["until"])) for name, job in jobs.items()
+                 if job["lanes"] == ("SD",) and "until" in job})
+    missing = {name: len(rows) for name, rows in user.items()}      # work still to do before a block that landed can be used
+    lets = defaultdict(list)
+    for name, rows in user.items():
+        for other in rows:
+            lets[other].append(name)
+    busy, start, now, events = dict.fromkeys(LANES, False), {}, 0, []
+    while True:
+        for lane in ("SD", "PI", "both", "RSP", "CPU"):
+            lanes = ("CPU", "RSP") if lane == "both" else (lane,)
+            if any(busy[x] for x in lanes) or not ready[lane]:
+                continue
+            if lane == "both" and jobs[ready[lane][0][1]]["ns"] > 50_000 and any(ready[x] and ready[x][0] < ready[lane][0] for x in lanes):
+                continue                             # Earlier work of one processor goes first, except before a short set-up.
+            if lane == "RSP" and ready["both"] and ready["both"][0] < ready[lane][0]:
+                continue                             # The RSP waits for the CPU to join it.
+            while head[lane] < len(queue[lane]) and queue[lane][head[lane]] in start:
+                head[lane] += 1
+            oldest, passed, name = queue[lane][head[lane]], [], None
+            while ready[lane]:
+                row = heapq.heappop(ready[lane])
+                size, keep = jobs[row[1]].get("space", 0), row[1] != oldest
+                if keep and lane in half and missing.get(row[1]) and parked[lane] + (size or 1) > half[lane]:
+                    passed.append(row)
+                    continue
+                if (lane != "SD" or pages > keep) and (lane != "PI" or room >= size + keep * biggest):
+                    name = row[1]
+                    break
+                passed.append(row)
+            for row in passed:
+                heapq.heappush(ready[lane], row)
+            if name is None:
+                continue
+            pages -= lane == "SD"
+            room -= jobs[name].get("space", 0)
+            if lane in half and missing.get(name):
+                parked[lane] += jobs[name].get("space", 1)
+            start[name] = now
+            for x in lanes:
+                busy[x] = True
+            heapq.heappush(events, (now + jobs[name]["ns"], jobs[name]["rank"], name))
+        if not events:
+            break
+        now = events[0][0]
+        while events and events[0][0] == now:
+            name = heapq.heappop(events)[2]
+            for x in jobs[name]["lanes"]:
+                busy[x] = False
+            for other in frees[name]:
+                left[other] -= 1
+                if not left[other]:
+                    pages += jobs[other]["lanes"] == ("SD",)
+                    room += jobs[other].get("space", 0)
+            for other in lets[name]:
+                missing[other] -= 1
+                if not missing[other] and other in start:
+                    parked[jobs[other]["lanes"][0]] -= jobs[other].get("space", 1)
+            for other in nexts[name]:
+                waiting[other] -= 1
+                if not waiting[other]:
+                    heapq.heappush(ready[lane_of(jobs[other])], (turn[other], other))
+    if len(start) < len(jobs):
+        raise ValueError("this order cannot finish with so few pages or so little landing space")
     return start
 
 
@@ -242,15 +404,21 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
 
 
 def both(jobs, pages, room, *, seconds=None, name="window"):
-    first = listed(jobs, pages, room)
-    best, low, proven = free(jobs, pages, room, first, seconds=seconds, name=name)
-    for plan in (first, best):
+    """Listed order, work-ahead order, and the free order searched from the shorter of them."""
+    length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6
+    plans = {"listed": listed(jobs, pages, room)}
+    try:
+        plans["ahead"] = ahead(jobs, pages, room)
+    except ValueError:
+        pass                                         # Too little space to work ahead.
+    best, low, proven = free(jobs, pages, room, min(plans.values(), key=length), seconds=seconds, name=name)
+    plans["free"] = best
+    for plan in plans.values():
         if wrong := check(jobs, plan, pages, room):
             raise ValueError("; ".join(wrong[:5]))
-    length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6
-    return dict(jobs=len(jobs), listed_ms=length(first), free_ms=length(best), bound_ms=low / 1e6, proven=proven,
+    return dict(jobs=len(jobs), **{f"{kind}_ms": length(plan) for kind, plan in plans.items()}, bound_ms=low / 1e6, proven=proven,
                 busy_ms={lane: sum(job["ns"] for job in jobs.values() if lane in job["lanes"]) / 1e6 for lane in LANES},
-                starts=dict(listed=first, free=best))
+                starts=plans)
 
 
 def main():
@@ -267,6 +435,7 @@ def main():
     parser.add_argument("--read-blocks", type=int, default=4)
     parser.add_argument("--read-sectors", type=int)
     parser.add_argument("--one-thread", action="store_true", help="replay a guest whose CPU does one thing at a time; no search")
+    parser.add_argument("--positions-ahead", type=int, nargs="+", default=[0], help="prompt only: numbers of first positions that run ahead; each is solved")
     parser.add_argument("--pages", type=int, default=8)
     parser.add_argument("--landings", type=int, default=24)
     parser.add_argument("--seconds", type=float, help="stop early; the result then says so")
@@ -275,23 +444,32 @@ def main():
     import plan
     work, machine = json.loads(args.work.read_text()), json.loads(args.machine.read_text())
     work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
-    jobs = stretch(plan, work, machine, args.prompt, args.reply, args.word, *args.stages, read_blocks=args.read_blocks,
-                   read_sectors=args.read_sectors, one_thread=args.one_thread,
-                   picks=json.loads(args.picks.read_text()) if args.picks else None, where=tuple(args.where.items()))
-    room = args.landings * max(job.get("space", 0) for job in jobs.values())
+    jobs_of = lambda scouts: stretch(plan, work, machine, args.prompt, args.reply, args.word, *args.stages, read_blocks=args.read_blocks,
+                                     read_sectors=args.read_sectors, one_thread=args.one_thread, scouts=scouts,
+                                     picks=json.loads(args.picks.read_text()) if args.picks else None, where=tuple(args.where.items()))
+    room_of = lambda jobs: args.landings * max(job.get("space", 0) for job in jobs.values())
     if args.one_thread:
-        start = listed(jobs, args.pages, room)
-        if wrong := check(jobs, start, args.pages, room):
+        jobs = jobs_of(0)
+        start = listed(jobs, args.pages, room_of(jobs))
+        if wrong := check(jobs, start, args.pages, room_of(jobs)):
             raise ValueError("; ".join(wrong[:5]))
         print(f"{max(start[n] + job['ns'] for n, job in jobs.items()) / 1e6:.1f} ms; busy " + ", ".join(
             f"{lane} {sum(job['ns'] for job in jobs.values() if lane in job['lanes']) / 1e6:.1f}" for lane in LANES))
         return
-    result = both(jobs, args.pages, room, seconds=args.seconds, name=f"window {work['model']} {args.word} {args.stages}")
-    if args.output:
-        args.output.write_text(json.dumps(result) + "\n")
-    print(f'{result["jobs"]} jobs; listed order {result["listed_ms"]:.1f} ms, free order {result["free_ms"]:.1f}, '
-          f'bound {result["bound_ms"]:.1f}, {"proven best" if result["proven"] else "stopped early, not proven"}')
-    print("  busy " + ", ".join(f"{lane} {ms:.1f}" for lane, ms in result["busy_ms"].items()))
+    results = []
+    for scouts in args.positions_ahead:
+        jobs = jobs_of(scouts)
+        result = dict(positions_ahead=scouts, pages=args.pages, landings=args.landings, **both(
+            jobs, args.pages, room_of(jobs), seconds=args.seconds, name=f"window {work['model']} {args.word} {args.stages} ahead {scouts}"))
+        results.append(result)
+        if args.output:                              # Kept after each one, so a stopped run still has its answers.
+            args.output.write_text(json.dumps(results) + "\n")
+        print(f'{scouts} positions ahead: {result["jobs"]} jobs; listed order {result["listed_ms"]:.1f} ms, '
+              f'work-ahead order {result.get("ahead_ms", float("nan")):.1f}, free order {result["free_ms"]:.1f}, '
+              f'bound {result["bound_ms"]:.1f}, {"proven best" if result["proven"] else "stopped early, not proven"}')
+        print("  busy " + ", ".join(f"{lane} {ms:.1f}" for lane, ms in result["busy_ms"].items()), flush=True)
+    if len(results) > 1:
+        print(f'best {min(row["free_ms"] for row in results):.1f} ms; no order of these choices is under {min(row["bound_ms"] for row in results):.1f}')
 
 
 if __name__ == "__main__":
