@@ -63,10 +63,12 @@ def check_timing_versions(left, right):
 
 # Emulator versions that passed the five-build console mark, and what that mark
 # does not cover (work/grounding/events/ATTN-PRICES.md).
-RANKING_VERSIONS = {"console-port16-flush-1", "console-2"}
+RANKING_VERSIONS = {"console-port16-flush-1", "console-2", "console-3"}
 # Largest first-token error seen so far: 10.5 ms between layouts, 11.6 ms for a
 # change that overlaps CPU and RSP work at identical addresses.
 CONSOLE_DECIDES_MS = 12.0
+# console-3 over nine build pairs: largest 8.4 (work/general-model/window/Q6-CONSOLE-SCORE.md).
+CONSOLE_DECIDES_BY_VERSION = {"console-3": 9.0}
 CARD_MHZ = re.compile(r"\bcard_mhz=(\d+)")
 
 
@@ -120,7 +122,7 @@ def compare_emulated(new_text, old_text, *, clocks=(None, None), handover=False)
     lines = [f"Emulator {versions[0]}, {mhz[0]} MHz card. Differences only, new minus old, in ms"]
 
     def line(name, difference):
-        unsettled = abs(difference) < CONSOLE_DECIDES_MS
+        unsettled = abs(difference) < CONSOLE_DECIDES_BY_VERSION.get(versions[0], CONSOLE_DECIDES_MS)
         lines.append(f"{name} {difference:+.2f}" + (" (console decides)" if unsettled else ""))
 
     line("First token", new[1]["wall"] - old[1]["wall"])
