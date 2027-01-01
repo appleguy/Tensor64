@@ -342,6 +342,10 @@ def _run(a, emit=False, layout=None, force_start=()):
     pi_idle = []
     pi_free = 0.0
     previous_sd = None
+    packed_pages = D.get("packed_card_pages", False)
+    page_used = 0
+    prefetch_fences = {b["prefetch_after"] for b in B if "prefetch_after" in b}
+    packet_end = {}
     repeats = 1 if D.get('score_once') else T
     stage_times = {}
     program_edges = {}
@@ -372,6 +376,7 @@ def _run(a, emit=False, layout=None, force_start=()):
         return end
 
     for t in range(repeats):
+        packet_end.clear()
         read_done=set(); group_done=set(); read_idx={}
         born = mark[-1] if mark else 0.
         for k,s in enumerate(S):
@@ -432,7 +437,15 @@ def _run(a, emit=False, layout=None, force_start=()):
                     pi_free = release
             i0=sum(len(x['blocks']) for x in S[:k])
             for i in range(i0,i0+len(s['blocks'])):
-                b=B[i]; n+=1; at=0.; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
+                b=B[i]; n+=1; gate_end=stage_end.get(b['known_after'],0.) if 'known_after' in b else born+b['known_at'] if 'known_at' in b else stage_gate      # a guess is known earlier than the rest of its stage
+                at = 0.
+                prefetch = b.get("prefetch_after")
+                if prefetch is not None and prefetch not in packet_end:
+                    raise PlacementError(f"prefetch for {b['name']} needs an earlier packet: {prefetch}")
+                eligible = min(gate_end, packet_end[prefetch]) if prefetch is not None else gate_end
+                if (prefetch is not None and not s.get("known_after") and
+                        "known_after" not in b and "known_at" not in b):
+                    raise PlacementError(f"prefetch for {b['name']} needs a confirmation gate")
                 if i not in rs and i not in entry:
                     if i in fs and fidx[i] not in read_done:
                         # group is consecutive far blocks in the same stage, up to join
@@ -441,13 +454,32 @@ def _run(a, emit=False, layout=None, force_start=()):
                             raise PlacementError('SD read has no allocated page')
                         page = q % len(g.pages)
                         page_at, capacity = g.pages[page]
+                        size = up(b["bytes"], SEC)
+                        if packed_pages and page_used + size > capacity:
+                            q += 1
+                            page_used = 0
+                            page = q % len(g.pages)
+                            page_at, capacity = g.pages[page]
+                        offset = page_used if packed_pages else 0
+                        if offset + size > capacity:
+                            raise PlacementError("SD packet does not fit the selected page")
                         grp=1
                         if layout is None:
-                            while grp<join and base+grp<len(far) and consecutive_card_packets(B[far[base+grp-1]], B[far[base+grp]]) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('known_after')==b.get('known_after') and B[far[base+grp]].get('known_at')==b.get('known_at') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity: grp+=1      # one read, one gate
+                            while grp<join and base+grp<len(far) and consecutive_card_packets(B[far[base+grp-1]], B[far[base+grp]]) and B[far[base+grp]].get('joins',True) and B[far[base+grp]]['stage']==B[i]['stage'] and B[far[base+grp]].get('prefetch_after')==prefetch and B[far[base+grp]].get('known_after')==b.get('known_after') and B[far[base+grp]].get('known_at')==b.get('known_at') and (not HOMES or far[base+grp]==far[base+grp-1]+1) and sum(up(B[far[j]]['bytes'],SEC) for j in range(base,base+grp+1)) <= capacity - offset: grp+=1      # one read, one gate
                         else:
                             grp = layout['groups'][i]
+                        if any(B[far[base+j]].get("prefetch_after") != prefetch for j in range(grp)):
+                            raise PlacementError("SD command crosses different prefetch fences")
                         for j in range(grp): read_done.add(base+j)
-                        z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp)); x=max(cardf,pg[page],gate_end); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at,page=page,bytes=z,start=x,end=y,released=0.,guess=False)); q+=1
+                        z=sum(up(B[far[base+j]]['bytes'],SEC) for j in range(grp))
+                        if z + offset > capacity:
+                            raise PlacementError("SD command exceeds its page")
+                        lease_ready = pg[page] if not offset else 0.
+                        x=max(cardf,lease_ready,eligible); y=x+PRICE.read(s).occupancy(z,not(HOMES and last==i-1 and b.get('joins')))*SCALE.get(s["op"],1.); last=far[base+grp-1]; cardf=y; stat['card']+=y-x; reads.append(dict(names=[('b',far[base+j]) for j in range(grp)],uses=[t*N+far[base+j] for j in range(grp)],sizes=[B[far[base+j]]['bytes'] for j in range(grp)],offsets=[sum(up(B[far[base+k]]['bytes'],SEC) for k in range(j)) for j in range(grp)],to=page_at+offset,page=page,bytes=z,start=x,end=y,released=0.,guess=prefetch is not None))
+                        if packed_pages:
+                            page_used += z
+                        else:
+                            q += 1
                         if 'sd_sector' in b:
                             row = reads[-1]
                             members = [B[j] for j in far[base:base+grp]]
@@ -456,7 +488,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                             sector = b['sd_sector']
                             sectors = row['bytes'] // SEC
                             # Posting itself needs the route and the page lease.
-                            posted = max(gate_end, pg[page])
+                            posted = max(eligible, lease_ready)
                             policy = MC['sd']
                             if type(sector) is not int or sector < 0:
                                 raise PlacementError('invalid SD sector address')
@@ -486,12 +518,12 @@ def _run(a, emit=False, layout=None, force_start=()):
                     price = PRICE.transfer(b)
                     ready, cause = max(((freed, "landing or queue release"),
                                         (r["end"] if r else 0., "SD completion"),
-                                        (gate_end, "route release")), key=lambda item: item[0])
+                                        (eligible, "route release")), key=lambda item: item[0])
                     x = max(pi_free, ready)
                     if x > pi_free:
                         pi_idle.append((cause, pi_free, x))
                     y = x + price.occupancy(b['bytes'])
-                    at = y
+                    at = max(y, gate_end) if prefetch is not None else y
                     pi_free = y + price.handover_us
                     pi_busy.append((x, y))
                     handovers.append((y, pi_free))
@@ -531,6 +563,8 @@ def _run(a, emit=False, layout=None, force_start=()):
                 lanes["RSP"].append((x, y))
                 stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
+                if b["name"] in prefetch_fences:
+                    packet_end[b["name"]] = max(cpuf, rspf)
                 if i in entry:
                     address, width = entry[i]
                     initial.append(dict(use=n, name=uses[-1]["name"], to=address,
@@ -549,7 +583,8 @@ def _run(a, emit=False, layout=None, force_start=()):
                         member = r['names'].index(('b',i))
                         source = r['to'] + sum(up(n,SEC) for n in r['sizes'][:member])
                     tr.append(dict(name=('b',first[b['name']] if r is None else i),use=n,i=i,bytes=b['bytes'],to=f,
-                                   source=source,start=pi_busy[-1][0],end=pi_busy[-1][1],released=y))
+                                   source=source,start=pi_busy[-1][0],end=pi_busy[-1][1],released=y,
+                                   guess=prefetch is not None))
             stage_end[s['op']]=max(cpuf,rspf)
             if t == repeats-1:
                 stage_times[s['op']] = (phase_start / 1000, stage_end[s['op']] / 1000)
