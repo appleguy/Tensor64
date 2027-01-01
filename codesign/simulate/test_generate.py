@@ -36,6 +36,12 @@ class Checks(unittest.TestCase):
         ram, _, ring = run.fixed_sizes(w["shape"], w["pool"], b)
         self.assertEqual(ram, {e["name"]: e["v6_bytes"] for e in b["ram_fixed"]})
         self.assertEqual(ring, b["landings"]["v6_bytes"])
+    def test_gate_and_up_of_all_experts_share_one_input(self):
+        for name, experts, width in (("v6.config", 24, 768), ("260m.config", 36, 512)):
+            rows = generate.shared_inputs(json.loads(graphs.build(load(name)).to_json()))
+            wide = [r for r in rows if r["each"] == 2 * experts + 1]    # and the router
+            self.assertEqual([(r["values"], r["once"]) for r in wide], [(width, 1)] * 12, name)
+            self.assertEqual(sum(r["each"] == 3 for r in rows), 12, name)    # query, key, value
     def test_invented_are_reported(self):
         for config, routes in (("invented-routed.config", "invented-routed.routes"), ("invented-dense.config", "dense.routes")):
             w = make(config, "flat-v6.encodings", routes, True)

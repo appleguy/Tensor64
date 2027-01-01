@@ -58,6 +58,26 @@ def structure(model):
             layer["dense"] = []
     return dict(layers=layers, vocab=vocab, tied=tied, width=width, unknown=unknown)
 
+def shared_inputs(model, group=lambda layer: "any"):
+    """Every vector that matrices read, with its readers. Readers in one group (number format) can share one coding.
+
+    once: codings needed, one a group. each: codings if every matrix codes its own. All counts are per position, with
+    every expert; a guest that codes more than `once` repeats work."""
+    from codesign.event_sim.model_graph import keras_graph
+    g, rows = keras_graph(model), {}
+    for node in g:
+        d = g.nodes[node]
+        uses = {"Dense": [d["layer"]], "GroupedQueryAttention": [d["layer"] + "." + part for part in ("q", "k", "v")]}.get(d["op"])
+        for source, _, edge in g.in_edges(node, data=True) if uses else ():
+            row = rows.setdefault(source, dict(input=source, values=edge["shape"][-1], readers={}))
+            for name in uses:
+                readers = row["readers"].setdefault(group(name), [])
+                if name not in readers:
+                    readers.append(name)
+    for row in rows.values():
+        row.update(once=len(row["readers"]), each=sum(map(len, row["readers"].values())))
+    return list(rows.values())
+
 def encoding_for(enc, role, name, i):
     """Wire form of one tensor: per-layer-name override, then role (optionally per layer), then source encoding."""
     if name in enc.get("by_name", {}):

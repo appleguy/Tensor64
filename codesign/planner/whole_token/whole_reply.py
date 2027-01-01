@@ -20,6 +20,8 @@ work["prepare_ahead"] = {option: {"ready": {job: {"launch": share, "block": shar
 "start_us": {job: us}}} lists ways to do CPU work of a job before the RSP halts: that share of the
 job's "alone" time, and of its block's "alone_cpu_us", runs beside the RSP instead. Shares come from a
 replay of single launches (launch_queue.py); start_us is extra CPU time a launch; ram_bytes is kept in RDRAM.
+A stage's "codes": [{"input": name, "format": number format, "us": cost}] lists the vectors its matrices read and the
+CPU cost to code each. Name it at every stage that needs it: it is charged once a pass and format, at its first use.
 The planner also picks the order in which a stage runs its picked items.
 Nothing here knows a model's name, sizes or layer count.
 """
@@ -93,7 +95,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
     # Every position looks up a row of its own.
     work["small_read"] = [dict(row, name=f'{row["name"]} {prefix}{k}') for row in rows
                           for k in range(1 if row.get("positions") == "last" else count)]
-    stages = []
+    stages, coded = [], set()
 
     def run(item, cpu, rsp, users):
         for name, times in item.pop("runs", ()):
@@ -119,6 +121,11 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
         for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us"):
             if key in stage:
                 stage[key] = cost(stage[key], here, begin)
+        # A vector read by several matrices is coded once a pass and number format, at its first use.
+        for row in stage.pop("codes", ()):
+            if (row["input"], row["format"]) not in coded:
+                coded.add((row["input"], row["format"]))
+                stage["pre_cpu"] = stage.get("pre_cpu", 0.) + cost(row["us"], here, begin)
         run(stage, "pre_cpu", "pre_rsp", here)
         blocks, ahead = [], []
         for block in stage["blocks"]:

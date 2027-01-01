@@ -41,6 +41,18 @@ class WholeReply(unittest.TestCase):
         with self.assertRaises(ValueError):
             cost(dict(token=1.), 1, 0)
 
+    def test_an_input_read_by_several_matrices_is_coded_once(self):
+        def cpu(*codes):
+            work = dense()
+            for stage, rows in zip(work["stages"], codes):
+                stage["codes"] = [dict(input=name, format=form, us=dict(position=1000.)) for name, form in rows]
+            return evaluate(plan, work, MACHINE, 5, 4, CHOICE)["resources"]["CPU"]["busy_ms"]
+        once = cpu([("x", "q8")])
+        self.assertAlmostEqual(once - cpu(), 8.)    # 5 prompt positions and 3 later ones
+        self.assertAlmostEqual(cpu([("x", "q8"), ("x", "q8")], [("x", "q8")]), once)
+        self.assertAlmostEqual(cpu([("x", "q8"), ("x", "q4")]) - once, 8.)
+        self.assertAlmostEqual(cpu([("x", "q8")], [("y", "q8")]) - once, 8.)
+
     def test_every_resource_accounts_for_the_whole_reply(self):
         result = evaluate(plan, dense(), MACHINE, 5, 4, CHOICE)
         self.assertEqual(len(result["later_ms"]), 3)
