@@ -42,6 +42,9 @@ class Rules(unittest.TestCase):
         self.assertEqual(graph(Two(True))[1]["codes with a fused-norm form"], 1)
         self.assertEqual(graph(Two(False))[1]["codes with a fused-norm form"], 1)    # Only the normalized one.
 
+    def test_uncoded_form_stays_open(self):
+        self.assertEqual(graph(Two(True))[1]["matrices keeping both forms"], 2)
+
     def test_cosine_of_data_is_not_position_only(self):
         self.assertEqual(graph(Two(True))[1]["of them position only"], 0)
 

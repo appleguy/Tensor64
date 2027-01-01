@@ -136,7 +136,7 @@ def run(path, layers):
     return egraph, matrices, angles
 
 
-def report(egraph, matrices, angles):
+def report(egraph, matrices, angles, out=None):
     graph = json.loads(egraph._serialize(n_inline_leaves=0).to_json())    # Private call: the public API extracts one form only.
     nodes = graph["nodes"]
     cls = {k: n["eclass"] for k, n in nodes.items()}
@@ -154,7 +154,7 @@ def report(egraph, matrices, angles):
     codes = []
     for c, users in readers.items():
         ways = sorted({kind(n) for n in members[c] if kind(n) in ("code", "norm_code")})
-        codes.append({"readers": len(users), "first_reader": min(users), "ways": ways})
+        codes.append({"format": next(text(n["children"][0]) for n in members[c] if kind(n) == "code"), "readers": sorted(users), "either": ways})
     trig = defaultdict(int)
     for c, group in members.items():
         for n in group:
@@ -163,9 +163,13 @@ def report(egraph, matrices, angles):
     once = sum(1 for name, _, term in angles if egraph.check_bool(posonly(term)))
     distinct = len({(name, c) for c, group in members.items() for n in group if kind(n) == "op1"
                     for name in [text(n["children"][0])] if name in ("cos", "sin")})
+    if out:    # For the solver: one code job a class; where two ways are listed, it picks.
+        Path(out).write_text(json.dumps({"codes": sorted(codes, key=lambda c: c["readers"])}, indent=1))
+    both = sum({"matmul", "coded"} <= {kind(n) for n in group} for group in members.values())
     return {"matrices": len(matrices), "coded inputs": len(codes), "codes saved": len(matrices) - len(codes),
-            "codes with a fused-norm form": sum("norm_code" in c["ways"] for c in codes),
-            "readers per code": sorted((c["readers"] for c in codes), reverse=True),
+            "matrices keeping both forms": both,
+            "codes with a fused-norm form": sum("norm_code" in c["either"] for c in codes),
+            "readers per code": sorted((len(c["readers"]) for c in codes), reverse=True)[:6],
             "sine and cosine in layer graphs": len(angles), "of them position only": once,
             "distinct after merging": distinct}
 
@@ -175,4 +179,4 @@ if __name__ == "__main__":
     for path in sys.argv[1:]:
         t = time.time()
         egraph, matrices, angles = run(path, 2)
-        print(Path(path).name, json.dumps(report(egraph, matrices, angles)), f"{time.time()-t:.1f}s")
+        print(Path(path).name, json.dumps(report(egraph, matrices, angles, f.HERE.parents[2] / f"../codes-{Path(path).stem}.json")), f"{time.time()-t:.1f}s")
