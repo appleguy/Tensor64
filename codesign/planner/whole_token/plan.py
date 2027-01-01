@@ -65,7 +65,7 @@ if len(sys.argv) > 2 and os.path.basename(sys.argv[0]) == 'plan.py':
 
 def spread(ids,k):
     ids=list(ids); return [ids[int((j+.5)*len(ids)/k)] for j in range(k)] if k else []
-def shelve(slots,join,pages,where):
+def shelve(slots,join,pages,where, *, keep_bytes=None):
     """homes for the whole pool from sizes and use rates alone, so the token being scored cannot steer them. Always-used blocks: RDRAM by the rule, else cartridge. Others: most used first (listed order breaks ties), cartridge, then card"""
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(SLOT,SEC); free=sum(b-a for a,b in CART)-cartfix-pages*pagez-SEC*8-SLOT; h={}
     if room<0: return None
@@ -79,6 +79,8 @@ def shelve(slots,join,pages,where):
             h[name] = forced
     if min(room,free) < 0:
         return None
+    if keep_bytes is not None:
+        room = min(room, keep_bytes)
     always = [p for p in POOL.values() if p['uses'] >= 1 and p['name'] not in h]
     count = min(len(always),max(1,room//max((p['bytes'] for p in always),default=1)))
     order = {'first':always,'last stage':always[::-1],
@@ -102,11 +104,23 @@ def shelve(slots,join,pages,where):
         h[p['name']] = 'cart' if z <= free else 'card'
         free -= z if z <= free else 0
     return h,pagez
-def place(slots,join,pages,where):
+def retention_budgets(slots, join, pages, where):
+    """Return payload budgets at the movable-piece boundaries of the packed layout."""
+    baseline = shelve(slots, join, pages, where)
+    if baseline is None:
+        return ()
+    assignment, _ = baseline
+    kept = (up(row['bytes'], 16) + 8 for name, row in POOL.items()
+            if assignment.get(name) == 'ram' and row.get('home') is None)
+    # The default layout already covers the full budget.
+    return tuple(itertools.accumulate(kept, initial=0))[:-1]
+
+
+def place(slots,join,pages,where, *, keep_bytes=None):
     if HOMES:
         ram=set(HOMES['ram']); return {i for i,b in enumerate(B) if b['pool'] in ram},[i for i,b in enumerate(B) if b['pool'] not in ram and b['pool'] not in HOMES['cart']],join*up(SLOT,SEC)
     if POOL:
-        p=shelve(slots,join,pages,where)
+        p=shelve(slots,join,pages,where,keep_bytes=keep_bytes)
         if p is None: return None
         at=[p[0][b['pool']] for b in B]; return {i for i,x in enumerate(at) if x=='ram'},[i for i,x in enumerate(at) if x=='card'],p[1]
     room=RAM[1]-RAM[0]-ramfix-slots*SLOT-4096; pagez=join*up(max([b['bytes'] for b in B if b.get('home')=='card'] or [SLOT]),SEC); size=lambda i:up(B[i]['bytes'],16)+8
@@ -172,7 +186,7 @@ def place(slots,join,pages,where):
         if cur: groups.append(cur)
         far=[i for q in groups for i in q]
     return rs,far,pagez
-def placement(slots, join, pages, where, rs, far, pagez):
+def placement(slots, join, pages, where, rs, far, pagez, *, keep_bytes=None):
     """Assign addresses before producing events. Fixed layouts need a build map."""
     first = {}
     for i, block in enumerate(B):
@@ -214,7 +228,7 @@ def placement(slots, join, pages, where, rs, far, pagez):
     else:
         windows = {'ram': [RAM], 'cart': CART}
         if POOL:
-            assigned, _ = shelve(slots, join, pages, where)
+            assigned, _ = shelve(slots, join, pages, where, keep_bytes=keep_bytes)
             used = {b['pool'] for b in B}
         else:
             assigned, used = {}, set()
@@ -297,8 +311,11 @@ def entry_landings(geometry, resident, card):
 
 def _run(a, emit=False, layout=None, force_start=()):
     slots,join,pages,where,overlap=a
+    keep_bytes = layout.get("keep_bytes") if layout is not None else None
+    if keep_bytes is not None and (not POOL or HOMES or type(keep_bytes) is not int or keep_bytes < 0):
+        raise PlacementError("retained-byte budgets require a packed pool and a nonnegative integer budget")
     if layout is None or HOMES or POOL:
-        p = place(*a[:4])
+        p = place(*a[:4], keep_bytes=keep_bytes)
     else:
         assigned = layout['homes']
         p = ({i for i,b in enumerate(B) if assigned[b['name']] == 'ram'},
@@ -309,7 +326,7 @@ def _run(a, emit=False, layout=None, force_start=()):
             raise PlacementError("reservations leave too little room for homes or buffers")
         return a, None
     rs,far,pagez=p; fs=set(far); fidx={i:k for k,i in enumerate(far)}; K=len(far)//join if far else 0
-    g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez)
+    g, hm, ra, ca, first = placement(slots, join, pages, where, rs, far, pagez, keep_bytes=keep_bytes)
     ring = g.landing
     if D.get('small_read'):
         raise PlacementError('small_read needs address, page lease and use events')

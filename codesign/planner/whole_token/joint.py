@@ -612,23 +612,29 @@ def solve(planner, description, machine, args):
     # The live planner owns the address pack, permits replay of a known
     # incumbent during a time limit, and checks either outcome independently.
     backup = planner.run(seed_choice, True)
-    good = [(kind, attempt) for kind, attempt in (("CP-SAT", from_cp), ("seed", backup))
+    good = [(kind, attempt, None) for kind, attempt in (("CP-SAT", from_cp), ("seed", backup))
             if attempt and len(attempt) == 9 and isinstance(attempt[1], tuple)]
     if planner.RESERVATIONS and not planner.HOMES:
         # A seed sized before the reservation can fail even when a smaller
         # landing ring or fewer card pages leaves a feasible placement.
         for slots in range(seed_choice[0], 0, -1):
             for pages in range(seed_choice[2], -1, -1):
-                if (slots, pages) == (seed_choice[0], seed_choice[2]):
-                    continue
-                trial = planner.run((slots, seed_choice[1], pages, *seed_choice[3:]))
-                if isinstance(trial[1], tuple):
-                    good.append(("repacked", trial))
+                choice = (slots, seed_choice[1], pages, *seed_choice[3:])
+                if choice != seed_choice:
+                    trial = planner.run(choice)
+                    if isinstance(trial[1], tuple):
+                        good.append(("repacked", trial, None))
+                if planner.POOL:
+                    for budget in planner.retention_budgets(*choice[:4]):
+                        options = {"keep_bytes": budget}
+                        trial = planner.run(choice, layout=options)
+                        if isinstance(trial[1], tuple):
+                            good.append(("repacked retention", trial, options))
     if not good:
         raise ValueError(f"no checked incumbent: CP-SAT {state}, replay {backup[:2]}")
-    basis, best = min(good, key=lambda pair: planner.replay_rank(pair[1][1]))
+    basis, best, options = min(good, key=lambda item: planner.replay_rank(item[1][1]))
     if len(best) == 2:
-        best = planner.run(best[0], True)
+        best = planner.run(best[0], True, layout=options)
     choice, result, homes, transfers, reads, ram, _, _, uses = best
     geometry = ram["geometry"]
     def name(key):
@@ -650,7 +656,9 @@ def solve(planner, description, machine, args):
     return {"model": description["model"], "phase": "later token", "inline_compute": True,
             "replay_ms": ram["elapsed_ms"], "measured_ms": description.get("measured_ms"),
             "nominal": nominal, "low": low, "gap_ms": ram["elapsed_ms"] - nominal["ms"],
-            "incumbent": basis, "cp_status": state, "cp_replay_ms": (from_cp[1][0]
+            "incumbent": basis,
+            **({"retained_ram_budget_bytes": options["keep_bytes"]} if options else {}),
+            "cp_status": state, "cp_replay_ms": (from_cp[1][0]
                           if from_cp and len(from_cp) == 9 and isinstance(from_cp[1], tuple) else None),
             "cp_rejection": from_cp[1] if from_cp and isinstance(from_cp[1], str) else None,
             "busy_ms": result[1], "token_pieces": ram["token_pieces"],
