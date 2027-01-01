@@ -75,6 +75,13 @@ def bundle(folder):
     return programs
 
 
+def occupied(bytes_):
+    """How long one row of a data-memory transfer keeps the engine, us: the rule the runner steps by.
+
+    The runner's own row prints 8 bytes a clock, which is not what it charges."""
+    return ((375 * bytes_ + 815) // 816 + 24) / TICKS_PER_US
+
+
 def parse(names, text):
     result = {name: dict(rules=RULES, transfers=[]) for name in names}
     for line in text.splitlines():
@@ -82,7 +89,7 @@ def parse(names, text):
         if line.startswith("KERNEL,DMA,"):
             index, at, clocks, write, imem = map(int, part[2:7])
             result[names[index]]["transfers"].append(dict(
-                start_us=at / TICKS_PER_US, us=clocks / TICKS_PER_US, to_rdram=bool(write),
+                start_us=at / TICKS_PER_US, us=clocks / TICKS_PER_US if imem else occupied(int(part[9])), to_rdram=bool(write),
                 memory="imem" if imem else "dmem", sp=int(part[7], 16), rdram=int(part[8], 16), bytes=int(part[9])))
         elif line.startswith("KERNEL,END,"):
             index, ticks, words, wrong = map(int, part[2:6])
