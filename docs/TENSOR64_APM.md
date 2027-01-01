@@ -30,6 +30,8 @@ A thin adapter or binding per model is fine. It reads that model's files or logs
 
 When model-specific work is unavoidable, add a row to `work/general-model/MODEL-SPECIFIC.md` in the Tensor64 workspace: where it is, which model, what is fixed, why, and what would replace it. N1, V6, the 260M TinyBrainBot and Haidass 2 are the standing examples. They cover dense and expert models.
 
+Hide latency everywhere (owner, 12-31). Each resource (SD card, cartridge memory, PI bus, RSP, RDRAM copies, CPU) gets its next work as soon as the inputs are known and the space is free. Solvers choose request times, order, buffers and release times together, and report idle time by resource and cause. Start something later only when the solver or the console shows the whole reply is faster for it.
+
 ## Active work
 
 - **Lead** follows the live objective and workspace cursor. The active experiment stack is `codesign/l1-20261211/lead/stack-20261219` relative to the Tensor64 workspace. Use the assigned checkout for edits and confirm the active revision before relying on evidence.
