@@ -1,0 +1,1 @@
+{"row_group": 64, "formats": {"Q4_K": ["q4k", 148, 256], "Q6_K": ["q6k", 210, 256], "Q8_0": ["q8", 136, 128], "Q5_0": ["q5_0", 22, 32]}, "input_code": {"q4k": "q8 blocks", "q6k": "q8 blocks", "q8": "q8 blocks", "q5_0": "q8 blocks"}}
