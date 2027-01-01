@@ -2584,7 +2584,7 @@ def main(argv=None, *, source_revision=None):
         "tinybrain-staged-route": 28800,
         "sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
         "v6-qkv-distribution": 600,
-        "generic-plain": 900}.get(args.fixture, 300)
+        "generic-plain": 3600}.get(args.fixture, 300)
     if getattr(args, "timeout", 0) > limit:
         parser.error(f"deadline above {limit} seconds unavailable for {args.fixture}")
     if args.action == "replay":
