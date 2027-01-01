@@ -162,7 +162,12 @@ def kernels(data,name='q4_pair_words.inc'):
 
 def apply(unit,data,fast=False):
     if fast and unit.name=='packed_kernels.c':
-        return kernels(data,'q4_pair79_words.inc')
+        data = kernels(data, 'q4_pair79_words.inc')
+        import os
+        if os.environ.get("T64_Q4_EXP") == "1":
+            from q4_exponent import gather
+            data = gather(data)
+        return data
     transform={'tinybrain.c':core,'packed_kernels.c':kernels,'native.c':native}.get(unit.name)
     return transform(data) if transform else data
 
