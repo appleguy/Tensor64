@@ -139,6 +139,29 @@ class ScoreRunTest(unittest.TestCase):
                 dict(row, run="other", started_utc="2026-12-31T02:00:00+00:00", timing_version="old")]
         self.assertEqual(score_run.prior_row(rows, now, None, None)["run"], "same")
 
+    def test_emulated_builds_refuse_what_the_console_must_decide(self):
+        def log(version="console-2", extra=" card_mhz=133", first=468750):
+            return f"SC64,TIMING,version={version}{extra}\n" + LOG.replace("i=1,ticks=468750", f"i=1,ticks={first}")
+        compare = score_run.compare_emulated
+        near, far = log(first=468750+9*46875), log(first=468750+12*46875)
+        self.assertIn("First token +9.00 (console decides)", compare(near, log()))
+        self.assertIn("First token +12.00", compare(far, log()))
+        self.assertIn("First token +9.00", compare(near, log(), same_layout=True))
+        slow = log(extra=" card_mhz=100")
+        for new, old, options, message in (
+                (slow, log(), {}, "card clocks differ"),
+                (log(extra=""), log(), {}, "card clock unknown"),
+                (log(), log(), dict(clocks=(100, 133)), "the log says 133"),
+                (log("console-1"), log("console-1"), {}, "has not passed"),
+                (log("words-only"), log("words-only"), {}, "has not passed"),
+                (log(), log("console-1"), {}, "incompatible"),
+                (LOG, log(), {}, "not a console log"),
+                (log(), log().replace("prompt=4", "prompt=5"), {}, "same known prompt"),
+                (log(), log().replace("bad=0", "bad=1"), {}, "must be complete")):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                compare(new, old, **options)
+        self.assertEqual(len(compare(log(extra=""), log(extra=""), clocks=(133, 133))), 4)
+
     def test_nearest_earlier_prompt_and_idempotent_cli(self):
         first = self.make_run("old", 10)
         second = self.make_run("nearest", 12, LOG.replace("gap=46875","gap=93750"))

@@ -61,6 +61,67 @@ def check_timing_versions(left, right):
         raise ValueError(f"incompatible emulator timing versions: {left} versus {right}")
 
 
+# Emulator versions that passed the five-build console mark, and what that mark
+# does not cover (work/grounding/events/ATTN-PRICES.md).
+RANKING_VERSIONS = {"console-port16-flush-1", "console-2"}
+CONSOLE_DECIDES_MS = 10.0
+CARD_MHZ = re.compile(r"\bcard_mhz=(\d+)")
+
+
+def card_mhz(text):
+    """The card clock named on the timing row, or None when the log omits it."""
+    found = {int(mhz) for _, details in TIMING_ROW.findall(text) for mhz in CARD_MHZ.findall(details)}
+    if len(found) > 1:
+        raise ValueError("log contains conflicting card clocks")
+    return next(iter(found), None)
+
+
+def compare_emulated(new_text, old_text, *, clocks=(None, None), same_layout=False):
+    """Differences between two emulated builds, refusing what the emulator cannot rank."""
+    versions = [timing_version(text) for text in (new_text, old_text)]
+    if None in versions:
+        raise ValueError("a build comparison needs two emulator logs, not a console log")
+    check_timing_versions(*versions)
+    if versions[0] not in RANKING_VERSIONS:
+        raise ValueError(f"emulator version {versions[0]} has not passed the console mark for ranking builds")
+    mhz = []
+    for text, given in zip((new_text, old_text), clocks):
+        logged = card_mhz(text)
+        if logged and given and logged != given:
+            raise ValueError(f"card clock {given} MHz was given but the log says {logged} MHz")
+        mhz.append(logged or given)
+    if None in mhz:
+        raise ValueError("card clock unknown, name both with --card-mhz")
+    if mhz[0] != mhz[1]:
+        raise ValueError(f"card clocks differ ({mhz[0]} and {mhz[1]} MHz), the console decides")
+    runs = [receipt(text) for text in (new_text, old_text)]
+    if not all(run["complete"] for run in runs):
+        raise ValueError("both runs must be complete")
+    if runs[0]["prompt"] is None or runs[0]["prompt"] != runs[1]["prompt"]:
+        raise ValueError("the runs need the same known prompt and routes")
+    if runs[0]["steps"] != runs[1]["steps"]:
+        raise ValueError("the replies have different lengths")
+    new, old = (run["tokens"] for run in runs)
+    if any("wall" not in tokens.get(1, {}) for tokens in (new, old)):
+        raise ValueError("a run has no first-token time")
+    layout = "same layout" if same_layout else "different layout"
+    lines = [f"Emulator {versions[0]}, {mhz[0]} MHz card, {layout}. Differences only, new minus old, in ms"]
+
+    def line(name, difference):
+        unsettled = not same_layout and abs(difference) < CONSOLE_DECIDES_MS
+        lines.append(f"{name} {difference:+.2f}" + (" (console decides)" if unsettled else ""))
+
+    line("First token", new[1]["wall"] - old[1]["wall"])
+    means = [later_measure(tokens, "wall") for tokens in (new, old)]
+    if means[0][1] and means[0][1] == means[1][1]:
+        line("Later tokens, sum", means[0][0] - means[1][0])
+    steps = [tokens[1].get("operators", {}) for tokens in (new, old)]
+    parts = [f"{op} {steps[0][op]-steps[1][op]:+.2f}" for op in sorted(steps[0].keys() & steps[1].keys())]
+    if parts:
+        lines.append("First token by operator, for finding causes: " + ", ".join(parts))
+    return lines
+
+
 def read_json(path):
     return json.loads(path.read_text())
 
@@ -529,9 +590,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
     parser.add_argument("--table", type=Path, help="write to a separate TSV for checking")
+    parser.add_argument("--against", type=Path, metavar="LOG",
+                        help="compare two emulator logs, run_dir being the new build's log")
+    parser.add_argument("--card-mhz", type=int, nargs=2, metavar=("NEW", "OLD"), default=(None, None))
+    parser.add_argument("--same-layout", action="store_true",
+                        help="both builds have the same linked addresses")
     args = parser.parse_args()
+    if not args.against and (args.same_layout or args.card_mhz != (None, None)):
+        parser.error("--card-mhz and --same-layout need --against")
     try:
-        for line in score(args.run_dir, table=args.table):
+        if args.against:
+            lines = compare_emulated(args.run_dir.read_text(errors="replace"),
+                                     args.against.read_text(errors="replace"),
+                                     clocks=args.card_mhz, same_layout=args.same_layout)
+        else:
+            lines = score(args.run_dir, table=args.table)
+        for line in lines:
             print(line)
     except ValueError as error:
         parser.error(str(error))
