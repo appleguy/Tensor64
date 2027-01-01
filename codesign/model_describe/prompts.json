@@ -3,5 +3,30 @@
     "id": "P1",
     "question": "Write a short sentence about the ocean.",
     "prompt": " <|user|>\nWrite a short sentence about the ocean.\n<|end|>\n<|assistant|>\n"
+  },
+  {
+    "id": "P2",
+    "question": "Explain why the sky is blue in one sentence.",
+    "prompt": " <|user|>\nExplain why the sky is blue in one sentence.\n<|end|>\n<|assistant|>\n"
+  },
+  {
+    "id": "P3",
+    "question": "List the planets of the solar system in order.",
+    "prompt": " <|user|>\nList the planets of the solar system in order.\n<|end|>\n<|assistant|>\n"
+  },
+  {
+    "id": "P4",
+    "question": "Give three examples of renewable energy and explain each briefly.",
+    "prompt": " <|user|>\nGive three examples of renewable energy and explain each briefly.\n<|end|>\n<|assistant|>\n"
+  },
+  {
+    "id": "P5",
+    "question": "Write a Python function that adds two numbers.",
+    "prompt": " <|user|>\nWrite a Python function that adds two numbers.\n<|end|>\n<|assistant|>\n"
+  },
+  {
+    "id": "P6",
+    "question": "Explain what a prime number is and give two examples.",
+    "prompt": " <|user|>\nExplain what a prime number is and give two examples.\n<|end|>\n<|assistant|>\n"
   }
 ]

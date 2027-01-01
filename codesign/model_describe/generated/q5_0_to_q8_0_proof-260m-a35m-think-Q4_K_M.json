@@ -1,0 +1,90 @@
+{
+  "input": "/mnt/d/t64/tiny-260m/tinybrainbot-260m-a35m-think-Q4_K_M.gguf",
+  "file_size": 189537504,
+  "q5_0_tensors": 6,
+  "conversion": "same fp16 scale bytes; 32 codes q-16 stored as int8 Q8_0 codes",
+  "tensors": [
+    {
+      "name": "blk.1.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    },
+    {
+      "name": "blk.2.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    },
+    {
+      "name": "blk.4.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    },
+    {
+      "name": "blk.5.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    },
+    {
+      "name": "blk.7.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    },
+    {
+      "name": "blk.8.ffn_down_exps.weight",
+      "shape": [
+        384,
+        512,
+        36
+      ],
+      "n_elements": 7077888,
+      "n_blocks": 221184,
+      "scale_bytes_identical": true,
+      "bit_mismatches": 0,
+      "all_bits_identical": true
+    }
+  ],
+  "total_elements": 42467328,
+  "total_bit_mismatches": 0,
+  "exceptions": [],
+  "all_bit_identical": true
+}
