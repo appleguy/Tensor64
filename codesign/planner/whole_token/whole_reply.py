@@ -354,7 +354,9 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     Tokens follow one another, since each needs the one before it. Processor work
     is the least over every choice of processor, with CPU and RSP side by side.
     Each pass must move what it reads beyond all memory that could hold it, at
-    the full rate. Transfer starts, ordering inside a token and contention are
+    the full rate, while it runs: memory was at most full of its blocks when the
+    token before it ended. So each pass takes at least its largest limit, and the
+    passes add up. Transfer starts, ordering inside a token and contention are
     left out, so the true limit is higher.
     """
     options = kinds(work)
@@ -397,6 +399,10 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
                 "SD": sum(max(0, size - ram - cart) + row["card"] for size, row in zip(moved, passes)) / sd / 1000}
     alone = floors(moved, passes)
     limits = {"processors": compute, "PI": alone["PI"], "SD": alone["SD"]}
+    # The processor mix above is the one with least compute; only without a choice may passes mix limits.
+    mixed = sum(max(floors([size], [row]).values()) for size, row in zip(moved, passes))
+    if all(len(names) < 2 for names in options.values()):
+        limits["each word by its largest limit"] = mixed
     name = max(limits, key=limits.get)
     return dict(ms=limits[name], limit=name, limits_ms=limits,
                 # Each resource by itself, for the processors picked in this bound.

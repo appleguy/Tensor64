@@ -120,6 +120,11 @@ def _(n):
     return [record(n, name, f"{name} {n.width}", n.width)]
 
 
+@rule("Slice", "Split", "Reshape")
+def _(n):    # A view: the kernel that reads the values is told where they start.
+    return []
+
+
 @rule("QKNormRoPE", "HeadGate", "SigmoidGate", "ReusedValue", "LexicalGatedResidual")
 def _(n):
     name = {"QKNormRoPE": "norm and rotate", "HeadGate": "gate by head", "SigmoidGate": "sigmoid gate",

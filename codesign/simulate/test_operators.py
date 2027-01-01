@@ -37,12 +37,30 @@ class Rules(unittest.TestCase):
     def test_tied_table_is_one_weight(self):
         self.assertEqual(list(operators.weights(self.records)).count("vocab"), 1)
 
-    def test_missing_kernels_are_named_and_their_bytes_kept(self):
-        work, missing = any_work.planner_work(self.records, {"q8 matrix 512x512, 1 positions": {"event": {"us": 100.}}})
-        self.assertIn("gdn2 step 8x64", missing)
-        self.assertNotIn("q8 matrix 512x512", missing)
+    def test_every_price_names_its_source_and_bytes_are_kept(self):
+        work, rows = any_work.planner_work(self.records, {"q8 matrix 512x512, 1 positions": {"event": {"us": 100.}}})
+        standing = {row["kernel"]: row["standing"] for row in rows}
+        self.assertEqual((standing["gdn2 step 8x64"], standing["q8 matrix 512x512"]), ("formula", "event"))
         stored = sum(r["work"] for r in self.records if r["matrices"]) * 136 // 128
         self.assertEqual(sum(b["bytes"] for s in work["stages"] for b in s["blocks"]), stored)
+
+    def test_formats_are_data(self):
+        """One rule changes one weight's size and kernel; nothing else moves."""
+        name = next(r["matrices"][0][0] for r in self.records if r["kind"] == "matrix")
+        plain, mixed = (any_work.planner_work(self.records, {}, formats=f)[0] for f in ({}, {"rules": [[name, "q4"]]}))
+        changed = {a["name"] for s, t in zip(plain["stages"], mixed["stages"]) for a, b in zip(s["blocks"], t["blocks"]) if a != b}
+        self.assertTrue(changed and all(block.startswith(name + ".") for block in changed))
+
+    def test_a_published_config_gives_the_published_weight_count(self):
+        """Made-up small sizes: 3 recurrent layers, then 1 gated attention layer; the table is stored once."""
+        from bindings import gated_delta
+        config = dict(model_type="t", hidden_size=128, intermediate_size=256, vocab_size=512, head_dim=32, num_attention_heads=4,
+                      num_key_value_heads=2, rotary_dim=16, gdn_head_dim=32, conv_size=4, gdn_layers_per_gqa=3, num_hidden_layers=4,
+                      max_position_embeddings=64, tie_word_embeddings=True)
+        records, unknown = operators.describe(gated_delta.graph(config))
+        delta, attention, ffn = 6 * 128 * 128 + 4 * 32 * 128, 128 * 256 + 2 * 128 * 64 + 128 * 128, 3 * 128 * 256
+        self.assertEqual(unknown, [])
+        self.assertEqual(sum(operators.weights(records).values()), 512 * 128 + 3 * delta + attention + 4 * ffn)
 
 
 if __name__ == "__main__":
