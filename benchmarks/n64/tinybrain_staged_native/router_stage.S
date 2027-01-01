@@ -244,6 +244,8 @@ resident:
     b .Lcoarse
     addiu t3, t3, -16
 .Lfine:
+    srl t1, t0, 30
+    bnez t1, rt2
     srl t1, t0, 24
     bnez t1, rt8
     srl t1, t2, 8

@@ -5,7 +5,7 @@ from mixed_direct_build import edit
 def assemble(remote, folder, sdk):
     from joint_imem_v8 import assemble_payload
     assemble_payload(remote, folder, sdk, "router", Path(__file__).with_suffix(".S").read_text(),
-                     "972e784b804ce23475caaa6d1e0e6b1adb03a3f96a78228f600fe0f32ad379f6")
+                     "086c2d0817f16651e2397c1859ec7162451654564cdda17cd7a63b1a7ac118b5")
 
 def apply(unit, data):
     from first_cpu import inline_router
