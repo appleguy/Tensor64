@@ -634,6 +634,7 @@ IMAGES = {
     "tinybrain-full-ax-comboa-joint2-cold": (802816, "dbf3f0618dc8f752e831daaf2e7395a6c1bcc5e5ebe34e55e440eebe68047875"),
     "tinybrain-full-ax-comboa-map1-filled": (802816, "947a73f2fc8cdd12ce93c268e9e0d622dc186dfbd32384336dd6b1147f525697"),
     "tinybrain-full-ax-a133first-ord1-cold": (802816, "988b2188bb13bd23836780caa513237e7cb9bdeffb0ac50ae4c0d900d73621a5"),
+    "tinybrain-full-ax-a133first-ord1-filled": (802816, "988b2188bb13bd23836780caa513237e7cb9bdeffb0ac50ae4c0d900d73621a5"),
     "tinybrain-sd100-pi2": (294912, "d7fb5f1c6c27fede40a29c10e45923bfe99e18abe52c549b44e667cebee8e87e"),
     "tinybrain-sd100-pi": (294912, "19bb511a350e4b5d6c4f4afbb8d3252ffaa3887bf986be00aa69c0e08052ff9d"),
     "tinybrain-haidass-check": (327680, "b7957a3b4cf9eb8e7f90056bf0380bc824c25cad758b1353ba31d395a9472b51"),
