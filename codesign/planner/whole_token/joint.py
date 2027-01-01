@@ -449,6 +449,8 @@ def upper_schedule(planner, seconds, seed, seed_choice):
             model.add(work_start >= rsp)
             model.add(work_start >= pi_end[i]).only_enforce_if(home["ram"].Not())
             model.add(use_end[i] == work_start + math.ceil(b["rsp"]))
+            if "alone_cpu_us" in b:
+                raise ValueError("the joint solver has no rule for alone_cpu_us yet")
             if "handover" in b:
                 stopped, beside = map(math.ceil, b["handover"])
                 model.add(work_start >= cpu + stopped)

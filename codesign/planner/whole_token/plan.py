@@ -623,8 +623,11 @@ def _run(a, emit=False, layout=None, force_start=()):
                         if r and all(x[1] in group_done for x in r['names']):
                             r['released']=y
                             pg[r['page']]=y
+                alone = b.get("alone_cpu_us", 0.)
+                if alone and 'handover' in b:
+                    raise PlacementError(f"{b['name']}: give CPU time before the RSP as handover or alone_cpu_us, not both")
                 if emit:
-                    idle_from = max(rspf, cpuf-b['rsp']) if (
+                    idle_from = max(rspf, cpuf)+alone if alone else max(rspf, cpuf-b['rsp']) if (
                         overlap and 'handover' not in b and 'parallel_cpu_us' not in b) else max(rspf, cpuf)
                     decided = max(idle_from, min(at, gate_end))
                     if decided > idle_from:
@@ -642,7 +645,11 @@ def _run(a, emit=False, layout=None, force_start=()):
                     cpuf = x + beside
                     lanes["CPU"].append((dispatch, cpuf))
                 elif overlap and 'parallel_cpu_us' not in b:
-                    ready = max(rspf, cpuf-b['rsp'])
+                    # Work between two launches needs both processors: the RSP stands idle for it.
+                    ready = max(rspf, cpuf)+alone if alone else max(rspf, cpuf-b['rsp'])
+                    if alone:
+                        lanes["CPU"].append((ready-alone, ready))
+                        cpuf = ready
                     x = max(at, ready)
                     wait['bus'] += max(0, at-ready)
                     y = x + b['rsp']
@@ -651,7 +658,9 @@ def _run(a, emit=False, layout=None, force_start=()):
                     cpuf = cpu_start + b['cpu']
                     lanes["CPU"].append((cpu_start, cpuf))
                 else:
-                    ready = max(rspf, cpuf)
+                    ready = max(rspf, cpuf)+alone
+                    if alone:
+                        lanes["CPU"].append((ready-alone, ready))
                     x = max(at, ready)
                     wait['bus'] += max(0, at-ready)
                     y = x + b['rsp']
@@ -659,7 +668,7 @@ def _run(a, emit=False, layout=None, force_start=()):
                     cpuf = y + b['cpu']
                     lanes["CPU"].extend(((x, x+b.get("parallel_cpu_us", 0.)), (y, cpuf)))
                 lanes["RSP"].append((x, y))
-                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)
+                stat['rsp']+=b['rsp']; stat['cpu']+=b['cpu']+b.get('parallel_cpu_us',0.)+alone
                 uses.append(dict(name=('b',first[b['name']] if i not in fs else i),first=x,last=y,gate_time=gate_end,home=None))
                 if b["name"] in prefetch_fences:
                     packet_end[b["name"]] = max(cpuf, rspf)

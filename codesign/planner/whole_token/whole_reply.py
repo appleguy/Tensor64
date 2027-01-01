@@ -12,8 +12,11 @@ if a position's picks also list the item under "early" (a guess that was right).
 Early items go first. Reads for wrong guesses are not charged.
 A stage or block with "kind" and "either": {processor: costs} can run in more than
 one place, on top of its own costs; the planner picks one for each kind.
+A block's "alone_cpu_us" is CPU work between two launches: it waits for both processors
+and the RSP stands idle for it. Plain "cpu" can run beside the block's RSP time.
 Costs may also name a "job" from work["jobs"] and its "launches" (see launches.py);
 the planner then picks how many positions a launch carries and which code stays loaded.
+The planner also picks the order in which a stage runs its picked items.
 Nothing here knows a model's name, sizes or layer count.
 """
 
@@ -31,7 +34,9 @@ from workload import ONCE, expand
 
 RESOURCES = ("CPU", "RSP", "PI", "SD")
 HEAD = "blocks of each group kept in the cartridge"
-COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us")
+ORDER = "order of the picked items"
+ORDERS = ("listed", "alternate", "most used first")
+COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us")
 
 
 def cost(price, count, start):
@@ -60,7 +65,21 @@ def uniform_picks(work, positions, seed):
              for group, row in work["choices"].items()} for _ in range(positions)]
 
 
-def pass_stages(work, start, count, picks, prefix, launches):
+def in_order(blocks, how):
+    """Blocks of picked items, item by item. Alternate: most used, least used, second most used, ..."""
+    uses = {}
+    for item, users, _ in blocks:
+        uses[item] = users
+    names = list(uses)
+    if how != "listed":
+        names.sort(key=lambda item: -uses[item])
+    if how == "alternate":
+        names = [names[k//2] if k % 2 == 0 else names[-1 - k//2] for k in range(len(names))]
+    place = {item: k for k, item in enumerate(names)}
+    return [block for _, _, block in sorted(blocks, key=lambda row: place[row[0]])]
+
+
+def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
     """Stages of one pass over count positions, with names of their own."""
     work = dict(work)
     rows = work.get("small_read") or ()
@@ -73,8 +92,13 @@ def pass_stages(work, start, count, picks, prefix, launches):
     def run(item, cpu, rsp, users):
         for name, times in item.pop("runs", ()):
             added = launches.run(name, times, users)
-            item[cpu] += added[0]
-            item[rsp] += added[1]
+            item[cpu] += added["cpu"]
+            item[rsp] += added["rsp"]
+            if added["alone"]:
+                if "pre_cpu" in item:
+                    item["pre_cpu"] += added["alone"]
+                else:
+                    item["alone_cpu_us"] = item.get("alone_cpu_us", 0.) + added["alone"]
 
     for index, source in enumerate(expand(work)["stages"]):
         stage = deepcopy(source)
@@ -99,11 +123,15 @@ def pass_stages(work, start, count, picks, prefix, launches):
                 if fence and any(item in pick.get("early", {}).get(group, ()) for pick in picks[count-here:]):
                     block["prefetch_after"] = prefix + fence
             if not block.get("lookup"):
-                for key in ("cpu", "rsp", "parallel_cpu_us"):
+                for key in ("cpu", "rsp", "parallel_cpu_us", "alone_cpu_us"):
                     if key in block:
                         block[key] = cost(block[key], users, begin)
                 run(block, "cpu", "rsp", users)
-            (ahead if "prefetch_after" in block else blocks).append(block)
+            (ahead if "prefetch_after" in block else blocks).append((tuple(choice) if choice else block["name"], users, block))
+        if how != "listed" and any("choice" in block for block in source["blocks"]):
+            ahead, blocks = in_order(ahead, how), in_order(blocks, how)
+        else:
+            ahead, blocks = ([row[2] for row in rows] for rows in (ahead, blocks))
         blocks = stage["blocks"] = ahead + blocks
         for use in (stage, *blocks):
             if "known_after" in use:
@@ -129,6 +157,8 @@ def settings(work):
     found = {kind: names for kind, names in kinds(work).items()}
     found.update({f"{name}: positions a launch": tuple(range(largest(job), 0, -1))
                   for name, job in work.get("jobs", {}).items()})
+    if any("choice" in block for stage in work["stages"] for block in stage["blocks"]):
+        found[ORDER] = ORDERS
     if any("load_us" in job for job in work.get("jobs", {}).values()):
         found["code kept loaded"] = tuple(kept_choices(work))
     sizes = Counter(row["group"] for row in work.get("pool", ()) if "group" in row and "home" not in row)
@@ -202,14 +232,14 @@ def combine_pool(work, most):
             last = blocks[-1] if blocks else None
             row = rows[block["pool"]]
             if (last and len(last["members"]) < most and all(last.get(key) == block.get(key) for key in gates)
-                    and ("parallel_cpu_us" in last) == ("parallel_cpu_us" in block)
+                    and all((key in last) == (key in block) for key in ("parallel_cpu_us", "alone_cpu_us"))
                     and not {"handover", "either", "sd_sector"} & (set(last) | set(block))
                     and all(rows[last["members"][0]].get(key) == row.get(key) for key in ("uses", "home"))
                     and type(last["cpu"]) is type(block["cpu"]) is not dict
                     and type(last["rsp"]) is type(block["rsp"]) is not dict):
                 last["members"].append(block["pool"])
                 last["parts"].append((block.get("kernel", "-"), block["bytes"]))
-                for key in ("bytes", "cpu", "rsp", *(["parallel_cpu_us"] if "parallel_cpu_us" in block else [])):
+                for key in ("bytes", "cpu", "rsp", *(key for key in ("parallel_cpu_us", "alone_cpu_us") if key in block)):
                     last[key] += block[key]
                 if "runs" in block:
                     last["runs"] = [*last.get("runs", ()), *block["runs"]]
@@ -261,7 +291,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     spans += [(at, 1) for at in range(prompt, positions)]
     stages = []
     for index, (start, count) in enumerate(spans):
-        rows = pass_stages(work, start, count, picks[start:start+count], f"pass.{index}.", launches)
+        rows = pass_stages(work, start, count, picks[start:start+count], f"pass.{index}.", launches, where.get(ORDER, "listed"))
         if start + count < prompt:
             # Only the last prompt position produces a token.
             rows = [row for row, source in zip(rows, expand(work)["stages"])
@@ -303,7 +333,7 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
             row["cpu"] += stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.)
             row["rsp"] += stage["pre_rsp"]
             for block in stage["blocks"]:
-                row["cpu"] += block["cpu"] + block.get("parallel_cpu_us", 0.)
+                row["cpu"] += block["cpu"] + block.get("parallel_cpu_us", 0.) + block.get("alone_cpu_us", 0.)
                 row["rsp"] += block["rsp"]
                 home = planner.POOL.get(block.get("pool"), block).get("home")
                 if home == "card":
@@ -473,6 +503,8 @@ def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=
             lines["work", k] = at, f'step {k} {stage["pre_cpu"]:.3f} {stage["pre_rsp"]:.3f} {stage["op"]}'
             continue
         row = planner.B[block]
+        if "alone_cpu_us" in row:
+            raise ValueError("the list for a guest has no line for alone_cpu_us yet")
         move = move_of.get(block)
         address = moves[move]["to"] if move is not None else homes_at["b", first[row["name"]]]
         clock = f'{row["cpu"]:.3f}'

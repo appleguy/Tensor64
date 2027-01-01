@@ -351,6 +351,38 @@ class WholeReply(unittest.TestCase):
         whole, _ = reply_work(work, 2, 2, picks=picks, where=((name, 1),))
         self.assertEqual(whole["cart_head"], 1)
 
+    def test_work_between_launches_keeps_the_rsp_idle(self):
+        def first(overlap, **costs):
+            work = dense(1)
+            work["stages"][0].update(pre_cpu=0., pre_rsp=0.)
+            work["stages"][0]["blocks"] = [dict(name=f"w{k}", bytes=16, home="cart", rsp=1000., **costs) for k in range(4)]
+            return evaluate(plan, work, MACHINE, 1, 1, CHOICE[:4] + (overlap,))
+        rest = first(1, cpu=0.)["first_ms"]
+        self.assertAlmostEqual(first(1, cpu=300.)["first_ms"], rest)
+        for overlap in (0, 1):
+            alone = first(overlap, cpu=0., alone_cpu_us=300.)
+            self.assertAlmostEqual(alone["resources"]["CPU"]["busy_ms"], 1.2 + first(overlap, cpu=0.)["resources"]["CPU"]["busy_ms"])
+            # The first block's data is still on its way while its CPU work runs.
+            self.assertGreaterEqual(alone["first_ms"], rest + .9)
+            self.assertLessEqual(alone["first_ms"], rest + 1.2 + 1e-9)
+
+    def test_picked_items_can_run_in_another_order(self):
+        work = experts()
+        picks = [{str(k): pick for k in range(7)} for pick in ([0, 1], [1, 2], [1, 2], [1, 3])]
+        ran = {}
+        for how in ("listed", "alternate", "most used first"):
+            whole, _ = reply_work(work, 4, 1, picks=picks, where=(("order of the picked items", how),))
+            ran[how] = [block["name"][-1] for block in whole["stages"][0]["blocks"]]
+        self.assertEqual(ran, {"listed": list("0123"), "alternate": list("1320"), "most used first": list("1203")})
+
+    def test_a_launch_can_keep_the_rsp_idle(self):
+        work = dense(1)
+        work["jobs"] = dict(rows=dict(rsp=dict(all=30.), alone=dict(issue=4.), alone_item=dict(codes=1.), most=2))
+        work["stages"][0]["blocks"] = [dict(name="w", bytes=4096, home="cart", job="rows", launches=3)]
+        block = reply_work(work, 5, 1)[0]["stages"][0]["blocks"][0]
+        self.assertAlmostEqual(block["alone_cpu_us"], 3*(3*4. + 5*1.))
+        self.assertAlmostEqual(block["rsp"], 3*3*30.)
+
     def test_a_choice_comes_on_top_of_the_work_an_item_has(self):
         work = dense(1)
         work["jobs"] = dict(rows=dict(rsp=dict(all=30.), most=1), norm=dict(rsp=dict(all=7.), most=1))

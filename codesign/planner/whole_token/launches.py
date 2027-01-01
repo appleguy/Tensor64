@@ -3,6 +3,7 @@
 work["jobs"] = {name: {
     "kernel": code it needs,  "code_bytes": its size,  "load_us": loading that code,
     "cpu": {part: us}, "cpu_item": {part: us},     CPU time a launch, and for each position in it
+    "alone": {part: us}, "alone_item": {part: us}, CPU time during which the RSP stands idle
     "rsp": {part: us}, "rsp_item": {part: us},     the same for the RSP
     "rsp_measured": {"1": us, "2": us},            a whole launch of that size, used instead of the parts
     "most": n,  "memory": {"room": bytes, "fixed": bytes, "item": bytes}}}
@@ -16,7 +17,7 @@ stage starts, so filling a launch takes no time of its own here.
 from functools import lru_cache
 from itertools import chain, combinations
 
-FIELDS = {"kernel", "code_bytes", "load_us", "cpu", "cpu_item", "rsp", "rsp_item", "rsp_measured", "most", "memory"}
+FIELDS = {"kernel", "code_bytes", "load_us", "cpu", "cpu_item", "alone", "alone_item", "rsp", "rsp_item", "rsp_measured", "most", "memory"}
 UNSTATED = "not stated"
 
 
@@ -44,7 +45,7 @@ def largest(job):
 
 def launch(job, count):
     """One launch of count positions: {processor: {(part, source): us}}."""
-    result = {"cpu": {}, "rsp": {}}
+    result = {"cpu": {}, "alone": {}, "rsp": {}}
     measured = job.get("rsp_measured", {})
     for lane, row in result.items():
         if lane == "rsp" and str(count) in measured:
@@ -60,7 +61,7 @@ def launch(job, count):
     return result
 
 
-def best_split(job, positions, most, lanes=("cpu", "rsp")):
+def best_split(job, positions, most, lanes=("cpu", "alone", "rsp")):
     """Sizes of the launches that carry all positions in the least time on lanes."""
     times = {n: sum(sum(launch(job, n)[lane].values()) for lane in lanes)
              for n in range(1, min(most, largest(job), positions) + 1)}
@@ -102,15 +103,15 @@ class Launches:
         row[key] = row.get(key, 0.) + us
 
     def run(self, name, times, positions):
-        """CPU and RSP microseconds of a job that needs times launches for each group."""
+        """Microseconds by processor of a job that needs times launches for each group."""
         job = self.jobs[name]
         most = self.most.get(name, largest(job))
-        total = dict(cpu=0., rsp=0.)
+        total = dict(cpu=0., alone=0., rsp=0.)
         if self.least:  # what no split can beat, one processor at a time, code already loaded
             for lane in total:
                 total[lane] = times * sum(sum(launch(job, n)[lane].values())
                                           for n in best_split(job, positions, most, (lane,)))
-            return total["cpu"], total["rsp"]
+            return total
         for n in best_split(job, positions, most):
             sizes = self.count[name]["sizes"]
             sizes[n] = sizes.get(n, 0) + times
@@ -127,11 +128,11 @@ class Launches:
                 self.held.add(kernel)
             else:
                 self.loaded = kernel
-        return total["cpu"], total["rsp"]
+        return total
 
     def report(self):
         """Per job: launches by size, and milliseconds by processor, part and source."""
         return {name: dict(launches={str(n): k for n, k in sorted(row["sizes"].items())},
-                           ms=[dict(processor=lane.upper(), part=part, source=source, ms=us/1000)
+                           ms=[dict(processor="CPU alone" if lane == "alone" else lane.upper(), part=part, source=source, ms=us/1000)
                                for (lane, part, source), us in row["parts"].items()])
                 for name, row in self.count.items() if row["sizes"]}
