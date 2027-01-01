@@ -34,6 +34,7 @@ import random
 from copy import deepcopy
 from pathlib import Path
 
+from coverage import coverage, lines
 from geometry import CART_WINDOWS, PlacementError
 from launches import Launches, kept_choices, largest
 from workload import ONCE, expand
@@ -449,7 +450,7 @@ def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch
                             batch=batch or prompt, blocks_a_transfer=carry,
                             processors={name: dict(where).get(name, () if name == "code kept loaded" else names[0])
                                         for name, names in settings(work).items()}),
-                launches=whole["launches"])
+                launches=whole["launches"], cpu_refills=details["cpu_refills"])
 
 
 def traffic(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
@@ -591,7 +592,7 @@ def search(planner, work, machine, prompt, reply, *, picks=None, carries=(1, 2, 
     if seen[best] is None:
         raise PlacementError(f"no plan fits: {next(iter(refused.values()))}")
     limit = bound(planner, work, machine, prompt, reply, picks=picks)
-    return dict(seen[best], bound=limit, gap_ms=seen[best]["reply_ms"]-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
+    return dict(seen[best], coverage=coverage(work, places, planner.PRICE, seen[best]["cpu_refills"]), bound=limit, gap_ms=seen[best]["reply_ms"]-limit["ms"], plans_tried=len(seen), plans_refused=len(refused))
 
 
 def main():
@@ -647,6 +648,8 @@ def main():
         print(f'  {name} needs at least: ' + ", ".join(f"{lane} {ms:.1f}" for lane, ms in row.items()) + " ms")
     print(f'  {result["choice"]}\n  prices: {result["prices"]["name"]}; choices: {result["picks"]}; '
           f'{result["plans_tried"]} plans tried, best found, not proven')
+    for line in lines(result["coverage"]):
+        print("  " + line)
 
 
 if __name__ == "__main__":

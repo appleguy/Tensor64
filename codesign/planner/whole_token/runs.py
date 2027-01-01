@@ -6,6 +6,7 @@ t64-sim (Claude Opus 5.6), session 2a9e64f1-3045-4107-9a93-fa38059a35d3"""
 import itertools
 from collections import defaultdict
 from ortools.sat.python import cp_model
+import proven
 
 
 def missing(run, sizes, card, n, kept):
@@ -29,7 +30,7 @@ def options(run, sizes, card):
     return out
 
 
-def solve(runs, sizes, windows, card, weight=None, align=512, guard=4, seconds=30, workers=8):
+def solve(runs, sizes, windows, card, weight=None, align=512, guard=4, seconds=None, workers=None):
     up = lambda z: -(-z // align) * align; m = cp_model.CpModel(); W = sorted(windows); pick = {}; made = defaultdict(list); value = []
     for r in runs:
         O = options(r, sizes, card); v = [m.new_bool_var('') for _ in O]; m.add_exactly_one(v); pick[r['name']] = (r, O, v)
@@ -42,7 +43,7 @@ def solve(runs, sizes, windows, card, weight=None, align=512, guard=4, seconds=3
     for w, (a, b) in enumerate(W):
         first = up(a + guard) - guard; c = [up(z + 2 * guard) * count[z, w] for z in made if (z, w) in count]
         if c: m.add(sum(c) <= max(0, b - first + slack))
-    m.maximize(sum(value)); s = cp_model.CpSolver(); s.parameters.max_time_in_seconds = seconds; s.parameters.num_workers = workers; st = s.solve(m)
+    m.maximize(sum(value)); s, st = proven.solve(m, 'run homes', seconds=seconds, workers=workers)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): raise RuntimeError('no homes: ' + s.status_name(st))
     at = defaultdict(list)
     for w, (a, b) in enumerate(W):

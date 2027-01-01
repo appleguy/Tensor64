@@ -39,7 +39,7 @@ class Token:
     tail: float = 0.0              # processor time after the last use
 
 
-def bound(things, tokens, ram, cart, landing, buffer=None, fixed_ram=None, fixed_cart=None, solver="highs", seconds=300):
+def bound(things, tokens, ram, cart, landing, buffer=None, fixed_ram=None, fixed_cart=None, solver="highs", seconds=None):
     """Mean token time that no plan beats. ram, cart: bytes to share out. landing: bytes of transfer landing space.
     buffer: largest early-read buffer (its bytes come out of cart), None for free choice, 0 for no early reads.
     Left out, so the bound stays below every real plan: whole reads, page counts, landings of things that may live in ram, wrong guesses, posting delays."""
@@ -86,7 +86,7 @@ def bound(things, tokens, ram, cart, landing, buffer=None, fixed_ram=None, fixed
         some = [(w, c) for w, c in card if c is not None]                      # the card works on one token's reads per token, early ones too
         m.add(mb.LinearExpr.weighted_sum([c for _, c in some] + [T], [w for w, _ in some] + [1]) >= sum(w for w, _ in card))
     m.minimize(mb.LinearExpr.weighted_sum(ends, [1 / len(ends)] * len(ends)))
-    s = mb.Solver(solver); s.set_time_limit_in_seconds(seconds); st = s.solve(m)
+    s = mb.Solver(solver); (s.set_time_limit_in_seconds(seconds) if seconds else None); st = s.solve(m)
     if st != mb.SolveStatus.OPTIMAL: raise RuntimeError(f"no bound: {st}")
     return dict(us=s.objective_value, tokens=[s.value(t) for t in ends], ram={k: s.value(v) for k, v in R.items()}, cart={k: s.value(v) for k, v in C.items()}, buffer=s.value(B))
 

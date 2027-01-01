@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ortools.sat.python import cp_model
 from io_program import run_program
+import proven
 
 NS_PER_US = 1000
 SECTOR = 512
@@ -252,10 +253,7 @@ def certificate(planner, workloads, conservative=False, linked=True, ram_bytes=N
             bounds[key] = None
             continue
         model.minimize(expression)
-        solver = cp_model.CpSolver()
-        solver.parameters.num_workers = 1
-        solver.parameters.max_time_in_seconds = 2
-        status = solver.solve(model)
+        solver, status = proven.solve(model, f"floor {key}")
         if not bounded_status(status):
             bounds[key] = None
             continue
@@ -582,10 +580,7 @@ def upper_schedule(planner, seconds, seed, seed_choice):
                 i += 1
             tick = max(cpu, rsp)
             hint(f"stage.end.{stage_no}", tick)
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = seconds
-    solver.parameters.num_workers = 4
-    status = solver.solve(model)
+    solver, status = proven.solve(model, "token schedule", seconds=seconds)
     if not bounded_status(status):
         return solver.status_name(status), None
     selected = {members[0]: len(members) for members, p, _ in groups if solver.value(p)}
@@ -703,8 +698,9 @@ def reply_floor(planner, description, machine, case):
     floors = [dict(totals, **{"stage compute":compute})]
     ram = machine["memory"]["rdram_total"]
     cart = machine["cart"]["total"]
-    layout_sensitive = bool(description.get("layout_memory") or case.get("layout_memory"))
-    description = {key: value for key, value in description.items() if key != "layout_memory"}
+    # Refills depend on the layout, so no floor may count on them.
+    layout_sensitive = any(source.get(key) for source in (description, case) for key in ("layout_memory", "cpu_refills"))
+    description = {key: value for key, value in description.items() if key not in ("layout_memory", "cpu_refills")}
     for route in case["routes"]:
         doc = expand_host_jobs(expand_packets(expand(dict(description, routes=route)), machine), machine)
         planner.configure(doc, machine)
@@ -784,9 +780,7 @@ def place_reply_leases(leases, windows, occupied, anchors, *, seconds):
                 lower = model.new_bool_var(f"{name} below {label}")
                 model.add(address + size <= other).only_enforce_if(lower)
                 model.add(other + width <= address).only_enforce_if(lower.Not())
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = seconds
-    status = solver.solve(model)
+    solver, status = proven.solve(model, "reply leases", seconds=seconds)
     if not bounded_status(status):
         raise PlacementError(f"reply lease fit: {solver.status_name(status)}")
     return {name:solver.value(address) for name, (_,address) in descriptions.items()}
@@ -815,7 +809,7 @@ def reply_occupancy(details, transfers, waits, prompt_tokens, walls):
                    for addr in geometry.landing.blocks for lo,hi in waits if hi > lo)
     return marks, regions
 
-def solve_replies(planner, description, machine, cases, layouts, lengths, *, seconds=12):
+def solve_replies(planner, description, machine, cases, layouts, lengths, *, seconds=None):
     from geometry import reservation_rows
 
     cases, layouts, lengths = tuple(cases), tuple(layouts), tuple(lengths)
@@ -897,6 +891,9 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                     if "layout" in layout:
                         memory["layout"] = layout["layout"]
                     work["layout_memory"] = memory
+                refills = case.get("cpu_refills", {}).get(layout["name"]) or layout.get("cpu_refills")
+                if refills:
+                    work["cpu_refills"] = refills
                 program = case["prompts"][layout["name"]]
                 order = layout.get("prompt_sd_order", {}).get(case["name"])
                 if order is not None or any("sector" in j for j in program if j["resource"] == "SD"):
@@ -940,7 +937,7 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                                      later_ms=wall-first, cpu_ms=sum(prefix_cpu[:length]),
                                      cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
                                      bound_ms=floor[resource], resource=resource,
-                                     token_pieces=details["token_pieces"][:length],
+                                     token_pieces=details["token_pieces"][:length], cpu_refills=details["cpu_refills"],
                                      **({"read_ahead": details["read_ahead"]}
                                         if "read_ahead" in details else {}),
                                      **({"layout_memory": [job for job in details["layout_memory"]
@@ -986,7 +983,7 @@ def main(planner=None):
     parser.add_argument("machine", type=Path)
     parser.add_argument("--seed", type=int, nargs=4, metavar=("LANDINGS", "GROUP", "PAGES", "OVERLAP"),
                         required=False)
-    parser.add_argument("--seconds", type=float, default=12)
+    parser.add_argument("--seconds", type=float, help="stop early; default: run until proven")
     parser.add_argument("--reply", type=Path,
                         help="recorded cases, shared linked layouts, and reply lengths")
     parser.add_argument("--repeat", type=int, default=1, help="repeat the timed sample for a carry-over check")
@@ -1005,8 +1002,10 @@ def main(planner=None):
         if args.seed is None:
             parser.error("--seed is required for a single-token solve")
         result = solve(planner, description, machine, args)
+    result["solves"] = proven.RUNS
     args.output.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False) + "\n")
-    print(json.dumps({name: value for name, value in result.items() if name not in {"plan", "evaluated"}}, indent=2))
+    print(json.dumps({name: value for name, value in result.items() if name not in {"plan", "evaluated", "solves"}}, indent=2))
+    print("\n".join(proven.report()))
 
 
 if __name__ == "__main__":

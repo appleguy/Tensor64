@@ -6,6 +6,7 @@ phase 2 fills the next tail. The caller supplies the combined replay curve.
 """
 from dataclasses import dataclass
 from ortools.sat.python import cp_model
+import proven
 
 
 @dataclass(frozen=True)
@@ -15,7 +16,7 @@ class Region:
     move_bytes: int = 0
 
 
-def solve(regions, positions, prices, history, curve, seconds=15):
+def solve(regions, positions, prices, history, curve, seconds=None):
     """One common address-space partition, evaluated on all reply positions.
 
     History maps positions to loan counts for K and V. Loan policies that
@@ -94,10 +95,7 @@ def solve(regions, positions, prices, history, curve, seconds=15):
     error = model.validate()
     if error:
         raise ValueError(error)
-    solver=cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds=seconds
-    solver.parameters.num_workers=4
-    status=solver.solve(model)
+    solver, status = proven.solve(model, "rdram by time", seconds=seconds)
     if status not in (cp_model.OPTIMAL,cp_model.FEASIBLE):
         raise ValueError(f'lease fit: {solver.status_name(status)}')
     value = solver.value

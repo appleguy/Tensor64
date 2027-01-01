@@ -8,7 +8,7 @@ import json, math, sys, time
 from ortools.sat.python import cp_model
 U = 16
 
-def solve(pb, seconds=60, workers=8, log=False, hint=None):
+def solve(pb, seconds=None, workers=8, log=False, hint=None):
     m = cp_model.CpModel(); P = pb["period"]; pool = pb["pool"] // U; slot = pb["slot"] // U; X, Y = [], []; addr = []; rows = []; grid = {0.0, round(P, 7)}
     for i, it in enumerate(pb["items"]):
         n = (it["bytes"] + 16 + U - 1) // U                           # 16 bytes of guard behind every object, as in the decoder
@@ -32,7 +32,7 @@ def solve(pb, seconds=60, workers=8, log=False, hint=None):
     m.add_no_overlap_2d(X, Y); m.add_cumulative(X, [y.size_expr() for y in Y], pool)      # the second is implied; it helps propagation
     if hint:
         for (s, _), h in zip(addr, hint): m.add_hint(s, h)
-    cp = cp_model.CpSolver(); cp.parameters.max_time_in_seconds = seconds; cp.parameters.num_workers = workers; cp.parameters.log_search_progress = log
+    cp = cp_model.CpSolver(); cp.parameters.max_time_in_seconds = float("inf") if seconds is None else seconds; cp.parameters.num_workers = workers; cp.parameters.log_search_progress = log
     t = time.time(); name = cp.status_name(cp.solve(m)); ans = dict(status=name, seconds=time.time() - t)
     if name in ("OPTIMAL", "FEASIBLE"): ans["addr"] = [cp.value(s) * (pb["slot"] if ex else U) for s, ex in addr]
     return ans
@@ -40,5 +40,5 @@ def solve(pb, seconds=60, workers=8, log=False, hint=None):
 if __name__ == "__main__":
     pbs = json.load(open(sys.argv[1])); out = []
     for pb in pbs:
-        a = solve(pb, float(sys.argv[3]) if len(sys.argv) > 3 else 60, int(sys.argv[4]) if len(sys.argv) > 4 else 8); out.append(a); print(pb.get("name", ""), "%.2f" % pb["period"], a["status"], "%.1f s" % a["seconds"], flush=True)
+        a = solve(pb, float(sys.argv[3]) if len(sys.argv) > 3 else None, int(sys.argv[4]) if len(sys.argv) > 4 else 8); out.append(a); print(pb.get("name", ""), "%.2f" % pb["period"], a["status"], "%.1f s" % a["seconds"], flush=True)
         json.dump(out, open(sys.argv[2], "w"))

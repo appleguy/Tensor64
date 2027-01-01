@@ -13,6 +13,7 @@ from geometry import (CART_WINDOWS, Geometry, Landing, Lease, PlacementError, RD
 from replay_idle import BINS_MS, ReservationNeedsStart, ReservedWork, card_idle, describe, piece_count, processor_idle, program_reads
 from prices import BuildPrices, PHASES, card_jump_us
 from io_program import complete_payload, job_work_us, run_program
+from cache_cost import charge
 from layout_service import attach_layout_service
 from stream import joins
 from workload import expand, expand_host_jobs, expand_packets
@@ -49,11 +50,12 @@ def up(z, align):
     return -(-z // align) * align
 
 def configure(description, machine):
-    global D, MC, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL, RESERVATIONS, PACK_LEASES, PACK_WINDOWS
+    global D, MC, REFILLS, PRICE, CART, S, B, N, SLOT, ramfix, cartfix, HOMES, SCALE, POOL, RESERVATIONS, PACK_LEASES, PACK_WINDOWS
     description = expand_prompt(description, machine)
     D, MC = expand_host_jobs(expand_packets(expand(description), machine), machine), machine
     if "layout_memory" in D:
         D = attach_layout_service(D, MC)
+    D, REFILLS = charge(D)
     PRICE = BuildPrices(D, MC)
     CART = [tuple(w) for w in D.get('cart_windows', CART_WINDOWS)]
     S = D['stages']
@@ -783,6 +785,8 @@ def _run(a, emit=False, layout=None, force_start=()):
         ra["read_ahead"] = prompt_read_receipt
     if program_edges:
         ra["program_edges_us"] = program_edges
+    if emit:
+        ra["cpu_refills"] = REFILLS
     if emit and "layout_memory_report" in D:
         ra["layout_memory"] = D["layout_memory_report"]
     if emit:
@@ -876,7 +880,7 @@ if __name__=='__main__':
                  for row, windows in RESERVATIONS]
         json.dump(dict(**comparison, fixed=fixed, token_pieces=ra["token_pieces"],
                        reserved_work=ra["reserved_work"], stretch_bins_ms=BINS_MS, cpu_polling="idle", model=D['model'],choice=dict(zip(('slots','blocks_a_read','pages','rdram_rule','cpu_beside_rsp'),a)),ms=r[0],busy=r[1],work_source=D.get('work_source'),price_profile=PRICE.profile,price_source=PRICE.source,slot_bytes=SLOT,ring=ra['slot',0],ring_bytes=ra['ring_bytes'],landing_blocks=ra['landing_blocks'],layout_basis=D.get('layout_basis', 'linked' if HOMES else 'packed'),pages=[ca['page',g] for g in range(a[2])] if far else [],
-          **({"layout_memory": ra["layout_memory"]} if "layout_memory" in ra else {}),
+          cpu_refills=ra["cpu_refills"], **({"layout_memory": ra["layout_memory"]} if "layout_memory" in ra else {}),
           **({"initial_landings": [dict(x, name=B[x["use"]]["name"]) for x in ra["initial_landings"]]}
              if "initial_landings" in ra else {}),
           homes=[dict(space=s,address=x,bytes=z,name=n[1] if n[0]!='b' else B[n[1]]['name']) for s,x,z,n in sorted(hm,key=lambda q:q[:2])],

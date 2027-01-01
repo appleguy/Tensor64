@@ -5,6 +5,7 @@ from geometry import PlacementError
 from replay_idle import card_idle, describe, program_reads
 from io_program import run_program
 from prompt_reads import run_options
+from cache_cost import charge
 from layout_service import attach_layout_service, prefix_layout_trace
 from prices import priced_banks, prompt_pi_join_margin_us
 from workload import ONCE, expand
@@ -172,6 +173,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         prompt = expand_host_jobs(dict(workload, stages=[first]), machine)
         if "layout_memory" in prompt:
             prompt = attach_layout_service(prompt, machine)
+        prompt, refills = charge(prompt)
         prices = BuildPrices(prompt, machine)
         pi = lambda key: prices.transfer({"name": "prompt", "pi_class": key})
         sd = lambda key: prices.read({"sd_class": key})
@@ -183,7 +185,7 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         if receipt is not None:
             lanes = {lane: [(lo, hi) for kind, lo, hi in intervals if kind == lane]
                      for lane in ("CPU", "RSP")}
-            details = dict(token_pieces=[describe(lanes, 0., end)])
+            details = dict(token_pieces=[describe(lanes, 0., end)], cpu_refills=refills)
             details["card_idle"] = card_idle(
                 program_reads(prompt["stages"][0]["program"], trace, 0., first.get("read_ahead")),
                 [(lo, hi) for kind, lo, hi in intervals if kind == "SD"], 0., end)

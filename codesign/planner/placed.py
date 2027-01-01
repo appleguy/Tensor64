@@ -26,7 +26,7 @@ def rebuild(f, pb, addr, t=2):
         regions = keep + [(a, a + n, last[i])]; tick, free = f.gate(e); loads.append(l._replace(addr=a, tick=tick, free=free))
     q.loads = loads; q.uses = [u._replace(addr=start[u.first]) for u in f.uses]; q.spare = regions; return q
 
-def best(shape, tokens, slots=68, relax=(0, 2, 4, 6, 8, 10, 12, 14), cuts=(.5, .9), seconds=10, workers=8, log=None, repeat=None, limit=8, frag=(0,), rough=False, **k):
+def best(shape, tokens, slots=68, relax=(0, 2, 4, 6, 8, 10, 12, 14), cuts=(.5, .9), seconds=None, workers=8, log=None, repeat=None, limit=8, frag=(0,), rough=False, **k):
     """The repeating plan for a cycle of tokens. relax: slots withheld from the bound's keep decision, so that memory is left for prefetch."""
     c = len(tokens); lb = None; cand = []; run = tokens * (repeat or (5 if c == 1 else 3))
     for r in relax:
@@ -47,7 +47,7 @@ def best(shape, tokens, slots=68, relax=(0, 2, 4, 6, 8, 10, 12, 14), cuts=(.5, .
 
 if __name__ == "__main__":                                            # python placed.py prompt position out.json [seconds] [workers]
     import json, export as X, check as C
-    pr, pos, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; sec, wk = (float(sys.argv[4]) if len(sys.argv) > 4 else 30), (int(sys.argv[5]) if len(sys.argv) > 5 else 8)
+    pr, pos, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; sec, wk = (float(sys.argv[4]) if len(sys.argv) > 4 else None), (int(sys.argv[5]) if len(sys.argv) > 5 else 8)
     s = S.Shape(); tok = {t["pos"]: t["visits"] for t in S.routes()[pr]}[pos]
     lb, q, m, info = best(s, [tok], relax=range(0, 17, 2), cuts=(.2, .5, .8, .95), frag=(0, 15000, 30000), seconds=sec, workers=wk, limit=30, log=lambda x: print(x, flush=True))
     d = X.export(s, q, m, lb, info, prompt=pr, position=pos); json.dump(d, open(out, "w")); bad = C.check(d, s, tok)
