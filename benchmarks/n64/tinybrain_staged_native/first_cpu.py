@@ -8,6 +8,13 @@ from mixed_direct_build import edit
 def option():
     if "--first-cpu-inline" in sys.argv:
         sys.argv.remove("--first-cpu-inline")
+        if "--router-stage" in sys.argv:
+            if "--rsp" not in sys.argv:
+                raise ValueError("--router-stage needs --rsp")
+            sys.argv.remove("--router-stage")
+            import queue_rsp, router_stage
+            queue_rsp.assemble_router = router_stage.assemble
+            return router_stage.apply
         return inline_router
     if "--first-cpu" not in sys.argv:
         return lambda unit, data: data
