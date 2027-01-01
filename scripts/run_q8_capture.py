@@ -1523,19 +1523,31 @@ def serial_timeout(start):
 
 def load_fill(plan, image_size):
     """Validate the full plan before opening the link or touching SDRAM."""
-    if not isinstance(plan, dict) or set(plan) != {"pieces", "header"}:
-        raise ValueError("expected pieces and header in fill plan")
-    pieces = plan["pieces"]
-    entry = plan["header"]
-    if (not isinstance(pieces, list) or not pieces or not isinstance(entry, list)
-            or len(entry) != 2 or type(entry[0]) is not int or not isinstance(entry[1], str)):
+    if not isinstance(plan, dict):
         raise ValueError("invalid fill plan")
-    address, encoded = entry
-    header = bytes.fromhex(encoded)
-    offset = address - PI_ROM_BASE
-    if not header or offset % 2 or not image_size <= offset <= FILL_LIMIT - len(header):
-        raise ValueError("fill header outside free ROM SDRAM")
+    if set(plan) == {"pieces", "header"}:
+        pieces, entries = plan["pieces"], [plan["header"]]
+        if not isinstance(pieces, list) or not pieces:
+            raise ValueError("invalid fill pieces")
+    elif set(plan) == {"writes"}:
+        pieces, entries = [], plan["writes"]
+        if not isinstance(entries, list) or not entries:
+            raise ValueError("invalid SDRAM write list")
+    else:
+        raise ValueError("expected pieces and header, or USB-only writes")
     spans = []
+    writes = []
+    for entry in entries:
+        if (not isinstance(entry, list) or len(entry) != 2
+                or type(entry[0]) is not int or not isinstance(entry[1], str)):
+            raise ValueError("invalid SDRAM write")
+        address, encoded = entry
+        data = bytes.fromhex(encoded)
+        offset = address - PI_ROM_BASE
+        if not data or offset % 2 or not image_size <= offset <= FILL_LIMIT - len(data):
+            raise ValueError("fill header outside free ROM SDRAM")
+        spans.append((offset, offset + len(data)))
+        writes.append((offset, data))
     for piece in pieces:
         if (not isinstance(piece, list) or len(piece) != 3
                 or any(type(value) is not int for value in piece)):
@@ -1547,34 +1559,39 @@ def load_fill(plan, image_size):
                 or not image_size <= start < end <= FILL_LIMIT):
             raise ValueError(f"invalid fill piece at PI address {address:#x}")
         spans.append((start, end))
-    spans.append((offset, offset + len(header)))
     spans.sort()
     if any(end > following for (_, end), (following, _) in zip(spans, spans[1:])):
         raise ValueError("overlapping fill destinations")
-    return pieces, (offset, header)
+    return pieces, writes
 
 
 def fill_sdram(wire, plan, stats):
-    pieces, (header_offset, header) = plan
+    pieces, writes = plan
     started = time.monotonic()
     acquired = False
     step = "SD init"
     try:
-        wire.exchange(b"i", 0, 1)
-        acquired = True
-        for sector, count, address in pieces:
-            offset = address - PI_ROM_BASE
-            for delta in range(0, count, SD_READ_CHUNK):
-                size = min(SD_READ_CHUNK, count - delta)
-                step = f"SD read LBA {sector + delta} ({size} sectors)"
-                wire.exchange(b"s", offset + delta * SD_SECTOR_BYTES, size, sector=sector + delta)
-                stats["sectors"] += size
-            stats["pieces"] += 1
-        step = "SD deinit"
-        acquired = False  # Don't reissue deinit if its reply fails.
-        wire.exchange(b"i", 0, 0)
-        step = "SDRAM header"
-        wire.exchange(b"M", header_offset, len(header), header=header)
+        if pieces:
+            wire.exchange(b"i", 0, 1)
+            acquired = True
+            for sector, count, address in pieces:
+                offset = address - PI_ROM_BASE
+                for delta in range(0, count, SD_READ_CHUNK):
+                    size = min(SD_READ_CHUNK, count - delta)
+                    step = f"SD read LBA {sector + delta} ({size} sectors)"
+                    wire.exchange(b"s", offset + delta * SD_SECTOR_BYTES, size, sector=sector + delta)
+                    stats["sectors"] += size
+                stats["pieces"] += 1
+            step = "SD deinit"
+            acquired = False  # Don't reissue deinit if its reply fails.
+            wire.exchange(b"i", 0, 0)
+        step = "SDRAM header" if pieces else "USB SDRAM write"
+        for offset, data in writes:
+            wire.exchange(b"M", offset, len(data), header=data)
+            if not pieces and wire.read_range(offset, len(data)) != data:
+                raise ValueError(f"USB SDRAM write readback mismatch at {offset:#x}")
+        if not pieces:
+            stats["writes_verified"] = len(writes)
     except Exception as exc:
         stats["errors"].append(f"{step}: {exc}")
         if acquired:
@@ -1623,9 +1640,9 @@ def load_reuse_mailbox(layout, encoded, registered_image, marks):
 def validate_mark_disjoint(fill, marks):
     if fill is None or marks is None:
         return
-    pieces, (offset, header) = fill
+    pieces, writes = fill
     start, length = marks
-    spans = [(offset, len(header))]
+    spans = [(offset, len(data)) for offset, data in writes]
     spans.extend((address - PI_ROM_BASE, count * SD_SECTOR_BYTES)
                  for _, count, address in pieces)
     if any(base < start + length and start < base + size for base, size in spans):

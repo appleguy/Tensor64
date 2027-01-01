@@ -961,7 +961,7 @@ class FakeLink:
             if arg >= runner.SAVE_REGION[0]:
                 assert arg + size <= sum(runner.SAVE_REGION)
                 result = (b"X" if self.staged and self.fault == "sram" else b"Z") * size
-            elif arg >= runner.FILL_LIMIT - 1024:
+            elif arg in self.volatile or arg >= runner.FILL_LIMIT - 1024:
                 result = self.volatile.get(arg, b"R" * size)
                 assert len(result) == size
                 if self.fault == "reuse_readback":
@@ -974,12 +974,13 @@ class FakeLink:
                 if self.fault == ("readback" if self.staged else "resident"):
                     result = b"?" + result[1:]
         elif code == b"M":
-            assert self.aux == [runner.PING, runner.HALT] and not self.staged
+            assert self.aux == [runner.PING, runner.HALT]
             assert size == len(payload)
             if arg:
                 self.volatile[arg] = payload
                 self.frames.append((b"CMP", code, result))
                 return
+            assert not self.staged
             self.staged = True
             self.rom = payload
             if self.fault == "interrupt":
@@ -2113,7 +2114,7 @@ class Capture(unittest.TestCase):
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
                verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST",
-               label=None, reuse_layout_data=None, reuse_mailbox_data=None):
+               label=None, reuse_layout_data=None, reuse_mailbox_data=None, fill=None):
         self.out = self.root / ("case-" + (label or name))
         # Materialize only this test's target. Keep any deliberately corrupted
         # bytes a negative test supplied and the previously staged image intact.
@@ -2127,7 +2128,7 @@ class Capture(unittest.TestCase):
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
                                after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
                                after_rejected_guest=rejected_guest, reuse_layout_data=reuse_layout_data,
-                               reuse_mailbox_data=reuse_mailbox_data)
+                               reuse_mailbox_data=reuse_mailbox_data, fill=fill)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
@@ -2323,6 +2324,18 @@ class Capture(unittest.TestCase):
             self.invoke(reuse_layout_data=layout, fault="reuse_readback", label="bad-marks")
         self.assertFalse(self.link.staged)
         self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
+
+    def test_usb_only_fill_writes_and_verifies_before_warm_boot(self):
+        offset = runner.ROM_LIMIT + 128
+        plan = self.root / "guards.json"
+        plan.write_text(json.dumps({"writes": [[runner.PI_ROM_BASE + offset, "deadcafe"]]}))
+        data = self.invoke(fill=plan)
+        writes = self.link.writes
+        guard = writes.index((b"M", offset, 4))
+        self.assertEqual(writes[guard + 1:guard + 3], [(b"m", offset, 4), (b"X", runner.REBOOT, 0)])
+        self.assertEqual(data["fill"]["writes_verified"], 1)
+        self.assertEqual(data["fill"]["sectors"], 0)
+        self.assertFalse({b"i", b"s"} & {command for command, _, _ in writes})
 
     def test_same_rom_reuse_writes_only_the_verified_mailbox(self):
         first = self.invoke()
