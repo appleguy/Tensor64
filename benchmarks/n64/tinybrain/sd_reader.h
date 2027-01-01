@@ -11,6 +11,9 @@ void tb_sd_close(void);
 #ifdef TB_MODEL_CONFIG
 unsigned tb_sd_pi_handoff_resets(void);
 void tb_sd_begin_token(unsigned index);
+#ifdef TB_MODEL_SD_LIST
+void tb_sd_end_token(void);
+#endif
 void tb_sd_log_io(void);
 #endif
 

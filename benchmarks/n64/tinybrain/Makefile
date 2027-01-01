@@ -75,6 +75,9 @@ ifneq ($(strip $(MODEL_CONFIG)),)
 Q8_FLAGS += '-DTB_MODEL_CONFIG="$(abspath $(MODEL_CONFIG))"'
 SCALAR_AUX := $(BUILD_DIR)/scalar_aux.o
 PWD0_REQUIRE_ARM := 1
+ifeq ($(MODEL_SD_LIST),1)
+Q8_FLAGS += -DTB_MODEL_SD_LIST
+endif
 endif
 ifneq ($(strip $(MODEL_PROMPT)),)
 Q8_FLAGS += '-DTB_MODEL_PROMPT_HEADER="$(abspath $(MODEL_PROMPT))"'

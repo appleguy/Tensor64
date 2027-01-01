@@ -177,6 +177,11 @@ static inline int v8_image_c_begin(struct v8_image_c *c)
 }
 #ifdef V8C_MAPPED_FILE
 /* The caller validates a read-only contiguous file and bounds each sector read. */
+#ifdef TB_MODEL_SD_LIST
+static bool tb_list_active;
+static void tb_list_post(struct v8_image_c *c,uint32_t lba,uint32_t sectors);
+static void tb_list_wait(struct v8_image_c *c);
+#endif
 static __attribute__((noinline, noclone))
 int V8C_MAPPED_FILE(void *ctx,uint32_t lba,uint32_t sectors,void *ram)
 #else
@@ -193,13 +198,24 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
         !v8c_landing(ram,sectors*512u)) return v8c_fail(c,5);
 #endif
     uint32_t t=v8c_clock(), bytes=sectors*512u;
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+    if (tb_list_active) tb_list_post(c,lba,sectors);
+    else
+#endif
     if (!v8c_command(c,'I',lba,0)) return v8c_fail(c,6);
     uint32_t selected=v8c_clock();
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+    if (tb_list_active) tb_list_wait(c);
+    else
+#endif
     if (!v8c_command(c,'s',V8C_CART,sectors)) return v8c_fail(c,7);
     uint32_t ready=v8c_clock();
     ++c->stages;
     data_cache_hit_writeback_invalidate(ram,bytes);
     uint32_t clean=v8c_clock();
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+    if (!tb_list_active)
+#endif
     v8c_poke(c,V8C_MODE,0x53430006u);
     c->last_mode=v8c_peek(c,V8C_MODE);
     bool ok=(c->last_mode>>16)==0x5b06;
@@ -229,8 +245,14 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     v8c_tune(V8C_BOOT);
     if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,108);
     c->last_mode=v8c_peek(c,V8C_MODE);
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+    if (!tb_list_active) {
+#endif
     v8c_poke(c,V8C_MODE,0x53430000u);
     if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b00) v8c_retain(c,109);
+#if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
+    }
+#endif
     ++c->restored;
     c->restore_ticks+=v8c_clock()-joined;
     c->select_ticks+=selected-t;

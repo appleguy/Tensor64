@@ -129,6 +129,9 @@ static void generate(const int *ids, int count, const char *question, unsigned l
 #endif
         uint64_t start = get_ticks();
         token = generated ? tb_step(token) : tb_prompt_step(ids, count);
+#ifdef TB_MODEL_SD_LIST
+        tb_sd_end_token();
+#endif
         uint64_t ticks = get_ticks() - start;
         if (token < 0)
             decoder_failed("Decode");

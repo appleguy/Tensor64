@@ -19,6 +19,87 @@ static unsigned handoff_resets;
 
 static struct v8_image_c metadata_io, first_io, later_io;
 static struct v8_image_c *phase_io = &metadata_io;
+
+#ifdef TB_MODEL_SD_LIST
+enum {
+    TB_LIST_PHASE = 0x1fff005cu, TB_LIST_TAIL = 0x1fff0054u,
+    TB_LIST_RING = 0x1fff0800u, TB_LIST_START = 0x5dd45353u,
+    TB_LIST_MODE = 0x5343000eu, TB_LIST_SLOT_MASK = 63u,
+    TB_LIST_LIVE = 0x80008000u, TB_LIST_SETTLED = 0x4000u
+};
+static uint32_t list_slot, list_refresh, list_rate3, active_status;
+static bool decode_active, list_pi_irq, list_cart_irq;
+static uint32_t scratch_guards[2];
+
+static void tb_list_settle(struct v8_image_c *c)
+{
+    uint32_t start = v8c_clock();
+    while ((v8c_peek(c, V8C_LIST) & (TB_LIST_LIVE | TB_LIST_SETTLED)) != TB_LIST_SETTLED)
+        if (v8c_clock() - start > TICKS_FROM_MS(1500))
+            v8c_retain(c, 251);
+}
+
+static void tb_list_begin(struct v8_image_c *c)
+{
+    uint32_t start = v8c_clock();
+    v8c_poke(c, V8C_LIST, 0);
+    tb_list_settle(c);
+    scratch_guards[0] = v8c_peek(c, V8C_CART - 4);
+    scratch_guards[1] = v8c_peek(c, V8C_CART + V8C_MAX * 512u);
+    v8c_poke(c, TB_LIST_PHASE, 0x00005d07u);
+    v8c_poke(c, V8C_MODE, TB_LIST_MODE);
+    if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
+        v8c_retain(c, 251);
+    v8c_poke(c, V8C_LIST, TB_LIST_START);
+    if ((v8c_peek(c, V8C_LIST) & ~0x00c01fc0u) != 0x80000000u)
+        v8c_retain(c, 251);
+    list_slot = 0;
+    list_refresh = v8c_clock();
+    tb_list_active = true;
+    c->select_ticks += list_refresh - start;
+}
+
+static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors)
+{
+    uint32_t now = v8c_clock();
+    if (now - list_refresh >= TICKS_FROM_MS(4000)) {
+        if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
+            v8c_retain(c, 259);
+        v8c_poke(c, V8C_MODE, TB_LIST_MODE);
+        if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
+            v8c_retain(c, 259);
+        list_refresh = now;
+    }
+    const uint32_t entry = TB_LIST_RING + 16u * list_slot;
+    v8c_poke(c, entry, ((sectors - 1u) << 4) | 5u);
+    v8c_poke(c, entry + 4, V8C_CART - 0x10000000u);
+    v8c_poke(c, entry + 8, sectors * 512u);
+    v8c_poke(c, entry + 12, lba);
+    list_slot = (list_slot + 1u) & TB_LIST_SLOT_MASK;
+    v8c_poke(c, TB_LIST_TAIL, list_slot);
+}
+
+static void tb_list_wait(struct v8_image_c *c)
+{
+    uint32_t start = v8c_clock();
+    bool saw_rate3 = false;
+    for (;;) {
+        uint32_t raw = v8c_peek(c, V8C_LIST);
+        uint32_t head = (raw >> 16) & TB_LIST_SLOT_MASK;
+        if ((raw & ~0x0fff9fc0u) != (0x80000000u | list_slot) ||
+            (head != list_slot && head != ((list_slot - 1u) & TB_LIST_SLOT_MASK)) ||
+            v8c_clock() - start > TICKS_FROM_MS(1000))
+            v8c_retain(c, 252);
+        if (((raw >> 22) & 3u) == 3u) {
+            saw_rate3 = true;
+            active_status = raw;
+        }
+        if (head == list_slot && !(raw & 0x8000u))
+            break;
+    }
+    list_rate3 += saw_rate3;
+}
+#endif
 #endif
 
 static int read_sectors(uint32_t lba, void *dst, uint32_t sectors);
@@ -125,6 +206,12 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
     struct v8_image_c *controller = phase_io;
     controller->active = true;
     controller->acquired = true;
+#ifdef TB_MODEL_SD_LIST
+    if (tb_list_active) {
+        if (controller->epoch != sc64aux_pi_reset_count())
+            v8c_retain(controller, 259);
+    } else
+#endif
     controller->epoch = sc64aux_pi_reset_count();
     bool pi_irq = v8c_pi_enabled();
     bool cart_irq = (C0_STATUS() & C0_INTERRUPT_CART) != 0;
@@ -140,6 +227,10 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
             v8c_retain(controller, 101);
     }
     if (status & 4u) {
+#ifdef TB_MODEL_SD_LIST
+        if (tb_list_active)
+            v8c_retain(controller, 100);
+#endif
         if (handoff_resets)
             v8c_retain(controller, 114);
         ++handoff_resets;
@@ -147,6 +238,13 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
         MEMORY_BARRIER();
         v8c_idle(controller);
     }
+#ifdef TB_MODEL_SD_LIST
+    if (decode_active && !tb_list_active) {
+        list_pi_irq = pi_irq;
+        list_cart_irq = cart_irq;
+        tb_list_begin(controller);
+    }
+#endif
     int rc = 0;
     while (sectors) {
         uint32_t count = sectors > V8C_MAX ? V8C_MAX : sectors;
@@ -157,8 +255,14 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
         lba += count;
         sectors -= count;
     }
+#ifdef TB_MODEL_SD_LIST
+    if (!tb_list_active) {
+#endif
     set_PI_interrupt(pi_irq);
     set_CART_interrupt(cart_irq);
+#ifdef TB_MODEL_SD_LIST
+    }
+#endif
     if (controller->failure == 8 &&
         (controller->armed != controller->restored || (controller->last_mode >> 16) != 0x5b06))
         return message("PWD0_FAST_MODE: expected SC64 mode 0x5b06");
@@ -209,7 +313,34 @@ unsigned tb_sd_pi_handoff_resets(void)
 void tb_sd_begin_token(unsigned index)
 {
     phase_io = index ? &later_io : &first_io;
+#ifdef TB_MODEL_SD_LIST
+    decode_active = true;
+#endif
 }
+
+#ifdef TB_MODEL_SD_LIST
+void tb_sd_end_token(void)
+{
+    decode_active = false;
+    if (!tb_list_active)
+        return;
+    struct v8_image_c *c = phase_io;
+    uint32_t start = v8c_clock();
+    tb_list_wait(c);
+    v8c_poke(c, V8C_LIST, 0);
+    tb_list_settle(c);
+    v8c_poke(c, V8C_MODE, 0x53430000u);
+    if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b00 ||
+        sc64aux_pi_reset_count() != c->epoch ||
+        v8c_peek(c, V8C_CART - 4) != scratch_guards[0] ||
+        v8c_peek(c, V8C_CART + V8C_MAX * 512u) != scratch_guards[1])
+        v8c_retain(c, 257);
+    tb_list_active = false;
+    c->select_ticks += v8c_clock() - start;
+    set_PI_interrupt(list_pi_irq);
+    set_CART_interrupt(list_cart_irq);
+}
+#endif
 
 static void log_io(const char *phase, const struct v8_image_c *io)
 {
@@ -223,6 +354,11 @@ static void log_io(const char *phase, const struct v8_image_c *io)
 
 void tb_sd_log_io(void)
 {
+#ifdef TB_MODEL_SD_LIST
+    debugf("TB_SD_CLOCK,list_rate=%" PRIu32 ",list_status=%08" PRIx32
+           ",rate3_reads=%" PRIu32 "\n", (active_status >> 22) & 3u,
+           active_status, list_rate3);
+#endif
     log_io("metadata", &metadata_io);
     log_io("first", &first_io);
     log_io("later", &later_io);
