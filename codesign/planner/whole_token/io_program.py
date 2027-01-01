@@ -12,7 +12,8 @@ def job_work_us(job):
 
 
 def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0,
-                intervals=None, pi_probe=None, copying=(), edges=None):
+                intervals=None, pi_probe=None, copying=(), edges=None,
+                read_ahead=None, read_receipt=None):
     """Run an already ordered graph in microseconds, with one lane per resource.
 
     Consecutive polled PI commands may be counted in a single job when no
@@ -28,6 +29,13 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
     previous_sd = None
     copy_windows = {}
     pi_windows = {}
+    prefetch = None
+    if read_ahead is not None:
+        from prompt_reads import PromptReads
+        if read_receipt is None:
+            read_receipt = {}
+        read_receipt.update(commands=[], demand_sectors_saved=0)
+        prefetch = PromptReads(jobs, read_ahead, read_receipt)
     for job in jobs:
         name, lane = job["id"], job["resource"]
         if name in end:
@@ -41,7 +49,26 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
                 ready = max(ready, clock[predecessor] + delay)
         posted = max(ready, issued, origin + job.get("ready_us", 0),
                      *(end[key] for key in job.get("post_after", ())))
-        start = begun[name] = max(free[lane], posted)
+        if lane == "SD" and prefetch is not None:
+            extra_reads = prefetch.offer(job, posted, free[lane], begun, end, origin)
+            for lo, hi, _, _ in extra_reads:
+                work[lane] += hi-lo
+                if intervals is not None:
+                    intervals.append((lane, lo, hi))
+            if extra_reads:
+                _, free[lane], sector, count = extra_reads[-1]
+                previous_sd = (sector+count, count, False)
+            job = prefetch.demand(job)
+            if job["bytes"] == 0:
+                available = prefetch.suffix_at[job["certain_read"]]
+                end[name] = begun[name] = max(ready, issued, available)
+                if edges is not None:
+                    edges[name] = (end[name], end[name])
+                continue
+        start = max(free[lane], posted)
+        if lane == "CPU" and prefetch is not None:
+            start = prefetch.cpu_start(start, job_work_us(job))
+        begun[name] = start
         if lane == "PI":
             count, size = job["starts"], job["bytes"]
             if type(count) is not int or count < 1 or size <= 0 or size % count:
@@ -141,8 +168,17 @@ def run_program(jobs, pi_price, *, origin=0, pi_free=0, sd_price=None, sd_free=0
         if intervals is not None and lane != "fence":
             intervals.append((lane, start, free[lane]))
         end[name] = finish
+        if prefetch is not None:
+            if lane == "CPU":
+                prefetch.cpu_windows.append((start, finish))
+            if lane == "SD" and job.get("certain_read") in prefetch.spans:
+                prefetch.prefix_at[job["certain_read"]] = finish
         if edges is not None:
             edges[name] = start, finish
+    if prefetch is not None:
+        work["CPU"] += sum(hi-lo for lo, hi in prefetch.charged_cpu)
+        if intervals is not None:
+            intervals.extend(("CPU", lo, hi) for lo, hi in prefetch.charged_cpu)
     return max(end.values(), default=origin), work, transfers
 
 

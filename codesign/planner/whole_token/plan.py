@@ -387,6 +387,7 @@ def _run(a, emit=False, layout=None, force_start=()):
     repeats = 1 if D.get('score_once') else T
     stage_times = {}
     program_edges = {}
+    prompt_read_receipt = {}
     lanes = {"CPU": [], "RSP": []}
     token_pieces = []
     token_marks = []
@@ -444,7 +445,13 @@ def _run(a, emit=False, layout=None, force_start=()):
                 trace = {} if s.get('program_marks') or (emit and D.get('emit_program_edges')) else None
                 end, work, transfers = run_program(s['program'], prices, origin=cursor,
                                                    pi_free=pi_free, sd_price=sd_prices,
-                                                   sd_free=cardf, intervals=fixed, **({"edges": trace} if trace is not None else {}))
+                                                   sd_free=cardf, intervals=fixed, edges=trace,
+                                                   read_ahead=s.get("read_ahead"),
+                                                   read_receipt=prompt_read_receipt)
+                if s.get("read_ahead"):
+                    prompt_read_receipt["work_us"] = work
+                    prompt_read_receipt["idle_us"] = {
+                        lane: end-cursor-work[lane] for lane in ("CPU", "RSP", "PI", "SD")}
                 if emit and D.get("emit_program_edges"):
                     program_edges[s["op"]] = trace
                 if s.get("program_marks"):
@@ -663,6 +670,8 @@ def _run(a, emit=False, layout=None, force_start=()):
     ra['geometry'] = g
     ra['elapsed_ms'] = ms
     ra['stage_times_ms'] = stage_times
+    if prompt_read_receipt:
+        ra["read_ahead"] = prompt_read_receipt
     if program_edges:
         ra["program_edges_us"] = program_edges
     if emit and "layout_memory_report" in D:

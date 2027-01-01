@@ -4,6 +4,7 @@ from copy import deepcopy
 from geometry import PlacementError
 from replay_idle import describe
 from io_program import run_program
+from prompt_reads import run_options
 from layout_service import attach_layout_service, prefix_layout_trace
 from prices import priced_banks, prompt_pi_join_margin_us
 from workload import expand
@@ -142,7 +143,8 @@ def prompt_program(workload, *, pi_class, sd_class, preloaded=()):
         raise ValueError("cyclic prompt graph")
     return rows
 
-def replay_case(planner, description, machine, program, routes, choice, *, receipt=None):
+def replay_case(planner, description, machine, program, routes, choice, *, receipt=None,
+                read_ahead=None, cold=True):
     """Return one prefix-scored reply using the same addresses for every token."""
     prompt_pi_join_margin_us(program, machine)
     tokens = routed_stages(description, routes)
@@ -155,6 +157,12 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         if "program" in stage:
             stage["program"] = priced_copying(stage["program"], machine)
     first = dict(op="prompt", phase="other", pre_cpu=0, pre_rsp=0, blocks=[], program=program)
+    if cold:
+        options = run_options(description, read_ahead)
+        if options:
+            first["read_ahead"] = options
+    if description.get("prompt_program_marks"):
+        first["program_marks"] = description["prompt_program_marks"]
     has_reservations = bool(workload.get("fixed") or (workload.get("homes") or {}).get("reservations"))
     if not routes and not has_reservations:
         if receipt is not None and receipt.get("occupancy"):
@@ -168,11 +176,20 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         pi = lambda key: prices.transfer({"name": "prompt", "pi_class": key})
         sd = lambda key: prices.read({"sd_class": key})
         intervals = []
-        end, work, _ = run_program(prompt["stages"][0]["program"], pi, sd_price=sd, intervals=intervals)
+        reads, trace = {}, {}
+        end, work, _ = run_program(prompt["stages"][0]["program"], pi, sd_price=sd,
+                                   intervals=intervals, edges=trace if receipt is not None else None,
+                                   read_ahead=first.get("read_ahead"), read_receipt=reads)
         if receipt is not None:
             lanes = {lane: [(lo, hi) for kind, lo, hi in intervals if kind == lane]
                      for lane in ("CPU", "RSP")}
             details = dict(token_pieces=[describe(lanes, 0., end)])
+            if reads:
+                reads["work_us"] = work
+                reads["idle_us"] = {lane: end-work[lane] for lane in work}
+                details["read_ahead"] = reads
+            if description.get("emit_program_edges"):
+                details["program_edges_us"] = {"prompt": trace}
             if "layout_memory_report" in prompt:
                 details["layout_memory"] = prompt["layout_memory_report"]
             receipt.update(details=details)
@@ -216,6 +233,10 @@ def replay_case(planner, description, machine, program, routes, choice, *, recei
         for transfer in transfers:
             block = planner.B[transfer["i"]]
             cpu[block_tokens[transfer["i"]]] += planner.PRICE.transfer(block).irq_us or 0.
+    if "read_ahead" in details:
+        # The prompt replay already charged posts on its actual resource timeline.
+        cpu[0] += sum(row["start_us"]-row["offer_us"]
+                      for row in details["read_ahead"]["commands"])
     if receipt is not None:
         waits = [(round(stage_times[s["op"]][0]*1_000_000),
                   round(stage_times[s["op"]][1]*1_000_000)) for s in planner.S if "program" in s]
@@ -258,12 +279,17 @@ def card_program(jobs, order, geometry, policy):
             job["post_after"] = (*job.get("post_after", ()), page_release[page])
         page_release[page] = release
         job["sd_policy"] = policy
+        job.setdefault("cart_address", geometry["pages"][page][0])
     dependencies = {name: set(job.get("after", ())) | set(job.get("after_start", ())) |
                     set(job.get("post_after", ())) | set(job.get("copying_from", ())) | set(job.get("bank_pi_from", ())) for name,job in by_name.items()}
     for lane, names in by_lane.items():
         if lane != "fence":
             for previous, name in zip(names,names[1:]):
                 dependencies[name].add(previous)
+    for name, job in by_name.items():
+        dependencies[name].update(job.get("read_ahead_polls", ()))
+        if "read_ahead_on_idle" in job:
+            dependencies[name].add(job["read_ahead_on_idle"])
     followers = defaultdict(list)
     rank = {name: index for index,name in enumerate(by_name)}
     for name, needed in dependencies.items():

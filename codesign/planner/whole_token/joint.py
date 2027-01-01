@@ -866,23 +866,36 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
         raise ValueError("need layouts, cases, and enough routes for every reply length")
     floors = [reply_floor(planner, description, machine, case) for case in cases]
     records, rejected = [], {}
+    if len({layout["name"] for layout in layouts}) != len(layouts):
+        raise ValueError("duplicate layout name")
+    variants = [(layout, False) for layout in layouts]
     for layout in layouts:
+        orders = layout.get("read_ahead_orders", description.get("read_ahead_orders", ()))
+        if orders:
+            variants.extend((layout, order) for order in orders)
+        elif description.get("read_ahead"):
+            variants.append((layout, True))
+    for index, (layout, read_ahead) in enumerate(variants):
         name = layout["name"]
-        if name in rejected or any(name == item["name"] for item in records):
-            raise ValueError(f"duplicate layout {name}")
+        if read_ahead:
+            name = f"{name}/read-ahead-{index}"
         try:
             homes = linked_homes(layout["layout"]) if "layout" in layout else layout.get("homes")
             reload_first, reload_later, unpriced = reload_cost(layout.get("layout", {}), machine)
             rows, occupancy, anchors = [], [], []
             for case, prefix_floors in zip(cases, floors):
                 work = dict(description, homes=homes)
+                linked_reads = case.get("read_ahead_layers", {}).get(layout["name"])
+                if linked_reads is not None:
+                    work["read_ahead_layers"] = linked_reads
+                cold = case.get("cold", True)
                 memory = dict(description.get("layout_memory") or {},
-                              **case.get("layout_memory", {}).get(name, {}))
+                              **case.get("layout_memory", {}).get(layout["name"], {}))
                 if memory:
                     if "layout" in layout:
                         memory["layout"] = layout["layout"]
                     work["layout_memory"] = memory
-                program = case["prompts"][name]
+                program = case["prompts"][layout["name"]]
                 order = layout.get("prompt_sd_order", {}).get(case["name"])
                 if order is not None or any("sector" in j for j in program if j["resource"] == "SD"):
                     program = card_program(program, order, homes["geometry"], machine["sd"])
@@ -892,7 +905,8 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                 horizons = max(lengths) - 1
                 receipt = dict(occupancy=bool(layout.get("rdram_leases")))
                 walls, cpu = replay_case(planner, work, machine, program, routes[:horizons],
-                                         layout["choice"], receipt=receipt)
+                                         layout["choice"], receipt=receipt,
+                                         read_ahead=read_ahead, cold=cold)
                 if receipt["occupancy"]:
                     occupancy_input = {key: receipt[key] for key in ("details", "transfers", "waits")}
                     marks, regions = reply_occupancy(**occupancy_input, walls=walls,
@@ -907,7 +921,8 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                         prefix = {}
                         prefix_walls, prefix_cpu = replay_case(planner, work, machine, program,
                                                                routes[:length-1], layout["choice"],
-                                                               receipt=prefix)
+                                                               receipt=prefix,
+                                                               read_ahead=read_ahead, cold=cold)
                         details = prefix["details"]
                     first = prefix_walls[0] + reload_first + pi_join_ms
                     replay_wall = prefix_walls[length-1] + reload_first + (length-1)*reload_later
@@ -924,6 +939,8 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
                                      cpu_first_ms=prefix_cpu[0], cpu_later_ms=sum(prefix_cpu[1:length]),
                                      bound_ms=floor[resource], resource=resource,
                                      token_pieces=details["token_pieces"][:length],
+                                     **({"read_ahead": details["read_ahead"]}
+                                        if "read_ahead" in details else {}),
                                      **({"layout_memory": [job for job in details["layout_memory"]
                                                          if job["stage"] == "prompt" or
                                                          int(job["stage"].split(".")[1]) < length - 1]}
@@ -939,6 +956,7 @@ def _solve_replies(planner, description, machine, cases, layouts, lengths, *, se
             rejected[name] = str(error)
             continue
         records.append(dict(name=name, rows=rows, homes=homes, scratch=scratch,
+                            **({"read_ahead_order": read_ahead} if read_ahead else {}),
                             **({"program_faults_unpriced": unpriced} if unpriced else {}),
                             expert_order=layout.get("expert_order", {}),
                             prompt_sd_order=layout.get("prompt_sd_order", {})))
