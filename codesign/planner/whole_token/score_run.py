@@ -35,8 +35,30 @@ CAUSES = {
 }
 SUMMARY = re.compile(r"\b(TB[A-Z0-9]{2}),(PHASE|OP|WAVEQ|WAVE|CPU|IDS|REPLY|END),([^\s]+)")
 DECODE = re.compile(r"^T \d+ (\d+) \d+ [0-9a-fA-F]+ ([\d.]+)$", re.M)
-COLUMNS = ("run", "build", "started_utc", "prompt", "status", "first_ms", "later_mean_ms",
+OLD_COLUMNS = ("run", "build", "started_utc", "prompt", "status", "first_ms", "later_mean_ms",
            "later_count", "steady_ms", "reply_ms", "cpu_ms", "tokens_json", "forecast", "errors_ms_json")
+COLUMNS = (*OLD_COLUMNS, "timing_version")
+
+
+TIMING_ROW = re.compile(r"^SC64,TIMING,version=([a-z0-9-]+)([^\r\n]*)$", re.M)
+LEGACY_EMULATOR = re.compile(r"^(?:SC64,(?:AT|STOP),|GROUPF,LIST,)", re.M)
+
+
+def timing_version(text):
+    """None denotes console data; old emulator logs carry SC64 diagnostics."""
+    versions = {(name, details if name == "custom" else "")
+                for name, details in TIMING_ROW.findall(text)}
+    if len(versions) > 1:
+        raise ValueError("log contains conflicting emulator timing versions")
+    if versions:
+        name, details = next(iter(versions))
+        return name + details
+    return "old" if LEGACY_EMULATOR.search(text) else None
+
+
+def check_timing_versions(left, right):
+    if left and right and left != right:
+        raise ValueError(f"incompatible emulator timing versions: {left} versus {right}")
 
 
 def read_json(path):
@@ -127,7 +149,8 @@ def receipt(text):
     route = tuple(fans[i] for i in sorted(fans)) if fans and sorted(fans) == list(range(len(fans))) else ()
     prompt = (int(end["prompt"]), route) if route and "prompt" in end else None
     reply = ms(ids["total"]) if "total" in ids else None
-    return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply, steps=steps)
+    return dict(tokens=dict(tokens), prompt=prompt, complete=complete, reply=reply, steps=steps,
+                timing_version=timing_version(text))
 
 
 def add_stages(row, operators):
@@ -323,7 +346,7 @@ def table_row(run, forecast, delta):
                 first_ms=first, later_mean_ms=amount/count if count and observed == count else None,
                 later_count=count,
                 steady_ms=later_mean(tokens, "wall", steady=True), reply_ms=reply,
-                cpu_ms=tokens.get(1, {}).get("cpu"),
+                cpu_ms=tokens.get(1, {}).get("cpu"), timing_version=run.get("timing_version"),
                 tokens_json=json.dumps(tokens, separators=(",", ":")), forecast=forecast,
                 errors_ms_json=json.dumps({f"{i}:{metric}": value for (i, metric), value in delta.items()}))
 
@@ -336,7 +359,7 @@ def register(path, current):
         if path.exists():
             with path.open(newline="") as stream:
                 reader = csv.DictReader(stream, delimiter="\t")
-                if tuple(reader.fieldnames or ()) != COLUMNS:
+                if tuple(reader.fieldnames or ()) not in (OLD_COLUMNS, COLUMNS):
                     raise ValueError("unexpected score table columns")
                 rows = list(reader)
         if not any(row["run"] == current["run"] for row in rows):
@@ -363,6 +386,8 @@ def prior_row(rows, current, directory, queue_results):
     started = clock(current["started_utc"])
     matching = (row for row in rows if row["prompt"] == current["prompt"]
                 and row["status"] == "complete" and row["run"] != current["run"]
+                and not (row.get("timing_version") and current.get("timing_version")
+                         and row["timing_version"] != current["timing_version"])
                 and clock(row["started_utc"]) < started)
     best = max(matching, key=lambda row: clock(row["started_utc"]), default=None)
     if queue_results is None or not queue_results.is_file():
@@ -407,6 +432,8 @@ def format_ms(value):
 
 
 def report(run, row, prior, delta):
+    if prior:
+        check_timing_versions(row.get("timing_version"), prior.get("timing_version"))
     status = "" if run["complete"] else " (incomplete)"
     lines = [f"{row['run']}{status} — total {format_ms(row['reply_ms'])}, "
              f"first {format_ms(row['first_ms'])}, later mean {format_ms(row['later_mean_ms'])} "
@@ -503,8 +530,11 @@ def main():
     parser.add_argument("run_dir", type=Path)
     parser.add_argument("--table", type=Path, help="write to a separate TSV for checking")
     args = parser.parse_args()
-    for line in score(args.run_dir, table=args.table):
-        print(line)
+    try:
+        for line in score(args.run_dir, table=args.table):
+            print(line)
+    except ValueError as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

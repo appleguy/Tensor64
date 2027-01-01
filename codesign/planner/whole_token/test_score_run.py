@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import score_run
 from score_run import later_mean, main, receipt, score
 
 
@@ -123,6 +124,20 @@ class ScoreRunTest(unittest.TestCase):
         os.utime(malformed, (1767000000,1767000000))
         self.assertIn("No forecast", score(broken, self.base))
         self.assertEqual(len(self.rows()), 6)
+
+    def test_timing_versions_never_mix(self):
+        old = "SC64,AT,x=1\n"
+        new = "SC64,TIMING,version=console-1\nSC64,AT,x=1\n"
+        self.assertEqual([score_run.timing_version(x) for x in ("TBDS,PHASE,i=1,ticks=5\n", old, new)],
+                         [None, "old", "console-1"])
+        with self.assertRaises(ValueError):
+            score_run.check_timing_versions("old", "console-1")
+        score_run.check_timing_versions(None, "console-1")
+        row = dict(prompt="p", status="complete", started_utc="2026-12-31T01:00:00+00:00")
+        now = dict(row, run="now", started_utc="2026-12-31T03:00:00+00:00", timing_version="console-1")
+        rows = [dict(row, run="same", timing_version="console-1"),
+                dict(row, run="other", started_utc="2026-12-31T02:00:00+00:00", timing_version="old")]
+        self.assertEqual(score_run.prior_row(rows, now, None, None)["run"], "same")
 
     def test_nearest_earlier_prompt_and_idempotent_cli(self):
         first = self.make_run("old", 10)
