@@ -17,6 +17,28 @@ TRANSPORT="defcd228bab15aeb1f6d56a07beb1e98f25faf1f"
 CONTROLLER=REF
 EXTRA={}
 
+def mark_pwd0_arm(data):
+    # Mark the successful arm paths without emitting instructions. The compiler
+    # can inline the arm at more than one site, so make each label unique.
+    marker = r'    __asm__ volatile("t64_pwd0_arm_verified_%=:" : : );'
+    for check, after in (
+        ('bool ok=(c->last_mode>>16)==0x5b06;', '        ++c->armed;'),
+        ('if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b06) v8c_retain(c,146);',
+         '    if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b06) v8c_retain(c,146);'),
+        ('if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,251);',
+         '    v8c_roll.setup=v8c_clock()-start;'),
+        ('if (c->last_mode>>16!=GFS_ACK ||', '    v8c_roll.setup=v8c_clock()-start;'),
+        ('if (gfs_legacy || c->last_mode>>16!=GFS_ACK ||',
+         '    v8c_roll.setup=v8c_clock()-start;'),
+    ):
+        if check not in data:
+            continue
+        if check == after.strip():
+            data = data.replace(after, after + "\n" + marker)
+        elif after in data:
+            data = data.replace(after, marker + "\n" + after)
+    return data
+
 
 def source(path):
     if path.parent==HERE or path in (CORE/"vocab.c", CORE/"vocab.h"):
@@ -63,6 +85,20 @@ $(OBJECTS):
 	wc -c $@
 	chmod a-w $@ $<
 """
+    if direct or mixed:
+        pack = "\t$(N64_TOOL) "
+        arm_check = (
+            "\t$(N64_GCCPREFIX_TRIPLET)nm --defined-only $< | "
+            "awk '$$2 == \"t\" && $$3 ~ /^t64_pwd0_arm_verified_[0-9]+$$/ "
+            "{ armed = 1 } END { exit !armed }' || "
+            "{ echo 'PWD0 requires SC64 fast-mode arm readback' >&2; exit 1; }\n"
+        )
+        rules = rules.replace(pack, arm_check + pack, 1)
+        rules = rules.replace("\t$(N64_GCCPREFIX_TRIPLET)nm -n", (
+            "\t@test \"$$(od -An -N4 -tx1 $@ | tr -d '[:space:]')\" = 80371240 || "
+            "{ echo 'Expected SC64 boot timing 80371240' >&2; exit 1; }\n"
+            "\t$(N64_GCCPREFIX_TRIPLET)nm -n"
+        ), 1)
     kernel=N64/"tinybrain_packed_kernels"
     if mixed:
         features="-DTB_PACKED_GATE -DTB_PACKED_EXECUTOR -DV8C_ENABLE_PACKED -DTB_PK_ENABLE_STRIP -DTB_PK_ENABLE_Q8"
@@ -101,6 +137,8 @@ $(OBJECTS):
             data=adapt(unit,data)
         if direct and unit.name=="tinybrain.c":
             data += (HERE/"direct_grant.inc").read_text()
+        if direct or mixed:
+            data = mark_pwd0_arm(data)
         make(obj,data=data)
         skip.extend(("-o",obj))
     make(*skip,NAME+".z64")
