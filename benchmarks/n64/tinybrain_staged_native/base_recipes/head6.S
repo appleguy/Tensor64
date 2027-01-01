@@ -80,6 +80,19 @@ head6_drain_hook:
     j     h6_drain_continue
      sd   $s3, 72($sp)
 
+.globl head6_gap_return
+head6_gap_return:
+    lui   $t0, %hi(head6_pending)
+    lw    $t0, %lo(head6_pending)($t0)
+    beqz  $t0, .Lgap_return
+     nop
+    jal   head6_before_boundary
+     nop
+.Lgap_return:
+    ld    $ra, 48($sp)
+    jr    $ra
+     addiu $sp, $sp, 56
+
 .globl head6_output_hook
 head6_output_hook:
     addiu $sp, $sp, -48
