@@ -90,6 +90,21 @@ def parse(names, text):
     return result
 
 
+def words(programs, host=HOST, runner=RUNNER):
+    """What each program really wrote to its output places, for making or comparing answers."""
+    subprocess.run(["fleet-ssh", host, f"cat > {SCRATCH}"], input=b"".join(p.tape() for p in programs), check=True)
+    done = subprocess.run(["fleet-ssh", host, f"T64_KERNEL_WORDS=1 T64_KERNEL_REPLAY={SCRATCH} {runner} {ROM} 1"],
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode:
+        raise RuntimeError(f"runner stopped with {done.returncode}")
+    found = {program.name: b"" for program in programs}
+    for line in done.stderr.splitlines():
+        if line.startswith("KERNEL,WORD,"):
+            part = line.split(",")
+            found[programs[int(part[2])].name] += bytes.fromhex(part[5])
+    return found
+
+
 def run(programs, host=HOST, runner=RUNNER):
     names = [program.name for program in programs]
     if len(set(names)) != len(names):

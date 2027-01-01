@@ -13,7 +13,8 @@ import struct
 import subprocess
 import zlib
 
-from event_run import HOST, RULES, Program, bundle, run
+from event_run import HOST, RULES, Program, bundle, run, words
+import q8_band
 
 HERE = Path(__file__).resolve().parent
 TENSOR64 = Path("/Volumes/sNVM/workspaces/Tensor64")
@@ -24,13 +25,14 @@ COUNT_PER_US = 46.875
 
 
 def assemble(source, *defines, host=HOST):
-    """Instruction memory of one RSP source file."""
+    """Instruction memory of one RSP source, a file or its text."""
+    data = source.read_bytes() if isinstance(source, Path) else source.encode()
     work = "/Volumes/NVM/agent-work/t64-causal/kernel-build"
     flags = " ".join(["-march=mips1", "-mabi=32", "-Wa,--fatal-warnings", "-nostartfiles", "-nostdlib",
                       f"-I{TOOLS}/mips64-elf/include", *(f"-D{x}" for x in defines)])
     script = (f"mkdir -p {work} && cat > {work}/a.S && {TOOLS}/bin/mips64-elf-gcc {flags} -c {work}/a.S -o {work}/a.o && "
               f"{TOOLS}/bin/mips64-elf-objcopy -O binary -j .text {work}/a.o {work}/a.bin && cat {work}/a.bin")
-    done = subprocess.run(["fleet-ssh", host, script], input=Path(source).read_bytes(), capture_output=True)
+    done = subprocess.run(["fleet-ssh", host, script], input=data, capture_output=True)
     if done.returncode or not done.stdout:
         raise RuntimeError(done.stderr.decode())
     return done.stdout
@@ -53,6 +55,30 @@ def q8_tile(code, groups, seed=1):
     return Program(f"q8 tile 8x{32 * groups}", code, bytes(dmem), outputs=[("dmem", 0xa00, answer)])
 
 
+def q8_bands(captured, seed=3):
+    """64 rows by 256 to 768 inputs. The answer is the program's own, accepted only if it is the plain sum to 1 part in 50,000."""
+    constants = next(p for p in captured if p.name == "attention-q8-v-projection").dmem[0xfe0:0xff0]
+    pick, programs, plain = random.Random(seed), [], []
+    for whole in (False, True):
+        for columns in range(256, 769, 128):
+            code = assemble(q8_band.source(columns, whole))
+            weights = [[pick.randint(-127, 127) for _ in range(columns)] for _ in range(64)]
+            scales = [[pick.randint(2 << 10, (9 << 10) - 1) if whole else pick.randint(3 << 10, (8 << 10) - 1)
+                       for _ in range(columns // 32)] for _ in range(64)]
+            inputs = [pick.randint(-2047, 2047) for _ in range(columns)]
+            alpha = [pick.randint(20, 8000) for _ in range(columns // 32)]
+            kind = "whole-number" if whole else "half-float"
+            programs.append(q8_band.program(f"q8 band 64x{columns}, {kind} scales", code, constants,
+                                            q8_band.pack(weights, scales, columns, whole), inputs, alpha, bytes(256)))
+            plain.append(q8_band.reference(weights, scales, inputs, alpha, columns))
+    for program, want, (name, got) in zip(programs, plain, words(programs).items()):
+        sums = struct.unpack(">64i", got)
+        if max(abs(a - b / 4) for a, b in zip(sums, want)) > max(map(abs, sums)) / 50000:
+            raise RuntimeError(f"{name}: not the plain sum")
+        program.outputs = [("rdram", q8_band.RESULT, got)]
+    return programs
+
+
 def console_times():
     times = {}
     for line in CONSOLE.read_text().splitlines():
@@ -66,10 +92,12 @@ def main():
     captured, source = bundle(CAPTURED), TENSOR64 / "repo/benchmarks/n64/v6_value_rsp/rsp.S"
     code = assemble(source, "T64_Q8_RUNTIME_GROUPS=1")
     tiles = [q8_tile(code, groups) for groups in range(1, 9)]
+    bands = q8_bands(captured)
     notes = {p.name: "captured from the V6 reply; its exact inputs" for p in captured}
     notes.update({p.name: "benchmarks/n64/v6_value_rsp/rsp.S, T64_Q8_RUNTIME_GROUPS; made-up inputs" for p in tiles})
-    console, rows = console_times(), {}
-    for program, result in zip([*captured, *tiles], run([*captured, *tiles]).values()):
+    notes.update({p.name: "q8_band.py from value_rsp.S; made-up inputs, checked against plain sums" for p in bands})
+    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands]
+    for program, result in zip(programs, run(programs).values()):
         row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
                    event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
         if program.name in console:
