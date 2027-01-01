@@ -1637,7 +1637,9 @@ def reuse_mark_window(layout):
 
 
 def load_reuse_mailbox(layout, encoded, registered_image, marks):
-    if marks is None or (layout.get("runtime_rom_bytes"), layout.get("runtime_rom_zhash")) != registered_image:
+    legacy = layout.get("runtime_rom_bytes"), layout.get("runtime_rom_zhash")
+    if marks is None or (registered_image != legacy
+                         and list(registered_image) not in layout.get("runtime_roms", [])):
         raise ValueError("reuse requires the registered runtime ROM from the layout")
     address = layout.get("mailbox_address")
     length = layout.get("mailbox_bytes")

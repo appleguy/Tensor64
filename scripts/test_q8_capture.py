@@ -2354,6 +2354,17 @@ class Capture(unittest.TestCase):
         self.assertEqual([w for w in self.link.writes if w[0] == b"M"], [(b"M", mailbox, 160)])
         self.assertTrue(result["reuse_marks"]["preserved"])
         self.assertTrue(result["reuse_mailbox"]["readback_verified"])
+        registered = dict(json.loads(layout), runtime_rom_zhash="0" * 64,
+                          runtime_roms=[[first["rom_bytes"], first["rom_zhash"]]])
+        result = self.invoke(start="reduce", after=receipt, reuse_layout_data=json.dumps(registered),
+                             reuse_mailbox_data=packet.hex(), label="registered-reuse")
+        self.assertEqual(self.link.volatile, {mailbox: packet})
+        self.assertTrue(result["reuse_mailbox"]["readback_verified"])
+        registered["runtime_roms"][0][0] += 1
+        with self.assertRaisesRegex(ValueError, "registered runtime ROM"):
+            self.invoke(start="reduce", after=receipt, reuse_layout_data=json.dumps(registered),
+                        reuse_mailbox_data=packet.hex(), label="unregistered-reuse")
+        self.assertFalse(self.link.staged)
         with self.assertRaisesRegex(ValueError, "invalid Runtime2 mailbox packet"):
             self.invoke(start="reduce", after=receipt, reuse_layout_data=layout,
                         reuse_mailbox_data=bytes(160).hex(), label="invalid-reuse")

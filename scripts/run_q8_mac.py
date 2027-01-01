@@ -261,6 +261,8 @@ def reuse_arguments(args, layout):
     index = args.index("--reuse-mailbox")
     address, encoded = json.loads(Path(args[index + 1]).read_text())["header"]
     keys += ("mailbox_address", "mailbox_bytes", "runtime_rom_bytes", "runtime_rom_zhash")
+    if "runtime_roms" in layout:
+        keys += ("runtime_roms",)
     mailbox_address, length = layout["mailbox_address"], layout["mailbox_bytes"]
     start = mailbox_address - address
     data = bytes.fromhex(encoded)
@@ -296,6 +298,19 @@ def _launch(args, revision, *, committed):
     if (args[0] in ("capture", "restore")
             and os.environ.get("T64_SC64_RESERVATION_NAME") == "t64-gateware"):
         layout = json.loads(REUSE_LAYOUT.read_text())
+        registry = REUSE_LAYOUT.with_name("reuse-roms.jsonl")
+        if "--reuse-mailbox" in args and registry.is_file():
+            pairs = []
+            for line in registry.read_text().splitlines():
+                length, digest, manifest = json.loads(line)
+                entry = json.loads(registry.with_name(manifest).read_text())
+                fields = ("layout", "mark_address", "mark_bytes", "mailbox_address", "mailbox_bytes")
+                if any(entry[key] != layout[key] for key in fields):
+                    raise ValueError("registered reuse ROM uses another mailbox or mark layout")
+                if (length, digest) != (entry["runtime_rom_bytes"], entry["runtime_rom_zhash"]):
+                    raise ValueError("registered reuse ROM disagrees with its manifest")
+                pairs.append([length, digest])
+            layout["runtime_roms"] = pairs
         args = reuse_arguments(args, layout)
     return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args[1:] if cold else args)],
                           input=program(revision, committed=committed, cold=cold)).returncode
