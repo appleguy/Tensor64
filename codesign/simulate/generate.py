@@ -12,46 +12,48 @@ WORK = str(Path(H).resolve().parents[2] / "work" / "general-model")
 CAT = globals().get("CAT") or json.load(open(WORK + "/kernels.json"))
 
 def structure(model):
-    """Per block: attention and feed-forward projections with shapes, all read from the Keras graph."""
-    from codesign.event_sim.model_graph import keras_graph      # the shared Keras reader
-    g = keras_graph(model)
-    conf = g.graph["layers"]
-    def width_of(node):
-        for _, _, d in g.in_edges(node, data=True):
-            return d["shape"][-1]
-    layers, vocab, tied, width, unknown = [], None, None, None, []
-    import networkx as nx
-    for node in nx.lexicographical_topological_sort(g):
-        d = g.nodes[node]; op, name = d["op"], d["layer"]; c = conf[name]
-        if op == "ReversibleEmbedding":
-            vocab, width, tied = c["input_dim"], c["output_dim"], c["tie_weights"]
-        elif op == "GroupedQueryAttention":
-            q, kv = c["num_query_heads"] * c["head_dim"], c["num_key_value_heads"] * c["head_dim"]
-            w = width_of(node)
-            layers.append(dict(attn=[("attn.q", name, q, w), ("attn.k", name, kv, w),
-                                     ("attn.v", name, kv, w), ("attn.o", name, w, q)],
-                               kv_width=kv, dense=[], experts={}, top_k=0, router=0))
-        elif op == "Dense":
-            out, cols = c["units"], width_of(node)
-            before = {g.nodes[p]["op"] for p in g.predecessors(node)}
-            after = {g.nodes[p]["op"] for p in g.successors(node)}
-            if c.get("activation") == "silu": role = "ffn.gate"
-            elif "Multiply" in after: role = "ffn.up"
-            elif "Multiply" in before: role = "ffn.down"
-            elif "ExpertMix" in after:
+    """What the planner's stages need from any graph. Each operator is described by its rule (operators.py); this only
+    sorts the results into regions: everything between one residual add and the next is a region."""
+    from codesign.event_sim.model_graph import keras_graph, load_graph      # the shared readers
+    import operators
+    g = keras_graph(model) if isinstance(model, dict) else model
+    records, unknown = operators.describe(g)
+    near = lambda node, step: {g.nodes[p]["op"] for p in step(node)}
+    layers, vocab, tied, width = [], None, None, None
+    for r in records:
+        kind, node = r["kind"], r["node"]
+        if kind == "table row":
+            vocab, width = r["table"][1:]
+        elif kind == "output scan":
+            tied = r["tied"]
+        elif kind == "attention":
+            pass                                    # its four matrices carry the blocks
+        elif kind == "matrix" and g.nodes[node]["op"] == "GroupedQueryAttention":
+            name, out, cols = r["matrices"][0]
+            part = name.rsplit(".", 1)[1]
+            if part == "q":
+                layers.append(dict(attn=[], kv_width=0, dense=[], experts={}, top_k=0, router=0))
+            layers[-1]["attn"].append(("attn." + part, name.rsplit(".", 1)[0], out, cols))
+            if part == "k":
+                layers[-1]["kv_width"] = out
+        elif kind == "matrix":
+            name, out, cols = r["matrices"][0]
+            if r["activation"] == "silu": role = "ffn.gate"
+            elif "Multiply" in near(node, g.successors): role = "ffn.up"
+            elif "Multiply" in near(node, g.predecessors): role = "ffn.down"
+            elif "ExpertMix" in near(node, g.successors):
                 layers[-1]["router"] = out; continue
             else:
                 unknown.append(f"Dense ({name})"); continue
             layers[-1]["dense"].append((role, name, out, cols))
-        elif op == "ExpertMix":
-            layers[-1]["top_k"] = c["top_k"]
-        elif op not in ("InputLayer", "Add", "Multiply", "RMSNormalization"):
-            unknown.append(f"{op} ({name})")
+        elif kind == "expert choice":
+            layers[-1]["top_k"] = r["top_k"]
+        elif kind not in ("add", "multiply", "norm"):
+            unknown.append(f"{g.nodes[node]['op']} ({r['name']})")
     for layer in layers:
         if layer["top_k"]:
             downs = [x for x in layer["dense"] if x[0] == "ffn.down"]
             for e, down in enumerate(downs):
-                ffn = down[3]
                 gate, up = [next(x for x in layer["dense"] if x[1] == down[1].replace("down", r)) for r in ("gate", "up")]
                 layer["experts"][e] = [gate, up, down]
             layer["router"] = len(downs)
