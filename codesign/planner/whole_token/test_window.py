@@ -111,6 +111,30 @@ class Window(unittest.TestCase):
             with self.assertRaises(ValueError):
                 built(work, prompt=4, picks=picks, **more)
 
+    def test_a_cold_start_keeps_what_it_reads(self):
+        """Each weight comes from the card once, whatever memory it then lives in; the whole reply is in order."""
+        work = dense(2)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                del block["home"]
+                block["pool"] = block["name"]
+        work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1) for stage in work["stages"] for block in stage["blocks"]]
+        work["pool"][0]["home"], work["pool"][1]["home"], work["pool"][2]["home"] = "ram", "cart", "card"
+        space = (4, 2, "first")
+        warm, cold = (built(work, word=None, space=space, cold=start, read_blocks=1) for start in (False, True))
+        count = lambda jobs, lane: sum(job["lanes"] == (lane,) for job in jobs.values())
+        passes = 2
+        self.assertEqual(count(warm, "SD"), passes)          # Only the weight that lives on the card.
+        self.assertEqual(count(cold, "SD"), passes + 6)      # Plus one read of each other weight not given in RDRAM.
+        self.assertEqual(count(warm, "PI"), 2*passes)
+        self.assertEqual(count(cold, "PI"), 2*passes + 5)    # Five go on to RDRAM once.
+        for jobs in (warm, cold):
+            room = 4*max(job.get("space", 0) for job in jobs.values())
+            for order in (listed, ahead):
+                self.assertEqual(check(jobs, order(jobs, 2, room), 2, room), [])
+        with self.assertRaises(ValueError):
+            built(work, word=1, space=space, cold=True)
+
     def test_the_parts_of_a_prompt_add_up(self):
         from whole_reply import reply_work
         whole, passes = reply_work(dense(), 5, 2, batch=(1, 4))

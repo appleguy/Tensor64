@@ -4,6 +4,8 @@ A plan is whole only when nothing is priced only and nothing is missing. A part 
 chooses or prices it exists, never by wording: each line below reads the description, prices or settings it reports on.
 """
 
+from launches import largest
+
 CHOSEN, PRICED, MISSING = "chosen", "priced only", "missing"
 
 
@@ -12,6 +14,8 @@ def coverage(work, settings, prices, refills):
     wide = {name for name, options in settings.items() if len(options) > 1}
     has = lambda text: any(text in name for name in wide)
     jobs = work.get("jobs", {})
+    # Jobs that could carry more positions than one, though only one size was left worth trying.
+    ruled = {name for name, job in jobs.items() if ("most" in job or "memory" in job) and largest(job) > 1}
     launched = {item["kernel"] for stage in work["stages"] for item in stage["blocks"] if "kernel" in item}
     kinds = {item["kind"] for stage in work["stages"] for item in (stage, *stage["blocks"]) if len(item.get("either", ())) > 1}
     chooses = any("choice" in block for stage in work["stages"] for block in stage["blocks"])
@@ -21,6 +25,7 @@ def coverage(work, settings, prices, refills):
         ("landing buffers and card pages", CHOSEN, "number and address"),
         ("prompt positions a pass", CHOSEN, "whole prompt or 2, 3, 4, 8 parts"),
         ("prompt positions a launch", CHOSEN, ", ".join(sorted(jobs))) if has("positions a launch") else
+        ("prompt positions a launch", CHOSEN, "one size is best whatever else is chosen: " + ", ".join(sorted(ruled))) if ruled else
         ("prompt positions a launch", MISSING, "no launch jobs described: each position is priced alone"),
         *([("program for the same result", CHOSEN, "; ".join(f"{name}: {len(names)} ways" for name, names in work["options"].items()))]
           if work.get("options") else []),

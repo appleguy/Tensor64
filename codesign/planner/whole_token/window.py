@@ -23,8 +23,16 @@ from pathlib import Path
 LANES = "SD", "PI", "RSP", "CPU"
 
 
-def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False, scouts=0):
+def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False, scouts=0, space=None, cold=False):
     """Jobs of stages lo to hi of pass number word (0 is the prompt): {name: dict(lanes, ns, after, until, space)}.
+
+    word None: the whole reply, one pass after another; lo and hi must then cover everything.
+
+    space: (landings, pages, home rule) of whole_reply.py. Weights then live where that plan puts them, checked at real
+    addresses. Without it every weight whose home the description leaves open is read from the card.
+
+    cold: nothing but the weights the description itself puts in RDRAM is loaded beforehand. Each other weight comes from the
+    card at its first use, goes to its home and stays there, so later uses read the home. Needs the first word and space.
 
     one_thread: a guest whose CPU does one thing at a time. It starts the next transfer of a matrix right after a launch and
     waits for it before it uses the launch's results; a new matrix begins when the last one is finished. Only blocks that
@@ -45,12 +53,28 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         halves = [{stage["op"].split(".", 2)[2]: dict(stage) for stage in planner.S if stage["op"].startswith(f"pass.{k}.")} for k in (0, 1)]
     whole, _ = reply_work(work, prompt, reply, picks=picks, where=where)
     planner.configure(whole, machine)
-    starts = [k for k, stage in enumerate(planner.S) if stage.get("token_start") or k == 0]
-    stages = planner.S[starts[word]:(starts + [len(planner.S)])[word + 1]][lo:hi]
+    starts = [k for k, stage in enumerate(planner.S) if stage.get("token_start") or k == 0] + [len(planner.S)]
+    if word is None and (lo or hi is not None):
+        raise ValueError("the whole reply has no part to cut out")
+    stages = planner.S if word is None else planner.S[starts[word]:starts[word + 1]][lo:hi]
+    if cold and (not space or word):
+        raise ValueError("a cold start begins with the first word and needs homes")
+    lives, arrived = {}, {}                          # arrived: the job after which a weight is in its home
+    if space:
+        landings, pages, rule = space
+        put = planner.place(landings, read_blocks, pages, rule)
+        if put is None:
+            raise planner.PlacementError("the weights and buffers do not fit")
+        planner.placement(landings, read_blocks, pages, rule, *put)
+        ram, far = put[0], set(put[1])
+        lives = {block["name"]: "ram" if k in ram else "card" if k in far else "cart" for k, block in enumerate(planner.B)}
     pool = {row["name"]: row for row in planner.D.get("pool", ())}
     price, place = planner.PRICE, {name: k for k, name in enumerate(pool)}
     sectors = lambda block: -(-block["bytes"] // 512)
-    home = lambda block: block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
+    rest = lambda block: lives.get(block["name"]) or block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
+    given = lambda block: (pool.get(block.get("pool"), {}).get("home") or block.get("home")) == "ram"
+    fills = lambda block: cold and rest(block) != "card" and not given(block) and block["name"] not in arrived and not block.get("lookup")
+    home = lambda block: "card" if fills(block) else rest(block)
     jobs, ends, rank, turn_of, slot = {}, {}, 0, [None], [None]
 
     def add(name, lanes, us, after=(), **more):
@@ -67,8 +91,11 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         for number, stage in enumerate(stages):
             op, at = f"{lo + number}", stage["op"]
             known = ends.get(stage["known_after"], []) if "known_after" in stage else []
-            if not halves:
-                yield op, stage, stage["blocks"], before, lambda block: ends.get(block["known_after"], []) if "known_after" in block else known, None
+            if number and stage.get("token_start"):
+                before = last_word[:] = before or fronts[0] + fronts[1]
+            if not halves or not at.startswith("pass.0."):
+                yield op, stage, stage["blocks"], before, lambda block: (
+                    ends.get(block["known_after"], []) if "known_after" in block else last_word if "known_at" in block else known), None
                 before = ends[at]
                 continue
             name = at.split(".", 2)[2]
@@ -96,7 +123,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
             fronts[1] = gates[1] + list(ends[at])
 
-    fronts, finished, reader = [[], []], {}, {}
+    fronts, finished, reader, last_word = [[], []], {}, {}, []
     for op, stage, listed_blocks, before, told, wait in steps():
         finished.clear()
         gate = before
@@ -111,7 +138,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             at = place.get(block.get("pool"))
             last = reads[-1] if reads else None
             if last and at is not None and at == last[-1][0] + 1 and len(last) < read_blocks and block.get("joins", True) and (
-                    home(block) == home(last[-1][1]) == "card") and (
+                    home(block) == home(last[-1][1]) == "card" and rest(block) == rest(last[-1][1])) and (
                     not read_sectors or sum(sectors(b) for _, b in last) + sectors(block) <= read_sectors) and (
                     not one_thread or matrix(block) == matrix(last[-1][1])):
                 last.append((at, block))
@@ -125,14 +152,16 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             if one_thread and "known_after" not in {**stage, **first}:
                 address = address + turn(prior, first, gate)
             held = address                           # what the group's transfers wait for
-            again = home(first) == "card" and first["name"] in reader
+            again = home(first) == "card" and bool(halves) and stage["op"].startswith("pass.1.") and op[-1] == "b" and first["name"] in reader
             if again:                                # Its page is still in the cartridge.
                 held = [reader[first["name"]]]
             elif home(first) == "card":
                 sd = price.read(stage)
                 ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
                 held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False), ask)]
-            moves = []
+            elif first["name"] in arrived and home(first) == "cart":
+                held = address + [arrived[first["name"]]]
+            moves, filling = [], {block["name"] for _, block in group if fills(block)}
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
                 item = items[json.dumps(block.get("choice", [op, r]))]
@@ -145,15 +174,19 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"])]
                     free = ready if one_thread else free
                 landed = []
-                if home(block) != "ram":
+                if home(block) == "ram" and block["name"] in arrived:
+                    landed = [arrived[block["name"]]]
+                elif home(block) != "ram":
                     ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held + free)] if bus.cpu_us else held + free
-                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask, space=block["bytes"])]
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
+                                  space=0 if block["name"] in filling and rest(block) == "ram" else block["bytes"])]
                     moves += landed
                 if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
                 run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
                 for move in landed:
-                    jobs[move]["until"] = run
+                    if move in moves and jobs[move]["space"]:
+                        jobs[move]["until"] = run
                 after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run])
                 if one_thread:
                     if prior and prior[0] == matrix(block) and landed:
@@ -164,8 +197,11 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 finished[after] = block["name"]
                 if halves and home(block) == "card" and not wait:
                     reader[block["name"]] = held[0]
-            if home(first) == "card":
+            if home(first) == "card" and rest(first) != "cart":
                 jobs[held[0]]["until"] = jobs[held[0]].get("until", []) + moves
+            for move, (_, block) in zip(moves, group):
+                if block["name"] in filling:         # A weight for the cartridge stays where the card read put it.
+                    arrived[block["name"]] = held[0] if rest(block) == "cart" else move
         ends[stage["op"]] = done or gate
     return jobs
 
@@ -204,8 +240,8 @@ def listed(jobs, pages, room):
                 name = queue[lane][head[lane]]
                 job = jobs[name]
                 if not waiting[name] and not any(busy[x] for x in job["lanes"]) and (
-                        lane != "SD" or pages) and room >= job.get("space", 0):
-                    pages -= lane == "SD"
+                        lane != "SD" or pages or "until" not in job) and room >= job.get("space", 0):
+                    pages -= lane == "SD" and "until" in job       # A weight that stays takes no page.
                     room -= job.get("space", 0)
                     begin(name)
         if ready and not busy["CPU"]:
@@ -271,7 +307,7 @@ def ahead(jobs, pages, room):
                     found.add(other)
         return found
     user = {name: needs(name) for name, job in jobs.items() if job["lanes"] == ("PI",) and "until" in job}
-    user.update({name: set().union(*(user[move] for move in job["until"])) for name, job in jobs.items()
+    user.update({name: set().union(*(user[move] for move in job["until"] if move in user)) for name, job in jobs.items()
                  if job["lanes"] == ("SD",) and "until" in job})
     missing = {name: len(rows) for name, rows in user.items()}      # work still to do before a block that landed can be used
     lets = defaultdict(list)
@@ -297,7 +333,7 @@ def ahead(jobs, pages, room):
                 if keep and lane in half and missing.get(row[1]) and parked[lane] + (size or 1) > half[lane]:
                     passed.append(row)
                     continue
-                if (lane != "SD" or pages > keep) and (lane != "PI" or room >= size + keep * biggest):
+                if (lane != "SD" or pages > keep or "until" not in jobs[row[1]]) and (lane != "PI" or room >= size + keep * biggest):
                     name = row[1]
                     break
                 passed.append(row)
@@ -305,7 +341,7 @@ def ahead(jobs, pages, room):
                 heapq.heappush(ready[lane], row)
             if name is None:
                 continue
-            pages -= lane == "SD"
+            pages -= lane == "SD" and "until" in jobs[name]
             room -= jobs[name].get("space", 0)
             if lane in half and missing.get(name):
                 parked[lane] += jobs[name].get("space", 1)
