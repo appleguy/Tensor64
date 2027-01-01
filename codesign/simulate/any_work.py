@@ -4,6 +4,7 @@
 
 SOURCE is GRAPH.json, GRAPH.onnx, scaled:S1, scaled:gdn2, or BINDING:CONFIG.json for a reader in bindings/.
 FORMATS.json says how weights are stored: {"default": "q6", "rules": [["*.w_down.weight", "q8"], ...]}, first match wins.
+Its "stored" entry may change how a format is laid out: {"q8": [8, 32, 1]} is bits a value, values a scale, bytes a scale.
 A kernel's time is the console's, else the event simulator's (kernels/costs.json), else a labelled formula
 (kernels/formula.py). A kernel with none costs nothing and the total says "incomplete".
 Not in the total: refills of the CPU caches, and CPU work between launches beyond one start each.
@@ -40,8 +41,8 @@ def format_of(name, formats):
     return formats.get("default", "q8")
 
 
-def size_of(values, kind):
-    bits, block, scale = FORMATS[kind]
+def size_of(values, kind, formats=None):
+    bits, block, scale = (formats or {}).get("stored", {}).get(kind) or FORMATS[kind]
     return math.ceil(values * bits / 8 + values / block * scale)
 
 
@@ -107,7 +108,7 @@ def planner_work(records, library, name="graph", formats=None, positions=1, smal
         # The second pass needs the whole value, so a candidate's coarse bits cross the bus again. Rows are scattered:
         # each is its own transfer, and its own card read.
         coarse_row = math.ceil(wide * (bits / 8 + scale / block) / 16) * 16
-        rest = math.ceil((size_of(wide, kind) - wide * bits // 8) / 16) * 16
+        rest = math.ceil((size_of(wide, kind, formats) - wide * bits // 8) / 16) * 16
         share, starts = (second["pass"] + second["position"]) / candidates, math.ceil(candidates / ROWS) * START[edge]
         for home, where in (("cart", CART), ("card", CARD)):
             size = math.ceil(rest / 512) * 512 if home == "card" else rest
@@ -135,14 +136,14 @@ def planner_work(records, library, name="graph", formats=None, positions=1, smal
                 stage.update(positions="last", phase="head")
             parts = math.ceil(high / ROWS)
             for k in range(parts):
-                size = size_of(min(ROWS, high - k * ROWS) * wide, kind)
+                size = size_of(min(ROWS, high - k * ROWS) * wide, kind, formats)
                 stage["blocks"].append(dict(name=f"{weight}.{k}", bytes=-(-size // 16) * 16, cpu={"pass": START[edge]},
                                             kernel=kernel, rsp={key: us / parts for key, us in cost.items()}))
         elif kernel and price:
             stage["pre_rsp"], stage["pre_cpu"] = price, {"pass": START[edge]}
         if "table" in r:
             table, _, wide = r["table"]
-            size = size_of(wide, format_of(table, formats)) * r.get("rows", 1)
+            size = size_of(wide, format_of(table, formats), formats) * r.get("rows", 1)
             lookups.append((stage["op"], dict(name=f"{index}.{table}.row", bytes=-(-size // 512) * 512)))
         stages.append(stage)
         if scan and candidates and r["matrices"]:
