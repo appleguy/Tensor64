@@ -75,6 +75,9 @@ int tb_piece(int token, char *out, int capacity);
 
 #ifdef TB_MODEL_RSP_Q8_PIECES
 void tb_cpu_report(unsigned token);
+#ifdef TB_MODEL_ROUTER_TRACE_260
+void tb_router_report(unsigned token);
+#endif
 #endif
 
 #endif

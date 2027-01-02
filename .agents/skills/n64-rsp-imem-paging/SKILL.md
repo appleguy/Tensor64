@@ -58,7 +58,7 @@ Approximate model output per load (46.875 MHz ticks converted):
 - PHYSICAL (G3 isolated fixtures, 1,024 calls per arm, zero errors): the paged arm saved about 3.3 ms across the run; no residual DMA wait; miss tax about 400 Count ticks, enqueue about 59.
 - SIM (trained-token schedule): 0.63-0.71 ms/token saved only if all of the saving is on the critical path; break-even exposure 32-36 %. Reloading on every command regresses.
 - Functional (Ares): the generic mechanism ran 1,200 dispatches with zero mismatches.
-- Not done: no paging adapter in the trained runtime; the version-2 counter pair has not run on a console.
+- Not done as of the 2026-11-11 note (look for later results first): no paging adapter in the trained runtime; the version-2 counter pair has not run on a console.
 
 ## Rules of thumb
 
@@ -75,7 +75,7 @@ Approximate model output per load (46.875 MHz ticks converted):
 3. Choose the swap point and the loader (CPU halted reload, or resident RSP pager). Write the byte budget into `layout.json` and the size/alignment asserts into `pages.ld`.
 4. Price the schedule with the cost model, counting misses per token, before writing the adapter.
 5. Check bit-exactness on the host and in Ares (`make -C benchmarks/n64/rsp_imem_paging test`; `rsp_g3_paging` has the same target). Build needs the N64 toolchain (on mac.local; pass `N64_INST` and `BUILD_DIR`).
-6. Measure on the console with the existing `run_console.py` (dry run unless `--execute`), under the SC64 session lock.
+6. Measure on the console through the console queue; see the `physical-evidence` skill.
 
 ## Expected output
 

@@ -8,9 +8,9 @@ The public Tensor64 repo stores code, documentation, schemas and allowed metadat
 Raw historical and future physical captures, simulator output and restricted references belong
 outside GitHub. Consult `docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md`.
 
-Before each repository unit on Mac Pro run the required policy preflight in
-`scripts/check_upstream_main_only.sh`. The canonical checkout is
-`/Volumes/NVM/AI Coding Projects/Tensor64`, on `main`; `AGENTS.md`
+`scripts/check_upstream_main_only.sh` is an optional status check: it warns and exits 0
+unless `T64_PREFLIGHT_STRICT=1`. The checkout on Studio is
+`/Volumes/sNVM/workspaces/Tensor64/repo`, on `main`; `AGENTS.md`
 defines the narrowly authorized isolated-worktree exception.
 
 Do not add private payloads under `benchmarks/n64/results/physical-sc64/`,

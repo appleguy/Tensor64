@@ -1,9 +1,16 @@
 #include <libdragon.h>
 #include <stdio.h>
 #include <unistd.h>
+#if defined(TB_DEFER_REPORTS) || defined(TB_INCREMENTAL_REPLY)
+#include <stdlib.h>
+#include <string.h>
+#endif
 
 #include "tinybrain.h"
 #include "sd_reader.h"
+#ifdef TB_INCREMENTAL_REPLY
+#include "reply_display.h"
+#endif
 #ifdef TB_MODEL_RSP_Q8_BANDS
 #include "../v6_value_rsp/q8_band.h"
 #endif
@@ -42,7 +49,49 @@ _Static_assert(
                "mirror prompt must leave room for a reply");
 #endif
 
+#ifdef TB_DEFER_REPORTS
+static FILE *report_output;
+static char *reply_reports;
+static size_t reply_report_bytes;
+
+static bool begin_reply_reports(void)
+{
+    FILE *stream = open_memstream(&reply_reports, &reply_report_bytes);
+    if (!stream)
+        return false;
+    report_output = stderr;
+    stderr = stream;
+    return true;
+}
+
+static bool end_reply_reports(void)
+{
+    if (!report_output)
+        return true;
+    FILE *stream = stderr;
+    stderr = report_output;
+    report_output = NULL;
+    const bool complete = !ferror(stream) && fflush(stream) == 0;
+    const bool closed = fclose(stream) == 0;
+    const char *line = reply_reports;
+    size_t left = reply_report_bytes;
+    bool sent = true;
+    while (left && sent) {
+        const char *newline = memchr(line, '\n', left);
+        const size_t bytes = newline ? (size_t)(newline - line) + 1u : left;
+        sent = fwrite(line, 1, bytes, stderr) == bytes;
+        left -= bytes;
+        line += bytes;
+    }
+    free(reply_reports);
+    reply_reports = NULL;
+    reply_report_bytes = 0;
+    return complete && closed && sent;
+}
+#endif
+
 #ifdef TB_MODEL_CONFIG
+
 static _Noreturn void finish(uint64_t ticks, int ok)
 {
     tb_sd_close();
@@ -50,6 +99,10 @@ static _Noreturn void finish(uint64_t ticks, int ok)
        without reopening the card or filesystem. */
     sc64aux_init(NULL);
     set_CART_interrupt(0);
+#ifdef TB_DEFER_REPORTS
+    if (!end_reply_reports())
+        ok = 0;
+#endif
     tb_sd_log_io();
     debugf("TB_PI_HANDOFF,resets=%u\n", tb_sd_pi_handoff_resets());
     debugf("TB_SCALAR_END,ticks=%llu,release=1,ok=%d\n", (unsigned long long)ticks, ok);
@@ -77,6 +130,9 @@ static void fail(const char *stage, const char *detail)
 {
     if (!detail)
         detail = "unknown error";
+#ifdef TB_INCREMENTAL_REPLY
+    tb_reply_display_restore_console();
+#endif
     printf("\n%s: %s\n", stage, detail);
     console_render();
     debugf("TB_ERROR,%s,%s\n", stage, detail);
@@ -84,6 +140,9 @@ static void fail(const char *stage, const char *detail)
     finish(0, 0);
 #else
     tb_sd_close();
+#ifdef TB_DEFER_REPORTS
+    end_reply_reports();
+#endif
     idle();
 #endif
 }
@@ -122,9 +181,17 @@ static int choose_prompt(int first)
 static void generate(const int *ids, int count, const char *question, unsigned limit)
 {
     tb_reset();
+#ifdef TB_INCREMENTAL_REPLY
+    tb_reply_display_begin(title, question);
+#else
     console_clear();
     printf("%s\n%s\n\nReading prompt and selected experts...\n", title, question);
     console_render();
+#endif
+#ifdef TB_DEFER_REPORTS
+    if (!begin_reply_reports())
+        fail("Reply", "Report buffer unavailable");
+#endif
     for (int i = 0; i < count; ++i)
         debugf("TB_PROMPT,%d,%d\n", i, ids[i]);
 
@@ -154,6 +221,9 @@ static void generate(const int *ids, int count, const char *question, unsigned l
 #endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
         tb_cpu_report(generated);
+#ifdef TB_MODEL_ROUTER_TRACE_260
+        tb_router_report(generated);
+#endif
 #endif
 #if defined(TB_MODEL_RSP_Q8_MATRIX)
         t64_q8_matrix_report(generated);
@@ -163,11 +233,14 @@ static void generate(const int *ids, int count, const char *question, unsigned l
 #ifdef TB_MODEL_RSP_Q8_SCAN
         t64_q8_word_scan_report(generated);
 #endif
-        if (!generated) {
+        if (!generated)
             heap_sample("first");
+#ifndef TB_INCREMENTAL_REPLY
+        if (!generated) {
             console_clear();
             printf("%s\n%s\n\n", title, question);
         }
+#endif
         if (TB_IS_STOP(token)) {
             stop = "end of reply";
             break;
@@ -177,13 +250,30 @@ static void generate(const int *ids, int count, const char *question, unsigned l
         if (bytes < 0 || (size_t)bytes > sizeof(piece))
             decoder_failed("Token text");
         /* Pieces include any model-emitted reasoning tags. */
+#ifdef TB_INCREMENTAL_REPLY
+        tb_reply_display_queue(piece, bytes);
+#else
         fwrite(piece, 1, (size_t)bytes, stdout);
         console_render();
+#endif
     }
+#ifdef TB_INCREMENTAL_REPLY
+    tb_reply_draw_pending();
+    char footer[64];
+    snprintf(footer, sizeof footer, "\n\n[%u tokens, %s]\n", generated, stop);
+    tb_reply_display_text(footer);
+    debugf("TB_REPLY_DRAW,ticks=%llu,overlap=%llu\n",
+           (unsigned long long)tb_reply_draw_ticks(), (unsigned long long)tb_reply_overlap_ticks());
+#else
     printf("\n\n[%u tokens, %s]\n", generated, stop);
     console_render();
+#endif
     debugf("TB_DONE,%u,%s\n", generated, stop);
     heap_sample("done");
+#if defined(TB_DEFER_REPORTS) && !defined(TB_MODEL_CONFIG)
+    if (!end_reply_reports())
+        fail("Reply", "Report buffer incomplete");
+#endif
 }
 
 int main(void)

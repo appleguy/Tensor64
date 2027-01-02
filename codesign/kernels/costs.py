@@ -23,7 +23,7 @@ def cost(name):
 def transfers(name):
     """Every RSP memory transfer of one launch: [start us, length us, load or store, bytes], from the event run."""
     if "transfers" not in table()[name]:
-        raise KeyError(f"{name!r} is recorded by 64-row block, not by transfer; use blocks()")
+        raise KeyError(f"{name!r} has no list of transfers; a whole matrix is listed by 64-row block, see blocks()")
     return table()[name]["transfers"]
 
 

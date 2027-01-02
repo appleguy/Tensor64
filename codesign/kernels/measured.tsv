@@ -1,0 +1,30 @@
+name	processor	code_id	event_us	console_us	bytes	program	source
+scan first pass 256x512	RSP	6cbe7013	345.260	350.219	37408	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan first pass 64x512	RSP	6cbe7013	89.520	91.125	9760	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan first pass 256x768	RSP	12286776	526.380	529.184	55840	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan first pass 256x256	RSP	8ae852b4	177.580	180.128	18976	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan second pass 128x512	RSP	9b59e8bc	733.920	737.909	70144	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan second pass 16x512	RSP	9b59e8bc	93.120	94.475	8768	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+scan second pass 128x768	RSP	63de31cf	1053.890	1058.368	104960	codesign/kernels/two_step/kernel.py	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 1 positions, scheduled loop	RSP	e4fb07ea	831.660	866.133	211520	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 1 positions, second scheduled loop	RSP	3d21f980	828.610	864.085	211520	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 2 positions, scheduled loop	RSP	e4fb07ea	1469.950	1508.203	225024	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 2 positions, second scheduled loop	RSP	3d21f980	1466.900	1506.112	225024	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 3 positions, scheduled loop	RSP	e4fb07ea	2093.500	2131.701	233088	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 384x512, 3 positions, second scheduled loop	RSP	3d21f980	2090.450	2130.048	233088	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 1 positions, scheduled loop	RSP	e4fb07ea	840.660	875.051	211760	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 1 positions, second scheduled loop	RSP	3d21f980	837.600	873.013	211760	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 2 positions, scheduled loop	RSP	e4fb07ea	1487.780	1524.640	226048	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 2 positions, second scheduled loop	RSP	3d21f980	1484.720	1522.923	226048	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 3 positions, scheduled loop	RSP	e4fb07ea	2119.460	2157.792	234624	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 512x384, 3 positions, second scheduled loop	RSP	3d21f980	2116.400	2156.629	234624	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 1 positions, scheduled loop	RSP	e4fb07ea	280.110	292.416	71232	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 1 positions, second scheduled loop	RSP	3d21f980	279.100	291.616	71232	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 2 positions, scheduled loop	RSP	e4fb07ea	490.690	504.021	75008	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 2 positions, second scheduled loop	RSP	3d21f980	489.680	503.243	75008	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 3 positions, scheduled loop	RSP	e4fb07ea	698.110	711.051	77696	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 3 positions, second scheduled loop	RSP	3d21f980	697.100	710.912	77696	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 32 repeats, bus idle
+q8 matrix 128x512, 16 positions, scheduled loop	RSP	e4fb07ea	3770.350	3845.952	459712	matrix_launch, loop order of work/kernel-library/GENERATE.md	kernel probe 4, 8 repeats, bus idle
+q8 matrix 128x512, 16 positions, second scheduled loop	RSP	3d21f980	3764.300	3841.173	459712	generate/q8_port_loop.S, commit 2350c2c4b	kernel probe 4, 8 repeats, bus idle
+CPU for one block of 128 word rows	CPU			10.5		v6_value_rsp/q8_word_scan.c, one pass, keep-260 build	260M reply P6, nine later words, 10.50 to 10.61: word-scan counter less preparing, reading and RSP waiting, over 250 blocks
+CPU to code the word scan input, 512 values	CPU			612		v6_value_rsp/q8_word_scan.c, t64_q8_word_scan before scan_pass	260M reply P6, ten words, 601 to 632: prepare counter, lookup table and cache write-back included

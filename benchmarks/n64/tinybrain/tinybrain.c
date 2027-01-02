@@ -3,6 +3,9 @@
  * allocations. All offsets address one file via a synchronous reader. */
 #include "tinybrain.h"
 #include "vocab.h"
+#ifdef TB_MODEL_ROUTER_RSP_260
+#include "tb260_router.h"
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
 #include "sd_reader.h"
 #include <libdragon.h>
@@ -522,6 +525,21 @@ struct matrix_stream {
 #endif
 };
 
+#ifdef TB_GATE_UP_PREFETCH
+static struct {
+    uint32_t offset;
+    unsigned bytes, landed;
+} next_matrix;
+
+static int publish_next_matrix(void)
+{
+    const int rc = tb_sd_ahead_try_read_rsp(next_matrix.offset, matrix_weights, next_matrix.bytes);
+    if (rc > 0)
+        next_matrix.landed = next_matrix.bytes;
+    return rc < 0 ? -1 : 0;
+}
+#endif
+
 static int publish_matrix(void *ctx, unsigned need)
 {
     struct matrix_stream *stream = ctx;
@@ -580,6 +598,11 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
         .read_per_block=count >= 3,
 #endif
     };
+#ifdef TB_GATE_UP_PREFETCH
+    const bool consuming_next = next_matrix.bytes && offset == next_matrix.offset;
+    if (consuming_next)
+        stream.published = next_matrix.landed;
+#endif
 #else
     /* A multi-block command can prefetch any block in its extent. */
     if (tb_read(offset - skip, matrix_weights, span)) return -1;
@@ -603,6 +626,9 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
 #endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
                               , publish_matrix, &stream
+#endif
+#ifdef TB_GATE_UP_PREFETCH
+                              , next_matrix.bytes && !consuming_next ? publish_next_matrix : NULL
 #endif
                               ))
 #ifdef TB_MODEL_RSP_Q8_PIECES
@@ -898,8 +924,8 @@ static void softmax(float *p, int count) {
 #endif
 
 /* Only K and V from non-output positions in the final layer can affect a
- * future prediction. Keep the full route and cache diagnostics intact. */
-#if defined(TB_V8) && !defined(TB_ALL_PROMPT_ROWS) && !defined(TB_ROUTE) && !defined(TB_CACHE_ATTENTION)
+ * future prediction. The explicit option permits reporting the reduced routes. */
+#if (defined(TB_V8) || defined(TB_LAST_PROMPT_ROWS)) && !defined(TB_ALL_PROMPT_ROWS) && !defined(TB_ROUTE) && !defined(TB_CACHE_ATTENTION)
 #define TB_LAST_ONLY
 #endif
 
@@ -992,14 +1018,48 @@ static int attention_rows(int layer, int count, int first) {
     return 0;
 }
 
-static void route(struct token_state *s) {
+#ifdef TB_MODEL_ROUTER_RSP_260
+_Static_assert((int)EXPERTS == (int)TB260_ROUTER_EXPERTS && D == 512 && LAYERS == 12,
+               "router packet geometry");
+#endif
+#ifdef TB_MODEL_ROUTER_TRACE_260
+static uint8_t router_ids[LAYERS][TILE][SELECTED], router_counts[LAYERS];
+static unsigned router_positions[LAYERS];
+
+void tb_router_report(unsigned token)
+{
+    for (unsigned layer = 0; layer < LAYERS; ++layer) {
+        if (!router_counts[layer]) continue;
+        char text[TILE * 16 + 1];
+        unsigned used = 0;
+        for (unsigned t = 0; t < router_counts[layer]; ++t) {
+            const uint8_t *ids = router_ids[layer][t];
+            used += snprintf(text + used, sizeof text - used, "%s%u/%u/%u/%u",
+                             t ? ";" : "", ids[0], ids[1], ids[2], ids[3]);
+        }
+        debugf("TB_ROUTER_IDS,%u,layer=%u,start=%u,ids=%s\n",
+               token, layer, router_positions[layer], text);
+        router_counts[layer] = 0;
+    }
+}
+#endif
+
+static int route(struct token_state *s
+#ifdef TB_MODEL_ROUTER_TRACE_260
+                 , unsigned layer, unsigned t
+#endif
+                 ) {
     float weights[EXPERTS];
+#ifdef TB_MODEL_ROUTER_RSP_260
+    if (!tb260_router_scores(layer, t != 0, s->x, weights)) return fail("RSP router failed");
+#else
     for (int e = 0; e < EXPERTS; ++e) {
         float y = 0;
         const uint8_t *w = buffer + e * D * 4;
         for (int i = 0; i < D; ++i) y += s->x[i] * from_bits(u32(w + i * 4));
         weights[e] = y;
     }
+#endif
     /* Softmax of the top four logits equals selecting four probabilities
      * and renormalizing. Break ties in ascending expert order. */
     for (int r = 0; r < SELECTED; ++r) {
@@ -1010,6 +1070,13 @@ static void route(struct token_state *s) {
         weights[e] = -INFINITY;
     }
     softmax(s->ffn.prob, SELECTED);
+#ifdef TB_MODEL_ROUTER_TRACE_260
+    for (unsigned r = 0; r < SELECTED; ++r)
+        router_ids[layer][t][r] = s->ffn.ids[r];
+    router_positions[layer] = position;
+    router_counts[layer] = t + 1;
+#endif
+    return 0;
 }
 
 static int expert(const struct layer *l, int e, int count) {
@@ -1068,9 +1135,17 @@ static int expert(const struct layer *l, int e, int count) {
     } else
 #endif
     {
+#ifdef TB_GATE_UP_PREFETCH
+    const uint32_t up_offset = l->up + offset;
+    if (BODY_TYPE == Q8_0 && !(up_offset % SECTOR) && !(l->gate % SECTOR))
+        next_matrix = (typeof(next_matrix)){.offset = up_offset, .bytes = q8_matrix_bytes(D, 64)};
+#endif
     if (project_as(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
     if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
+#ifdef TB_GATE_UP_PREFETCH
+    next_matrix.bytes = next_matrix.landed = 0;
+#endif
     }
 #ifdef TB_MODEL_RSP_Q8_PIECES
     uint64_t activation_start = get_ticks();
@@ -1198,12 +1273,21 @@ static int project_experts_ahead(const struct layer *l, int count)
 
 static int mix(int layer, int count) {
     const struct layer *l = &layers[layer];
-    if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
+    if (norm(l->ffn_norm, count)) return -1;
+#ifdef TB_MODEL_ROUTER_RSP_260
+    if (!tb260_router_begin()) return fail("Invalid RSP router image");
+#else
+    if (tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
+#endif
     for (int t = 0; t < count; ++t) {
 #ifdef TB_MODEL_RSP_Q8_PIECES
         uint64_t route_start = get_ticks();
 #endif
-        route(&tile[t]);
+        if (route(&tile[t]
+#ifdef TB_MODEL_ROUTER_TRACE_260
+                  , layer, t
+#endif
+                  )) return -1;
 #ifdef TB_MODEL_RSP_Q8_PIECES
         cpu_ticks.router += get_ticks() - route_start;
 #endif
@@ -1319,6 +1403,9 @@ static int forward(const int *ids, int count, int predict) {
             if (first)
                 memcpy(tile[0].residual, tile[first].residual, sizeof(tile[0].residual));
             if (mix(i, n-first)) return -1;
+#if defined(TB_LAST_ONLY) && defined(TB_MODEL_ROUTER_TRACE_260)
+            router_positions[i] += first;
+#endif
         }
         position += n;
         ids += n;

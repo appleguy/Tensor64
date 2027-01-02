@@ -14,6 +14,9 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
 #ifdef TB_MODEL_RSP_Q8_PIECES
                           , int (*publish)(void *, unsigned), void *stream
 #endif
+#ifdef TB_GATE_UP_PREFETCH
+                          , int (*publish_next)(void)
+#endif
                           );
 void t64_q8_matrix_report(unsigned token);
 #ifdef TB_MODEL_RSP_Q8_PIECES

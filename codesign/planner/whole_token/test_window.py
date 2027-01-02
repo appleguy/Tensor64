@@ -135,6 +135,21 @@ class Window(unittest.TestCase):
         with self.assertRaises(ValueError):
             built(work, word=1, space=space, cold=True)
 
+    def test_a_cold_bound_loads_everything_once(self):
+        from whole_reply import bound
+        work = dense(2)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                del block["home"]
+                block["pool"] = block["name"]
+        blocks = [block for stage in work["stages"] for block in stage["blocks"]]
+        work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1) for block in blocks]
+        warm, cold = (bound(plan, work, MACHINE, 3, 4, cold=start)["floors_ms"]["reply"] for start in (False, True))
+        size = sum(block["bytes"] for block in blocks)
+        self.assertEqual((warm["PI"], warm["SD"]), (0, 0))   # All of it fits in RDRAM.
+        for lane, prices in (("PI", plan.PRICE.pi), ("SD", plan.PRICE.sd)):
+            self.assertAlmostEqual(cold[lane], size / max(price.rate_MBps for price in prices.values()) / 1000)
+
     def test_the_parts_of_a_prompt_add_up(self):
         from whole_reply import reply_work
         whole, passes = reply_work(dense(), 5, 2, batch=(1, 4))

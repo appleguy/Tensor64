@@ -19,6 +19,10 @@ struct tb_sd_span {
 };
 void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count);
 void tb_sd_ahead_end(bool complete);
+#ifdef TB_GATE_UP_PREFETCH
+/* 1 landed, 0 would wait for card, -1 read error. */
+int tb_sd_ahead_try_read_rsp(uint32_t offset, void *dst, size_t size);
+#endif
 #endif
 #else
 enum { TB_SD_PIECE_SECTORS = 128 };

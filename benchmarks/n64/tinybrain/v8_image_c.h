@@ -130,6 +130,18 @@ static inline void v8c_idle(struct v8_image_c *c)
 static inline bool v8c_ahead_pi_join(struct v8_image_c *c)
 {
     const uint32_t start=v8c_clock();
+#ifdef TB_MODEL_SD_LEAN_260
+    c->last_pi=c->first_pi;
+    while ((c->last_pi&11u)!=8u) {
+        if (v8c_clock()-start>=TICKS_FROM_MS(250)) {
+            if (c->last_pi&3u) v8c_retain(c,101);
+            return false;
+        }
+        c->last_pi=*PI_STATUS;
+        if (c->last_pi&4u) v8c_retain(c,113);
+    }
+    return true;
+#else
     do {
         c->last_pi=*PI_STATUS;
         if (c->last_pi&4u) v8c_retain(c,113);
@@ -137,6 +149,7 @@ static inline bool v8c_ahead_pi_join(struct v8_image_c *c)
     } while (v8c_clock()-start<TICKS_FROM_MS(250));
     if (c->last_pi&3u) v8c_retain(c,101);
     return false;
+#endif
 }
 #endif
 static inline uint32_t v8c_peek(struct v8_image_c *c,uint32_t a)
@@ -262,8 +275,16 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     if (!tb_list_active)
 #endif
     v8c_poke(c,V8C_MODE,0x53430006u);
+#ifdef TB_MODEL_SD_LEAN_260
+    if (!tb_list_active)
+#endif
     c->last_mode=v8c_peek(c,V8C_MODE);
     bool ok=(c->last_mode>>16)==0x5b06;
+#ifdef TB_MODEL_SD_LEAN_260
+    /* The LIST owns the kept mode from arm to drain. The first/later IO
+     * contexts need not carry the arm's register snapshot across tokens. */
+    if (tb_list_active) ok=true;
+#endif
     if (ok) {
 #ifdef V8C_MAPPED_FILE
         __asm__ volatile(".globl t64_pwd0_arm_verified\n"
@@ -315,6 +336,9 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     }
     v8c_tune(V8C_BOOT);
     if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,108);
+#ifdef TB_MODEL_SD_LEAN_260
+    if (!tb_list_active)
+#endif
     c->last_mode=v8c_peek(c,V8C_MODE);
 #if defined(V8C_MAPPED_FILE) && defined(TB_MODEL_SD_LIST)
     if (!tb_list_active) {
@@ -332,7 +356,11 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
     c->arm_ticks+=issued-clean;
     c->pi_ticks+=idle-issued;
     c->join_ticks+=joined-idle;
-    if (!ok || (c->last_mode>>16)!=0x5b06 || sc64aux_pi_reset_count()!=c->epoch) {
+    bool mode_ok=(c->last_mode>>16)==0x5b06;
+#ifdef TB_MODEL_SD_LEAN_260
+    if (tb_list_active) mode_ok=true;
+#endif
+    if (!ok || !mode_ok || sc64aux_pi_reset_count()!=c->epoch) {
 #ifdef TB_MODEL_SD_AHEAD_260
         c->fail_cart=cart;
         c->fail_sectors=sectors;

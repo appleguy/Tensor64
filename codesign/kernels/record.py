@@ -1,17 +1,20 @@
 """Run every known RSP program and write costs.json. Use: python3 record.py
 
-Two sources so far: the captured V6 programs, which also have console times, and
-programs assembled from their source here with made-up inputs and a plain answer
-worked out in Python. Add a shape by adding a program, never by scaling a row.
+The captured V6 programs also have console times. Programs assembled here use
+fixtures with plain integer references. Add a shape by replaying its own program.
+measured.tsv holds console times of programs made elsewhere, and of CPU work; a row
+whose name is already here adds its console time, if the program is the same.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 from pathlib import Path
 import json
 import random
 import struct
 import subprocess
+import sys
 import zlib
 
 from event_run import HOST, RULES, Program, bundle, run, words
@@ -139,6 +142,48 @@ def whole_matrices():
     return out
 
 
+def rspl_programs():
+    """First-pass scan and standalone halfword-key attention scoring launches."""
+    sys.path[:0] = [str(HERE / "rspl"), str(HERE / "two_step")]
+    import kernel
+    from attention_compare import unrolled_rspl
+    from check_attention import Shape, driver, fixture, rspl_body, score_cases
+    from tooling import compile_rs
+
+    folder = TENSOR64 / "work/kernel-library/rspl/prices"
+    folder.mkdir(parents=True, exist_ok=True)
+    scan = "scan first pass 256x512"
+    where = kernel.shape(512)
+    programs = [kernel.test_program(where, assemble(kernel.program(where, kernel.loop())), name=scan)]
+    notes = {scan: "codesign/kernels/two_step/kernel.py, modulo CP-SAT, integer scores and flags"}
+
+    shape = Shape(64, 4)
+    source = unrolled_rspl(shape.dim, folder=folder)
+    listing = compile_rs(source, "scores", reorder=True, folder=folder)
+    code = assemble(driver(shape, rspl_body(listing)))
+    cases = score_cases(shape, HERE / "attention/check.c", folder)
+    for count in (8, 24, 64, 128):
+        name = f"attention score {shape.queries} queries, {count} positions"
+        programs.append(fixture(name, shape, code, *cases[f"c-{count}"]))
+        notes[name] = ("codesign/kernels/rspl/attention_score.rspl, unrolled, int16 keys, "
+                       "64 features, Q16 scores, first version with serialized transfers")
+    return programs, notes
+
+
+def add_measured(rows):
+    """Add the console times of measured.tsv. CPU work has a console time only."""
+    for line in csv.DictReader((HERE / "measured.tsv").open(), delimiter="\t"):
+        name, seen = line["name"], dict(us=float(line["console_us"]), source=line["source"])
+        if name not in rows:
+            rows[name] = dict(program=line["program"], processor=line["processor"])
+            if line["processor"] == "RSP":
+                rows[name].update(code_id=line["code_id"], event=dict(us=float(line["event_us"]), rules=RULES),
+                                  bytes_moved=int(line["bytes"]))
+        elif rows[name].get("code_id", "") != line["code_id"]:
+            raise RuntimeError(f"{name}: measured on another program")
+        rows[name]["console"] = seen
+
+
 def write_table(rows):
     lines = ["# What each RSP program costs", "",
              "Written by `repo/codesign/kernels/record.py`; do not edit. Start to halt, its own memory transfers included, no other bus traffic.",
@@ -146,10 +191,12 @@ def write_table(rows):
              "| Program | Standing | Event us | Console us | Difference | Loads and stores | Bytes |", "|---|---|---:|---:|---:|---:|---:|"]
     for name, row in rows.items():
         seen = row.get("console", {}).get("us")
-        count = "" if "blocks" in row else len(row["transfers"])
-        size = sum(b[2] + b[3] for b in row["blocks"]) if "blocks" in row else sum(t[3] for t in row["transfers"])
-        lines.append(f'| {name} | {"console" if seen else "event"} | {row["event"]["us"]:.1f} | {f"{seen:.1f}" if seen else ""} | '
-                     f'{f"{100 * (row["event"]["us"] / seen - 1):+.1f}%" if seen else ""} | {count} | {size} |')
+        event = row.get("event", {}).get("us")
+        count = len(row["transfers"]) if "transfers" in row else ""
+        size = (sum(b[2] + b[3] for b in row["blocks"]) if "blocks" in row
+                else sum(t[3] for t in row["transfers"]) if "transfers" in row else row.get("bytes_moved", ""))
+        lines.append(f'| {name} | {"console" if seen else "event"} | {f"{event:.1f}" if event else ""} | {f"{seen:.1f}" if seen else ""} | '
+                     f'{f"{100 * (event / seen - 1):+.1f}%" if seen and event else ""} | {count} | {size} |')
     lines += ["", "The transfer rules were set with some of the console programs above, so unseen shapes are the real test.", "",
               "Author: t64-sim, Claude Opus 5.6, session 2a9e64f1-3045-4107-9a93-fa38059a35d3", ""]
     TABLE.write_text("\n".join(lines))
@@ -170,7 +217,7 @@ def console_times():
     return times
 
 
-def main():
+def existing_programs():
     captured, source = bundle(CAPTURED), TENSOR64 / "repo/benchmarks/n64/v6_value_rsp/rsp.S"
     code = assemble(source, "T64_Q8_RUNTIME_GROUPS=1")
     tiles = [q8_tile(code, groups) for groups in range(1, 9)]
@@ -181,24 +228,54 @@ def main():
     notes.update({p.name: "q8_band.py from value_rsp.S; made-up inputs, checked against plain sums" for p in bands})
     notes.update({p.name: "word_scan/build.py q8n 512 32000; made-up rows and state" for p in scans})
     notes.update({p.name: "router.py from router_stage.S; made-up inputs, answers exact" for p in routers})
-    console, rows, programs = console_times(), {}, [*captured, *tiles, *bands, *scans, *routers]
+    return [*captured, *tiles, *bands, *scans, *routers], notes
+
+
+def record_programs(programs, notes, console, rspl_names):
+    rows = {}
     for program, result in zip(programs, run(programs).values()):
         row = dict(program=notes[program.name], code_id=f"{zlib.crc32(program.imem):08x}",
                    event=dict(us=round(result["us"], 3), rules=RULES, output_words_exact=result["words"]))
+        if program.name in rspl_names:
+            row["event"].update(bus="idle", source="Ares event emulator")
         if (seen := console.pop(console_name(program.name), None)):
             row["console"] = dict(us=round(seen[0], 3), source=f"{seen[1]}, bus idle")
         row["transfers"] = [[round(t["start_us"], 3), round(t["us"], 3), "store" if t["to_rdram"] else "load", t["bytes"]]
                             for t in result["transfers"]]
         rows[program.name] = row
-    if console:
-        raise RuntimeError(f"console times without a program: {sorted(console)}")
-    rows.update(whole_matrices())
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rspl-only", action="store_true", help="refresh only the scan and score costs")
+    parser.add_argument("--measured-only", action="store_true", help="only add measured.tsv; runs no program")
+    args = parser.parse_args()
+    output = HERE / "costs.json"
+    if args.measured_only:
+        rows = json.loads(output.read_text())
+    elif args.rspl_only:
+        new_programs, new_notes = rspl_programs()
+        rows = json.loads(output.read_text())
+        rows.update(record_programs(new_programs, new_notes, {}, new_notes))
+    else:
+        new_programs, new_notes = rspl_programs()
+        programs, notes = existing_programs()
+        console = console_times()
+        rows = record_programs(programs, notes, console, {})
+        new_rows = record_programs(new_programs, new_notes, console, new_notes)
+        if console:
+            raise RuntimeError(f"console times without a program: {sorted(console)}")
+        rows.update(whole_matrices())
+        rows.update(new_rows)
+    add_measured(rows)
     lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
-    (HERE / "costs.json").write_text("{\n" + lines + "\n}\n")
+    output.write_text("{\n" + lines + "\n}\n")
     write_table(rows)
     for name, row in rows.items():
-        seen = row.get("console", {}).get("us")
-        print(f'{name:28} event {row["event"]["us"]:8.3f} us' + (f'  console {seen:8.3f}  {100 * (row["event"]["us"] / seen - 1):+.1f}%' if seen else ""))
+        seen, event = row.get("console", {}).get("us"), row.get("event", {}).get("us")
+        print(f"{name:28}" + (f" event {event:8.3f} us" if event else "") + (f"  console {seen:8.3f}" if seen else "")
+              + (f"  {100 * (event / seen - 1):+.1f}%" if seen and event else ""))
 
 
 if __name__ == "__main__":
