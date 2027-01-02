@@ -26,7 +26,7 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("weights: card, cartridge or RDRAM", CHOSEN, "four rules and a share kept of each group, not every home"),
         ("weights: blocks a transfer and a card read", CHOSEN, "1 to 4 each"),
         ("landing buffers and card pages", CHOSEN, "bytes of landing space and number of pages" if timed else "number and address"),
-        ("landing addresses over time", MISSING, "blocks are held to the bytes free, not given addresses") if timed else
+        ("landing addresses over time", PRICED, "a whole equal slot for each block, so an address is always free; small ones share a slot") if timed else
         ("landing addresses over time", PRICED, "equal fixed buffers used in turn; other shapes are not tried"),
         ("kept weights that change during a reply", CHOSEN, "in RDRAM from the start or from their first use; no later change is tried")
         if has("when kept weights arrive") else

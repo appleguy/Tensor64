@@ -427,6 +427,32 @@ class Window(unittest.TestCase):
         with self.assertRaises(ValueError):
             built(work, word=1, space=space, cold=True)
 
+    def test_every_block_has_an_address_that_nobody_else_uses(self):
+        from addresses import slots
+        from window import slotted
+        sizes = [1600, 1200, 800, 100]                   # Mixed sizes: free bytes alone would not be one free piece.
+        jobs = {}
+        for k in range(40):
+            jobs[f"m{k}"] = dict(lanes=("PI",), ns=10, after=[], rank=2*k, space=sizes[k % 4], until=f"r{k}")
+            jobs[f"r{k}"] = dict(lanes=("RSP",), ns=17, after=[f"m{k}"], rank=2*k + 1)
+        slotted(jobs, 1600)
+        room = pool(jobs, 4*1600)
+        self.assertEqual(room, 3*1600)
+        start = ahead(jobs, 2, room)
+        self.assertEqual(check(jobs, start, 2, room), [])
+        rows = {n: dict(start=start[n], end=start[job["until"]] + 17) for n, job in jobs.items() if job.get("space")}
+        at = slots(rows, 1600, 3)
+        for a in rows:
+            for b in rows:
+                if a < b and at[a] == at[b]:
+                    self.assertTrue(rows[a]["end"] <= rows[b]["start"] or rows[b]["end"] <= rows[a]["start"])
+        with self.assertRaises(ValueError):
+            slots({n: dict(start=0, end=1) for n in "abcd"}, 1600, 3)
+        for n in jobs:                                   # Too many small blocks at once are refused.
+            if jobs[n].get("bytes") == 100:
+                jobs[n]["bytes"] = 1601
+        self.assertTrue(any("shared slot" in row for row in check(jobs, start, 2, room)))
+
     def test_a_cold_bound_loads_everything_once(self):
         from whole_reply import bound
         work = dense(2)

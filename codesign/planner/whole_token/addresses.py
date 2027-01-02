@@ -119,6 +119,20 @@ def pack(space, spec, rows, seconds=30, workers=4):
                     "bound": round(solver.best_objective_bound)}
 
 
+def slots(rows, size, count):
+    """{name: address} for blocks that each take one of `count` equal slots, the lowest free one. rows: {name: row with start and end}."""
+    from heapq import heappop, heappush
+    free, used, found = list(range(count)), [], {}
+    for name, row in sorted(rows.items(), key=lambda item: (item[1]["start"], item[1]["end"])):
+        while used and used[0][0] <= row["start"]:
+            heappush(free, heappop(used)[1])
+        if not free:
+            raise ValueError(f"more than {count} slots in use at {row['start']}")
+        found[name] = (at := heappop(free)) * size
+        heappush(used, (row["end"], at))
+    return found
+
+
 def assign(plan, priced, seconds=30, workers=4):
     spaces = priced["memory"]
     definitions = priced.get("buffers", {})

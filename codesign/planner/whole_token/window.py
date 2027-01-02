@@ -62,8 +62,25 @@ def moments(jobs):
 
 def pool(jobs, landing):
     """RDRAM for these jobs: `landing` bytes, and the homes of weights that arrive during them. A home is free for other
-    blocks until its weight comes, so a cold first word has far more landing space than the words after it."""
-    return landing + sum(job["space"] for job in jobs.values() if "stays" in job)
+    blocks until its weight comes, so a cold first word has far more landing space than the words after it. One slot is set
+    aside when there are small blocks, which share it."""
+    shared = max((job.get("space", 0) for job in jobs.values()), default=0) if any(map(small, jobs.values())) else 0
+    return landing + sum(job["space"] for job in jobs.values() if "stays" in job) - shared
+
+
+def small(job):
+    return job.get("space") == 0 and bool(job.get("bytes")) and "stays" not in job
+
+
+def slotted(jobs, slot):
+    """Each block takes one whole slot, so when enough are free there is always an address that stays free until its last use.
+    Blocks up to an eighth of a slot share one. A weight that stays and is smaller than a slot goes straight to its own home,
+    which no other block uses. `bytes` is the true size."""
+    for job in jobs.values():
+        if job.get("space"):
+            size = job["bytes"] = job["space"]
+            job["space"] = 0 if (size < slot - 15 if "stays" in job else size <= slot // 8) else slot
+    return jobs
 
 
 def users(job):
@@ -341,7 +358,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 if block["name"] in filling:         # A weight for the cartridge stays where the card read put it.
                     arrived[block["name"]] = held[0] if rest(block) == "cart" else move
         ends[stage["op"]] = done or gate
-    return jobs
+    return slotted(jobs, planner.SLOT)
 
 
 def listed(jobs, pages, room):
@@ -745,13 +762,14 @@ def check(jobs, start, pages, room):
     for lane in LANES:
         rows = sorted((start[n], end[n], n) for n, job in jobs.items() if lane in job["lanes"] and job["ns"])
         wrong += [f"{b[2]} and {a[2]} share {lane}" for a, b in zip(rows, rows[1:]) if b[0] < a[1]]
-    for kind, limit in (("page", pages), ("space", room)):
+    slot = max((job.get("space", 0) for job in jobs.values()), default=0)
+    for kind, limit in (("page", pages), ("space", room), ("shared slot", slot)):
         moves = []
         for name, job in jobs.items():
             if "stays" in job and kind == "space":
                 moves.append((start[name], job["space"]))
-            if "until" in job and (job["lanes"] == ("SD",)) == (kind == "page"):
-                size = 1 if kind == "page" else job["space"]
+            if "until" in job and (small(job) if kind == "shared slot" else (job["lanes"] == ("SD",)) == (kind == "page")):
+                size = 1 if kind == "page" else job["space"] if kind == "space" else job["bytes"]
                 last = max(end[n] for n in users(job))
                 moves += [(start[name], size), (last, -size)]
         used = 0

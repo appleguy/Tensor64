@@ -94,24 +94,28 @@ def report(out, priced, plan):
 
 
 def addresses(out, plan, seconds):
-    """Addresses inside the landing area with the homes of weights that come to stay, and inside the cartridge pages, counted from the start of each."""
+    """An address for every block: in the landing slots with the homes of weights that come to stay, and in the cartridge pages,
+    counted from the start of each. Small blocks share the last landing slot. A weight with its own home is not listed."""
     import addresses as place
-    import plan as planner
     said, found = [], {}
-    sizes = {space: max((row["bytes"] for row in plan["buffers"].values() if row["space"] == space), default=0) for space in ("rdram", "cartridge")}
-    for space, slots in (("rdram", plan["plan"][0]), ("cartridge", plan["plan"][1])):
+    for space, count in (("rdram", plan["plan"][0]), ("cartridge", plan["plan"][1])):
         rows = {name: row for name, row in plan["buffers"].items() if row["space"] == space}
-        if not rows:
+        large = {name: row for name, row in rows.items() if row["slot"]}
+        small = {name: row for name, row in rows.items() if not row["slot"] and row["readers"]}
+        if not large:
             continue
-        room = slots * max(planner.up(sizes[space], 16), sizes[space])
-        # Weights that arrive during the first word and stay bring their own homes, which other blocks use until then (window.pool).
-        room += sum(planner.up(row["bytes"], 16) for row in rows.values() if not row["readers"])
+        size = max(row["slot"] for row in large.values())
+        count += sum(not row["readers"] for row in large.values()) - bool(small)     # Homes serve other blocks first (window.pool).
         try:
-            got = place.assign({"buffers": rows}, {"memory": {space: dict(base=0, capacity=room, alignment=16)}}, seconds=seconds)
-            found.update(got["buffers"])
-            said.append(f"{space}: {len(rows)} buffers in {got['spaces'][space]['high_water']:,} of {room:,} bytes, {got['spaces'][space]['status'].lower()}")
+            at = place.slots(large, size, count)
+            here = {name: dict(row, address=at[name]) for name, row in large.items()}
+            if small:
+                got = place.assign({"buffers": small}, {"memory": {space: dict(base=count * size, capacity=size, alignment=16)}}, seconds=seconds)
+                here.update(got["buffers"])
+            found.update(here)
+            said.append(f"{space}: {len(large)} blocks in {count} slots of {size:,} bytes" + (f", {len(small)} small ones in one more" if small else "") + ", no clash")
         except ValueError as problem:
-            said.append(f"{space}: {len(rows)} buffers, no addresses: {problem}")
+            said.append(f"{space}: {len(rows)} blocks, no addresses: {problem}")
     (out / "addresses.json").write_text(json.dumps(dict(said=said, buffers=found)))
 
 

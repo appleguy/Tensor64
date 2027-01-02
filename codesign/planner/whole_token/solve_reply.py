@@ -94,7 +94,10 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
     for job, row in jobs.items():
         if "until" in row or "stays" in row:
             page, readers = row["lanes"] == ("SD",), users(row) if "until" in row else []
-            buffers[job] = dict(space="cartridge" if page else "rdram", bytes=point[4] * plan.SLOT if page else row["space"],
+            if not page and not row.get("bytes"):    # A later piece of a block: it lands in the first piece's buffer.
+                continue
+            buffers[job] = dict(space="cartridge" if page else "rdram", bytes=point[4] * plan.SLOT if page else row["bytes"],
+                                slot=point[4] * plan.SLOT if page else row["space"],   # 0: shares a slot, or has its own home.
                                 writer=job, readers=list(readers), start=start[job], end=max((end[other] for other in readers), default=finish))
     floor = bound(plan, work, cheapest(machine, name), prompt, words, picks=picks, cold=cold)["ms"]
     last = link[-1] if link else None
