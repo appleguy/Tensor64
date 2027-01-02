@@ -1,0 +1,323 @@
+probe,name,a,b,heat,load,model_ticks,in_cache_ticks,i_refills,d_refills,writebacks,cpu_bus_wait_ps
+7,convert,1,0,cold,alone,1441.0,514.5,6,33,0,53333
+7,convert,1,0,cold,bus,1694.5,514.5,6,33,0,5461333
+7,convert,1,0,cold,bus+rsp,1945.0,514.5,6,33,0,10645333
+7,convert,1,0,cold,bus+rsp full,2110.75,514.5,6,33,0,14181333
+7,convert,1,0,cold,rsp full,1723.0,514.5,6,33,0,5909333
+7,convert,1,0,warm,alone,514.5,514.5,0,0,0,0
+7,convert,1,0,warm,bus,514.5,514.5,0,0,0,0
+7,convert,1,0,warm,bus+rsp,514.5,514.5,0,0,0,0
+7,convert,1,0,warm,bus+rsp full,514.5,514.5,0,0,0,0
+7,convert,1,0,warm,rsp full,514.5,514.5,0,0,0,0
+7,convert,20,0,cold,alone,25438.0,10147.5,6,641,202,53333
+7,convert,20,0,cold,bus,30837.25,10147.5,6,641,202,115237333
+7,convert,20,0,cold,bus+rsp,36973.75,10147.5,6,641,202,331653333
+7,convert,20,0,cold,bus+rsp full,40489.75,10147.5,6,641,202,431461333
+7,convert,20,0,cold,rsp full,33172.0,10147.5,6,641,202,245285333
+7,convert,20,0,warm,alone,19838.5,10147.5,0,410,312,5333
+7,convert,20,0,warm,bus,21822.25,10147.5,0,410,312,51109333
+7,convert,20,0,warm,bus+rsp,29506.75,10147.5,0,410,312,335397333
+7,convert,20,0,warm,bus+rsp full,32861.5,10147.5,0,410,312,447429333
+7,convert,20,0,warm,rsp full,27295.0,10147.5,0,410,312,278229333
+7,code input,384,0,cold,alone,11055.25,6842.5,6,198,45,885332
+7,code input,384,0,cold,bus,12465.25,6842.5,6,198,45,31029332
+7,code input,384,0,cold,bus+rsp,14595.25,6842.5,6,198,45,80197332
+7,code input,384,0,cold,bus+rsp full,15865.75,6842.5,6,198,45,108149332
+7,code input,384,0,cold,rsp full,13848.25,6842.5,6,198,45,65397332
+7,code input,384,0,warm,alone,9254.5,6842.5,0,110,55,373332
+7,code input,384,0,warm,bus,9964.0,6842.5,0,110,55,22325332
+7,code input,384,0,warm,bus+rsp,11345.5,6842.5,0,110,55,61141332
+7,code input,384,0,warm,bus+rsp full,11977.75,6842.5,0,110,55,77141332
+7,code input,384,0,warm,rsp full,10832.5,6842.5,0,110,55,50725332
+7,code input,512,0,cold,alone,14273.0,9114.0,6,246,45,1104001
+7,code input,512,0,cold,bus,16047.5,9114.0,6,246,45,36464001
+7,code input,512,0,cold,bus+rsp,18584.0,9114.0,6,246,45,95264001
+7,code input,512,0,cold,bus+rsp full,20153.75,9114.0,6,246,45,129248001
+7,code input,512,0,cold,rsp full,17748.5,9114.0,6,246,45,76336001
+7,code input,512,0,warm,alone,12228.5,9114.0,0,142,71,512001
+7,code input,512,0,warm,bus,13066.25,9114.0,0,142,71,26608001
+7,code input,512,0,warm,bus+rsp,14897.0,9114.0,0,142,71,78656001
+7,code input,512,0,warm,bus+rsp full,15776.75,9114.0,0,142,71,103456001
+7,code input,512,0,warm,rsp full,14473.25,9114.0,0,142,71,70400001
+7,activation,384,0,cold,alone,94014.75,51455.5,1565,207,0,12906667
+7,activation,384,0,cold,bus,98094.75,51455.5,1565,207,0,79546667
+7,activation,384,0,cold,bus+rsp,118963.5,51455.5,1565,207,0,497866667
+7,activation,384,0,cold,bus+rsp full,126747.75,51455.5,1565,207,0,655690667
+7,activation,384,0,cold,rsp full,111440.25,51455.5,1565,207,0,329130667
+7,activation,384,0,warm,alone,88292.25,51455.5,1538,0,0,10698667
+7,activation,384,0,warm,bus,92090.25,51455.5,1538,0,0,69482667
+7,activation,384,0,warm,bus+rsp,110769.75,51455.5,1538,0,0,436218667
+7,activation,384,0,warm,bus+rsp full,116038.5,51455.5,1538,0,0,541098667
+7,activation,384,0,warm,rsp full,104362.5,51455.5,1538,0,0,292010667
+7,score,8,20,cold,alone,159748.0,130357.0,11,1451,35,21408000
+7,score,8,20,cold,bus,166240.75,130357.0,11,1451,35,62976000
+7,score,8,20,cold,bus+rsp,180253.75,130357.0,11,1451,35,371584000
+7,score,8,20,cold,bus+rsp full,187647.25,130357.0,11,1451,35,534880000
+7,score,8,20,cold,rsp full,174158.5,130357.0,11,1451,35,244592000
+7,score,8,20,warm,alone,156289.0,130357.0,0,1320,40,12416000
+7,score,8,20,warm,bus,161778.25,130357.0,0,1320,40,38640000
+7,score,8,20,warm,bus+rsp,174904.0,130357.0,0,1320,40,330688000
+7,score,8,20,warm,bus+rsp full,181169.5,130357.0,0,1320,40,469728000
+7,score,8,20,warm,rsp full,169092.25,130357.0,0,1320,40,207216000
+7,softmax,8,20,cold,alone,24796.5,23399.5,38,24,0,362667
+7,softmax,8,20,cold,bus,25005.75,23399.5,38,24,0,3546667
+7,softmax,8,20,cold,bus+rsp,25735.5,23399.5,38,24,0,18074667
+7,softmax,8,20,cold,bus+rsp full,26036.25,23399.5,38,24,0,24090667
+7,softmax,8,20,cold,rsp full,25517.25,23399.5,38,24,0,13018667
+7,softmax,8,20,warm,alone,23399.5,23399.5,0,0,0,0
+7,softmax,8,20,warm,bus,23399.5,23399.5,0,0,0,0
+7,softmax,8,20,warm,bus+rsp,23399.5,23399.5,0,0,0,0
+7,softmax,8,20,warm,bus+rsp full,23399.5,23399.5,0,0,0,0
+7,softmax,8,20,warm,rsp full,23399.5,23399.5,0,0,0,0
+7,sum values,8,20,cold,alone,158436.75,128882.5,34,1455,0,7850667
+7,sum values,8,20,cold,bus,164125.5,128882.5,34,1455,0,61930667
+7,sum values,8,20,cold,bus+rsp,177249.0,128882.5,34,1455,0,318218667
+7,sum values,8,20,cold,bus+rsp full,183768.75,128882.5,34,1455,0,447946667
+7,sum values,8,20,cold,rsp full,172762.5,128882.5,34,1455,0,213146667
+7,sum values,8,20,warm,alone,154650.25,128882.5,0,1320,0,6352000
+7,sum values,8,20,warm,bus,159486.25,128882.5,0,1320,0,45680000
+7,sum values,8,20,warm,bus+rsp,171648.25,128882.5,0,1320,0,286816000
+7,sum values,8,20,warm,bus+rsp full,176700.25,128882.5,0,1320,0,386512000
+7,sum values,8,20,warm,rsp full,167067.25,128882.5,0,1320,0,181008000
+7,rotate,512,0,cold,alone,8899.5,5923.0,6,144,0,1434667
+7,rotate,512,0,cold,bus,9732.0,5923.0,6,144,0,11994667
+7,rotate,512,0,cold,bus+rsp,11443.5,5923.0,6,144,0,46746667
+7,rotate,512,0,cold,bus+rsp full,13073.25,5923.0,6,144,0,80154667
+7,rotate,512,0,cold,rsp full,10966.5,5923.0,6,144,0,35210667
+7,rotate,512,0,warm,alone,5923.0,5923.0,0,0,0,0
+7,rotate,512,0,warm,bus,5923.0,5923.0,0,0,0,0
+7,rotate,512,0,warm,bus+rsp,5923.0,5923.0,0,0,0,0
+7,rotate,512,0,warm,bus+rsp full,5923.0,5923.0,0,0,0,0
+7,rotate,512,0,warm,rsp full,5923.0,5923.0,0,0,0,0
+7,store half,256,0,cold,alone,6264.0,3755.5,11,100,24,762667
+7,store half,256,0,cold,bus,6606.75,3755.5,11,100,24,6058667
+7,store half,256,0,cold,bus+rsp,7602.0,3755.5,11,100,24,35610667
+7,store half,256,0,cold,bus+rsp full,7876.5,3755.5,11,100,24,44218667
+7,store half,256,0,cold,rsp full,7148.25,3755.5,11,100,24,26570667
+7,store half,256,0,warm,alone,4722.75,3755.5,0,40,32,218667
+7,store half,256,0,warm,bus,4827.0,3755.5,0,40,32,4042667
+7,store half,256,0,warm,bus+rsp,5142.0,3755.5,0,40,32,22874667
+7,store half,256,0,warm,bus+rsp full,5324.25,3755.5,0,40,32,29530667
+7,store half,256,0,warm,rsp full,5088.0,3755.5,0,40,32,20394667
+7,rms norm,512,0,cold,alone,17254.75,8509.0,6,386,1,2160000
+7,rms norm,512,0,cold,bus,18717.25,8509.0,6,386,1,28080000
+7,rms norm,512,0,cold,bus+rsp,22331.5,8509.0,6,386,1,101760000
+7,rms norm,512,0,cold,bus+rsp full,23987.5,8509.0,6,386,1,135888000
+7,rms norm,512,0,cold,rsp full,20881.75,8509.0,6,386,1,69632000
+7,rms norm,512,0,warm,alone,8555.0,8509.0,0,2,0,21333
+7,rms norm,512,0,warm,bus,8555.0,8509.0,0,2,0,21333
+7,rms norm,512,0,warm,bus+rsp,8560.25,8509.0,0,2,0,133333
+7,rms norm,512,0,warm,bus+rsp full,8579.75,8509.0,0,2,0,549333
+7,rms norm,512,0,warm,rsp full,8579.75,8509.0,0,2,0,549333
+7,add,512,0,cold,alone,8696.0,2820.0,2,256,0,1386667
+7,add,512,0,cold,bus,9274.25,2820.0,2,256,0,13722667
+7,add,512,0,cold,bus+rsp,12319.25,2820.0,2,256,0,78682667
+7,add,512,0,cold,bus+rsp full,12758.75,2820.0,2,256,0,88058667
+7,add,512,0,cold,rsp full,11472.5,2820.0,2,256,0,60618667
+7,add,512,0,warm,alone,2820.0,2820.0,0,0,0,0
+7,add,512,0,warm,bus,2820.0,2820.0,0,0,0,0
+7,add,512,0,warm,bus+rsp,2820.0,2820.0,0,0,0,0
+7,add,512,0,warm,bus+rsp full,2820.0,2820.0,0,0,0,0
+7,add,512,0,warm,rsp full,2820.0,2820.0,0,0,0,0
+7,mix 4 experts,512,4,cold,alone,29092.5,13576.0,5,642,66,20218667
+7,mix 4 experts,512,4,cold,bus,31125.75,13576.0,5,642,66,65898667
+7,mix 4 experts,512,4,cold,bus+rsp,38395.5,13576.0,5,642,66,241034667
+7,mix 4 experts,512,4,cold,bus+rsp full,41277.75,13576.0,5,642,66,310810667
+7,mix 4 experts,512,4,cold,rsp full,37382.25,13576.0,5,642,66,224442667
+7,mix 4 experts,512,4,warm,alone,23048.0,13576.0,0,384,128,22869333
+7,mix 4 experts,512,4,warm,bus,24595.25,13576.0,0,384,128,58181333
+7,mix 4 experts,512,4,warm,bus+rsp,28884.5,13576.0,0,384,128,197077333
+7,mix 4 experts,512,4,warm,bus+rsp full,30801.5,13576.0,0,384,128,258453333
+7,mix 4 experts,512,4,warm,rsp full,27136.25,13576.0,0,384,128,156165333
+8,convert,20,0,cold,alone,25438.0,10147.5,6,641,202,53333
+8,convert,20,0,cold,rsp same bank,33215.5,10147.5,6,641,202,244885333
+8,convert,20,0,cold,rsp same chip,35176.0,10147.5,6,641,202,277029333
+8,convert,20,0,cold,rsp other chip,35176.0,10147.5,6,641,202,277029333
+8,convert,20,0,cold,rsp same bank one row,33172.0,10147.5,6,641,202,245285333
+8,convert,20,0,cold,rsp other chip one row,35368.75,10147.5,6,641,202,279781333
+8,convert,20,0,cold,bus same bank,30837.25,10147.5,6,641,202,115237333
+8,convert,20,0,cold,bus same chip,26974.75,10147.5,6,641,202,50693333
+8,convert,20,0,cold,bus other chip,26974.75,10147.5,6,641,202,50693333
+8,convert,20,0,cold,both same bank,40277.5,10147.5,6,641,202,425365333
+8,convert,20,0,cold,both other chip one bank,41744.5,10147.5,6,641,202,440965333
+8,convert,20,0,cold,both other chips apart,36953.5,10147.5,6,641,202,331285333
+8,convert,20,0,warm,alone,19838.5,10147.5,0,410,312,5333
+8,convert,20,0,warm,rsp same bank,27267.25,10147.5,0,410,312,277861333
+8,convert,20,0,warm,rsp same chip,26384.5,10147.5,0,410,312,244885333
+8,convert,20,0,warm,rsp other chip,26384.5,10147.5,0,410,312,244885333
+8,convert,20,0,warm,rsp same bank one row,27097.75,10147.5,0,410,312,274437333
+8,convert,20,0,warm,rsp other chip one row,26185.75,10147.5,0,410,312,240245333
+8,convert,20,0,warm,bus same bank,21782.5,10147.5,0,410,312,51413333
+8,convert,20,0,warm,bus same chip,20695.75,10147.5,0,410,312,35717333
+8,convert,20,0,warm,bus other chip,20695.75,10147.5,0,410,312,35717333
+8,convert,20,0,warm,both same bank,32706.25,10147.5,0,410,312,445093333
+8,convert,20,0,warm,both other chip one bank,32259.25,10147.5,0,410,312,429589333
+8,convert,20,0,warm,both other chips apart,29143.75,10147.5,0,410,312,335573333
+8,code input,512,0,cold,alone,13103.0,9114.0,6,194,0,922667
+8,code input,512,0,cold,rsp same bank,15797.0,9114.0,6,194,0,43114667
+8,code input,512,0,cold,rsp same chip,14333.75,9114.0,6,194,0,27178667
+8,code input,512,0,cold,rsp other chip,14333.75,9114.0,6,194,0,27178667
+8,code input,512,0,cold,rsp same bank one row,15864.5,9114.0,6,194,0,44554667
+8,code input,512,0,cold,rsp other chip one row,14168.75,9114.0,6,194,0,23658667
+8,code input,512,0,cold,bus same bank,14504.0,9114.0,6,194,0,20730667
+8,code input,512,0,cold,bus same chip,13246.25,9114.0,6,194,0,3978667
+8,code input,512,0,cold,bus other chip,13246.25,9114.0,6,194,0,3978667
+8,code input,512,0,cold,both same bank,17489.0,9114.0,6,194,0,79210667
+8,code input,512,0,cold,both other chip one bank,15922.25,9114.0,6,194,0,61066667
+8,code input,512,0,cold,both other chips apart,15415.25,9114.0,6,194,0,50250667
+8,code input,512,0,warm,alone,9159.0,9114.0,0,2,0,0
+8,code input,512,0,warm,rsp same bank,9177.75,9114.0,0,2,0,400000
+8,code input,512,0,warm,rsp same chip,9174.75,9114.0,0,2,0,336000
+8,code input,512,0,warm,rsp other chip,9174.75,9114.0,0,2,0,336000
+8,code input,512,0,warm,rsp same bank one row,9162.75,9114.0,0,2,0,80000
+8,code input,512,0,warm,rsp other chip one row,9173.25,9114.0,0,2,0,304000
+8,code input,512,0,warm,bus same bank,9159.0,9114.0,0,2,0,0
+8,code input,512,0,warm,bus same chip,9161.25,9114.0,0,2,0,48000
+8,code input,512,0,warm,bus other chip,9161.25,9114.0,0,2,0,48000
+8,code input,512,0,warm,both same bank,9168.75,9114.0,0,2,0,208000
+8,code input,512,0,warm,both other chip one bank,9186.0,9114.0,0,2,0,576000
+8,code input,512,0,warm,both other chips apart,9192.75,9114.0,0,2,0,720000
+8,activation,384,0,cold,alone,56961.0,51455.5,33,207,0,1834667
+8,activation,384,0,cold,rsp same bank,58678.5,51455.5,33,207,0,36954667
+8,activation,384,0,cold,rsp same chip,58996.5,51455.5,33,207,0,45258667
+8,activation,384,0,cold,rsp other chip,58996.5,51455.5,33,207,0,45258667
+8,activation,384,0,cold,rsp same bank one row,58878.75,51455.5,33,207,0,41226667
+8,activation,384,0,cold,rsp other chip one row,58929.0,51455.5,33,207,0,43818667
+8,activation,384,0,cold,bus same bank,57306.75,51455.5,33,207,0,8490667
+8,activation,384,0,cold,bus same chip,57252.0,51455.5,33,207,0,8042667
+8,activation,384,0,cold,bus other chip,57252.0,51455.5,33,207,0,8042667
+8,activation,384,0,cold,both same bank,60594.75,51455.5,33,207,0,77834667
+8,activation,384,0,cold,both other chip one bank,60077.25,51455.5,33,207,0,68314667
+8,activation,384,0,cold,both other chips apart,59791.5,51455.5,33,207,0,62218667
+8,activation,384,0,warm,alone,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,rsp same bank,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,rsp same chip,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,rsp other chip,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,rsp same bank one row,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,rsp other chip one row,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,bus same bank,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,bus same chip,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,bus other chip,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,both same bank,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,both other chip one bank,51455.5,51455.5,0,0,0,0
+8,activation,384,0,warm,both other chips apart,51455.5,51455.5,0,0,0,0
+8,sum values,8,20,cold,alone,159602.25,128882.5,34,1499,32,10442667
+8,sum values,8,20,cold,rsp same bank,173304.0,128882.5,34,1499,32,214170667
+8,sum values,8,20,cold,rsp same chip,167547.75,128882.5,34,1499,32,188922667
+8,sum values,8,20,cold,rsp other chip,167547.75,128882.5,34,1499,32,188922667
+8,sum values,8,20,cold,rsp same bank one row,174690.0,128882.5,34,1499,32,243962667
+8,sum values,8,20,cold,rsp other chip one row,167425.5,128882.5,34,1499,32,186074667
+8,sum values,8,20,cold,bus same bank,165378.0,128882.5,34,1499,32,68250667
+8,sum values,8,20,cold,bus same chip,162006.75,128882.5,34,1499,32,63914667
+8,sum values,8,20,cold,bus other chip,162006.75,128882.5,34,1499,32,63914667
+8,sum values,8,20,cold,both same bank,186174.0,128882.5,34,1499,32,491098667
+8,sum values,8,20,cold,both other chip one bank,178749.75,128882.5,34,1499,32,429594667
+8,sum values,8,20,cold,both other chips apart,173296.5,128882.5,34,1499,32,312762667
+8,sum values,8,20,warm,alone,156085.5,128882.5,0,1374,40,9546667
+8,sum values,8,20,warm,rsp same bank,168332.25,128882.5,0,1374,40,195370667
+8,sum values,8,20,warm,rsp same chip,163446.75,128882.5,0,1374,40,178170667
+8,sum values,8,20,warm,rsp other chip,163446.75,128882.5,0,1374,40,178170667
+8,sum values,8,20,warm,rsp same bank one row,169481.25,128882.5,0,1374,40,220330667
+8,sum values,8,20,warm,rsp other chip one row,163200.75,128882.5,0,1374,40,172762667
+8,sum values,8,20,warm,bus same bank,161084.25,128882.5,0,1374,40,54282667
+8,sum values,8,20,warm,bus same chip,158208.0,128882.5,0,1374,40,57386667
+8,sum values,8,20,warm,bus other chip,158208.0,128882.5,0,1374,40,57386667
+8,sum values,8,20,warm,both same bank,179661.0,128882.5,0,1374,40,441594667
+8,sum values,8,20,warm,both other chip one bank,173095.5,128882.5,0,1374,40,386730667
+8,sum values,8,20,warm,both other chips apart,168566.25,128882.5,0,1374,40,289994667
+8,rotate,512,0,cold,alone,8899.5,5923.0,6,144,0,1434667
+8,rotate,512,0,cold,rsp same bank,10914.0,5923.0,6,144,0,34090667
+8,rotate,512,0,cold,rsp same chip,10638.0,5923.0,6,144,0,38522667
+8,rotate,512,0,cold,rsp other chip,10638.0,5923.0,6,144,0,38522667
+8,rotate,512,0,cold,rsp same bank one row,10966.5,5923.0,6,144,0,35210667
+8,rotate,512,0,cold,rsp other chip one row,10518.75,5923.0,6,144,0,35978667
+8,rotate,512,0,cold,bus same bank,9732.0,5923.0,6,144,0,11994667
+8,rotate,512,0,cold,bus same chip,9062.25,5923.0,6,144,0,4906667
+8,rotate,512,0,cold,bus other chip,9062.25,5923.0,6,144,0,4906667
+8,rotate,512,0,cold,both same bank,12756.75,5923.0,6,144,0,73402667
+8,rotate,512,0,cold,both other chip one bank,12169.5,5923.0,6,144,0,71194667
+8,rotate,512,0,cold,both other chips apart,10592.25,5923.0,6,144,0,37546667
+8,rotate,512,0,warm,alone,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,rsp same bank,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,rsp same chip,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,rsp other chip,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,rsp same bank one row,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,rsp other chip one row,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,bus same bank,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,bus same chip,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,bus other chip,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,both same bank,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,both other chip one bank,5923.0,5923.0,0,0,0,0
+8,rotate,512,0,warm,both other chips apart,5923.0,5923.0,0,0,0,0
+8,rms norm,512,0,cold,alone,17308.75,8509.0,6,388,2,2272000
+8,rms norm,512,0,cold,rsp same bank,20953.0,8509.0,6,388,2,70384000
+8,rms norm,512,0,cold,rsp same chip,19102.0,8509.0,6,388,2,41200000
+8,rms norm,512,0,cold,rsp other chip,19102.0,8509.0,6,388,2,41200000
+8,rms norm,512,0,cold,rsp same bank one row,20953.0,8509.0,6,388,2,70384000
+8,rms norm,512,0,cold,rsp other chip one row,18922.0,8509.0,6,388,2,37360000
+8,rms norm,512,0,cold,bus same bank,18748.0,8509.0,6,388,2,27776000
+8,rms norm,512,0,cold,bus same chip,18724.75,8509.0,6,388,2,32480000
+8,rms norm,512,0,cold,bus other chip,18724.75,8509.0,6,388,2,32480000
+8,rms norm,512,0,cold,both same bank,24082.75,8509.0,6,388,2,137760000
+8,rms norm,512,0,cold,both other chip one bank,22557.25,8509.0,6,388,2,114992000
+8,rms norm,512,0,cold,both other chips apart,19546.0,8509.0,6,388,2,50672000
+8,rms norm,512,0,warm,alone,8599.75,8509.0,0,4,0,16000
+8,rms norm,512,0,warm,rsp same bank,8633.5,8509.0,0,4,0,736000
+8,rms norm,512,0,warm,rsp same chip,8621.5,8509.0,0,4,0,480000
+8,rms norm,512,0,warm,rsp other chip,8621.5,8509.0,0,4,0,480000
+8,rms norm,512,0,warm,rsp same bank one row,8634.25,8509.0,0,4,0,752000
+8,rms norm,512,0,warm,rsp other chip one row,8628.25,8509.0,0,4,0,624000
+8,rms norm,512,0,warm,bus same bank,8599.75,8509.0,0,4,0,16000
+8,rms norm,512,0,warm,bus same chip,8599.75,8509.0,0,4,0,16000
+8,rms norm,512,0,warm,bus other chip,8599.75,8509.0,0,4,0,16000
+8,rms norm,512,0,warm,both same bank,8644.75,8509.0,0,4,0,976000
+8,rms norm,512,0,warm,both other chip one bank,8679.25,8509.0,0,4,0,1712000
+8,rms norm,512,0,warm,both other chips apart,8658.25,8509.0,0,4,0,1264000
+8,add,512,0,cold,alone,8696.0,2820.0,2,256,0,1386667
+8,add,512,0,cold,rsp same bank,11472.5,2820.0,2,256,0,60618667
+8,add,512,0,cold,rsp same chip,10700.75,2820.0,2,256,0,44154667
+8,add,512,0,cold,rsp other chip,10700.75,2820.0,2,256,0,44154667
+8,add,512,0,cold,rsp same bank one row,11472.5,2820.0,2,256,0,60618667
+8,add,512,0,cold,rsp other chip one row,10610.75,2820.0,2,256,0,42234667
+8,add,512,0,cold,bus same bank,9274.25,2820.0,2,256,0,13722667
+8,add,512,0,cold,bus same chip,9245.75,2820.0,2,256,0,13114667
+8,add,512,0,cold,bus other chip,9245.75,2820.0,2,256,0,13114667
+8,add,512,0,cold,both same bank,12938.0,2820.0,2,256,0,91882667
+8,add,512,0,cold,both other chip one bank,12422.0,2820.0,2,256,0,80874667
+8,add,512,0,cold,both other chips apart,12374.75,2820.0,2,256,0,79866667
+8,add,512,0,warm,alone,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,rsp same bank,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,rsp same chip,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,rsp other chip,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,rsp same bank one row,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,rsp other chip one row,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,bus same bank,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,bus same chip,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,bus other chip,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,both same bank,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,both other chip one bank,2820.0,2820.0,0,0,0,0
+8,add,512,0,warm,both other chips apart,2820.0,2820.0,0,0,0,0
+8,mix 4 experts,512,4,cold,alone,29106.0,13576.0,5,642,67,20506667
+8,mix 4 experts,512,4,cold,rsp same bank,37249.5,13576.0,5,642,67,222026667
+8,mix 4 experts,512,4,cold,rsp same chip,34587.0,13576.0,5,642,67,159946667
+8,mix 4 experts,512,4,cold,rsp other chip,34587.0,13576.0,5,642,67,159946667
+8,mix 4 experts,512,4,cold,rsp same bank one row,37399.5,13576.0,5,642,67,225226667
+8,mix 4 experts,512,4,cold,rsp other chip one row,34967.25,13576.0,5,642,67,168058667
+8,mix 4 experts,512,4,cold,bus same bank,31170.0,13576.0,5,642,67,67226667
+8,mix 4 experts,512,4,cold,bus same chip,30232.5,13576.0,5,642,67,45626667
+8,mix 4 experts,512,4,cold,bus other chip,30232.5,13576.0,5,642,67,45626667
+8,mix 4 experts,512,4,cold,both same bank,41277.75,13576.0,5,642,67,314170667
+8,mix 4 experts,512,4,cold,both other chip one bank,40567.5,13576.0,5,642,67,294186667
+8,mix 4 experts,512,4,cold,both other chips apart,37871.25,13576.0,5,642,67,233514667
+8,mix 4 experts,512,4,warm,alone,23100.5,13576.0,0,386,128,22869333
+8,mix 4 experts,512,4,warm,rsp same bank,27240.5,13576.0,0,386,128,164437333
+8,mix 4 experts,512,4,warm,rsp same chip,26682.5,13576.0,0,386,128,142693333
+8,mix 4 experts,512,4,warm,rsp other chip,26682.5,13576.0,0,386,128,142693333
+8,mix 4 experts,512,4,warm,rsp same bank one row,27473.0,13576.0,0,386,128,169397333
+8,mix 4 experts,512,4,warm,rsp other chip one row,27176.0,13576.0,0,386,128,152821333
+8,mix 4 experts,512,4,warm,bus same bank,24638.0,13576.0,0,386,128,56597333
+8,mix 4 experts,512,4,warm,bus same chip,24614.75,13576.0,0,386,128,55173333
+8,mix 4 experts,512,4,warm,bus other chip,24614.75,13576.0,0,386,128,55173333
+8,mix 4 experts,512,4,warm,both same bank,30989.75,13576.0,0,386,128,256261333
+8,mix 4 experts,512,4,warm,both other chip one bank,30362.0,13576.0,0,386,128,236117333
+8,mix 4 experts,512,4,warm,both other chips apart,28676.75,13576.0,0,386,128,193541333

@@ -124,7 +124,7 @@ def capture(args):
         json.dump(traces, file, separators=(",", ":"))
 
 
-def loads(probe, rsp_bank, step, pi_bank, pause):
+def loads(probe, rsp_bank, step, pi_bank, pause, *, rsp_turn_bytes):
     def placed(base, bank):
         return 0xA0000 + bank * 0x100000 if bank else base
 
@@ -133,7 +133,7 @@ def loads(probe, rsp_bank, step, pi_bank, pause):
         # Descriptor gap from the reader/walker instruction sequences.
         gap = (10 + 4 * pause) * RSP_CLOCK
         base = placed(p["source"], rsp_bank)
-        yield {"agent": "rsp", "id": "sp", "burst_bytes": 256, "transfers": [
+        yield {"agent": "rsp", "id": "sp", "burst_bytes": rsp_turn_bytes, "transfers": [
             {"address": base + (i * step) % 65536, "bytes": 2048,
              "direction": "read", "before_ps": 0 if i == 0 else gap}
             for i in range(1024)
@@ -166,7 +166,8 @@ def forecast(args):
                 initial = trace["prepare"]
                 if heat == "warm":
                     initial = [*initial, *trace["events"]]
-                work = {"jobs": [cpu, *loads(trace["probe"], *setup)], "prepare": initial}
+                background = loads(trace["probe"], *setup, rsp_turn_bytes=args.rsp_turn_bytes)
+                work = {"jobs": [cpu, *background], "prepare": initial}
                 board.stdin.write(json.dumps({"work": work, "machine": machine}, separators=(",", ":")) + "\n")
                 board.stdin.flush()
                 # SystemC may print informational lines on stdout.
@@ -187,23 +188,27 @@ def forecast(args):
             raise RuntimeError("memory runner failed")
 
 
-def score(args):
+def read_console(probe, filename):
     measured = {}
-    for probe, filename in (("7", args.probe7), ("8", args.probe8)):
-        marker = f"CPU{probe},"
-        with Path(filename).open(errors="replace") as log:
-            for line in log:
-                if marker not in line:
-                    continue
-                fields = line.split(marker, 1)[1].strip().split(",")
-                if fields[0] == "BAD":
-                    raise ValueError(f"invalid probe {probe} row: {fields}")
-                if fields[0] == "PART":
-                    _, name, a, b, load, heat, _, low, ticks, high, *_ = fields
-                    key = probe, name, a, b, heat, load
-                    if key in measured:
-                        raise ValueError(f"duplicate measured row: {key}")
-                    measured[key] = int(ticks), int(low), int(high)
+    marker = f"CPU{probe},"
+    with Path(filename).open(errors="replace") as log:
+        for line in log:
+            if marker not in line:
+                continue
+            fields = line.split(marker, 1)[1].strip().split(",")
+            if fields[0] == "BAD":
+                raise ValueError(f"invalid probe {probe} row: {fields}")
+            if fields[0] == "PART":
+                _, name, a, b, load, heat, _, low, ticks, high, *_ = fields
+                key = probe, name, a, b, heat, load
+                if key in measured:
+                    raise ValueError(f"duplicate measured row: {key}")
+                measured[key] = int(ticks), int(low), int(high)
+    return measured
+
+
+def score(args):
+    measured = read_console("7", args.probe7) | read_console("8", args.probe8)
     key_fields = ("probe", "name", "a", "b", "heat", "load")
     with Path(args.forecast).open() as file:
         forecast_rows = list(csv.DictReader(file))
@@ -222,16 +227,70 @@ def score(args):
         raise ValueError(f"console rows missing forecasts: {sorted(measured)}")
 
 
+def split_scores(probe, forecast_rows, comparison_rows, measured):
+    identity = ("probe", "name", "a", "b", "heat", "load")
+
+    def index(rows):
+        selected = [row for row in rows if row["probe"] == probe]
+        indexed = {tuple(row[field] for field in identity): row for row in selected}
+        if len(indexed) != len(selected):
+            raise ValueError("duplicate forecast row")
+        return indexed
+
+    primary, comparison = index(forecast_rows), index(comparison_rows)
+    if not primary or primary.keys() != comparison.keys() or measured.keys() - primary.keys():
+        raise ValueError(f"forecast or console row mismatch for probe {probe}")
+    for key, row in primary.items():
+        control = (*key[:-1], "alone")
+        quiet = float(primary[control]["model_ticks"])
+        if quiet != float(comparison[control]["model_ticks"]):
+            raise ValueError(f"RSP turn changed the quiet control: {control}")
+        added_128 = float(row["model_ticks"]) - quiet
+        added_256 = float(comparison[key]["model_ticks"]) - quiet
+        result = {field: row[field] for field in identity}
+        result.update(ares_in_cache_ticks=row["in_cache_ticks"], model_quiet_ticks=quiet,
+                      i_refills=row["i_refills"], d_refills=row["d_refills"], writebacks=row["writebacks"],
+                      model_added_128_ticks=round(added_128, 3), model_added_256_ticks=round(added_256, 3))
+        if key in measured:
+            ticks, low, high = measured[key]
+            console_quiet = measured[control][0]
+            console_added = ticks - console_quiet
+            result.update(console_ticks=ticks, console_low=low, console_high=high,
+                          console_quiet_ticks=console_quiet, console_added_ticks=console_added,
+                          quiet_error_pct=round(100 * (quiet - console_quiet) / console_quiet, 4),
+                          added_error_128_pp=round(100 * (added_128 - console_added) / console_quiet, 4),
+                          added_error_256_pp=round(100 * (added_256 - console_added) / console_quiet, 4))
+        yield result
+
+
+def score_split(args):
+    measured = read_console(args.probe, args.console)
+    with Path(args.forecast_128).open() as first, Path(args.forecast_256).open() as second:
+        rows = list(split_scores(args.probe, csv.DictReader(first), csv.DictReader(second),
+                                 measured))
+    expected = sum(args.probe == "7" or row["heat"] == "cold" for row in rows)
+    if len(measured) != expected:
+        raise ValueError(f"expected {expected} console rows for probe {args.probe}, got {len(measured)}")
+    keys = tuple(dict.fromkeys(key for row in rows for key in row))
+    with Path(args.output).open("w") as output:
+        writer = csv.DictWriter(output, fieldnames=keys, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
     for name, options, command in (
             ("capture", ("ares", "probes", "output"), capture),
             ("forecast", ("binary", "traces", "output"), forecast),
-            ("score", ("forecast", "probe7", "probe8", "output"), score)):
+            ("score", ("forecast", "probe7", "probe8", "output"), score),
+            ("score-split", ("probe", "forecast_128", "forecast_256", "console", "output"), score_split)):
         sub = commands.add_parser(name)
         for opt in options:
-            sub.add_argument(opt)
+            sub.add_argument(opt, **({"choices": ("7", "8")} if opt == "probe" else {}))
+        if name == "forecast":
+            sub.add_argument("--rsp-turn-bytes", type=int, choices=(128, 256), default=256)
         sub.set_defaults(command=command)
     args = parser.parse_args()
     args.command(args)

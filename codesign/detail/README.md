@@ -111,6 +111,18 @@ overlap of CPU cache stalls. Refresh releases, phase, hardware arbitration
 and source fill timing depend on the caller's evidence. An independently
 measured profile is needed for a physical accuracy claim.
 
+The [RSP wait forecast](event-forecast-2.md) compares FIFO admission after
+one 128 B RI command with a two-command 256 B turn. `event_probe.py
+forecast` accepts `--rsp-turn-bytes 128` or `256`. Use `score-split` with
+one probe log at a time to see both the quiet error and the error in
+added time as a share of measured quiet time. `event-forecast.csv` is the
+original 256 B forecast.
+
+```sh
+python3 event_probe.py score-split 7 event-forecast-128.csv event-forecast.csv PROBE7_LOG SCORES7.csv
+python3 event_probe.py score-split 8 event-forecast-128.csv event-forecast.csv PROBE8_LOG SCORES8.csv
+```
+
 ## Physical probe checks
 
 `r7.py compact` extracts case counts and console spreads from the existing

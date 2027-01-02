@@ -31,6 +31,15 @@ def run(binary):
     warm = simulate_test(sp, pi, job, prepare=events)["cpu"]
     assert warm["end_ps"] == 128_000 and warm["bus_wait_ps"] == 0
 
+    # A refill arriving during the first RSP command wins FIFO before the
+    # next 128 B command, or waits for both commands in a 256 B turn.
+    reader = cpu([{"op": "read", "address": 0x100000, "before_ps": 16_000}], 16_000)
+    shorter = dict(sp, burst_bytes=128)
+    short_rows, long_rows = simulate_test(shorter, reader), simulate_test(sp, reader)
+    assert short_rows["cpu"]["end_ps"] < long_rows["cpu"]["end_ps"]
+    assert short_rows["sp"]["end_ps"] > long_rows["sp"]["end_ps"]
+    assert simulate_test(shorter, reader, prepare=reader["events"])["cpu"]["end_ps"] == 16_000
+
     victim = {"op": "write", "address": 0x1200, "bytes": 8}
     # Same set, new physical tag. Hardware allocates without an input read
     # and posts the old line even when there is no subsequent data store.
