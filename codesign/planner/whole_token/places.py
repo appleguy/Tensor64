@@ -80,6 +80,7 @@ def trial(point):
 def fitted(point, task):
     """The same plan naming only weights that fit beside its landings, so that equal plans are tried once."""
     landings, pages, scouts, keep, blocks, way, share, late = point
+    scouts = scouts if task.get("ahead") is None else task["ahead"]
     room, kept = task["room"] - landings * task["landing"], []
     for step, count in keep:
         count = min(count, max(0, room) // task["sizes"][step])
@@ -193,6 +194,7 @@ def main():
     parser.add_argument("--cold", action="store_true"); parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=30); parser.add_argument("--start", help="an earlier OUT.json")
     parser.add_argument("--fix", type=json.loads, default={}, help="choices that may not change, as JSON, to price what an option is worth")
+    parser.add_argument("--ahead", type=int, help="hold this many prompt positions running ahead; 0 is one group of all")
     parser.add_argument("--part", type=int, nargs=3, metavar=("WORD", "LO", "HI"), help="no search: solve these stages of the best plan in --start")
     parser.add_argument("--seconds", type=float, help="with --part: stop early; the result then says so")
     parser.add_argument("--output", required=True)
@@ -203,6 +205,7 @@ def main():
     picks = load(args.picks) if args.picks else None
     task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple((json.loads(args.where) | args.fix).items()), cold=args.cold)
     task["choices"] = {name: options for name, options in task["choices"].items() if name not in args.fix}
+    task["ahead"] = args.ahead
     if args.start:
         task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way)), *rest, *(0, False)[len(rest):]) for a, b, c, keep, d, way, *rest in (row["plan"] for row in load(args.start)["best"])]
         task["from"] = [(*point[:5], tuple((dict(point[5]) | args.fix).items()), *point[6:]) for point in task["from"]]
