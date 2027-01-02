@@ -35,7 +35,7 @@ function attention_dot(u32<$t0> query, u32<$t1> key, u32<$t2> query_end,
 }
 
 // Saturate the shifted dot first, then multiply by the key scale and
-// take the high 32 bits of the product shifted right by 16, with saturation.
+// shift the product right by 16 and saturate the result to signed 32 bits.
 function attention_scale(u32<$t3> scratch, u32<$t4> scales,
                          u32<$t5> output, u32<$t6> factor) {
     vec32 dot = load(scratch);

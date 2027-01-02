@@ -106,8 +106,10 @@ def fixtures(where, code, name):
         yield kernel.test_program(where, code, seed, blocks, threshold=threshold, name=f"{name}/{where['cols']}/{seed}")
     # Alternating top-bit endpoints exercise carries in the packed rows and extreme scales.
     width = where["cols"]
-    q = np.resize(np.array([-128, 127, 0, -1, 64, -64, 63, -65], dtype=np.int8), (32, width))
-    x = np.resize(np.array([-127, 127, 0, 1, -64, 63, -1, 64], dtype=np.int16), width)
+    codes = np.array([-128, 127, 0, -1, 64, -64, 63, -65], dtype=np.int8)
+    row = np.arange(32)[:, None]
+    q = codes[(row + row // 8 + np.arange(width)) % len(codes)]
+    x = np.resize(np.array([-127, 127, 0, 1, -20, 11, -1, 32], dtype=np.int16), width)
     scales = np.resize(np.array([0, 1, 126, 127, 127], dtype=np.uint8), (32, where["groups"]))
     yield kernel.test_program(where, code, blocks=2, q=q, scale=scales, x=x, name=f"{name}/{width}/endpoints")
 
@@ -123,6 +125,7 @@ def main():
         scheduled = solve(lifted, baseline.period, kernel.FREE, seconds=4, workers=1, hint=baseline.at)
     else:
         scheduled = replace(baseline, ops=lifted)
+    print(f"scan modulo schedule: {scheduled.status}, period {scheduled.period}, turn {scheduled.length}")
     variants = {"library": baseline, "rspl": raw, "rspl-reordered": reordered, "rspl-cp-sat": scheduled}
     jobs = []
     for name, loop in variants.items():

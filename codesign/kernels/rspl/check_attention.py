@@ -1,5 +1,6 @@
 """Compare four-query history scores with the integer kernel contract."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import argparse
 import json
 from pathlib import Path
 import struct
@@ -9,6 +10,7 @@ import sys
 import numpy as np
 
 from tooling import EVIDENCE, HERE, assemble, compile_rs, event_run, instructions, run
+from attention_compare import modulo_dot, python_body, unrolled_rspl
 
 
 @dataclass(frozen=True)
@@ -19,10 +21,10 @@ class Shape:
     @classmethod
     def read(cls, path):
         shape = json.loads(Path(path).read_text())["geometry"]
-        if shape["heads"] % shape["kv_heads"]:
+        if min(shape["heads"], shape["kv_heads"]) <= 0 or shape["heads"] % shape["kv_heads"]:
             raise ValueError("query heads must divide evenly among key/value heads")
         result = cls(shape["head_dim"], shape["heads"] // shape["kv_heads"])
-        if result.dim % 8 or not 0 < result.dim or result.output_end > 0xff0:
+        if result.dim % 8 or not 0 < result.dim <= 64 or result.output_end > 0xff0:
             raise ValueError("attention shape does not fit the tiled score kernel")
         return result
 
@@ -191,11 +193,11 @@ def c_case(check, shape, seed, count):
             fields.setdefault(field, []).append(int(values[2]))
         elif field in {"rotated", "key", "key_scale", "score"}:
             fields.setdefault(field, []).append(list(map(int, values)))
-    up = fields["query"]
-    query = np.asarray(fields["rotated"], np.int16)
+    up = fields["query"][:shape.queries]
+    query = np.asarray(fields["rotated"][:shape.queries], np.int16)
     keys = np.asarray(fields["key"][0], np.int16).reshape(count, shape.dim)
     scales = np.asarray(fields["key_scale"][0], np.int32)
-    want = np.asarray(fields["score"], np.int32)
+    want = np.asarray(fields["score"][:shape.queries], np.int32)
     np.testing.assert_array_equal(expected(query, keys, scales, up), want)
     return query, keys, scales, up, want
 
@@ -215,26 +217,104 @@ def extreme(shape, count=128):
     return query, keys, scales, up, expected(query, keys, scales, up)
 
 
+def legacy_fixture(code, shape, query, keys, count):
+    """Replay the original three-query byte-key dot image at the same dimension."""
+    if shape.dim != 64 or shape.queries < 3:
+        raise ValueError("legacy comparison needs 64 features and three query heads")
+    padded = (count + 7) & -8
+    keys = keys[:count] >> 8
+    keys = np.pad(keys, ((0, padded - count), (0, 0)))
+    query = query[:3]
+    want = query.astype(np.int64) @ keys.astype(np.int64).T
+    packet = bytearray()
+    output = bytearray()
+    for start in range(0, padded, 8):
+        lane = slice(start, start + 8)
+        packet += keys[lane].T.astype(np.int8).tobytes()
+        for score in want[:, lane]:
+            # The legacy image writes low before high.
+            words = halves(score)
+            output += words[16:] + words[:16]
+    dmem = bytearray(4096)
+    q_addr, k_addr, out_addr = 0x100000, 0x200000, 0x280000
+    struct.pack_into(">8I", dmem, 0xfc0, q_addr, k_addr, out_addr, padded // 8,
+                     shape.dim, shape.dim * 8, 0x200, 0x800)
+    return event_run.Program(f"legacy-byte-dot/{count}", code, bytes(dmem),
+                             inputs=[(q_addr, query.astype(">i2").tobytes()), (k_addr, bytes(packet))],
+                             outputs=[("rdram", out_addr, bytes(output))])
+
+
+def solve_block(lines, name):
+    from straight import solve
+
+    order, info = solve(lines, tries=1, time_limit_s=1)
+    print(f"{name}: CP-SAT {info}", flush=True)
+    return order
+
+
 def main():
-    shape = Shape.read(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", type=Path, help="generated model description JSON")
+    parser.add_argument("--oracle", type=Path, help="upstream attention/check.c")
+    parser.add_argument("--legacy", type=Path, help="legacy attention.S to replay as a byte-dot control")
+    parser.add_argument("--scheduler", type=Path, help="directory containing the library straight.py")
+    args = parser.parse_args()
+    shape = Shape.read(args.model)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     cases = {"endpoints": extreme(shape)}
-    if len(sys.argv) > 2:
+    if args.oracle:
+        if shape.dim != 64 or shape.queries > 4:
+            parser.error("the upstream C fixture has 64 features and four queries")
         check = EVIDENCE / "integer-check"
-        subprocess.run(["cc", "-O2", sys.argv[2], "-lm", "-o", str(check)], check=True)
+        subprocess.run(["cc", "-O2", str(args.oracle), "-lm", "-o", str(check)], check=True)
         for seed, count in [(1, 1), (2, 7), (3, 8), (4, 9), (5, 24), (6, 64), (7, 127), (8, 128)]:
             cases[f"c-{count}"] = c_case(check, shape, seed, count)
     jobs = []
-    for name in ("attention-plain", "attention-reordered"):
-        source = driver(shape, rspl_body(compile_rs(HERE / "attention_score.rspl", name, reorder=name.endswith("reordered"))))
+    source = HERE / "attention_score.rspl"
+    wide = unrolled_rspl(shape.dim)
+    variants = {
+        "attention-plain": rspl_body(compile_rs(source, "attention-plain")),
+        "attention-reordered": rspl_body(compile_rs(source, "attention-reordered", reorder=True)),
+        "attention-unrolled": rspl_body(compile_rs(wide, "attention-unrolled")),
+        "attention-unrolled-reordered": rspl_body(compile_rs(wide, "attention-unrolled-reordered", reorder=True)),
+        "attention-python-loop": python_body(shape.dim, rolled=True),
+        "attention-python-unrolled": python_body(shape.dim, rolled=False),
+    }
+    if args.scheduler:
+        sys.path.insert(0, str(args.scheduler))
+        variants["attention-python-modulo"] = python_body(shape.dim, rolled=True, dot=modulo_dot())
+        variants["attention-python-cp-sat"] = python_body(shape.dim, rolled=True, schedule=solve_block)
+        variants["attention-python-unrolled-cp-sat"] = python_body(shape.dim, rolled=False, schedule=solve_block)
+    for name, body in variants.items():
+        source = driver(shape, body)
         code = assemble(source)
         (EVIDENCE / f"{name}-linked.S").write_text(source)
         (EVIDENCE / f"{name}.bin").write_bytes(code)
         print(f"{name}: {len(code)} IMEM bytes, {shape.output_end} DMEM bytes plus command", flush=True)
         jobs += [fixture(f"{name}/{case}", shape, code, *data) for case, data in cases.items()]
-    for name, result in run(jobs).items():
+    if shape.queries > 1:
+        single_shape = replace(shape, queries=1)
+        code = assemble(driver(single_shape, variants["attention-unrolled-reordered"]))
+        query, keys, scales, up, want = cases["endpoints"]
+        jobs += [fixture(f"single-query/{head}", single_shape, code, query[head:head + 1], keys, scales,
+                         up[head:head + 1], want[head:head + 1]) for head in range(shape.queries)]
+    if args.legacy:
+        code = assemble(args.legacy.read_text())
+        print(f"legacy-byte-dot: {len(code)} IMEM bytes", flush=True)
+        query, keys, *_ = cases["endpoints"]
+        jobs += [legacy_fixture(code, shape, query, keys, count) for count in (8, 24, 64, 128)]
+    results = run(jobs)
+    for name, result in results.items():
         print(f"{name}: {result['us'] * 62.5:.0f} cycles, {result['us']:.3f} us, "
               f"{result['words']} words, {result['wrong']} wrong")
+        if name.startswith("attention-") and name.rsplit("/", 1)[-1] in {"c-8", "c-24", "c-64", "c-128"}:
+            rows = result["transfers"]
+            read_bytes = sum(row["bytes"] for row in rows if not row["to_rdram"])
+            write_bytes = sum(row["bytes"] for row in rows if row["to_rdram"])
+            # The replay runs the RSP alone. Estimate a continuous same-bank PI
+            # read using console3-build.py's SP rate ratio, for serialized rows.
+            extra_us = sum(row["us"] - event_run.occupied(0) for row in rows) * (161329 / 135230 - 1)
+            print(f"  DMA {read_bytes} B in, {write_bytes} B out; modeled busy {result['us'] + extra_us:.3f} us")
 
 
 if __name__ == "__main__":
