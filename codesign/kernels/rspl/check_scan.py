@@ -19,10 +19,14 @@ from codesign.event_sim.rsp_pipe import parse_listing, simulate
 class PlainLoop:
     body: list[str]
     delay: str
+    unroll: bool = False
 
     def part(self, stages, branch=None):
         if branch is None:
             return []
+        if self.unroll:
+            group = [*self.body, *([] if self.delay == "nop" else [self.delay])]
+            return [*group, "beqz t3, 2f", "nop", *group, branch, "nop", "2:"]
         if self.delay.startswith("addiu t3,"):
             return [*self.body, self.delay, branch, "nop"]
         return [*self.body, branch, self.delay]
@@ -112,6 +116,27 @@ def fixtures(where, code, name):
     x = np.resize(np.array([-127, 127, 0, 1, -20, 11, -1, 32], dtype=np.int16), width)
     scales = np.resize(np.array([0, 1, 126, 127, 127], dtype=np.uint8), (32, where["groups"]))
     yield kernel.test_program(where, code, blocks=2, q=q, scale=scales, x=x, name=f"{name}/{width}/endpoints")
+
+
+def comparison(settings):
+    from choose_order import Comparison
+
+    where = kernel.shape(settings.get("cols", 512))
+    baseline = kernel.loop()
+    scheduled = None
+
+    def schedule(listing):
+        nonlocal scheduled
+        raw = plain(listing)
+        lifted = lift([*raw.body, raw.delay], baseline.ops)
+        scheduled = solve(lifted, baseline.period, kernel.FREE, seconds=2, workers=1, hint=baseline.at)
+        return listing, {"status": scheduled.status, "period": scheduled.period, "turn": scheduled.length}
+
+    def link(listing, name):
+        loop = scheduled if name == "cp-sat" else replace(plain(listing), unroll=name == "unrolled-order")
+        return kernel.program(where, loop)
+
+    return Comparison(link, lambda code: list(fixtures(where, code, "scan")), f"scan/{where['cols']}/1", schedule)
 
 
 def main():

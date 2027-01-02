@@ -10,39 +10,53 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import event_run
 import record
+import guard
 
 RSPL = Path(os.environ.get("T64_RSPL", "/Volumes/sNVM/Research/rspl/src")).resolve()
 EVIDENCE = Path(os.environ.get("T64_RSPL_OUTPUT", "/Volumes/sNVM/workspaces/Tensor64/work/kernel-library/rspl"))
-REMOTE = "/Volumes/NVM/agent-work/t64-rspl"
+REMOTE = os.environ.get("T64_RSPL_REMOTE", "/Volumes/NVM/agent-work/kernel-rspl")
 
 
-def compile_rs(source, name, reorder=False, seed=1):
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
-    output = EVIDENCE / f"{name}.S"
+def compile_rs(source, name, reorder=False, seed=1, folder=EVIDENCE):
+    preflight(source)
+    folder.mkdir(parents=True, exist_ok=True)
+    output = (folder / f"{name}.S").resolve()
     flags = ["--reorder", f"--opt-seed={seed}", "--opt-iters=2000", "--opt-time=4", "--opt-workers=1"] if reorder else []
-    cmd = ["node", "--import", str(HERE / "resolve.mjs"), "src/cli.js", str(source),
+    cmd = ["node", "--import", str(HERE / "resolve.mjs"), "src/cli.js", str(Path(source).resolve()),
            "--no-rspq-wrapper", "-o", str(output), *flags]
     result = subprocess.run(cmd, cwd=RSPL, capture_output=True, text=True)
-    (EVIDENCE / f"{name}.log").write_text(result.stdout + result.stderr)
+    (folder / f"{name}.log").write_text(result.stdout + result.stderr)
     if result.returncode:
         raise RuntimeError(result.stderr or result.stdout)
     return output.read_text()
 
 
-def instructions(text, name):
+def preflight(source):
+    """Check compiler-expanded code before even the normal delay-slot fill."""
+    cmd = ["node", "--import", str(HERE / "resolve.mjs"), str(HERE / "preflight.mjs"),
+           str(Path(source).resolve())]
+    result = subprocess.run(cmd, cwd=RSPL, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(result.stderr or result.stdout)
+    guard.check(result.stdout)
+
+
+def normalize(text):
     """Translate operand spelling from the bare RSPL output to rsp.inc syntax."""
-    start = next(i for i, line in enumerate(text.splitlines()) if line.startswith(name + ":"))
-    lines = []
-    for raw in text.splitlines()[start + 1:]:
+    for raw in text.splitlines():
         line = raw.split("##", 1)[0].strip()
-        if not line:
-            continue
-        line = re.sub(r"\$(zero|at|gp|sp|fp|ra|[astkv]\d)\b", r"\1", line)
-        line = re.sub(r"(\$v\d\d)\.v\b", r"\1", line)
-        if line == "addiu t3, t3, 65535":
-            line = "addiu t3, t3, -1"
-        lines.append(line)
-    return lines
+        if line:
+            line = re.sub(r"\$(zero|at|gp|sp|fp|ra|[astkv]\d|v[01])\b", r"\1", line)
+            line = re.sub(r"(\$v\d\d)\.v\b", r"\1", line)
+            immediate = re.fullmatch(r"(addiu\s+[^,]+,\s*[^,]+,\s*)(\d+)", line)
+            if immediate and 32768 <= int(immediate[2]) <= 65535:
+                line = immediate[1] + str(int(immediate[2]) - 65536)
+            yield line
+
+
+def instructions(text, name):
+    lines = list(normalize(text))
+    return lines[lines.index(name + ":") + 1:]
 
 
 def assemble(source):

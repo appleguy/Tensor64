@@ -4,8 +4,8 @@ import sys
 from tooling import EVIDENCE, HERE
 
 
-def unrolled_rspl(dim):
-    source = (HERE / "attention_score.rspl").read_text()
+def unrolled_rspl(dim, path=HERE / "attention_score.rspl", folder=EVIDENCE):
+    source = path.read_text()
     first = source.index("    loop {")
     last = source.index("\n    @Barrier(\"dot\") vec16 high", first)
     lines = [f"    vec16 q{i} = load(query, {16 * i});" for i in range(dim // 8)]
@@ -17,7 +17,7 @@ def unrolled_rspl(dim):
         if term >= 0:
             lanes = "xyzwXYZW"
             lines.append(f'    @Barrier("dot") discard:sfract = k{term % 8} +* q{term // 8}.{lanes[term % 8]};')
-    output = EVIDENCE / "attention-unrolled.rspl"
+    output = folder / "attention-unrolled.rspl"
     output.write_text(source[:first] + "\n".join(lines) + "\n" + source[last:])
     return output
 

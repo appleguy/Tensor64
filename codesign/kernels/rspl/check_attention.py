@@ -252,6 +252,39 @@ def solve_block(lines, name):
     return order
 
 
+def score_cases(shape, oracle, folder):
+    cases = {"endpoints": extreme(shape)}
+    if oracle:
+        if shape.dim != 64 or shape.queries > 4:
+            raise ValueError("the upstream C fixture has 64 features and four queries")
+        check = folder / "integer-check"
+        subprocess.run(["cc", "-O2", str(oracle), "-lm", "-o", str(check)], check=True)
+        for seed, count in [(1, 1), (2, 7), (3, 8), (4, 9), (5, 24), (6, 64), (7, 127), (8, 128)]:
+            cases[f"c-{count}"] = c_case(check, shape, seed, count)
+    return cases
+
+
+def comparison(settings):
+    from choose_order import Comparison
+
+    shape = Shape.read(settings["model"]) if "model" in settings else Shape(64, 4)
+    oracle = HERE.parent / "attention" / "check.c" if (shape.dim == 64 and shape.queries <= 4) else None
+    cases = None
+
+    def unroll(source, folder):
+        nonlocal cases
+        cases = score_cases(shape, oracle, folder)
+        return unrolled_rspl(shape.dim, source, folder)
+
+    def link(listing, name):
+        return driver(shape, listing if name == "cp-sat" else rspl_body(listing))
+
+    def jobs(code):
+        return [fixture(name, shape, code, *data) for name, data in cases.items()]
+
+    return Comparison(link, jobs, "c-128" if oracle else "endpoints", unroll=unroll)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="generated model description JSON")
@@ -261,14 +294,7 @@ def main():
     args = parser.parse_args()
     shape = Shape.read(args.model)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
-    cases = {"endpoints": extreme(shape)}
-    if args.oracle:
-        if shape.dim != 64 or shape.queries > 4:
-            parser.error("the upstream C fixture has 64 features and four queries")
-        check = EVIDENCE / "integer-check"
-        subprocess.run(["cc", "-O2", str(args.oracle), "-lm", "-o", str(check)], check=True)
-        for seed, count in [(1, 1), (2, 7), (3, 8), (4, 9), (5, 24), (6, 64), (7, 127), (8, 128)]:
-            cases[f"c-{count}"] = c_case(check, shape, seed, count)
+    cases = score_cases(shape, args.oracle, EVIDENCE)
     jobs = []
     source = HERE / "attention_score.rspl"
     wide = unrolled_rspl(shape.dim)
