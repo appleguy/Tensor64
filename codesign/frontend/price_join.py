@@ -20,6 +20,7 @@ JOINT = {"q": "attention", "k": "attention", "v": "attention"}    # Matrices rea
 class Prices:
     def __init__(self, spec):
         self.spec, self.used, self.missing = spec, {}, Counter()
+        self.units = {name: row.get("per") for name, row in spec.get("unit_prices", {}).items()}
         self.table = {}
         if "unit_prices" in spec:
             for name, row in spec["unit_prices"].items():
@@ -46,6 +47,14 @@ class Prices:
         if value is None:
             raise KeyError(f"no price for {name!r}, and the list cannot be written without it")
         return value
+
+    def for_count(self, name, unit, count):
+        """Price a known number of units; never silently change the unit of a measurement."""
+        if self.units.get(name) != unit:
+            self.missing[f"{name} (per {unit})"] += 1
+            return None
+        value = self.get(name)
+        return None if value is None else value * count
 
     def matrix(self, wire, rows, columns):
         """RSP microseconds by positions for one launch of a whole-matrix program, or None."""
@@ -131,7 +140,14 @@ def join(work, spec, today=False):
                 p.missing[f"matrix program {wire} {rows}x{columns}"] += 1
             else:
                 b.update(job=job, launches=1, rsp=0.0)
-            cpu = p.need("launch set-up, position") + rows * p.need("convert a result")
+            if p.units:
+                clear = p.for_count("clear a result slot", "result", rows)
+                convert = p.for_count("convert a result", "result", rows)
+                cpu = None if clear is None or convert is None else clear + convert
+            else:
+                cpu = p.need("launch set-up, position") + rows * p.need("convert a result")
+            if cpu is None:
+                raise KeyError("missing price for clear a result slot or convert a result")
             if code in entries and entries[code]["readers"] > 1:    # Each block takes its own copy of the shared code.
                 per_matrix = matrices[stem] / len(unit.split("/"))
                 cpu += columns * p.need("copy a saved code") / per_matrix
