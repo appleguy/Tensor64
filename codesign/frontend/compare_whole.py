@@ -62,3 +62,44 @@ if __name__ == "__main__":
     print("header tensors without a block:", len(imported["other_weights"]))
     if len(sys.argv) > 3:
         print("chosen experts only: %d blocks, %d bytes" % chosen(imported, json.load(open(sys.argv[3]))))
+
+
+def cost_lines(work):
+    """Total of every cost of a priced list, {(kind of step, what): us}; the one-pass word scan only."""
+    lines, coded = Counter(), set()
+
+    def add(where, what, cost):
+        if isinstance(cost, dict):
+            for field, value in cost.items():
+                lines[where, f"{what} per {field}"] += value
+        elif cost:
+            lines[where, what] += cost
+
+    for stage in work["stages"]:
+        if "one pass" not in stage.get("when", {}).get("word scan", ["one pass"]):
+            continue
+        where = " ".join(w for w in stage["op"].split() if not w.isdigit())
+        for key in ("pre_cpu", "pre_rsp"):
+            add(where, key, stage.get(key))
+        for c in stage.get("codes", []):
+            if c["input"] not in coded:
+                coded.add(c["input"])
+                add(where, "input code", c.get("us") or c.get("either", {}).get("code", {}).get("us"))
+        for item in (stage, *stage["blocks"]):
+            if item is not stage:
+                for key in ("cpu", "rsp", "alone_cpu_us"):
+                    add(where, f"block {key}", item.get(key))
+                if "job" in item:
+                    for n, (us, _) in work["jobs"][item["job"]]["rsp_measured"].items():
+                        lines[where, f"block launch, {int(n):2} positions"] += us
+                    add(where, "block launch set-up", work["jobs"][item["job"]]["alone"]["launch set-up"][0])
+            for way, costs in item.get("either", {}).items():
+                for key, cost in costs.items():
+                    add(where, f"if {way.split(',')[0]}{', ' + way.split(', ')[1] if ', ' in way else ''}: {key}", cost)
+    return lines
+
+
+def compare_costs(reference, imported):
+    a, b = cost_lines(reference), cost_lines(imported)
+    return [(where, what, a[where, what], b[where, what]) for where, what in sorted(a.keys() | b.keys())
+            if abs(a[where, what] - b[where, what]) > 1e-6]

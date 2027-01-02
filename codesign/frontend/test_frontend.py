@@ -1,9 +1,12 @@
 """Run: python -m unittest test_frontend   (from this folder, in the trial's venv)."""
+import tempfile
 import unittest
+from pathlib import Path
 
 import torch
 
 import named_ops
+import price_join
 import whole
 
 
@@ -86,6 +89,34 @@ class Whole(unittest.TestCase):
         codes = [c for s in self.routed["stages"] for c in s["codes"]]
         self.assertEqual({c["kind"] for c in codes}, {"input coding"})
         self.assertEqual({tuple(c["either"]) for c in codes}, {("code",), ("code", "norm_code")})
+
+    def test_output_scan_is_offered_in_two_steps_with_sizes_from_the_format(self):
+        scan = {s["op"]: s for s in self.routed["stages"] if "when" in s}
+        self.assertEqual(set(scan), {"output", "coarse output", "chosen rows, cart", "chosen rows, card"})
+        # 128 values: 2 bits of each and 4 one-byte scales; then 6 bits of each and 4 two-byte scales.
+        self.assertEqual(scan["coarse output"]["blocks"][0]["bytes"], 128 * (32 + 4))
+        self.assertEqual(scan["chosen rows, cart"]["blocks"][0]["bytes"], 96 + 8)
+        self.assertEqual(scan["chosen rows, card"]["blocks"][0]["bytes"], 512)
+        self.assertEqual({s["words"] for name, s in scan.items() if name != "output"}, {"unchecked"})
+
+    def test_join_lists_what_has_no_price_and_does_not_offer_it(self):
+        with tempfile.TemporaryDirectory(dir=".") as folder:
+            table, times = Path(folder, "prices.tsv"), Path(folder, "times.json")
+            rows = ["launch set-up", "launch set-up, position", "convert a result", "copy a saved code",
+                    "code and pack a value in place", "code a value"]
+            table.write_text("".join(f"{n}\t1.0\tmade up console\n" for n in rows) + "router on the CPU\t5.0\tanother model\n")
+            times.write_text("{}")
+            priced = price_join.join(self.routed, {"table": str(table), "accept": ["made up"], "launch_times": str(times),
+                                                   "matrix_program": {}, "positions_a_launch": 4, "unattributed_share": {}, "machine": {}})
+        router = self.stage(priced, "1 router")
+        self.assertNotIn("either", router)
+        self.assertIn("router on the CPU", priced["missing_prices"])
+        self.assertEqual(priced["jobs"], {})
+        self.assertEqual(priced["options"]["word scan"], ["one pass"])
+        self.assertEqual(priced["not_offered"]["words"], "unchecked")
+        experts = self.stage(priced, "1 experts")
+        self.assertEqual([c for c in experts["codes"]][0]["either"]["code"]["us"], 128.0)
+        self.assertEqual({row["uses"] for row in priced["pool"]}, {1, 2 / 6})
 
 
 if __name__ == "__main__":

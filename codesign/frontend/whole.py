@@ -229,7 +229,7 @@ def build(spec, model_name=None):
         key = code_of[n] = number[x]
         while x.op == "call_function" and kind(x) == "slice":    # Dropping positions does not change the others.
             x = source(x.args[0])
-        c = codes.setdefault(key, dict(layer=m["layer"], item=m["item"], role=m["role"], readers=0,
+        c = codes.setdefault(key, dict(layer=m["layer"], item=m["item"], role=m["role"], readers=0, values=m["columns"],
                                        either=["code", "norm_code"] if x.op == "call_function" and kind(x) == "t64.norm" else ["code"]))
         c["readers"] += 1
 
@@ -278,6 +278,7 @@ def build(spec, model_name=None):
             height = target["row_group"]
             unit = "/".join(joint[(layer, item, code_of[n], m["rows"], m["columns"])]) if item is not None else role
             stem = f"{layer} {unit}" if item is None else f"{layer} expert {item} {unit}"
+        c = codes[code_of[n]]
         if form is None:    # By-role files say nothing about the word table.
             if not any(o["stage"] == s["op"] for o in other):
                 other.append(dict(name="word table", stage=s["op"], rows=m["rows"], columns=m["columns"], format=None))
@@ -288,15 +289,16 @@ def build(spec, model_name=None):
                 bytes_ = min(height, m["rows"] - start) * padded * size // values
                 block = f"{stem} {count[stem]}"
                 count[stem] += 1
-                b = dict(name=block, pool=block, bytes=bytes_, kernel=f"{unit}|{wire}")
+                b = dict(name=block, pool=block, bytes=bytes_, kernel=f"{unit}|{wire}", wire=wire,
+                         shape=[min(height, m["rows"] - start), padded], code=code_name(c))
                 if item is not None:
                     b["choice"] = [str(layer), item]
-                if role == "down":    # The activation runs where the product it scales is read.
+                if role == "down" and start == 0:    # The activation runs where the product it scales is first read.
                     b.update(kind="activation", either={"cpu": {}, "rsp": {}})
                 s["blocks"].append(b)
                 pool.append(dict(name=block, bytes=bytes_))
-        c = codes[code_of[n]]
         entry = dict(input=code_name(c), format=formats.code.get(form[0] if form else None, "q8 blocks"), kind="input coding",
+                     readers=c["readers"], values=c["values"],
                      either={way: {} for way in c["either"]})
         if entry not in s["codes"]:
             s["codes"].append(entry)
@@ -329,6 +331,8 @@ def build(spec, model_name=None):
         if work:
             s.update(kind=work, either={"cpu": {}, "rsp": {}})
 
+    options, cart_fixed = {}, []
+    split_output(out, pool, target.get("word_splits", {}), options, cart_fixed)
     states = []
     for i, n in enumerate([n for n in nodes if n.op == "call_function" and kind(n) == "t64.attend"]):
         _, k, v = (shape(a) for a in n.args[:3])
@@ -340,7 +344,7 @@ def build(spec, model_name=None):
     ops = Counter(kind(n) for n in nodes if n.op == "call_function")
     unused = sorted(set(formats.tensors) - set(formats.used)) if formats.by_role is None else []
     return {"model": model_name, "stages": out, "choices": choices, "states": states, "pool": pool,
-            "other_weights": other,
+            "other_weights": other, "options": options, "cart_fixed": cart_fixed,
             "once_per_position": {"sine and cosine in graph": len(trig), "position only": sum(fixed[n] for n in trig),
                                   "computed once a position": len(once)},
             "codes_summary": {"matrices coded": sum(c["readers"] for c in codes.values()), "codes": len(codes),
@@ -349,13 +353,55 @@ def build(spec, model_name=None):
             "prices": "absent"}
 
 
+def split_output(stages, pool, splits, options, cart_fixed):
+    """Offer an output scan in two steps: every row by its top bits, then the best rows again with the other bits.
+
+    Sizes follow from the number format. The first pass ranks only, so its words are unchecked until the quality
+    lane passes them. A format with no split listed gets no offer.
+    """
+    for at, whole in list(enumerate(stages)):
+        scan = [b for b in whole["blocks"] if b["kernel"].startswith("word rows|")]
+        split = splits.get(scan[0]["wire"]) if scan else None
+        if not split:
+            continue
+        rows, values = sum(b["shape"][0] for b in scan), scan[0]["shape"][1]
+        scales = values // split["values_a_scale"]
+        top = values * split["top_bits"] // 8 + scales * split["top_scale_bytes"]
+        rest = values * (split["bits"] - split["top_bits"]) // 8 + scales * split["rest_scale_bytes"]
+        again = min(split["rows_again"], rows)
+        ways = ["one pass", "two steps, other bits in the cartridge", "two steps, other bits on the card"]
+        options["word scan"] = ways
+        cart_fixed.append({"name": "other bits of every word row", "bytes": (rows - again) * rest, "when": {"word scan": [ways[1]]}})
+        for row in pool:
+            if row["name"] in {b["pool"] for b in scan}:
+                row["when"] = {"word scan": [ways[0]]}
+        head = {k: v for k, v in whole.items() if k not in ("op", "blocks", "codes")}
+
+        def step(op, sizes, when, kernel, **more):
+            blocks = []
+            for k, (count, size) in enumerate(sizes):
+                name = f"{op} {k}"
+                pool.append(dict(name=name, bytes=size, when={"word scan": when}, **({"home": more["home"]} if "home" in more else {})))
+                blocks.append(dict(name=name, pool=name, bytes=size, kernel=f"{kernel}|{scan[0]['wire']}", wire=scan[0]["wire"],
+                                   shape=[count, values], code=scan[0]["code"], **more))
+            return dict(head, op=op, blocks=blocks, codes=whole["codes"], when={"word scan": when}, words="unchecked")
+
+        added = [step("coarse output", [(b["shape"][0], b["shape"][0] * top) for b in scan], ways[1:], "first pass")]
+        for home, way, size in (("cart", ways[1], rest), ("card", ways[2], -(-rest // split["card_sector"]) * split["card_sector"])):
+            added.append(step(f"chosen rows, {home}", [(1, size)] * again, [way], "rows again",
+                              home=home, known_after="coarse output", joins=False))
+        stages[at] = dict(whole, when={"word scan": [ways[0]]})
+        stages[at + 1:at + 1] = added
+
+
 def totals(work):
-    blocks = [b for s in work["stages"] for b in s["blocks"]]
-    return len(work["stages"]), len(blocks), sum(b["bytes"] for b in blocks)
+    stages = [s for s in work["stages"] if "one pass" in s.get("when", {}).get("word scan", ["one pass"])]
+    blocks = [b for s in stages for b in s["blocks"]]
+    return len(stages), len(blocks), sum(b["bytes"] for b in blocks)
 
 
 if __name__ == "__main__":
     work = build(sys.argv[1])
     Path(sys.argv[2]).write_text(json.dumps(work, indent=1))
-    print("stages %d blocks %d bytes %d" % totals(work))
+    print("stages %d blocks %d bytes %d (one pass)" % totals(work))
     print({k: work[k] for k in ("once_per_position", "codes_summary", "header_tensors", "header_unused")})

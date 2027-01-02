@@ -1,0 +1,9 @@
+{"model": "260M q8",
+ "note": "Where each price comes from. A row of the price table counts only if its source starts with one of accept; nothing is taken from another model.",
+ "table": "/Volumes/sNVM/workspaces/Tensor64/work/260m-console/solve/prices.tsv",
+ "accept": ["260M console", "same two numbers", "same counters", "console, kernel probe", "same counter"],
+ "launch_times": "/Volumes/sNVM/workspaces/Tensor64/work/kernel-library/block-launches.json",
+ "matrix_program": {"q8": "hand"},
+ "positions_a_launch": 16,
+ "unattributed_share": {"attention": 0.4, "attention output": 0.3, "router": 0.3},
+ "machine": {"sd_clock_mhz": "133", "ram_fixed": [{"name": "program, tables, history (general/v6.json)", "bytes": 4444144}]}}
