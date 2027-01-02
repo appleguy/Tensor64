@@ -161,7 +161,7 @@ def search(task, minutes, workers, seed=1, log=print):
 
 def prepare(work, machine, prompt, reply, *, picks, where, cold):
     """The task for `search`: every choice with its options, and the weights that may stay, over all options."""
-    choices = {name: options for name, options in settings(work, prompt).items() if len(options) > 1}
+    choices = {name: options for name, options in settings(work, prompt).items() if len(options) > 1 and name != "code kept loaded"}
     if offered := ways(machine, work.get("build")):
         choices.update({name: tuple(offered) for name in STARTS if len(offered) > 1})
     where = tuple(({name: options[0] for name, options in choices.items()} | dict(where)).items())

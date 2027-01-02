@@ -267,7 +267,7 @@ def assign(work, where):
                 item[key] = together(item[key], value) if key in item and key in COSTS else value
         if runs:
             kernel = work["jobs"][runs[0][0]].get("kernel")
-            named = dict(kernel=kernel) if kernel and block else {}
+            named = dict(kernel=kernel) if kernel else {}
             free = dict(cpu=0., rsp=0.) if block else dict(pre_cpu=0., pre_rsp=0.)
             item = {**named, **free, **item, "runs": runs}
             item.pop("job", None)
