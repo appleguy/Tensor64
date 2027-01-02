@@ -54,8 +54,62 @@ reloads model state, and schedules the next event on the new kernel epoch. The
 snapshot includes in-flight and queued work, phases, banks, pending signals and
 the trace. It is the full state of this board model. TLM producer state and
 functional data are outside its current scope. The memory model does not
-yet implement measured refresh, bus-turnaround or RSP/VI timing. There is
-no whole-token Tick adapter.
+yet have measured refresh, bus-turnaround or RSP/VI timing. There is no
+whole-token Tick adapter.
+
+## Ordered cache and DMA jobs
+
+Build `memory_run` with the board. From the repository root, use
+`codesign.simulate.event_memory.simulate(jobs, binary=BUILD / "memory_run")`.
+The runner accepts one JSON workload and profile per input line and emits
+one result per line. `event-console.json` is a starting profile. Times are
+integer picoseconds and data intervals are physical byte addresses.
+
+- Every job has `id` and `agent`, and may have `release_ps`, `after` (job
+  retirements), and `after_drain` (including posted writes). Put jobs for
+  the CPU, RSP and PI in their respective execution orders. `pi` and
+  `cartridge` share that execution order. The engines can overlap.
+- A `cpu` job supplies `in_cache_ps` and ordered `events`. An event is
+  `{"op":"fetch|read|write", "address":..., "bytes":..., "before_ps":...}`.
+  Accesses end within a line. `before_ps` consumes part of `in_cache_ps`
+  before the event. Unallocated time runs at the end. `walk` emits
+  interleaved, byte-accurate array accesses. `line_tape.memory_accesses`
+  reads a tape part with line addresses and no store byte masks or timing.
+  Supply instruction time and event gaps from the caller's workload.
+- The CPU starts with invalid tags. Pass `prepare` accesses to seed warm
+  state outside the timed workload. The direct-mapped caches have 512
+  sets each, with 32 B instruction lines and 16 B data lines. The optional
+  `index_address` models a virtual cache index and shares the physical page
+  offset. A `cache` event supplies `opcode` and `address`. Index Store Tag
+  also requires `taglo`. A hit in ordinary code adds no cache service.
+- `rsp`, `pi`, and `cartridge` jobs supply `burst_bytes` and `transfers`
+  with `address`, `bytes`, `direction`, and optional `before_ps` for each
+  descriptor. A paced producer supplies `source_ps_per_byte` and optionally
+  `staging_bursts`. Every burst reaches the same arbiter. A `refresh` job
+  supplies `cycles` and `close_banks` and takes the next available grant.
+  Use explicit refresh releases for a timing scenario.
+- Results are keyed by caller job ID. `start_ps`, `end_ps`, and `drain_ps`
+  describe the admission, engine retirement and posted write drain. The
+  wait fields report pre-admission queue time, summed event grant wait,
+  and CPU write-buffer wait. `bus_wait_ps` includes posted work and may
+  overlap compute or producer time. Refill and write-back counts and bus
+  service times are also reported.
+
+`cache_choices` takes verified writable address ranges and optional live
+ranges. It returns the original schedule and a schedule with Create Dirty
+Exclusive before proven first overwrites, plus both times. It declines a
+partial line, an intervening read or set conflict, shared code, aliased
+data, and a line exposed to one of the supplied DMA jobs. `load_table`
+crosses named RSP and cartridge DMA scenarios so the planner can reuse
+their simulated durations for that layout and access order.
+
+The cache front end lowers the ordered CPU trace into causal board work.
+It models D misses followed by dirty victim write-back, and a finite posted
+write buffer. The board models memory timing and addresses without line
+contents, DMA snooping, an early critical-doubleword response, or fine-grained
+overlap of CPU cache stalls. Refresh releases, phase, hardware arbitration
+and source fill timing depend on the caller's evidence. An independently
+measured profile is needed for a physical accuracy claim.
 
 ## Physical probe checks
 

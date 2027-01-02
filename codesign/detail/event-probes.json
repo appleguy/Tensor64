@@ -1,0 +1,37 @@
+{
+  "7": {
+    "begin_pc": "80010b88", "end_pc": "80010ba0",
+    "cart_bytes": 524288, "source": 236144, "landing": 238192,
+    "cases": [
+      ["convert",1,0,"00000000","800111e0"], ["convert",20,0,"80011640","800111e0"],
+      ["code input",384,0,"8001165c","8000ff00"], ["code input",512,0,"80011670","8000ff00"],
+      ["activation",384,0,"80011684","800107c0"], ["score",8,20,"800116a0","8000fcc0"],
+      ["softmax",8,20,"800116bc","800105e0"], ["sum values",8,20,"800116d8","80010280"],
+      ["rotate",512,0,"800116f4","8000fa80"], ["store half",256,0,"80011710","8000fb40"],
+      ["rms norm",512,0,"8001172c","800108e0"], ["add",512,0,"80011748","8000fe20"],
+      ["mix 4 experts",512,4,"80011764","8000fe60"]
+    ],
+    "loads": [
+      ["alone",-1,0,-1,0], ["bus",-1,0,0,0], ["bus+rsp",0,0,0,60],
+      ["bus+rsp full",0,0,0,0], ["rsp full",0,0,-1,0]
+    ]
+  },
+  "8": {
+    "begin_pc": "8001074c", "end_pc": "80010764",
+    "cart_bytes": 393216, "source": 236144, "landing": 301680,
+    "cases": [
+      ["convert",20,0,"00000000","80010960"], ["code input",512,0,"80010f00","8000fc20"],
+      ["activation",384,0,"80010f1c","80010300"], ["sum values",8,20,"80010f38","8000ffa0"],
+      ["rotate",512,0,"80010f54","8000fa80"], ["rms norm",512,0,"80010f70","80010420"],
+      ["add",512,0,"80010f8c","8000fb40"], ["mix 4 experts",512,4,"80010fa8","8000fb80"]
+    ],
+    "loads": [
+      ["alone",-1,0,-1,0], ["rsp same bank",0,2048,-1,0],
+      ["rsp same chip",1,2048,-1,0], ["rsp other chip",2,2048,-1,0],
+      ["rsp same bank one row",0,0,-1,0], ["rsp other chip one row",2,0,-1,0],
+      ["bus same bank",-1,0,0,0], ["bus same chip",-1,0,1,0],
+      ["bus other chip",-1,0,2,0], ["both same bank",0,2048,0,0],
+      ["both other chip one bank",2,2048,2,0], ["both other chips apart",2,2048,4,0]
+    ]
+  }
+}

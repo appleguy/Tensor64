@@ -22,7 +22,7 @@ struct Clock {
     Ps edge(Ps at) const;
 };
 
-enum class Agent { cpu, rsp, pi, vi, cartridge };
+enum class Agent { cpu, rsp, pi, vi, cartridge, refresh };
 enum class Direction { read, write };
 const char* name(Agent agent);
 
@@ -43,6 +43,9 @@ struct Job {
     Ps retry_ps = 0;
     std::string observe_flag, latch_flag, unless_flag, reservation;
     Ps io_address = 0;
+    std::optional<Ps> private_ps;
+    Ps refresh_cycles = 0;
+    std::vector<std::size_t> close_banks;
 };
 
 struct Event {

@@ -1,0 +1,65 @@
+{
+  "detail": {
+    "clocks": {
+      "cpu": {"numerator_ps": 32000, "denominator": 3, "phase_ps": 0},
+      "rsp": {"numerator_ps": 16000, "denominator": 1, "phase_ps": 0},
+      "pi": {"numerator_ps": 16000, "denominator": 1, "phase_ps": 0},
+      "vi": {"numerator_ps": 16000, "denominator": 1, "phase_ps": 0},
+      "cartridge": {"numerator_ps": 10000, "denominator": 1, "phase_ps": 0}
+    },
+    "rdram": {
+      "bank_shift": {"value": 20, "low": 20, "high": 20, "source": "sco154 v3 1 MiB bank mapping"},
+      "bank_mask": {"value": 7, "low": 7, "high": 7, "source": "8 MiB stock plus Expansion Pak"},
+      "row_shift": {"value": 11, "low": 11, "high": 11, "source": "sco154 v3 2 KiB rows"},
+      "cycle_ps": {"value": 16000, "low": 16000, "high": 16000, "source": "Nominal 62.5 MHz RCP clock"},
+      "phase_ps": {"value": 0, "low": 0, "high": 15999, "source": "Phase origin scenario, unmeasured"},
+      "bytes_per_cycle": {"value": 8, "low": 8, "high": 8, "source": "SGI RSP Programmer Guide nominal eight bytes per RCP cycle"},
+      "command_bytes": {"value": 128, "low": 128, "high": 128, "source": "RI command size limit, see r7-scenario.json"},
+      "read_hit_cycles": {"value": 5, "low": 4, "high": 6, "source": "Prior contention solo SP probe, 365.53 MB/s including issue, approximately 21.9 clocks per 128 B"},
+      "read_miss_cycles": {"value": 10, "low": 9, "high": 12, "source": "sco154 v3 CPU read row switch, 79-89 ns, transferred to grants"},
+      "write_hit_cycles": {"value": 1, "low": 0, "high": 4, "source": "Inherited single-operation r7-scenario write command prior, unisolated"},
+      "write_miss_cycles": {"value": 8, "low": 7, "high": 11, "source": "sco154 v3 CPU write row switch, 5.30 Count, transferred to grants"},
+      "arbitration": {"value": "fifo", "allowed": ["fifo"], "source": "Older observer single-operation contention candidate, 256-byte RSP reservations"}
+    }
+  },
+  "prices": {
+    "d_refill": {
+      "memory": true, "duration_ps": {"value": 0, "low": 0, "high": 0, "source": "Bus grant and CPU response split below"},
+      "wire_cycles": {"value": 11, "low": 10, "high": 16, "source": "Older indexed contention, 18-cycle effective D refill occupancy minus five command and two data clocks"}
+    },
+    "i_refill": {
+      "memory": true, "duration_ps": {"value": 0, "low": 0, "high": 0, "source": "Bus grant and CPU response split below"},
+      "wire_cycles": {"value": 13, "low": 11, "high": 18, "source": "VR4300 manual I versus D refill 6 CPU cycles, including the two extra RCP data clocks"}
+    },
+    "writeback": {
+      "memory": true, "duration_ps": {"value": 0, "low": 0, "high": 0, "source": "Posted victim transfer"},
+      "wire_cycles": {"value": 13, "low": 13, "high": 15, "source": "Older indexed 1 KiB contention write-back occupancy candidate"}
+    },
+    "dma": {"memory": true, "duration_ps": {"value": 0, "low": 0, "high": 0, "source": "Explicit descriptor setup and source pacing are workload inputs"}},
+    "refresh": {"memory": true, "duration_ps": {"value": 0, "low": 0, "high": 0, "source": "Caller supplies refresh cycles and banks"}}
+  },
+  "cache": {
+    "read_return": 112000,
+    "store_return": 160000,
+    "write_buffer_lines": 2,
+    "create": 68587,
+    "create_dirty_victim": 101333,
+    "invalidate_hit": 102400,
+    "cache_miss": 72533,
+    "writeback_clean": 76800,
+    "writeback": 76800,
+    "index": 0,
+    "sources": {
+      "read_return": "cache1 36.85 CPU cycles quiet solo minus 18 RCP bus cycles; rounded to seven RCP cycles",
+      "store_return": "cache1 sfill - cfill with clean create allowance; about three RCP clocks over demand loads",
+      "write_buffer_lines": "NEC VR4300 manual section 4.9, 32-byte write buffer divided into two 16-byte lines",
+      "create": "cache1 cinv minus loadinv-load; indirect clean create estimate",
+      "create_dirty_victim": "cache1 create solo 9.50 CPU cycles; extra includes issue",
+      "invalidate_hit": "cache1 loadinv minus load, rounded to 9.6 CPU cycles",
+      "cache_miss": "cache1 absent invalidate or write-back, nominal 6.8 CPU cycles",
+      "writeback_clean": "cache1 wbclean minus load, nominal 7.2 CPU cycles",
+      "writeback": "Issue proxy from clean write-back, dirty buffer gate and RDRAM grant are explicit",
+      "index": "Index-op private time belongs in caller budget; isolated timing unavailable"
+    }
+  }
+}

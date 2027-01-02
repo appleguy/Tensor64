@@ -101,3 +101,56 @@ def main(machine, tape, old=None, new=None):
 
 if __name__ == "__main__":
     main(*sys.argv[1:])
+
+
+def memory_accesses(tape, *, part=0, work_only=False):
+    """Yield one tape part in event_memory format.
+
+    Tape addresses identify lines, so stores omit their byte masks. Supply
+    a separate in-cache time and optionally add gaps from a timed recording.
+    work_only drops recorded polls/interrupts when the caller models those
+    paths separately. Background busy bits never supply bus timing.
+    """
+    from array import array
+    from gzip import open as gzip_open
+
+    tape = Path(tape)
+    with (gzip_open(tape, "rb") if tape.suffix == ".gz" else tape.open("rb")) as file:
+        words = array("I")
+        words.frombytes(file.read())
+    if sys.byteorder == "big":
+        words.byteswap()
+    idle = bytearray(len(words))
+    i = 0
+    while i < len(words):
+        word = words[i]
+        if word >> 30 == 3:
+            kind, value = (word >> 27) & 7, word & 0x7FFFFFF
+            if kind == 0 and value <= i:
+                idle[i - value:i] = b"\x01" * value
+            if kind == 3:
+                i += 1
+        i += 1
+    at = i = 0
+    while i < len(words):
+        word = words[i]
+        waiting = idle[i]
+        interrupt = word >> 30 != 3 and (word >> 27) & 1
+        access = None
+        if word >> 30 == 3:
+            kind = (word >> 27) & 7
+            if kind == 2:
+                at += 1
+            elif kind == 3:
+                i += 1
+                payload = words[i]
+                access = {"op": "cache", "opcode": payload >> 27,
+                          "address": (payload & 0x7FFFF) * 16}
+        else:
+            op = ("fetch", "read", "write")[word >> 30]
+            access = {"op": op, "address": (word & 0x7FFFF) * (32 if op == "fetch" else 16)}
+        if at == part and access and (not work_only or not (waiting or interrupt)):
+            yield access
+        if at > part:
+            return
+        i += 1

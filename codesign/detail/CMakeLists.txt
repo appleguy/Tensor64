@@ -20,3 +20,7 @@ add_test(NAME checkpoint COMMAND detail_test checkpoint)
 add_test(NAME observer COMMAND detail_test observer)
 add_test(NAME reservation COMMAND detail_test reservation)
 add_test(NAME reopening COMMAND detail_test reopening)
+
+add_executable(memory_run memory.cpp)
+target_link_libraries(memory_run PRIVATE detail_core)
+target_compile_options(memory_run PRIVATE -Wall -Wextra)

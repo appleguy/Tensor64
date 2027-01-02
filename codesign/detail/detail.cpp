@@ -7,7 +7,7 @@
 
 namespace t64::detail {
 namespace {
-constexpr std::array<const char*, 5> agents{"cpu", "rsp", "pi", "vi", "cartridge"};
+constexpr std::array agents{"cpu", "rsp", "pi", "vi", "cartridge", "refresh"};
 constexpr auto never = std::numeric_limits<Ps>::max();
 
 Ps mul_div(Ps a, Ps b, Ps denominator, bool up = false) {
@@ -61,7 +61,9 @@ Json job_json(const Job& job) {
             {"basis",{job.basis_begin,job.basis_end,job.basis_size}},
             {"signal",job.signal},{"retry_ps",job.retry_ps},
             {"observe_flag",job.observe_flag},{"latch_flag",job.latch_flag},
-            {"unless_flag",job.unless_flag},{"reservation",job.reservation},{"io_address",job.io_address}};
+            {"unless_flag",job.unless_flag},{"reservation",job.reservation},{"io_address",job.io_address},
+            {"private_ps",job.private_ps ? Json(*job.private_ps) : Json()},
+            {"refresh_cycles",job.refresh_cycles},{"close_banks",job.close_banks}};
 }
 Job job_from(const Json& j) {
     Job job;
@@ -83,6 +85,9 @@ Job job_from(const Json& j) {
     job.unless_flag = j.value("unless_flag", "");
     job.reservation = j.value("reservation", "");
     job.io_address = j.value("io_address", Ps{0});
+    if (j.contains("private_ps") && !j["private_ps"].is_null()) job.private_ps = j["private_ps"];
+    job.refresh_cycles = j.value("refresh_cycles", Ps{0});
+    job.close_banks = j.value("close_banks", std::vector<std::size_t>{});
     return job;
 }
 Json event_json(const Event& e) {
@@ -115,7 +120,7 @@ void Board::load(const Input& input) {
     input_ = input;
     const auto& m = input_.machine;
     const auto& machine_detail = m.contains("detail") ? m.at("detail") : m;
-    for (std::size_t i=0; i<agents.size(); ++i) {
+    for (std::size_t i=0; i<clocks_.size(); ++i) {
         const auto& c = machine_detail.at("clocks").at(agents[i]);
         clocks_[i] = {c.at("numerator_ps"),c.at("denominator"),c.at("phase_ps")};
         if (!clocks_[i].period_numerator || !clocks_[i].period_denominator)
@@ -214,7 +219,10 @@ void Board::offer(Job job, Ps when) {
     if (when < now() || job.id.empty() || flags_.count(job.id) || !job.basis_size || job.basis_begin > job.basis_end ||
         job.basis_end > job.basis_size || (!job.signal.empty() && !job.retry_ps) ||
         (job.observe_flag.empty()!=job.latch_flag.empty()) ||
-        (job.request && (!job.observe_flag.empty() || job.io_address)))
+        (job.request && (!job.observe_flag.empty() || job.io_address)) || job.clock==Agent::refresh ||
+        ((job.request && job.request->requester==Agent::refresh) != (job.refresh_cycles!=0)) ||
+        (!job.refresh_cycles && !job.close_banks.empty()) ||
+        std::any_of(job.close_banks.begin(),job.close_banks.end(),[&](auto bank){return bank>=banks_.size();}))
         throw std::invalid_argument("invalid offered work: "+job.id);
     if (!job.price.empty() && prices_.find(job.price)==prices_.end())
         throw std::invalid_argument("unpriced: "+job.price);
@@ -228,7 +236,7 @@ void Board::offer(Job job, Ps when) {
             throw std::invalid_argument("invalid RDRAM request: "+job.id);
         const Ps end = add(r.address,r.bytes);
         if (decode(r.address)!=decode(end-1)) {
-            if (job.basis_end-job.basis_begin != r.bytes)
+            if (job.private_ps || job.refresh_cycles || job.basis_end-job.basis_begin != r.bytes)
                 throw std::invalid_argument("cross-row request must be priced by byte");
             const auto group = job.id;
             std::string previous;
@@ -306,6 +314,7 @@ void Board::enqueue(std::size_t i, Ps at) {
     auto& slot = slots_[i];
     slot.status = Status::queued;
     slot.queued_at = at;
+    slot.deadline = at;
     slot.blocker = active_ ? slots_[*active_].job.id : "";
     queued_.insert(i);
     emit(slot,"request","awaiting_grant",at,at);
@@ -362,12 +371,11 @@ void Board::grant(Ps at) {
     for (const auto i : queued_) {
         const auto& s = slots_[i];
         const auto [bank,row] = decode(s.job.request->address);
-        const bool priority = (arbitration_=="row_hit" && banks_[bank].row==row) ||
+        const bool priority = s.job.refresh_cycles || (arbitration_=="row_hit" && banks_[bank].row==row) ||
                               (arbitration_=="pi_first" && s.job.request->requester==Agent::pi) ||
                               (!reservation.empty() && reservation==s.job.reservation);
-        if (!pick || (priority && !preferred) ||
-            (priority==preferred &&
-             std::pair(s.queued_at,i)<std::pair(slots_[*pick].queued_at,*pick))) {
+        const auto order = std::tuple(!s.job.refresh_cycles,!priority,s.queued_at,i);
+        if (!pick || order < std::tuple(!slots_[*pick].job.refresh_cycles,!preferred,slots_[*pick].queued_at,*pick)) {
             pick = i;
             preferred = priority;
         }
@@ -393,8 +401,8 @@ void Board::grant(Ps at) {
             if (const auto access=cpu_access(prior)) reopen=cpu_sp_reopen_[*access][1];
         }
     }
-    const auto cycles = add(reopen,add(prices_.at(s.job.price).wire_cycles,
-                            add(beats,add(access_cycles_[direction][hit],later_access))));
+    const auto cycles = s.job.refresh_cycles ? s.job.refresh_cycles :
+        add(reopen,add(prices_.at(s.job.price).wire_cycles,add(beats,add(access_cycles_[direction][hit],later_access))));
     const auto end = add(at,mul_div(cycles,bus_clock_.period_numerator,1));
     bus_available_ = end;
     if (s.job.request->requester==Agent::cpu && s.job.request->bytes>=recovery_min_cpu_bytes_ &&
@@ -411,9 +419,12 @@ void Board::grant(Ps at) {
     }
     if (s.deadline < at)
         emit(s,"bus_wait","grant_clock_edge",s.deadline,at);
-    banks_[bank].row = row;
-    banks_[bank].last = pick;
-    emit(s,"grant",hit ? "row_hit" : conflict ? "row_conflict" : "row_closed",at,end);
+    if (s.job.refresh_cycles) {
+        for (const auto closed : s.job.close_banks) banks_[closed] = {};
+    } else {
+        banks_[bank] = {row,pick};
+    }
+    emit(s,"grant",s.job.refresh_cycles ? "refresh" : hit ? "row_hit" : conflict ? "row_conflict" : "row_closed",at,end);
     changed_.notify(sc_core::SC_ZERO_TIME);
     s.status = Status::granted;
     s.deadline = end;
@@ -501,8 +512,8 @@ void Board::step() {
                 it = runnable_.upper_bound(i);
                 continue;
             }
-            Ps span = 0;
-            if (!job.price.empty()) {
+            Ps span = job.private_ps.value_or(0);
+            if (!job.private_ps && !job.price.empty()) {
                 const auto price = prices_.at(job.price).ps;
                 span = mul_div(price,job.basis_end,job.basis_size) -
                        mul_div(price,job.basis_begin,job.basis_size);
