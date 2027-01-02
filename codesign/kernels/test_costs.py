@@ -12,9 +12,8 @@ class Costs(unittest.TestCase):
         with self.assertRaises(KeyError):
             cost("q8 tile 8x512")
 
-    def test_scan_and_attention_are_idle_bus_event_costs(self):
-        names = ["scan first pass 256x512",
-                 *(f"attention score 4 queries, {n} positions" for n in (8, 24, 64, 128))]
+    def test_attention_scores_are_idle_bus_event_costs(self):
+        names = [f"attention score 4 queries, {n} positions" for n in (8, 24, 64, 128)]
         for name in names:
             with self.subTest(name=name):
                 self.assertNotIn("console", table()[name])
@@ -22,9 +21,17 @@ class Costs(unittest.TestCase):
                 self.assertGreater(table()[name]["event"]["output_words_exact"], 0)
                 self.assertTrue(cost(name)[1].startswith("event"))
 
+    def test_measured_times_reach_the_table(self):
+        self.assertTrue(cost("scan first pass 256x512")[1].startswith("console"))
+        self.assertIn("transfers", table()["scan first pass 256x512"])
+        self.assertEqual(cost("CPU for one block of 128 word rows")[0], 10.5)
+        for name, row in table().items():
+            if row.get("processor") == "RSP":
+                self.assertLess(abs(row["console"]["us"] / row["event"]["us"] - 1), 0.05, name)
+
     def test_transfers_fit_inside_their_launch(self):
         for name, row in table().items():
-            if "blocks" in row:
+            if "transfers" not in row:
                 continue
             for start, length, kind, size in transfers(name):
                 self.assertIn(kind, ("load", "store"))

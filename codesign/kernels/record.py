@@ -2,6 +2,8 @@
 
 The captured V6 programs also have console times. Programs assembled here use
 fixtures with plain integer references. Add a shape by replaying its own program.
+measured.tsv holds console times of programs made elsewhere, and of CPU work; a row
+whose name is already here adds its console time, if the program is the same.
 """
 from __future__ import annotations
 
@@ -168,6 +170,20 @@ def rspl_programs():
     return programs, notes
 
 
+def add_measured(rows):
+    """Add the console times of measured.tsv. CPU work has a console time only."""
+    for line in csv.DictReader((HERE / "measured.tsv").open(), delimiter="\t"):
+        name, seen = line["name"], dict(us=float(line["console_us"]), source=line["source"])
+        if name not in rows:
+            rows[name] = dict(program=line["program"], processor=line["processor"])
+            if line["processor"] == "RSP":
+                rows[name].update(code_id=line["code_id"], event=dict(us=float(line["event_us"]), rules=RULES),
+                                  bytes_moved=int(line["bytes"]))
+        elif rows[name].get("code_id", "") != line["code_id"]:
+            raise RuntimeError(f"{name}: measured on another program")
+        rows[name]["console"] = seen
+
+
 def write_table(rows):
     lines = ["# What each RSP program costs", "",
              "Written by `repo/codesign/kernels/record.py`; do not edit. Start to halt, its own memory transfers included, no other bus traffic.",
@@ -175,10 +191,12 @@ def write_table(rows):
              "| Program | Standing | Event us | Console us | Difference | Loads and stores | Bytes |", "|---|---|---:|---:|---:|---:|---:|"]
     for name, row in rows.items():
         seen = row.get("console", {}).get("us")
-        count = "" if "blocks" in row else len(row["transfers"])
-        size = sum(b[2] + b[3] for b in row["blocks"]) if "blocks" in row else sum(t[3] for t in row["transfers"])
-        lines.append(f'| {name} | {"console" if seen else "event"} | {row["event"]["us"]:.1f} | {f"{seen:.1f}" if seen else ""} | '
-                     f'{f"{100 * (row["event"]["us"] / seen - 1):+.1f}%" if seen else ""} | {count} | {size} |')
+        event = row.get("event", {}).get("us")
+        count = len(row["transfers"]) if "transfers" in row else ""
+        size = (sum(b[2] + b[3] for b in row["blocks"]) if "blocks" in row
+                else sum(t[3] for t in row["transfers"]) if "transfers" in row else row.get("bytes_moved", ""))
+        lines.append(f'| {name} | {"console" if seen else "event"} | {f"{event:.1f}" if event else ""} | {f"{seen:.1f}" if seen else ""} | '
+                     f'{f"{100 * (event / seen - 1):+.1f}%" if seen and event else ""} | {count} | {size} |')
     lines += ["", "The transfer rules were set with some of the console programs above, so unseen shapes are the real test.", "",
               "Author: t64-sim, Claude Opus 5.6, session 2a9e64f1-3045-4107-9a93-fa38059a35d3", ""]
     TABLE.write_text("\n".join(lines))
@@ -231,13 +249,17 @@ def record_programs(programs, notes, console, rspl_names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rspl-only", action="store_true", help="refresh only the scan and score costs")
+    parser.add_argument("--measured-only", action="store_true", help="only add measured.tsv; runs no program")
     args = parser.parse_args()
     output = HERE / "costs.json"
-    new_programs, new_notes = rspl_programs()
-    if args.rspl_only:
+    if args.measured_only:
+        rows = json.loads(output.read_text())
+    elif args.rspl_only:
+        new_programs, new_notes = rspl_programs()
         rows = json.loads(output.read_text())
         rows.update(record_programs(new_programs, new_notes, {}, new_notes))
     else:
+        new_programs, new_notes = rspl_programs()
         programs, notes = existing_programs()
         console = console_times()
         rows = record_programs(programs, notes, console, {})
@@ -246,12 +268,14 @@ def main():
             raise RuntimeError(f"console times without a program: {sorted(console)}")
         rows.update(whole_matrices())
         rows.update(new_rows)
+    add_measured(rows)
     lines = ",\n".join(f" {json.dumps(name)}: {json.dumps(row)}" for name, row in rows.items())
     output.write_text("{\n" + lines + "\n}\n")
     write_table(rows)
     for name, row in rows.items():
-        seen = row.get("console", {}).get("us")
-        print(f'{name:28} event {row["event"]["us"]:8.3f} us' + (f'  console {seen:8.3f}  {100 * (row["event"]["us"] / seen - 1):+.1f}%' if seen else ""))
+        seen, event = row.get("console", {}).get("us"), row.get("event", {}).get("us")
+        print(f"{name:28}" + (f" event {event:8.3f} us" if event else "") + (f"  console {seen:8.3f}" if seen else "")
+              + (f"  {100 * (event / seen - 1):+.1f}%" if seen and event else ""))
 
 
 if __name__ == "__main__":
