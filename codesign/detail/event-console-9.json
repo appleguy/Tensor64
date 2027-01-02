@@ -1,0 +1,14 @@
+{
+  "rsp_timing": {
+    "read_hit_cycles": {"value": 3, "low": 2, "high": 4, "source": "Probe 9 other-bank repeated read edge spacing, nominal 19 RCP clocks including 16 payload clocks"},
+    "read_miss_cycles": {"value": 8, "low": 7, "high": 9, "source": "Probe 9 open-row read plus the earlier five-clock row switch"},
+    "write_hit_cycles": {"value": 2, "low": 1, "high": 3, "source": "Probe 9 repeated write edge spacing, nominal 18 RCP clocks including 16 payload clocks"},
+    "write_miss_cycles": {"value": 9, "low": 8, "high": 10, "source": "Probe 9 open-row write plus the earlier seven-clock row switch"},
+    "admission_cycles": {"value": 6, "low": 4, "high": 8, "source": "Probe 9 late-arrival excess above one command period, about four to five Count ticks"}
+  },
+  "read_return_ps": 80000,
+  "zero_ranges": {
+    "7": [[869872, 870128]],
+    "8": [[802288, 802544]]
+  }
+}

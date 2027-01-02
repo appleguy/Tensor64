@@ -211,6 +211,23 @@ void reservation() {
     sc_start();
     require(stamp(board,"cpu","grant")==116,"queued write-back could not interrupt the reservation");
     require(stamp(board,"next","grant")==217,"next command did not wait for write-back");
+
+    // Once the next command is committed, a late read misses this edge.
+    // A read that was already waiting at commit time still goes first.
+    m["rdram"]["rsp_timing"] = {{"read_hit_cycles",point(3)},{"read_miss_cycles",point(3)},
+        {"write_hit_cycles",point(2)},{"write_miss_cycles",point(2)},{"admission_cycles",point(6)}};
+    first.erase("reservation");
+    next.erase("reservation");
+    cpu["request"]["direction"] = "read";
+    cpu["at"] = 16;
+    board.load({{{"jobs",Json::array({first,next,cpu})}},Json::object(),m});
+    sc_start();
+    require(stamp(board,"next","grant")==21,"late read took an already committed SP turn");
+    require(stamp(board,"cpu","grant")==42,"late read did not use the next free edge");
+    cpu["at"] = 15;
+    board.load({{{"jobs",Json::array({first,next,cpu})}},Json::object(),m});
+    sc_start();
+    require(stamp(board,"cpu","grant")==21,"early read missed an open SP turn");
 }
 void reopening() {
     Board board("board");

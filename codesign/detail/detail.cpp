@@ -135,6 +135,14 @@ void Board::load(const Input& input) {
     command_bytes_ = setting(b,"command_bytes");
     access_cycles_ = {{{setting(b,"read_miss_cycles"),setting(b,"read_hit_cycles")},
                        {setting(b,"write_miss_cycles"),setting(b,"write_hit_cycles")}}};
+    rsp_access_cycles_ = access_cycles_;
+    rsp_admission_ps_ = 0;
+    if (b.contains("rsp_timing")) {
+        const auto& timing = b.at("rsp_timing");
+        rsp_access_cycles_ = {{{setting(timing,"read_miss_cycles"),setting(timing,"read_hit_cycles")},
+                               {setting(timing,"write_miss_cycles"),setting(timing,"write_hit_cycles")}}};
+        rsp_admission_ps_ = mul_div(setting(timing,"admission_cycles"),bus_clock_.period_numerator,1);
+    }
     cpu_sp_recovery_ = {};
     cpu_sp_reopen_ = {};
     if (b.contains("cpu_sp_reopen")) {
@@ -357,9 +365,18 @@ void Board::grant(Ps at) {
     std::optional<std::size_t> pick;
     bool preferred = false;
     std::string reservation;
+    bool rsp_continues = false;
     if (previous_grant_ && bus_available_==at) {
         const auto& prior = slots_[*previous_grant_];
         if (prior.deadline==at) reservation = prior.job.reservation;
+        if (rsp_admission_ps_ && prior.deadline==at && prior.job.request->requester==Agent::rsp) {
+            rsp_continues = std::any_of(queued_.begin(),queued_.end(),[&](auto i) {
+                const auto& next = slots_[i].job;
+                return next.request->requester==Agent::rsp &&
+                       decode(next.request->address)==decode(prior.job.request->address) &&
+                       std::find(next.after.begin(),next.after.end(),prior.job.id)!=next.after.end();
+            });
+        }
     }
     if (!reservation.empty() && yield_to_cpu_write_bytes_ &&
         std::any_of(queued_.begin(),queued_.end(),[&](const auto i) {
@@ -370,6 +387,12 @@ void Board::grant(Ps at) {
     })) reservation.clear();
     for (const auto i : queued_) {
         const auto& s = slots_[i];
+        // The next SP command can commit while the current command's data
+        // is still on the wire. A CPU read that missed that decision waits
+        // for the next turn. Posted writes retain ordinary FIFO priority.
+        if (rsp_continues && s.job.request->requester==Agent::cpu &&
+            s.job.request->direction==Direction::read && at-s.queued_at < rsp_admission_ps_)
+            continue;
         const auto [bank,row] = decode(s.job.request->address);
         const bool priority = s.job.refresh_cycles || (arbitration_=="row_hit" && banks_[bank].row==row) ||
                               (arbitration_=="pi_first" && s.job.request->requester==Agent::pi) ||
@@ -387,11 +410,12 @@ void Board::grant(Ps at) {
     const bool hit = banks_[bank].row == row;
     const bool conflict = banks_[bank].row && !hit;
     const auto direction = s.job.request->direction==Direction::write ? 1 : 0;
+    const auto& access = s.job.request->requester==Agent::rsp ? rsp_access_cycles_ : access_cycles_;
     const auto beats = mul_div(s.job.request->bytes,1,bytes_per_cycle_,true);
     // One arbitration grant may reserve several consecutive wire commands.
     // offer() splits by row, so only the first command can open a row.
     const auto commands = mul_div(s.job.request->bytes,1,command_bytes_,true);
-    const auto later_access = mul_div(commands-1,access_cycles_[direction][true],1);
+    const auto later_access = mul_div(commands-1,access[direction][true],1);
     Ps reopen = 0;
     if (conflict && banks_[bank].last) {
         const auto& prior = *slots_[*banks_[bank].last].job.request;
@@ -402,7 +426,7 @@ void Board::grant(Ps at) {
         }
     }
     const auto cycles = s.job.refresh_cycles ? s.job.refresh_cycles :
-        add(reopen,add(prices_.at(s.job.price).wire_cycles,add(beats,add(access_cycles_[direction][hit],later_access))));
+        add(reopen,add(prices_.at(s.job.price).wire_cycles,add(beats,add(access[direction][hit],later_access))));
     const auto end = add(at,mul_div(cycles,bus_clock_.period_numerator,1));
     bus_available_ = end;
     if (s.job.request->requester==Agent::cpu && s.job.request->bytes>=recovery_min_cpu_bytes_ &&
