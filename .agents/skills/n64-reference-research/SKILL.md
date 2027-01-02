@@ -6,8 +6,9 @@ description: Use when researching Nintendo 64 internals, RDRAM, RSP, PI DMA, Sum
 
 ## Locate the corpus in this environment
 
-On the canonical Mac, the expanded, standalone corpus is
-`/Volumes/NVM/n64-research`. If that directory is available, read its `AGENTS.md`,
+On Studio the expanded, standalone corpus is
+`/Volumes/sNVM/workspaces/Tensor64/research/n64-research`; some older hosts have it at
+`/Volumes/NVM/n64-research`. Use the first that exists and read its `AGENTS.md`,
 then `n64-reference/RESEARCH_MAP.md` and `skills/n64-corpus-navigation/SKILL.md`.
 Use `skills/README.md` to select a narrow subsystem workflow and
 `skills/ramp-up/README.md` for orientation. Read only the matching source records

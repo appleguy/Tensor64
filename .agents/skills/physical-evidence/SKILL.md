@@ -24,6 +24,13 @@ See [SPEC](../../../SPEC.md).
 
 Console owns integration. Sim supplies a prediction before results, and the
 kernel writer supplies the exact linked workload and numerical oracle.
+
+Runs go through the console queue: one JSON request per run in
+`/Volumes/sNVM/Runtime/t64-console-queue/new/`, oldest name first; `soak/` is used when `new/`
+is empty. The queue runner takes the session lock itself. Request formats, flashing, fast mode
+and recovery are in the Current section of
+`/Volumes/sNVM/workspaces/Tensor64/research/n64-research/skills/n64-summercart64/references/console_and_flash_ops.md`.
+
 Only the designated hardware operator handles the reservation, device,
 capture and agreed restoration. Use the existing queue and session lock.
 Check the actual scope for cards, saves, power, boot selection and releases.
