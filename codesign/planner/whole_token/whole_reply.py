@@ -142,6 +142,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
             choice = block.pop("choice", None)
             if choice is not None:
                 group, item = choice
+                block["item"] = [group, item]        # which pick it belongs to, for its order and its transfers
                 users = sum(item in pick[group] for pick in picks[count-here:])
                 if not users:
                     continue

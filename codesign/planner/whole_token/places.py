@@ -79,12 +79,18 @@ def trial(point):
 
 
 def fitted(point, task):
-    """The same plan naming only weights that fit beside its landings, so that equal plans are tried once."""
+    """The same plan naming only weights that fit beside its landings, so that equal plans are tried once.
+
+    A plan of another build may start a search: steps and options this one does not have are left out."""
     landings, pages, scouts, keep, blocks, way, share, late = point
     scouts = scouts if task.get("ahead") is None else task["ahead"]
     room, kept = task["room"] - landings * task["landing"], []
+    way = tuple((name, option) for name, option in way if name not in task["choices"] or option in task["choices"][name])
+    way += tuple((name, option) for name, option in task["where"] if name not in dict(way))
     for step, count in keep:
-        count = min(count, max(0, room) // task["sizes"][step])
+        if step not in task["names"]:
+            continue
+        count = min(count, len(task["names"][step]), max(0, room) // task["sizes"][step])
         if count:
             kept.append((step, count))
             room -= count * task["sizes"][step]

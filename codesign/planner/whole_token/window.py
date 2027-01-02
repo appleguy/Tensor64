@@ -202,7 +202,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         finished.clear()
         gate = before
         own = stage.get("transfers", {})             # a stage whose program asks for transfers in its own way
-        picked = any("choice" in block for block in listed_blocks)
+        picked = any("item" in block for block in listed_blocks)
         begun = offered.get(asked.get(STARTS[0 if picked else 1]))
         if begun:
             own = {"queued": True, "one_block_ahead": False, **{key: begun[key] for key in ("queued", "one_block_ahead") if key in begun}}
@@ -261,7 +261,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             moves, filling = [], {block["name"] for _, block in group if fills(block)}
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
-                item = items[json.dumps(block.get("choice", [op, r]))]
+                item = items[json.dumps(block.get("item", [op, r]))]
                 alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"] + (wait(block) if wait else [])
                 free = []                            # when the one thread may ask for this block
                 if one_thread:
@@ -289,6 +289,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                         raise ValueError(f"{block['name']}: pieces are whole bytes that add up to the block")
                     for k, piece in enumerate(pieces[:-1]):     # A block across two card reads: the CPU starts each piece after the one before.
                         part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + gap, ask, space=hold)
+                        if begun and begun.get("irq_us"):
+                            jobs[part]["steals"] = round(begun["irq_us"] * 1000)
                         firsts, hold = firsts + [part], 0
                         ask = [add(f"{name} piece {k + 1} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, [part] + free)] if cost else [part]
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + gap, ask,
@@ -595,14 +597,15 @@ def extras(jobs):
     """{job: the most ns that transfers beside it can add}."""
     most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
     taking = [(job["ns"], job["steals"]) for job in jobs.values() if job.get("steals")]
-    if taking:                                       # Transfers run one at a time, so only so many can end in a given time.
-        each, apart = max(row[1] for row in taking), min(row[0] for row in taking)
-        if each * 2 > apart:
-            raise ValueError("interrupts would take more than half of the CPU")
+    if taking:                                       # Transfers run one at a time, so only so many, the shortest, can end in a given time.
+        each, ends = max(row[1] for row in taking), list(itertools.accumulate(sorted(row[0] for row in taking)))
         for name, job in jobs.items():
             if "CPU" in job["lanes"] and job["ns"]:
                 base = job.get("plain", job["ns"]) + most[name]
-                most[name] += math.ceil(each * (base / apart + 3) / (1 - each / apart))
+                count = 0                            # those that end inside the job, which grows with each: one under way, then whole ones
+                while (more := min(len(ends), bisect.bisect_right(ends, base + each * count) + 1)) > count:
+                    count = more
+                most[name] += each * count
     return {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}
 
 

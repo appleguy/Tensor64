@@ -187,6 +187,19 @@ class Window(unittest.TestCase):
             grown = longer(jobs, {name: job["ns"] + rng.randint(0, job["ns"]) for name, job in jobs.items() if rng.random() < .5})
             self.assertEqual(check(grown, shifted(grown, jobs, start), 2, room), [])
 
+    def test_picked_items_have_their_own_way_to_start_and_their_own_order(self):
+        from window import STARTS
+        work = card(experts(1))
+        for block in work["stages"][0]["blocks"]:
+            block["name"] += " down"
+            block["alone_cpu_us"] = 100.             # Work on what the item's blocks before it made.
+        starts = {"a": dict(ask_us=30., source="t"), "b": dict(ask_us=7., source="t")}
+        jobs = built(work, picks=[{"0": [0, 1]}]*3, starts=starts, where=((STARTS[0], "b"), (STARTS[1], "a")), read_blocks=2)
+        self.assertEqual({job["ns"] for name, job in jobs.items() if name.endswith("ask bus")}, {7000})
+        # One card read brings both items, and neither waits for the other's work.
+        second = next(job for name, job in jobs.items() if name.endswith("0.1 alone"))
+        self.assertFalse([name for name in second["after"] if "0.0" in name])
+
     def test_one_interrupt_a_block_against_one_a_list(self):
         from window import STARTS
         starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., source="test")}
