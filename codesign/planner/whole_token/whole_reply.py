@@ -450,6 +450,8 @@ def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
     positions = prompt + reply - 1
     used = sum(row["bytes"] + row.get("bytes_per_position", 0) * positions
                + row.get("bytes_per_batch_position", 0) for row in work["ram_fixed"])
+    # Weights the description itself keeps in RDRAM move in no word, and their room can hold nothing else.
+    used += sum(row["bytes"] for row in planner.POOL.values() if row.get("home") == "ram")
     ram = max(0, planner.RAM[1] - planner.RAM[0] - used)
     cart = sum(hi - lo for lo, hi in planner.CART) - sum(row["bytes"] for row in work.get("cart_fixed", ()))
     moved = [sum(row["bytes"].values()) for row in passes]

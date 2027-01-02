@@ -150,6 +150,25 @@ class Window(unittest.TestCase):
         for lane, prices in (("PI", plan.PRICE.pi), ("SD", plan.PRICE.sd)):
             self.assertAlmostEqual(cold[lane], size / max(price.rate_MBps for price in prices.values()) / 1000)
 
+    def test_weights_that_always_stay_leave_less_room(self):
+        from whole_reply import bound, reply_work
+        def floor(held):
+            work = dense(2)
+            for stage in work["stages"]:
+                for block in stage["blocks"]:
+                    del block["home"]
+                    block["pool"] = block["name"]
+            blocks = [block for stage in work["stages"] for block in stage["blocks"]]
+            work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1) for block in blocks]
+            size = sum(block["bytes"] for block in blocks)
+            plan.configure(reply_work(work, 3, 4)[0], MACHINE)
+            room = plan.RAM[1] - plan.RAM[0] - sum(row["bytes"] for row in work["ram_fixed"])
+            if held:                                     # All but half of the weights' room is taken for good.
+                work["pool"].append(dict(name="held", bytes=room - size // 2, uses=1, home="ram"))
+            return bound(plan, work, MACHINE, 3, 4)["floors_ms"]["reply"]["PI"], size, room
+        self.assertEqual(floor(False)[0], 0)
+        self.assertGreater(floor(True)[0], 0)
+
     def test_the_parts_of_a_prompt_add_up(self):
         from whole_reply import reply_work
         whole, passes = reply_work(dense(), 5, 2, batch=(1, 4))
