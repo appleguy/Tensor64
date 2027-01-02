@@ -270,6 +270,22 @@ def emit(script, anchor, moves):
 
 
 
+def proposal_collisions(old, proposed):
+    """Reject replay projections that alias moved and stationary cache lines."""
+    moved = {section for section, _ in proposed}
+    ranges = [(section, section.physical) for section in old if section not in moved
+              and 0x80000000 <= section.address < 0x80800000]
+    targets = [(section, address & PHYSICAL) for section, address in proposed]
+    warnings = []
+    for index, (section, address) in enumerate(targets):
+        first, end = address // 32, -(-(address + section.size) // 32)
+        for other, other_address in [*ranges, *targets[:index]]:
+            if first < -(-(other_address + other.size) // 32) and other_address // 32 < end:
+                warnings.append(f"{section.selector} at {address:#x} aliases {other.selector}")
+    return warnings
+
+
+
 def cache_cost(replayed, table):
     parts = []
     for part in replayed["parts"]:
@@ -336,13 +352,16 @@ def main():
                   "replay": replay(args.relinked_tape or args.tape, args.out, "relinked",
                                    () if args.relinked_tape else moves)}
     predicted = [(s.physical, s.physical + s.size, address & PHYSICAL) for s, address in proposed]
-    result = {"original": original, "regions": regions, "moves": [
+    warnings = proposal_collisions(old, proposed)
+    result = {"original": original, "regions": regions, "proposal_warnings": warnings, "moves": [
         {"section": s.name, "object": s.object, "old": s.address, "new": address, "bytes": s.size}
-        for s, address in proposed], "proposal": replay(args.tape, args.out, "proposal", predicted),
+        for s, address in proposed],
+              "proposal": None if warnings else replay(args.tape, args.out, "proposal", predicted),
         "relinked": linked}
     if args.prices:
         table = json.loads(args.prices.read_text())["layout_prices"]
-        result["cost"] = {name: cache_cost(result[name], table) for name in ("original", "proposal")}
+        result["cost"] = {name: cache_cost(result[name], table)
+                          for name in ("original", "proposal") if result[name] is not None}
         if linked is not None:
             result["cost"]["relinked"] = cache_cost(linked["replay"], table)
     (args.out / "clashes.json").write_text(json.dumps(result, indent=2) + "\n")
