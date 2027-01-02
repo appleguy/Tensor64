@@ -158,6 +158,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     for op, stage, listed_blocks, before, told, wait in steps():
         finished.clear()
         gate = before
+        own = stage.get("transfers", {})             # a stage whose program asks for transfers in its own way
+        if any(key not in ("queued", "one_block_ahead") or type(value) is not bool for key, value in own.items()):
+            raise ValueError(f"{stage['op']}: transfers takes queued and one_block_ahead, true or false")
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
             gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **beside(stage))]
         if stage["pre_rsp"]:
@@ -222,9 +225,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     landed = [kept[block["name"]]]
                 elif home(block) != "ram":
                     came = [f"{name} landed"] if f"{name} landed" in jobs else held
-                    if bus.one_block_ahead:
+                    if own.get("one_block_ahead", bus.one_block_ahead):
                         came = came + (opened[1] if opened[0] == matrix(block) else last_launch or before)
-                    ask = [add(f"{name} ask bus", ("CPU",) if bus.queued else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
+                    ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
                                   space=block["bytes"])]
                     if block["name"] in filling and rest(block) == "ram":
@@ -527,6 +530,38 @@ def check(jobs, start, pages, room):
     return wrong
 
 
+def floor(jobs):
+    """ns no order can beat. On each lane, jobs that cannot start before `a` and have at least `t` to go after them run one
+    after another, so the end is at least a + their work + t. This is the largest over every a and t.
+
+    Jobs join in falling order of t; a tree over their earliest starts keeps the best a + work as they do (Vilim's theta tree)."""
+    from graphlib import TopologicalSorter
+    order = list(TopologicalSorter({name: job["after"] for name, job in jobs.items()}).static_order())
+    early, left = dict.fromkeys(order, 0), {name: jobs[name]["ns"] for name in order}   # left: from its start to the end
+    gap = lambda name, other: jobs[name]["at"] if "at" in jobs[name] else jobs[other]["ns"]
+    for name in order:
+        early[name] = max((early[other] + gap(name, other) for other in jobs[name]["after"]), default=0)
+    for name in reversed(order):
+        for other in jobs[name]["after"]:
+            left[other] = max(left[other], gap(name, other) + left[name])
+    best = max((early[name] + left[name] for name in order), default=0)
+    for lane in {lane for job in jobs.values() for lane in job["lanes"]}:
+        names = sorted((name for name in order if lane in jobs[name]["lanes"]), key=early.get)
+        size = 1 << len(names).bit_length()
+        work, ends = [0] * (2 * size), [float("-inf")] * (2 * size)
+        place = {name: size + k for k, name in enumerate(names)}
+        after = lambda name: left[name] - jobs[name]["ns"]
+        for name in sorted(names, key=after, reverse=True):
+            at = place[name]
+            work[at], ends[at] = jobs[name]["ns"], early[name] + jobs[name]["ns"]
+            while at > 1:
+                at //= 2
+                work[at] = work[2 * at] + work[2 * at + 1]
+                ends[at] = max(ends[2 * at + 1], ends[2 * at] + work[2 * at + 1])
+            best = max(best, ends[1] + after(name))
+    return best
+
+
 def free(jobs, pages, room, hint, *, seconds=None, name="window"):
     """(starts, lower bound in ns, proven) with every order free."""
     from ortools.sat.python import cp_model
@@ -565,14 +600,15 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
     for kind, most in (("page", pages), ("space", room)):
         if held[kind]:
             model.add_cumulative([span for span, _ in held[kind]], [size for _, size in held[kind]], most)
-    finish = model.new_int_var(0, limit, "finish")
+    least = floor(jobs)
+    finish = model.new_int_var(least, limit, "finish")
     model.add_hint(finish, limit)
     for value in end.values():
         model.add(finish >= value)
     model.minimize(finish)
     solver, status = solve(model, name, seconds=seconds)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return dict(hint), 0., False
+        return dict(hint), least, False
     return {n: solver.value(x) for n, x in start.items()}, solver.best_objective_bound, status == cp_model.OPTIMAL
 
 

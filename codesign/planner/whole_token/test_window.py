@@ -2,7 +2,7 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, free, latest, listed, pool, refined, settled, stretch
+from window import ahead, both, check, floor, free, latest, listed, pool, refined, settled, stretch
 
 
 def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
@@ -81,6 +81,14 @@ class Window(unittest.TestCase):
         self.assertIn("0.1.0 rsp", jobs["0.2.0 ask bus"]["after"])
         self.assertIn("0.2.0 rsp", jobs["0.3.0 ask bus"]["after"])
         self.assertNotIn("0.0.0 rsp", built(work, cpu_us=5.)["0.1.0 ask bus"]["after"])
+        for stage in work["stages"]:                 # A stage may ask in its own way.
+            stage["transfers"] = dict(one_block_ahead=False, queued=True)
+        free_ = built(work, cpu_us=5., one_block_ahead=True, queued=False)
+        self.assertNotIn("0.0.0 rsp", free_["0.1.0 ask bus"]["after"])
+        self.assertEqual(free_["0.1.0 ask bus"]["lanes"], ("CPU",))
+        work["stages"][0]["transfers"] = dict(chain=True)
+        with self.assertRaises(ValueError):
+            built(work, cpu_us=5.)
         for order in (listed, ahead):
             self.assertEqual(check(jobs, order(jobs, 4, 10**6), 4, 10**6), [])
 
@@ -105,6 +113,46 @@ class Window(unittest.TestCase):
         self.assertLessEqual(found["free_ms"], found["listed_ms"])
         self.assertLessEqual(found["bound_ms"], found["free_ms"] + 1e-6)
         self.assertGreaterEqual(found["bound_ms"], max(found["busy_ms"].values()) - 1e-6)
+
+    def test_the_floor_is_the_best_window_and_never_above_the_best_order(self):
+        import random
+        from itertools import permutations
+        rng = random.Random(7)
+        for _ in range(60):
+            jobs = {}
+            for k in range(6):
+                after = [f"j{x}" for x in range(k) if rng.random() < .3]
+                jobs[f"j{k}"] = dict(lanes=(("A",), ("B",), ("A", "B"))[rng.randrange(3)], ns=rng.randint(1, 9), after=after, rank=k)
+            early, left = {}, {}
+            for n, job in jobs.items():
+                early[n] = max((early[o] + jobs[o]["ns"] for o in job["after"]), default=0)
+            for n in reversed(jobs):
+                left[n] = max((left[o] + jobs[o]["ns"] for o in jobs if n in jobs[o]["after"]), default=0)
+            want = max(early[n] + job["ns"] + left[n] for n, job in jobs.items())
+            for lane in "AB":
+                for a in early.values():
+                    for t in left.values():
+                        some = [n for n, job in jobs.items() if lane in job["lanes"] and early[n] >= a and left[n] >= t]
+                        if some:
+                            want = max(want, a + t + sum(jobs[n]["ns"] for n in some))
+            self.assertEqual(floor(jobs), want)
+            best = 10**9
+            for order in permutations(jobs):
+                free_at, end = dict(A=0, B=0), {}
+                for n in order:
+                    if any(o not in end for o in jobs[n]["after"]):
+                        break
+                    begin = max([free_at[x] for x in jobs[n]["lanes"]] + [end[o] for o in jobs[n]["after"]])
+                    end[n] = begin + jobs[n]["ns"]
+                    free_at.update({x: end[n] for x in jobs[n]["lanes"]})
+                else:
+                    best = min(best, max(end.values()))
+            self.assertLessEqual(floor(jobs), best)
+
+    def test_the_floor_counts_pieces_that_land_during_a_read(self):
+        jobs = dict(read=dict(lanes=("SD",), ns=100, after=[], rank=0), piece=dict(lanes=(), ns=0, after=["read"], at=30, rank=1),
+                    run=dict(lanes=("RSP",), ns=90, after=["piece"], rank=2))
+        self.assertEqual(floor(jobs), 120)
 
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.
