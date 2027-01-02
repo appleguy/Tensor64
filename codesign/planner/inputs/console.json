@@ -292,7 +292,33 @@
      "source": "289.5 us a read and 9.9 us a sector; includes average 1 MB card marks (+0.13 to +0.33 ms each)"
     }
    },
-   "sd_bank": "console-133-gap"
+   "sd_bank": "console-133-gap",
+   "starts": {
+    "the CPU asks for each": {
+     "ask_us": 35.0,
+     "list_us": 0.0,
+     "irq_us": 0.0,
+     "gap_us": 4.8,
+     "queued": false,
+     "source": "console, 260M run: 32 us first word and 37 later over 20,120 blocks, by subtraction; gap from two other console layouts"
+    },
+    "queued, an interrupt each, short handler": {
+     "ask_us": 15.1,
+     "list_us": 0.0,
+     "irq_us": 10.0,
+     "gap_us": 4.8,
+     "queued": true,
+     "source": "ask: emulator medians of weight lookup 6.9, binding a landing 5.3, cache clean-up 2.9 (V6 run); interrupt: emulator 9.4 and 10.7 us over 9,763 (grounding/events/task18.md); gap: console"
+    },
+    "one list a card read, short handler": {
+     "ask_us": 1.0,
+     "list_us": 15.1,
+     "irq_us": 10.0,
+     "gap_us": 4.8,
+     "queued": true,
+     "source": "ESTIMATE, not built: one queue entry prepared as above and 1 us to write each further one; interrupt (emulator) and gap (console) as above. The bus has no lists of its own, so each transfer still ends in an interrupt"
+    }
+   }
   }
  },
  "sd_bank_overlap": {
@@ -303,7 +329,8 @@
    "idle_us_sector": 9.9,
    "other_us_sector": 10.28,
    "same_us_sector": 10.76,
-   "timing": "console"
+   "timing": "console",
+   "rows": "an open-row change adds no bus read time (buffered; simulated from the installed source). On card writes it is 20 to 40 ns a group of 32 B and already inside these measured figures. Source: work/gateware/MEMORY-PRICES.md"
   }
  },
  "layout_prices": {

@@ -269,6 +269,14 @@ def emit(script, anchor, moves):
                   lambda match: "\n".join([*placement, match[1]]), script)
 
 
+
+def cache_cost(replayed, table):
+    parts = []
+    for part in replayed["parts"]:
+        work, wait = line_tape.price(part, table)
+        parts.append({"work_ms": work, "wait_ms": wait})
+    return parts
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -279,6 +287,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--objdump", default="mips64-elf-objdump")
     parser.add_argument("--seconds", type=float, default=30)
+    parser.add_argument("--prices", type=Path, help="console JSON containing layout_prices")
     parser.add_argument("--relinked-elf", type=Path)
     parser.add_argument("--relinked-map", type=Path)
     parser.add_argument("--relinked-tape", type=Path)
@@ -331,6 +340,11 @@ def main():
         {"section": s.name, "object": s.object, "old": s.address, "new": address, "bytes": s.size}
         for s, address in proposed], "proposal": replay(args.tape, args.out, "proposal", predicted),
         "relinked": linked}
+    if args.prices:
+        table = json.loads(args.prices.read_text())["layout_prices"]
+        result["cost"] = {name: cache_cost(result[name], table) for name in ("original", "proposal")}
+        if linked is not None:
+            result["cost"]["relinked"] = cache_cost(linked["replay"], table)
     (args.out / "clashes.json").write_text(json.dumps(result, indent=2) + "\n")
 
 
