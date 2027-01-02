@@ -125,6 +125,8 @@ private:
     Clock bus_clock_{};
     Ps bytes_per_cycle_ = 0, command_bytes_ = 0;
     std::array<std::array<Ps, 2>, 2> access_cycles_{};
+    std::array<std::array<Ps, 2>, 2> rsp_access_cycles_{};
+    Ps rsp_admission_ps_ = 0;
     std::array<Ps, 2> cpu_sp_recovery_{};
     std::array<std::array<Ps, 2>, 3> cpu_sp_reopen_{};
     Ps recovery_min_cpu_bytes_ = 0;

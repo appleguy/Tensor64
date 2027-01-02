@@ -15,6 +15,8 @@ import struct
 import subprocess
 from time import monotonic
 
+from event_cpu_timing import LinkedCode, retime
+
 HERE = Path(__file__).resolve().parent
 MANIFEST = json.loads((HERE / "event-probes.json").read_text())
 COUNT_PS = 64_000 / 3
@@ -153,6 +155,12 @@ def forecast(args):
     with gzip.open(args.traces, "rt") as file:
         traces = json.load(file)
     machine = json.loads((HERE / "event-console.json").read_text())
+    burst = args.rsp_turn_bytes
+    if args.probe9:
+        profile = read_probe9_profile()
+        machine["detail"]["rdram"]["rsp_timing"] = profile["rsp_timing"]
+        machine["cache"]["read_return"] = profile["read_return_ps"]
+        burst = 128
     with Path(args.output).open("w") as output, subprocess.Popen(
             [args.binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as board:
         keys = ("probe", "name", "a", "b", "heat", "load", "model_ticks", "in_cache_ticks",
@@ -166,7 +174,7 @@ def forecast(args):
                 initial = trace["prepare"]
                 if heat == "warm":
                     initial = [*initial, *trace["events"]]
-                background = loads(trace["probe"], *setup, rsp_turn_bytes=args.rsp_turn_bytes)
+                background = loads(trace["probe"], *setup, rsp_turn_bytes=burst)
                 work = {"jobs": [cpu, *background], "prepare": initial}
                 board.stdin.write(json.dumps({"work": work, "machine": machine}, separators=(",", ":")) + "\n")
                 board.stdin.flush()
@@ -186,6 +194,22 @@ def forecast(args):
         board.stdin.close()
         if board.wait():
             raise RuntimeError("memory runner failed")
+
+
+def read_probe9_profile():
+    return json.loads((HERE / "event-console-9.json").read_text())
+
+
+def retime_traces(args):
+    profile = read_probe9_profile()
+    with gzip.open(args.traces, "rt") as file:
+        traces = json.load(file)
+    code = {probe: LinkedCode(Path(args.probes) / f"probe-{probe}" / "build" / f"probe{probe}.elf")
+            for probe in MANIFEST}
+    retimed = [retime(trace, code[trace["probe"]], profile["zero_ranges"][trace["probe"]])
+               for trace in traces]
+    with gzip.open(args.output, "wt") as file:
+        json.dump(retimed, file, separators=(",", ":"))
 
 
 def read_console(probe, filename):
@@ -263,14 +287,26 @@ def split_scores(probe, forecast_rows, comparison_rows, measured):
         yield result
 
 
-def score_split(args):
+def score_one(args):
+    score_split(args, single=True)
+
+
+def score_split(args, *, single=False):
     measured = read_console(args.probe, args.console)
-    with Path(args.forecast_128).open() as first, Path(args.forecast_256).open() as second:
-        rows = list(split_scores(args.probe, csv.DictReader(first), csv.DictReader(second),
-                                 measured))
+    primary_path = args.forecast if single else args.forecast_128
+    with Path(primary_path).open() as first:
+        primary = list(csv.DictReader(first))
+    comparison = primary
+    if not single:
+        with Path(args.forecast_256).open() as second:
+            comparison = list(csv.DictReader(second))
+    rows = list(split_scores(args.probe, primary, comparison, measured))
     expected = sum(args.probe == "7" or row["heat"] == "cold" for row in rows)
     if len(measured) != expected:
         raise ValueError(f"expected {expected} console rows for probe {args.probe}, got {len(measured)}")
+    if single:
+        rows = [{key.replace("_128", ""): value for key, value in row.items() if "_256" not in key}
+                for row in rows]
     keys = tuple(dict.fromkeys(key for row in rows for key in row))
     with Path(args.output).open("w") as output:
         writer = csv.DictWriter(output, fieldnames=keys, lineterminator="\n")
@@ -283,14 +319,18 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(required=True)
     for name, options, command in (
             ("capture", ("ares", "probes", "output"), capture),
+            ("retime-traces", ("probes", "traces", "output"), retime_traces),
             ("forecast", ("binary", "traces", "output"), forecast),
             ("score", ("forecast", "probe7", "probe8", "output"), score),
+            ("score-one", ("probe", "forecast", "console", "output"), score_one),
             ("score-split", ("probe", "forecast_128", "forecast_256", "console", "output"), score_split)):
         sub = commands.add_parser(name)
         for opt in options:
             sub.add_argument(opt, **({"choices": ("7", "8")} if opt == "probe" else {}))
         if name == "forecast":
-            sub.add_argument("--rsp-turn-bytes", type=int, choices=(128, 256), default=256)
+            rule = sub.add_mutually_exclusive_group()
+            rule.add_argument("--rsp-turn-bytes", type=int, choices=(128, 256), default=256)
+            rule.add_argument("--probe9", action="store_true")
         sub.set_defaults(command=command)
     args = parser.parse_args()
     args.command(args)

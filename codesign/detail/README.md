@@ -130,6 +130,22 @@ python3 event_probe.py score-split 7 event-forecast-128.csv event-forecast.csv P
 python3 event_probe.py score-split 8 event-forecast-128.csv event-forecast.csv PROBE8_LOG SCORES8.csv
 ```
 
+Probe 9 resolves the 128 B turn. The optional `rdram.rsp_timing` parameters
+set separate SP command timing and its admission window. Use 128 B
+`burst_bytes` for RSP jobs with this profile. A CPU read arriving just
+before the end of an in-row SP command can miss the next grant if the SP
+continuation has already committed. A request old enough for the decision
+can enter at the next command boundary. Posted writes and PI continue to
+use FIFO, and the board does not overlap row opening with the data phase.
+
+`event-console-9.json` records the probe 9 settings. The forecast harness
+applies them to the base profile with `--probe9`. Before replay, run
+`event_probe.py retime-traces` with the linked probe ELFs to remove the Ares
+cached FP overcharges established by the isolated instruction controls.
+The correction distinguishes load-use stalls and a store directly
+followed by another cache access. The known zero ranges apply only to
+these linked fixtures. Use `score-one` to score a single frozen forecast.
+
 ## Physical probe checks
 
 `r7.py compact` extracts case counts and console spreads from the existing
