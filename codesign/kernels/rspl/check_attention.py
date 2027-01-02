@@ -53,38 +53,15 @@ class Shape:
         return self.output + 32 * self.queries
 
 
-def driver(shape, body):
-    """One launch for all query heads of one KV head and all history tiles."""
-    return f"""#include <rsp.inc>
-.set noreorder
-.text
-.balign 8
-entry:
-    vxor $v00, $v00, $v00
-    lw s0, 0xff0(zero)
-    lw s1, 0xff4(zero)
-    lw s2, 0xff8(zero)
-    addiu s3, zero, {shape.packet}
-    addiu s4, zero, {shape.scales}
-    addiu s5, zero, {shape.scratch}
-    addiu s6, zero, {shape.output}
-    addiu s7, zero, {shape.scales - shape.packet + 31}
-    lw v1, 0xffc(zero)
-history:
-    mtc0 s3, COP0_DMA_SPADDR
-    mtc0 s0, COP0_DMA_RAMADDR
-    nop
-    mtc0 s7, COP0_DMA_READ
-    move a0, zero
+def tile_setup(shape):
+    return f"""    move a0, zero
     addiu a1, zero, {shape.factors}
     move a2, s6
-    addiu a3, zero, {shape.queries}
-read_wait:
-    mfc0 v0, COP0_DMA_BUSY
-    nop
-    bnez v0, read_wait
-    nop
-query_head:
+    addiu a3, zero, {shape.queries}"""
+
+
+def query_tile(shape):
+    return f"""query_head:
     move t0, a0
     move t1, s3
     addiu t2, a0, {shape.dim * 2}
@@ -114,7 +91,38 @@ scores_ready:
     addiu a1, a1, 4
     addiu a3, a3, -1
     bnez a3, query_head
-    addiu a2, a2, 32
+    addiu a2, a2, 32"""
+
+
+def driver(shape, body):
+    """One launch for all query heads of one KV head and all history tiles."""
+    return f"""#include <rsp.inc>
+.set noreorder
+.text
+.balign 8
+entry:
+    vxor $v00, $v00, $v00
+    lw s0, 0xff0(zero)
+    lw s1, 0xff4(zero)
+    lw s2, 0xff8(zero)
+    addiu s3, zero, {shape.packet}
+    addiu s4, zero, {shape.scales}
+    addiu s5, zero, {shape.scratch}
+    addiu s6, zero, {shape.output}
+    addiu s7, zero, {shape.scales - shape.packet + 31}
+    lw v1, 0xffc(zero)
+history:
+    mtc0 s3, COP0_DMA_SPADDR
+    mtc0 s0, COP0_DMA_RAMADDR
+    nop
+    mtc0 s7, COP0_DMA_READ
+{tile_setup(shape)}
+read_wait:
+    mfc0 v0, COP0_DMA_BUSY
+    nop
+    bnez v0, read_wait
+    nop
+{query_tile(shape)}
     mtc0 s6, COP0_DMA_SPADDR
     mtc0 s1, COP0_DMA_RAMADDR
     addiu v0, zero, {32 * shape.queries - 1}
@@ -129,6 +137,37 @@ write_wait:
     nop
     bnez s2, history
     nop
+    break
+    nop
+{body}
+"""
+
+
+def buffered_driver(shape, body, dmem_limit=0xff0):
+    """Same history packets and result layout, with two slots for each DMA direction."""
+    from dma_buffer import Layout, stream
+
+    scale_offset = shape.dim * 16
+    scratch = shape.packet
+    if dmem_limit > 0xff0:
+        raise ValueError("attention DMA must leave room for the launch parameters")
+    layout = Layout.place(scale_offset + 32, 32 * shape.queries,
+                          start=scratch + 32, limit=dmem_limit)
+    compute = f"""    addiu s4, s3, {scale_offset}
+{tile_setup(shape)}
+{query_tile(shape)}"""
+    return f"""#include <rsp.inc>
+.set noreorder
+.text
+.balign 8
+entry:
+    vxor $v00, $v00, $v00
+    lw s0, 0xff0(zero)
+    lw s1, 0xff4(zero)
+    lw s2, 0xff8(zero)
+    lw v1, 0xffc(zero)
+    addiu s5, zero, {scratch}
+{stream(layout, compute)}
     break
     nop
 {body}
