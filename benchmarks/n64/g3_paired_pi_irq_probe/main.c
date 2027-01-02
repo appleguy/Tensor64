@@ -2,6 +2,7 @@
  * measures wall time; the group inputs remain resident in DMEM.
  */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
@@ -201,10 +202,11 @@ int main(void)
         data_cache_hit_invalidate(pi_buf,bytes);
         pi_reference[i]=hash32(pi_buf,bytes);
     }
-    PI_LAT=5; PI_PWD=4; PI_PGS=15; PI_RLS=0;
+    bool pwd0_arm_ok = t64_pwd0_enable_or_boot();
+    if (!pwd0_arm_ok) debugf("T64PI,pwd0_arm_failed,boot_timing\n");
     register_PI_handler(pi_isr);
     debugf("T64IRQ,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
-    bool ok=true; const unsigned lens[]={64,1024,4096,8192};
+    bool ok=true; if (!pwd0_arm_ok) ok = false; const unsigned lens[]={64,1024,4096,8192};
     for (unsigned fixture=0;fixture<2;fixture++) {
         init_fixture(fixture ? 3 : 0);
         for (unsigned length=0;length<4;length++) {

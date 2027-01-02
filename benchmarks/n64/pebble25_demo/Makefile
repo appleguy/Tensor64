@@ -53,7 +53,7 @@ PEBBLE_D2_MASK ?= 0
 # PI DOM1 PWD (read/write pulse width) the guest sets at start; 3 = the
 # 5-cycle (5,3,15,0) production default on E3 gateware (22.9 MB/s soak,
 # 0 bad words), 4 = the stock 6-cycle (5,4,15,0) for stock gateware.
-PEBBLE_PI_PWD ?= 3
+PEBBLE_PI_PWD ?= 0
 # Heap bytes kept for whole-weight residency instead of the PI ring: those
 # tensors are read once at boot and the per-token stream skips them.  0 = the
 # ring owns all spare heap (pre-residency behaviour).

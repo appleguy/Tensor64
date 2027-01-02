@@ -20,6 +20,7 @@
 #include "../sd_probe_geometry.h"
 #include "sd_tail_stats.h"
 #include "../common/t64_status.h"
+#include "../common/t64_pwd0.h"
 
 #define SD_TAIL_TICKS_PER_SEC 46875000u
 #define SD_LBA_MIN 8192u
@@ -335,10 +336,14 @@ static void log_distribution(const char *case_name, const char *metric,
 static void set_sd_timing(void)
 {
     while (PI_REG_STATUS & 3u) {}
-    PI_REG_DOM1_LAT = 5u;
-    PI_REG_DOM1_PWD = 5u;
+    if (!t64_pwd0_arm()) {
+        debugf("STATUS,pi_timing_set,pwd0_arm_failed\n");
+        return;
+    }
+    PI_REG_DOM1_LAT = 40u;
+    PI_REG_DOM1_PWD = 0u;
     PI_REG_DOM1_PGS = 15u;
-    PI_REG_DOM1_RLS = 1u;
+    PI_REG_DOM1_RLS = 0u;
 }
 
 static void restore_sd_timing(uint32_t lat, uint32_t pwd,
@@ -482,7 +487,7 @@ static bool run_probe(void)
     uint32_t old_pgs = PI_REG_DOM1_PGS;
     uint32_t old_rls = PI_REG_DOM1_RLS;
     set_sd_timing();
-    debugf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    debugf("STATUS,pi_timing_set,lat=40,pwd=0,pgs=15,rls=0\n");
     bool all_ok = true;
 
     /* Case 1: every 512 B read contributes to the histogram; top-32 retains
@@ -580,6 +585,7 @@ static bool run_probe(void)
     }
 
     restore_sd_timing(old_lat, old_pwd, old_pgs, old_rls);
+    t64_pwd0_disarm();
     debugf("STATUS,sd_tail_probe,%s\n", all_ok ? "passed" : "failed");
     free_uncached(verify_a);
     free_uncached(verify_b);

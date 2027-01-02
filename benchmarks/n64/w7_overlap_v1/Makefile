@@ -10,6 +10,8 @@ N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=1024 -DE_LOOPS_CFG=4
 include $(N64_INST)/include/n64.mk
+PWD0_REQUIRE_ARM := 1
+include $(PROJECT_ROOT)/benchmarks/n64/pi_pwd0.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 ifeq ($(W7_ROM),a)

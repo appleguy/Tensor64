@@ -1,5 +1,6 @@
 /* SOL5 measurement harness, based on committed SOL4 opt6; shared decoder edits are untouched. */
 #include <libdragon.h>
+#include "../common/t64_pwd0.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -115,19 +116,24 @@ static bool apply_fast_dom1_once(void)
 {
     pi_dom1_saved[0] = PI_DOM1_LAT; pi_dom1_saved[1] = PI_DOM1_PWD;
     pi_dom1_saved[2] = PI_DOM1_PGS; pi_dom1_saved[3] = PI_DOM1_RLS;
-    PI_DOM1_LAT = 5u; PI_DOM1_PWD = 5u; PI_DOM1_PGS = 15u; PI_DOM1_RLS = 1u;
+    if (!t64_pwd0_arm()) { t64_hwtelemetry_logf("ERROR,pi_pwd0_arm\n"); return false; }
+    PI_DOM1_LAT = 40u; PI_DOM1_PWD = 0u; PI_DOM1_PGS = 15u; PI_DOM1_RLS = 0u;
     uint32_t lat = PI_DOM1_LAT, pwd = PI_DOM1_PWD, pgs = PI_DOM1_PGS, rls = PI_DOM1_RLS;
     pi_dom1_changed = true;
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,readback_ok=%u,scope=post_dfs_and_assets\n",
-        lat, pwd, pgs, rls, lat == 5u && pwd == 5u && pgs == 15u && rls == 1u);
-    return lat == 5u && pwd == 5u && pgs == 15u && rls == 1u;
+        lat, pwd, pgs, rls, lat == 40u && pwd == 0u && pgs == 15u && rls == 0u);
+    return lat == 40u && pwd == 0u && pgs == 15u && rls == 0u;
 }
 
 static void restore_dom1(void)
 {
     if (!pi_dom1_changed) return;
-    PI_DOM1_LAT = pi_dom1_saved[0]; PI_DOM1_PWD = pi_dom1_saved[1];
-    PI_DOM1_PGS = pi_dom1_saved[2]; PI_DOM1_RLS = pi_dom1_saved[3];
+    if (pi_dom1_saved[1] == 0u) {
+        if (!t64_pwd0_enable_or_boot()) { t64_hwtelemetry_logf("ERROR,pi_pwd0_arm_failed_restore\n"); }
+    } else {
+        PI_DOM1_LAT = pi_dom1_saved[0]; PI_DOM1_PWD = pi_dom1_saved[1];
+        PI_DOM1_PGS = pi_dom1_saved[2]; PI_DOM1_RLS = pi_dom1_saved[3];
+    }
     pi_dom1_changed = false;
 }
 

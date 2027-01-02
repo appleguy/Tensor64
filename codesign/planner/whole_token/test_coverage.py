@@ -24,6 +24,10 @@ class Coverage(unittest.TestCase):
         found = self.standing(dict(stages=[], jobs=dict(q4={})), {"q4: positions a launch": (1,)}, dict(standing="missing", why="x"))
         self.assertEqual(found["prompt positions a launch"], "missing")
 
+    def test_sizes_ruled_out_were_a_choice(self):
+        found = self.standing(dict(stages=[], jobs=dict(q4=dict(most=16))), {"q4: positions a launch": (16,)}, dict(standing="missing", why="x"))
+        self.assertEqual(found["prompt positions a launch"], "chosen")
+
     def test_headline_counts_what_is_not_chosen(self):
         self.assertIn("1 of 2", lines([dict(part="a", standing="chosen", why=""), dict(part="b", standing="missing", why="")])[0])
         self.assertEqual(lines([dict(part="a", standing="chosen", why="")])[0], "covers the whole machine")

@@ -66,6 +66,7 @@
 #endif
 #include "crash_recovery.h"
 #include "common/t64_status.h"
+#include "common/t64_pwd0.h"
 #if T64_MODEL_HARDWARE_TELEMETRY
 #include "hardware_telemetry.h"
 #undef debugf
@@ -290,6 +291,10 @@ static bool t64_apply_bench_pi_profile(void)
         }
     }
 
+    if (T64_BENCH_PI_PWD == 0 && !t64_pwd0_arm()) {
+        t64_hwtelemetry_logf("T64BENCH,PI_PROFILE,apply=failed,reason=pwd0_arm\n");
+        return false;
+    }
     if (T64_BENCH_PI_LAT >= 0)
         T64_BENCH_PI_LAT_REG = (uint32_t)T64_BENCH_PI_LAT;
     if (T64_BENCH_PI_PWD >= 0)
@@ -308,6 +313,8 @@ static bool t64_apply_bench_pi_profile(void)
         (T64_BENCH_PI_PWD < 0 || pwd == (uint32_t)T64_BENCH_PI_PWD) &&
         (T64_BENCH_PI_PGS < 0 || pgs == (uint32_t)T64_BENCH_PI_PGS) &&
         (T64_BENCH_PI_RLS < 0 || rls == (uint32_t)T64_BENCH_PI_RLS);
+    if (!ok && T64_BENCH_PI_PWD == 0)
+        t64_pwd0_restore();
 
     t64_hwtelemetry_logf(
         "T64BENCH,PI_PROFILE,apply=%s,requested_lat=%d,requested_pwd=%d,"

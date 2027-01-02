@@ -6,7 +6,7 @@ BUILD_DIR := obj
 
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 PAGE CHECK"
-T64_PI_PWD ?= 3
+T64_PI_PWD ?= 0
 CFLAGS += -DT64_STATUS_SMALL -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f

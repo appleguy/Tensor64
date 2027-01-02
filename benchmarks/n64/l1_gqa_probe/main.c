@@ -10,7 +10,7 @@
 #include "fixture.h"
 #include "l1_bridge.h"
 
-#if T64_PI_PWD != 3
+#if T64_PI_PWD != 0 && T64_PI_PWD != 3
 #error The paired attention panel requires the qualified E3fix window
 #endif
 DEFINE_RSP_UCODE(rsp_l1gqa);

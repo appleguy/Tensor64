@@ -295,7 +295,7 @@ def calibration_build_flags(flags: str) -> bool:
         "COST_PRIMITIVE_SCOPE": "rsp_compute",
         "CALIBRATION_AUTORUN_DELAY_MS": "1500",
         "BENCH_PI_LAT": "5",
-        "BENCH_PI_PWD": "7",
+        "BENCH_PI_PWD": "0",
         "BENCH_PI_PGS": "15",
         "BENCH_PI_RLS": "1",
     }
@@ -656,7 +656,7 @@ def physical_run(*, quiet_seconds: float, mode: str = "diagnostic") -> dict[str,
                 f"U05_RSP_DIAGNOSTICS={config['rsp_diagnostics_env']} "
                 "COST_PRIMITIVE_SCOPE=rsp_compute "
                 f"CALIBRATION_AUTORUN_DELAY_MS={config['autorun_delay_ms']} "
-                "BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1"
+                "BENCH_PI_LAT=40 BENCH_PI_PWD=0 BENCH_PI_PGS=15 BENCH_PI_RLS=0"
             ),
             "--expansion-pak",
             "present",

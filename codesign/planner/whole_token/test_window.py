@@ -2,13 +2,13 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import both, check, free, listed, stretch
+from window import ahead, both, check, free, listed, stretch
 
 
-def built(work, cpu_us=0., **more):
+def built(work, cpu_us=0., prompt=2, word=1, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
-    return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, 2, 2, 1, 0, None, **more)
+    return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
 
 
 def card(work):
@@ -34,6 +34,19 @@ class Window(unittest.TestCase):
         count = lambda lane: sum(job["lanes"] == (lane,) for job in jobs.values())
         self.assertEqual((count("SD"), count("PI"), count("RSP")), (1, 3, 4))
 
+    def test_one_thread_waits_for_each_transfer(self):
+        """Transfer b+1 is asked for once launch b has begun, and the work on b's results waits for it to land."""
+        work = card(dense(1))
+        for k, block in enumerate(work["stages"][0]["blocks"]):
+            block["name"] = f"w {k}"
+        jobs = built(work, cpu_us=5., one_thread=True)
+        ask, cpu = jobs["0.1.0 ask bus"], jobs["0.0.0 cpu"]
+        self.assertIn("0.0.0 bus", ask["after"])
+        self.assertNotIn("0.0.0 rsp", ask["after"])
+        self.assertIn("0.1.0 bus", cpu["after"])
+        room = 2*max(job.get("space", 0) for job in jobs.values())
+        self.assertEqual(check(jobs, listed(jobs, 1, room), 1, room), [])
+
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
         room = 2*max(job.get("space", 0) for job in jobs.values())
@@ -55,6 +68,79 @@ class Window(unittest.TestCase):
         self.assertTrue(proven)
         self.assertEqual(max(best[n] + job["ns"] for n, job in jobs.items()), low)
         self.assertLess(low, max(first[n] + job["ns"] for n, job in jobs.items()))
+
+    def routed(self):
+        """Two layers of: a step for every position, which then names two of five items to read from the card."""
+        base, work = dense(2), experts(2)
+        work["stages"] = [stage for k in range(2) for stage in (dict(base["stages"][k], op=f"route {k}"), dict(work["stages"][k], known_after=f"route {k}"))]
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "card"
+        return work, [{"0": [0, 1], "1": [0, 1]}, {"0": [1, 2], "1": [2, 3]}, {"0": [3, 4], "1": [1, 4]}, {"0": [0, 4], "1": [1, 2]}, {"0": [0, 1], "1": [0, 1]}]
+
+    def test_first_positions_run_ahead(self):
+        work, picks = self.routed()
+        plain = built(work, prompt=4, word=0, picks=picks)
+        jobs = built(work, prompt=4, word=0, picks=picks, scouts=1)
+        runs = lambda jobs, op: sum(name.startswith(f"{op}.") and job["lanes"] == ("RSP",) for name, job in jobs.items())
+        reads = lambda jobs: sum(job["lanes"] == ("SD",) for job in jobs.values())
+        self.assertEqual((runs(jobs, 1), runs(jobs, 3)), (runs(plain, 1), runs(plain, 3)))     # Items run once for everyone.
+        self.assertEqual(runs(jobs, "2a") + runs(jobs, "2b"), 2*runs(plain, 2))
+        self.assertEqual(reads(jobs), reads(plain))                                              # No block is read twice.
+
+        def before(name):
+            found, look = set(), [name]
+            while look:
+                for other in jobs[look.pop()]["after"]:
+                    if other not in found:
+                        found.add(other)
+                        look.append(other)
+            return found
+        items = lambda names: {name for name in names if name.startswith("1.") and name.endswith("cpu")}
+        self.assertEqual(len(items(before("2a cpu"))), 2)   # The first position waits for its own two items,
+        self.assertEqual(len(items(before("2b cpu"))), 5)   # the rest for all of them
+        self.assertIn("2a.0.0 cpu", before("2b cpu"))       # and for what the first one left behind.
+        self.assertIn("1b cpu", before(sorted(items(before("2a cpu")))[0]))    # Item 0 serves later positions too.
+        room = 4*max(job.get("space", 0) for job in jobs.values())
+        for order in (listed, ahead):
+            self.assertEqual(check(jobs, order(jobs, 4, room), 4, room), [])
+
+    def test_running_ahead_needs_later_positions(self):
+        work, picks = self.routed()
+        for more in (dict(word=0, scouts=4), dict(word=1, scouts=1)):
+            with self.assertRaises(ValueError):
+                built(work, prompt=4, picks=picks, **more)
+
+    def test_a_cold_start_keeps_what_it_reads(self):
+        """Each weight comes from the card once, whatever memory it then lives in; the whole reply is in order."""
+        work = dense(2)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                del block["home"]
+                block["pool"] = block["name"]
+        work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1) for stage in work["stages"] for block in stage["blocks"]]
+        work["pool"][0]["home"], work["pool"][1]["home"], work["pool"][2]["home"] = "ram", "cart", "card"
+        space = (4, 2, "first")
+        warm, cold = (built(work, word=None, space=space, cold=start, read_blocks=1) for start in (False, True))
+        count = lambda jobs, lane: sum(job["lanes"] == (lane,) for job in jobs.values())
+        passes = 2
+        self.assertEqual(count(warm, "SD"), passes)          # Only the weight that lives on the card.
+        self.assertEqual(count(cold, "SD"), passes + 6)      # Plus one read of each other weight not given in RDRAM.
+        self.assertEqual(count(warm, "PI"), 2*passes)
+        self.assertEqual(count(cold, "PI"), 2*passes + 5)    # Five go on to RDRAM once.
+        for jobs in (warm, cold):
+            room = 4*max(job.get("space", 0) for job in jobs.values())
+            for order in (listed, ahead):
+                self.assertEqual(check(jobs, order(jobs, 2, room), 2, room), [])
+        with self.assertRaises(ValueError):
+            built(work, word=1, space=space, cold=True)
+
+    def test_the_parts_of_a_prompt_add_up(self):
+        from whole_reply import reply_work
+        whole, passes = reply_work(dense(), 5, 2, batch=(1, 4))
+        self.assertEqual(passes, 2)
+        with self.assertRaises(ValueError):
+            reply_work(dense(), 5, 2, batch=(1, 3))
 
     def test_check_sees_what_is_broken(self):
         jobs = built(card(dense(1)))

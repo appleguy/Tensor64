@@ -13,7 +13,7 @@
 #include "../heldout_x5_v6/x5v6_expf.h"
 #endif
 
-#if T64_PI_PWD != 3
+#if T64_PI_PWD != 0 && T64_PI_PWD != 3
 #error The L1 panel requires the E3fix PI window
 #endif
 

@@ -10,7 +10,7 @@
  *   4. PI fetch overlapped with concurrent RSP compute.
  *   5. Full end-to-end token pipeline (hash + overlapped fetch/RSP + dequant/gate).
  *
- * Configured with PWD=5 (14.76 MB/s sustained, 90-tick setup).
+ * Configured with PWD0 (40/0/15/0, SC64 fast mode; see t64_apply_bench_pi_profile).
  * Results logged to SRAM via hardware_telemetry for strict host verification.
  */
 
@@ -98,8 +98,13 @@ bool t64_engram_microbench_run(bool expansion_pak)
         return false;
     }
 
-    /* PI timings are already applied by t64_apply_bench_pi_profile (lat=5, pwd=5, pgs=15, rls=1) */
-    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    /* PI timings are already applied by t64_apply_bench_pi_profile (PWD0 default);
+     * log the values read back from the DOM1 registers. */
+    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=%u,pwd=%u,pgs=%u,rls=%u\n",
+        (unsigned)*(volatile uint32_t *)0xA4600014u & 0xFFu,
+        (unsigned)*(volatile uint32_t *)0xA4600018u & 0xFFu,
+        (unsigned)*(volatile uint32_t *)0xA460001Cu & 0xFu,
+        (unsigned)*(volatile uint32_t *)0xA4600020u & 0x3u);
 
     /* Create dummy RSP workload: 32 iterations of GEMV_I4V (~48-50 us) */
     uint8_t *rsp_w = malloc_uncached(32 * 64 / 2);

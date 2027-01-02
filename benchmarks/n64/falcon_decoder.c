@@ -17,6 +17,7 @@
 #include <libcart/cart.h>
 #include <malloc.h>
 #include "common/t64_status.h"
+#include "common/t64_pwd0.h"
 #include "rsp/gemv_i4.h"
 #ifndef T64_FALCON_W8_RSP
 #define T64_FALCON_W8_RSP 0
@@ -4963,10 +4964,10 @@ static bool sd_pi_qualify_profile(sd_t *s)
      * overrides exist for controlled experiments; unspecified fields default
      * to the documented SC64 profile rather than to an unrelated fast-cart
      * timing tuple. */
-    uint32_t requested_lat = T64_SMOL_PI_LAT >= 0 ? (uint32_t)T64_SMOL_PI_LAT : 5u;
-    uint32_t requested_pwd = T64_SMOL_PI_PWD >= 0 ? (uint32_t)T64_SMOL_PI_PWD : 12u;
+    uint32_t requested_lat = T64_SMOL_PI_LAT >= 0 ? (uint32_t)T64_SMOL_PI_LAT : 40u;
+    uint32_t requested_pwd = T64_SMOL_PI_PWD >= 0 ? (uint32_t)T64_SMOL_PI_PWD : 0u;
     uint32_t requested_pgs = T64_SMOL_PI_PGS >= 0 ? (uint32_t)T64_SMOL_PI_PGS : 15u;
-    uint32_t requested_rls = T64_SMOL_PI_RLS >= 0 ? (uint32_t)T64_SMOL_PI_RLS : 2u;
+    uint32_t requested_rls = T64_SMOL_PI_RLS >= 0 ? (uint32_t)T64_SMOL_PI_RLS : 0u;
 
 #if T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_show_status("Qualifying cartridge PI timing", 0, 0);
@@ -5025,6 +5026,8 @@ static bool sd_pi_qualify_profile(sd_t *s)
     uint32_t observed_hash = 0;
 
     if (!requested_same_as_boot) {
+        if (requested_pwd == 0 && !t64_pwd0_arm())
+            return false;
         requested_ok = sd_pi_set_timing(
             requested_lat, requested_pwd, requested_pgs, requested_rls);
         requested_min_ticks = requested_max_ticks = requested_issue_ticks = 0;
@@ -5082,6 +5085,8 @@ static bool sd_pi_qualify_profile(sd_t *s)
 
     if (!sd_pi_set_timing(final_lat, final_pwd, final_pgs, final_rls))
         return false;
+    if (!select_requested)
+        t64_pwd0_restore();
     debugf("T64BENCH,PI_QUALIFY,selected=%s,selected_lat=%" PRIu32
         ",selected_pwd=%" PRIu32 ",selected_pgs=%" PRIu32
         ",selected_rls=%" PRIu32 ",reference_max_ticks=%llu"

@@ -231,8 +231,23 @@ def page_banks(work, mask):
     return sorted({(at & mask) // stride for lo, hi in windows for at in range(lo // stride * stride, hi, stride)})
 
 
+STEP_COSTS, BLOCK_COSTS = {"pre_cpu", "pre_rsp", "parallel_cpu_us"}, {"cpu", "rsp", "parallel_cpu_us", "alone_cpu_us"}
+
+
+def refuse_lost_costs(work):
+    """A step and a block name their costs differently. A cost under a name nobody reads would count as nothing: refuse it."""
+    for stage in work["stages"]:
+        for item, known in ((stage, STEP_COSTS), *((block, BLOCK_COSTS) for block in stage["blocks"])):
+            lost = {key for key in item if key in {*COSTS, "cpu_us", "rsp_us"}} - known
+            for option in item.get("either", {}).values():
+                lost |= set(option) - known - {"job", "launches", "handover"}
+            if lost:
+                raise ValueError(f"{item.get('name') or item.get('op')}: no such cost here: {', '.join(sorted(lost))}; known: {', '.join(sorted(known))}")
+
+
 def assign(work, where):
     """Give each item with a choice the costs of the processor picked for its kind."""
+    refuse_lost_costs(work)
     options = kinds(work)
     if set(where) - set(options) or any(where[kind] not in options[kind] for kind in where):
         raise ValueError(f"no such processor choice: {where}")
@@ -353,7 +368,12 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     if chosen and (picks is None or len(picks) < positions):
         raise ValueError(f"blocks depend on a choice: give picks for {positions} positions")
     picks = picks or [{}] * positions
-    spans = [(at, min(batch, prompt-at)) for at in range(0, prompt, batch)]
+    if isinstance(batch, tuple):                     # These parts of the prompt, in order.
+        if min(batch) < 1 or sum(batch) != prompt:
+            raise ValueError("the parts of the prompt must add up to it")
+        spans = [(sum(batch[:k]), count) for k, count in enumerate(batch)]
+    else:
+        spans = [(at, min(batch, prompt-at)) for at in range(0, prompt, batch)]
     spans += [(at, 1) for at in range(prompt, positions)]
     stages = []
     for index, (start, count) in enumerate(spans):

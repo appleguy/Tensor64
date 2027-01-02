@@ -10,7 +10,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "identity.h"
-#if T64_PI_PWD != 3 || T64_PI_WINDOW != 0x000f0305u
+#if (T64_PI_PWD != 0 && T64_PI_PWD != 3) || (T64_PI_PWD == 0 && T64_PI_WINDOW != 0x000f0028u) || (T64_PI_PWD == 3 && T64_PI_WINDOW != 0x000f0305u)
 #error L1 requires E3fix Domain 1 5/3/15/0
 #endif
 _Static_assert(DECODE_COUNT>0 && DECODE_COUNT<=128,"decode positions");

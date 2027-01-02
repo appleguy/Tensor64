@@ -69,10 +69,10 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   MODEL_PI_RESEARCH=1 \
   SC64_DEV_RELAUNCH=1 \
   PI_RESEARCH_SCOPE="$SCOPE" \
-  BENCH_PI_LAT=5 \
-  BENCH_PI_PWD=7 \
+  BENCH_PI_LAT=40 \
+  BENCH_PI_PWD=0 \
   BENCH_PI_PGS=15 \
-  BENCH_PI_RLS=1
+  BENCH_PI_RLS=0
 
 ./scripts/check_upstream_main_only.sh
 cp "$ROOT_DIR/benchmarks/n64/$ROM_TARGET.z64" "$OUT_DIR/$ROM_NAME"
