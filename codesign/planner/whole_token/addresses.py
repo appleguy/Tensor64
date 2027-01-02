@@ -3,8 +3,10 @@
 priced.json supplies memory spaces {base, capacity, alignment, reserved}
 and buffers {space, bytes, alignment?, address?, writer, readers,
 release_after?, outgoing?}. A buffer's optional address is fixed. A plan
-supplies jobs {id: {start, end}} and finish, or explicit lifetimes
-{name: {start, end}} for all of its selected buffers. All intervals are
+supplies solved buffers {name: {space, bytes, start, end, ...}}, or jobs
+{id: {start, end}} and finish with the priced buffer definitions. A plan
+may supply lifetimes {name: {start, end}} explicitly. Priced buffer
+metadata may add alignment, fixed addresses and allowed windows. All intervals are
 half-open. Buffer and reservation addresses are in their declared space.
 """
 from __future__ import annotations
@@ -28,6 +30,9 @@ def integer(value):
 def lifetimes(plan, buffers):
     if "lifetimes" in plan:
         return plan["lifetimes"]
+    if "buffers" in plan:
+        return {name: {"start": row["start"], "end": row["end"]}
+                for name, row in plan["buffers"].items()}
     jobs = plan["jobs"]
     result = {}
     for name, row in buffers.items():
@@ -51,25 +56,35 @@ def pack(space, spec, rows, seconds=30, workers=4):
     if base < 0 or capacity <= 0 or default_alignment <= 0:
         raise ValueError(f"{space}: invalid memory space")
     ceiling = base + capacity
+    apertures = [(integer(lo), integer(hi))
+                 for lo, hi in spec.get("windows", [(base, ceiling)])]
     model = cp_model.CpModel()
     time_intervals, address_intervals = [], []
     result = {}
-    for name, size, alignment, fixed, first, last in rows:
+    for name, size, alignment, fixed, first, last, windows in rows:
         if not (0 < size <= capacity and alignment > 0 and 0 <= first < last):
             raise ValueError(f"{space}: invalid size, alignment or lifetime for {name}")
-        lo, hi = -(-base // alignment), (ceiling - size) // alignment
-        if lo > hi or (fixed is not None and
-                       (fixed % alignment or not lo <= fixed // alignment <= hi)):
+        intervals = []
+        allowed = [(integer(lo), integer(hi)) for lo, hi in windows] if windows is not None else apertures
+        for low, high in allowed:
+            for aperture_low, aperture_high in apertures:
+                first_unit = -(-max(base, low, aperture_low) // alignment)
+                last_unit = (min(ceiling, high, aperture_high) - size) // alignment
+                if first_unit <= last_unit:
+                    intervals.append([first_unit, last_unit])
+        if not intervals or (fixed is not None and
+                             (fixed % alignment or not any(
+                                 lo <= fixed // alignment <= hi for lo, hi in intervals))):
             raise ValueError(f"{space}: {name} does not fit at its required alignment/address")
         if fixed is None:
-            units = model.new_int_var(lo, hi, name)
+            units = model.new_int_var_from_domain(cp_model.Domain.from_intervals(intervals), name)
             address = units * alignment
         else:
             address = fixed
         result[name] = address
         time_intervals.append(model.new_fixed_size_interval_var(first, last - first, f"{name}:time"))
         address_intervals.append(model.new_fixed_size_interval_var(address, size, f"{name}:address"))
-    finish = max(row[-1] for row in rows)
+    finish = max(row[5] for row in rows)
     ranges = []
     for index, reserved in enumerate(spec.get("reserved", ())):
         address, size = integer(reserved["address"]), integer(reserved["bytes"])
@@ -105,7 +120,11 @@ def pack(space, spec, rows, seconds=30, workers=4):
 
 
 def assign(plan, priced, seconds=30, workers=4):
-    spaces, buffers = priced["memory"], priced["buffers"]
+    spaces = priced["memory"]
+    definitions = priced.get("buffers", {})
+    buffers = ({name: {**definitions.get(name, {}), **row}
+                for name, row in plan["buffers"].items()}
+               if "buffers" in plan else definitions)
     times = lifetimes(plan, buffers)
     rows = {space: [] for space in spaces}
     output = {"spaces": {}, "buffers": {}}
@@ -120,7 +139,8 @@ def assign(plan, priced, seconds=30, workers=4):
         alignment = lcm(required, minimum)
         fixed = None if row.get("address") is None else integer(row["address"])
         first, last = integer(time["start"]), integer(time["end"])
-        rows[space].append((name, size, alignment, fixed, first, last))
+        windows = row.get("windows")
+        rows[space].append((name, size, alignment, fixed, first, last, windows))
         output["buffers"][name] = dict(space=space, bytes=size, alignment=alignment,
                                        start=first, end=last)
     for space, items in rows.items():
