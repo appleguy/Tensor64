@@ -580,6 +580,6 @@
   "program load time at 256 to 4,096 bytes",
   "rest of a layer split into norms, additions and expert mixing",
   "attention math at a second width",
-  "RSP transfer by row and bank"
+  "RSP transfer by row and bank", "CPU work beside a running bus transfer: converting, coding, attention math, activation"
  ]
 }
