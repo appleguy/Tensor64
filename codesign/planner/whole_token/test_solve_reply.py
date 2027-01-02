@@ -23,6 +23,8 @@ class SolveReply(unittest.TestCase):
         for space, most in (("cartridge", found["plan"][1]),):      # Never more pages in use than the plan has.
             rows = [row for row in found["buffers"].values() if row["space"] == space]
             self.assertTrue(all(sum(other["start"] <= row["start"] < other["end"] for other in rows) <= most for row in rows))
+        for rows in found["options"].values():
+            self.assertEqual(sum(row["chosen"] for row in rows.values()), 1)
         again = solve(json.loads(json.dumps(priced)), minutes=.01, link_minutes=.05, workers=2, seconds=1, sizes=(20,), log=lambda line: None,
                       begin=[json.loads(json.dumps(found["plan"]))])
         self.assertEqual(again["model"], found["model"])

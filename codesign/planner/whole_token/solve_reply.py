@@ -8,6 +8,9 @@ plan.json:   plan       the choices: what stays where, landing space, positions 
              jobs       {name: {start, end, lanes, page?}} in ns, of the whole reply, and finish
              buffers    {name: {space, bytes, writer, readers, start, end}}: each landing buffer and cartridge page, for addresses
              words_ms, whole_ms, floor_ms (no plan at all can be faster), gap_ms
+             options    {choice: {option: {ms, chosen}}}: the same plan with only this option changed, a few words replayed by the plain
+                        rule and stretched to the whole reply; ms is null with "why" when it does not fit. Other choices are not tuned
+                        again, so a difference is what the option does to this plan, not its best possible effect
              link       how far free order and start times were searched, stretch by stretch, and how many stretches are proven
              coverage   what was chosen, only priced, missing
              proof      in words, what is proven and what stopped on time
@@ -26,6 +29,19 @@ from link import linked
 from places import build, cheapest, covered, points, prepare, search, word_of
 from whole_reply import bound, page_banks
 from window import ahead, check, pool, refined, settled, users
+
+
+def compared(task, point):
+    """What each option of each choice does to this plan, with everything else as it is."""
+    from places import SHORT, replay
+    words, out, chosen = min(SHORT, task["reply"]), {}, dict(point[5])
+    for name, options in task["choices"].items():
+        out[name] = {}
+        for option in options:
+            whole, first, problem = replay(task, (*point[:5], tuple((chosen | {name: option}).items()), *point[6:]), words)
+            out[name][json.dumps(option) if isinstance(option, (tuple, list)) else str(option)] = dict(
+                ms=whole, first_ms=first, chosen=option == chosen[name], **({"why": problem} if problem else {}))
+    return out
 
 
 def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, sizes=(250, 1000), begin=(), log=print):
@@ -67,6 +83,7 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
         link.append(dict(row, jobs_a_stretch=size))
     if wrong := check(jobs, start, pages, room):
         raise AssertionError(wrong[0])
+    options = compared(task, point)
     build(task, point, words)                        # `plan` holds this plan again, for the program's duties below.
     end = {job: start[job] + row["ns"] for job, row in jobs.items()}
     finish, ends = max(end.values()), {}
@@ -85,7 +102,7 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
         model=work.get("model"), start=priced["start"], prompt_positions=prompt, words=words, plan=point, plans_tried=tried,
         whole_ms=finish / 1e6, words_ms=[ends[word] / 1e6 for word in sorted(ends)], floor_ms=floor, gap_ms=finish / 1e6 - floor, finish=finish,
         jobs={job: dict(start=start[job], end=end[job], lanes=list(row["lanes"]), **({"page": row["page"]} if "page" in row else {})) for job, row in jobs.items()},
-        buffers=buffers, link=link, coverage=covered(task),
+        buffers=buffers, options=options, link=link, coverage=covered(task),
         the_program_must=program(jobs, pages, room, [stage["op"] for stage in plan.S][:task["stages"]], words),
         proof="choices: a search that stopped on time, not proven. Order and start times: " + (
             "not searched beyond the rules" if not last else
