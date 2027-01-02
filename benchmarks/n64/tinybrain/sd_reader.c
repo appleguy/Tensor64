@@ -1039,6 +1039,47 @@ int tb_sd_ahead_start_prefix(uint32_t offset, void *dst, size_t size)
     return bytes;
 }
 
+#ifdef TB_Q8_SCAN_COMPACT
+void tb_sd_compact_begin(void)
+{
+    struct v8_image_c *c = phase_io;
+    if (!tb_list_active || ahead.spans || async_read.sectors ||
+        v8c_pi_enabled() || c->epoch != sc64aux_pi_reset_count())
+        v8c_retain(c, 108);
+    v8c_idle(c);
+    *PI_STATUS = 2;
+    MEMORY_BARRIER();
+    v8c_tune(V8C_PWD0);
+    if (v8c_tuple() != V8C_PWD0) v8c_retain(c, 108);
+}
+
+void tb_sd_compact_start(void *dst, uint32_t cart, unsigned bytes)
+{
+    struct v8_image_c *c = phase_io;
+    dma_read_raw_async(dst, cart, bytes);
+    c->first_pi = *PI_STATUS;
+    if (c->first_pi & 4u) v8c_retain(c, 113);
+}
+
+void tb_sd_compact_join(void)
+{
+    struct v8_image_c *c = phase_io;
+    if (!v8c_ahead_pi_join(c)) v8c_retain(c, 113);
+    *PI_STATUS = 2;
+    MEMORY_BARRIER();
+    v8c_idle(c);
+}
+
+void tb_sd_compact_end(void)
+{
+    struct v8_image_c *c = phase_io;
+    v8c_idle(c);
+    if (v8c_tuple() != V8C_PWD0 || c->epoch != sc64aux_pi_reset_count())
+        v8c_retain(c, 108);
+    v8c_tune(V8C_BOOT);
+    if (v8c_tuple() != V8C_BOOT) v8c_retain(c, 108);
+}
+#endif
 
 #ifdef TB_Q8_PI_CHAIN
 static int start_chain(uint32_t offset, size_t block, unsigned blocks, unsigned landing)
@@ -1112,6 +1153,80 @@ int tb_sd_ahead_start_chain_at(uint32_t offset, size_t block, unsigned blocks, u
     return start_chain(offset, block, blocks, landing);
 }
 
+#ifdef TB_Q8_CROSS_CHAIN
+static unsigned matrix_landing_base;
+
+void tb_sd_matrix_landing_set(unsigned base)
+{
+    matrix_landing_base = base;
+}
+
+void *tb_sd_matrix_landing(unsigned block)
+{
+    return tb_sd_landing(matrix_landing_base + block);
+}
+
+int tb_sd_ahead_start_ready(const struct tb_sd_ready_span *spans, unsigned count)
+{
+    if (async_read.sectors || !tb_list_active || !count) return 0;
+    struct v8_image_c *c = phase_io;
+    const uint32_t start = v8c_clock();
+    unsigned page_index = ahead.released, page_used = 0;
+    if (ahead.spans) {
+        if (!ahead_prefix_ready(c, disk.base + spans[0].offset / SECTOR_BYTES))
+            return 0;
+        page_used = ahead.page[page_index % TB_AHEAD_PAGES].used;
+    }
+
+    unsigned total = 0, length = 0, reserved = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const struct tb_sd_ready_span *span = &spans[i];
+        const unsigned block = span->block_bytes / SECTOR_BYTES;
+        reserved += span->blocks;
+        if (!block || (span->offset | span->block_bytes) % SECTOR_BYTES ||
+            span->block_bytes > TB_Q8_LANDING_BYTES || reserved > TB_Q8_LANDINGS ||
+            span->offset > disk.bytes || span->blocks * span->block_bytes > disk.bytes - span->offset)
+            return -1;
+        unsigned lba = disk.base + span->offset / SECTOR_BYTES;
+        unsigned j = 0;
+        for (; j < span->blocks * block;) {
+            const unsigned within = j % block;
+            uint32_t sectors = block - within, cart;
+            if (ahead.spans) {
+                if (page_index == ahead.head) break;
+                const struct sd_ahead_page *page = &ahead.page[page_index % TB_AHEAD_PAGES];
+                if (lba != page->lba + page_used) break;
+                const unsigned available = page->sectors - page_used;
+                if (sectors > available) sectors = available;
+                cart = page->cart + page_used * SECTOR_BYTES;
+                page_used += sectors;
+                if (page_used == page->sectors) {
+                    ++page_index;
+                    page_used = 0;
+                }
+            } else {
+                kept_land(c, lba - disk.base, &sectors);
+                if (!c->resident) break;
+                cart = c->landing_cart;
+            }
+            if (length == sizeof pi_chain.reads / sizeof pi_chain.reads[0]) return -1;
+            uint8_t *dst = tb_sd_landing(span->landing + j / block);
+            pi_chain.reads[length++] = (struct pi_chain_read){
+                .dst = dst + within * SECTOR_BYTES, .cart = cart, .bytes = sectors * SECTOR_BYTES,
+            };
+            j += sectors;
+            lba += sectors;
+        }
+        total += j;
+        if (j < span->blocks * block) break;
+    }
+    if (length < 2) return 0;
+    pi_chain.length = length;
+    const struct pi_chain_read *first = &pi_chain.reads[0];
+    ahead_launch(c, first->dst, first->cart, first->bytes, total, start);
+    return total * SECTOR_BYTES;
+}
+#endif
 
 bool tb_sd_ahead_chain_ready(unsigned bytes, bool wait)
 {

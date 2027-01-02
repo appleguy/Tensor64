@@ -156,7 +156,11 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
 #ifdef TB_Q8_LANDINGS
         if (weights == tb_sd_landing(0))
             block_weights =
+#ifdef TB_Q8_CROSS_CHAIN
+                tb_sd_matrix_landing(b);
+#else
                 tb_sd_landing(b);
+#endif
 #endif
         _Alignas(16) struct matrix_command command = matrix_command(
             PhysicalAddr(block_weights), PhysicalAddr(packet),

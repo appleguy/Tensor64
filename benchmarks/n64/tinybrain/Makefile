@@ -112,6 +112,15 @@ endif
 ifneq ($(strip $(MODEL_RSP_Q8_SCAN_ROOT)),)
 Q8_FLAGS += -DTB_MODEL_RSP_Q8_SCAN -DTB_WORD_SCAN_COLS=$(MODEL_RSP_Q8_SCAN_COLS) -DTB_WORD_SCAN_ROWS=$(MODEL_RSP_Q8_SCAN_ROWS)
 SCALAR_RSP += $(BUILD_DIR)/q8_word_scan_ucode.o $(BUILD_DIR)/q8_word_scan.o
+# Experimental compact scan: cache-line ownership warnings remain open.
+ifneq ($(strip $(MODEL_Q8_SCAN_COMPACT_ASM)),)
+Q8_TWO_STEP_ROOT := $(abspath $(SOURCE_DIR)/../../../codesign/kernels/two_step)
+Q8_FLAGS += -DTB_Q8_SCAN_COMPACT -iquote "$(Q8_TWO_STEP_ROOT)"
+SCALAR_RSP += $(BUILD_DIR)/two_step.o
+ifneq ($(strip $(MODEL_Q8_SCAN_RESCORE_ASM)),)
+Q8_FLAGS += -DTB_Q8_SCAN_RESCORE -iquote "$(dir $(MODEL_Q8_SCAN_RESCORE_ASM))"
+endif
+endif
 endif
 endif
 endif
@@ -151,8 +160,15 @@ endif
 ifeq ($(MODEL_Q8_MATRIX_CHAIN),1)
 Q8_FLAGS += -DTB_Q8_MATRIX_CHAIN
 endif
+# Experimental cross-matrix chain: cache-line ownership warnings remain open.
+ifeq ($(MODEL_Q8_CROSS_CHAIN),1)
+Q8_FLAGS += -DTB_Q8_CROSS_CHAIN
+endif
 ifeq ($(MODEL_Q8_REQUIRED_TIMING),1)
 Q8_FLAGS += -DTB_Q8_REQUIRED_TIMING
+endif
+ifeq ($(MODEL_Q8_SCAN_GATHER_TIMING),1)
+Q8_FLAGS += -DTB_Q8_SCAN_GATHER_TIMING
 endif
 ifeq ($(MODEL_Q8_SERVICE_RSP),1)
 Q8_FLAGS += -DTB_Q8_SERVICE_RSP
@@ -290,7 +306,27 @@ $(BUILD_DIR)/rsp_scan_%.bin: $(BUILD_DIR)/rsp_scan_%.elf
 .SECONDARY: $(Q8_SCAN_IMAGES:.bin=.S) $(Q8_SCAN_IMAGES:.bin=.elf)
 
 $(BUILD_DIR)/q8_word_scan_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan_ucode.S $(Q8_SCAN_IMAGES)
-	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+	$(CC) -c $(ASFLAGS) $(Q8_FLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+
+ifneq ($(strip $(MODEL_Q8_SCAN_COMPACT_ASM)),)
+$(BUILD_DIR)/q8_word_scan_ucode.o: $(BUILD_DIR)/rsp_scan_compact.bin
+$(BUILD_DIR)/rsp_scan_compact.elf: $(MODEL_Q8_SCAN_COMPACT_ASM)
+	@mkdir -p $(dir $@)
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+$(BUILD_DIR)/rsp_scan_compact.bin: $(BUILD_DIR)/rsp_scan_compact.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+ifneq ($(strip $(MODEL_Q8_SCAN_RESCORE_ASM)),)
+$(BUILD_DIR)/q8_word_scan_ucode.o: $(BUILD_DIR)/rsp_scan_rescore.bin
+$(BUILD_DIR)/rsp_scan_rescore.elf: $(MODEL_Q8_SCAN_RESCORE_ASM)
+	@mkdir -p $(dir $@)
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+$(BUILD_DIR)/rsp_scan_rescore.bin: $(BUILD_DIR)/rsp_scan_rescore.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+endif
+$(BUILD_DIR)/two_step.o: $(Q8_TWO_STEP_ROOT)/two_step.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -c $< -o $@
+endif
 
 $(BUILD_DIR)/q8_word_scan.o: $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan.c $(SOURCE_DIR)/../v6_value_rsp/q8_word_scan.h $(Q8_SCAN_ROOT)/inputs.h
 	@mkdir -p $(dir $@)

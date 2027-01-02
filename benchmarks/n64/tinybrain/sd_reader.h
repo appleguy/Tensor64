@@ -11,6 +11,12 @@ int tb_sd_read_at(uint32_t offset, void *dst, size_t size);
 void tb_sd_required_block(bool waiting);
 void tb_sd_required_report(unsigned token);
 #endif
+#ifdef TB_Q8_SCAN_COMPACT
+void tb_sd_compact_begin(void);
+void tb_sd_compact_start(void *dst, uint32_t cart, unsigned bytes);
+void tb_sd_compact_join(void);
+void tb_sd_compact_end(void);
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
 /* Caller owns the aligned range and has invalidated it before its first DMA. */
 int tb_sd_read_rsp_at(uint32_t offset, void *dst, size_t size);
@@ -70,6 +76,11 @@ struct tb_sd_ready_span {
     unsigned block_bytes, blocks, landing;
 };
 int tb_sd_ahead_start_chain_at(uint32_t offset, size_t block, unsigned blocks, unsigned landing);
+#ifdef TB_Q8_CROSS_CHAIN
+int tb_sd_ahead_start_ready(const struct tb_sd_ready_span *spans, unsigned count);
+void tb_sd_matrix_landing_set(unsigned base);
+void *tb_sd_matrix_landing(unsigned block);
+#endif
 bool tb_sd_ahead_chain_ready(unsigned bytes, bool wait);
 #endif
 #endif

@@ -445,6 +445,57 @@ static float dot(const uint8_t *row, const float *in, int cols) {
     }
     return sum;
 }
+#ifdef TB_Q8_SCAN_COMPACT
+#include "two_step.h"
+
+static int compact_word_scan(uint32_t offset, const float *in, int ids[2], float scores[2])
+{
+    enum { stride = D / GROUP * BLOCK, slot_bytes = ((stride + SECTOR - 2) / SECTOR + 1) * SECTOR };
+    _Static_assert(TWO_STEP_KEEP * slot_bytes <= TB_Q8_SCAN_LANDINGS * TB_Q8_SCAN_LANDING_BYTES,
+                   "Compact scan reuses the landing pool for exact scoring");
+    uint16_t rows[TWO_STEP_KEEP];
+    const int count = t64_q8_word_shortlist(in, rows);
+    if (count < 2) return count < 0 ? -1 : 1;
+
+    uint8_t *landings = tb_sd_scan_landing(0);
+    const uint64_t fetch = get_ticks();
+    data_cache_hit_writeback_invalidate(landings, count * slot_bytes);
+    for (int i = 0; i < count; ++i) {
+        const uint32_t row = offset + rows[i] * stride;
+        const unsigned skew = row % SECTOR;
+        const unsigned span = (skew + stride + SECTOR - 1) / SECTOR * SECTOR;
+        if (tb_sd_read_rsp_at(row - skew, landings + i * slot_bytes, span)) return -1;
+    }
+    const uint64_t gather_end = get_ticks();
+#ifdef TB_Q8_SCAN_RESCORE
+    uint8_t check[TWO_STEP_KEEP];
+    const int filter = count == TWO_STEP_KEEP
+        ? t64_q8_word_rescore(in, landings, offset, rows, slot_bytes, check) : 1;
+    if (filter < 0) return -1;
+#endif
+    const uint64_t score_start = get_ticks();
+    ids[0] = ids[1] = -1;
+    scores[0] = scores[1] = -INFINITY;
+    for (int i = 0; i < count; ++i) {
+#ifdef TB_Q8_SCAN_RESCORE
+        if (!filter && !check[i]) continue;
+#endif
+        const unsigned skew = (offset + rows[i] * stride) % SECTOR;
+        const float score = dot(landings + i * slot_bytes + skew, in, D);
+        if (score > scores[0]) {
+            ids[1] = ids[0];
+            scores[1] = scores[0];
+            ids[0] = rows[i];
+            scores[0] = score;
+        } else if (score > scores[1]) {
+            ids[1] = rows[i];
+            scores[1] = score;
+        }
+    }
+    t64_q8_word_gather_report(gather_end - fetch, get_ticks() - score_start);
+    return 0;
+}
+#endif
 struct matvec {
     const float *in;
     float *out;
@@ -536,6 +587,10 @@ struct matrix_stream {
     unsigned block_bytes;
 #ifdef TB_Q8_ASYNC_EXTRAS
     unsigned inflight;
+#ifdef TB_Q8_CROSS_CHAIN
+    unsigned landing, chain_skip;
+    bool carries_successor;
+#endif
 #endif
 #endif
 #ifdef TB_MODEL_KEEP_260
@@ -551,6 +606,9 @@ static struct {
     unsigned bytes, landed;
 #ifdef TB_Q8_ASYNC_EXTRAS
     unsigned inflight;
+#ifdef TB_Q8_CROSS_CHAIN
+    unsigned landing, chain_skip, block, blocks;
+#endif
 #endif
 } next_matrix;
 
@@ -565,6 +623,9 @@ static void set_matrix_successor(uint32_t offset, unsigned cols)
     if (offset && offset % SECTOR == 0 && bytes <= TB_Q8_LANDING_BYTES)
         matrix_successor = (typeof(matrix_successor)){
             .offset=offset, .bytes=bytes,
+#ifdef TB_Q8_CROSS_CHAIN
+            .block=bytes, .blocks=1,
+#endif
         };
 }
 #endif
@@ -589,7 +650,11 @@ static int publish_next_matrix(void)
         return 0;
 #endif
     uint8_t *dst = tb_sd_landing(
+#ifdef TB_Q8_CROSS_CHAIN
+        next_matrix.landing
+#else
         0
+#endif
         );
     const unsigned at = next_matrix.landed;
     const int started = tb_sd_ahead_start_prefix(next_matrix.offset + at, dst + at,
@@ -639,8 +704,13 @@ static int publish_matrix(void *ctx, unsigned need
         if (stream->inflight) {
 #ifdef TB_Q8_MATRIX_CHAIN
             if (required && stream->published < need &&
+#ifdef TB_Q8_CROSS_CHAIN
+                (need < stream->span || stream->carries_successor) &&
+                tb_sd_ahead_chain_ready(stream->chain_skip + need - stream->published, true))
+#else
                 need < stream->span &&
                 tb_sd_ahead_chain_ready(need - stream->published, true))
+#endif
                 return 0;
 #endif
             if (!tb_sd_ahead_collect(required && stream->published < need))
@@ -651,11 +721,17 @@ static int publish_matrix(void *ctx, unsigned need
 #endif
             stream->published += stream->inflight;
             stream->inflight = 0;
+#ifdef TB_Q8_CROSS_CHAIN
+            stream->chain_skip = 0;
+#endif
         }
 #endif
         while (stream->published < limit) {
             const unsigned within = stream->published % block;
             uint8_t *dst = tb_sd_landing(stream->published / block
+#ifdef TB_Q8_CROSS_CHAIN
+                                         + stream->landing
+#endif
                                          );
             const uint32_t off = stream->offset + stream->published;
             const unsigned left = block - within;
@@ -670,8 +746,35 @@ static int publish_matrix(void *ctx, unsigned need
 #ifdef TB_Q8_ASYNC_EXTRAS
 #ifdef TB_Q8_MATRIX_CHAIN
                 const unsigned blocks = (limit - stream->published) / block;
+#ifdef TB_Q8_CROSS_CHAIN
+                if (!within && blocks && limit == stream->span && window > limit &&
+                    next_matrix.bytes && !next_matrix.landed && !next_matrix.inflight) {
+                    const unsigned room = (window - limit) / block;
+                    const unsigned next = room < next_matrix.blocks ? room : next_matrix.blocks;
+                    const struct tb_sd_ready_span ready[] = {
+                        {off, block, blocks, stream->landing + stream->published / block},
+                        {next_matrix.offset, next_matrix.block, next, next_matrix.landing},
+                    };
+                    got = tb_sd_ahead_start_ready(ready, sizeof ready / sizeof ready[0]);
+                    if (got < 0) return -1;
+                    if (got > 0) {
+                        const unsigned current = limit - stream->published;
+                        stream->inflight = (unsigned)got < current ? (unsigned)got : current;
+                        if ((unsigned)got > current) {
+                            next_matrix.inflight = got - current;
+                            next_matrix.bytes = next_matrix.inflight;
+                            next_matrix.chain_skip = current;
+                            stream->carries_successor = true;
+                        }
+                        break;
+                    }
+                }
+#endif
                 if (!within && blocks >= 2) {
                     got = tb_sd_ahead_start_chain_at(off, block, blocks, stream->published / block
+#ifdef TB_Q8_CROSS_CHAIN
+                                                       + stream->landing
+#endif
                                                        );
                     if (got < 0) return -1;
                     if (got > 0) {
@@ -775,10 +878,19 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
         stream.published = next_matrix.landed;
 #ifdef TB_Q8_ASYNC_EXTRAS
         stream.inflight = next_matrix.inflight;
+#ifdef TB_Q8_CROSS_CHAIN
+        stream.landing = next_matrix.landing;
+        stream.chain_skip = next_matrix.chain_skip;
+#endif
 #endif
     }
 #ifdef TB_Q8_ASYNC_EXTRAS
     next_matrix = matrix_successor;
+#ifdef TB_Q8_CROSS_CHAIN
+    tb_sd_matrix_landing_set(stream.landing);
+    if (stream.block_bytes)
+        next_matrix.landing = (stream.landing + span / stream.block_bytes) % TB_Q8_LANDINGS;
+#endif
     matrix_successor = (typeof(matrix_successor)){0};
 #endif
 #endif
@@ -918,6 +1030,16 @@ static int project_as(uint32_t offset, int cols, int rows,
 #ifdef TB_MODEL_RSP_Q8_SCAN
     if (offset == table && type == Q8_0 && count == 1 && !jobs[0].out) {
         _Static_assert(BAND >= 128 * (D / GROUP) * BLOCK, "Q8 scan staging buffer");
+#ifdef TB_Q8_SCAN_COMPACT
+        const int compact = compact_word_scan(offset, jobs[0].in, next_ids, next_scores);
+#ifdef TB_MODEL_RSP_Q8_MATRIX
+        t64_q8_matrix_forget();
+#else
+        t64_q8_band_forget();
+#endif
+        if (compact == 0) return next_ids[0];
+        if (compact < 0) return -1;
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
         /* The RSP checks all narrow replays. The CPU touches the buffer only
          * after a normal cache-maintained read on the scalar fallback path. */
@@ -1214,6 +1336,9 @@ static int attention_rows(int layer, int count, int first) {
     if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) goto read_failed;
 #ifdef TB_Q8_ASYNC_EXTRAS
     set_matrix_successor(l->v, D);
+#ifdef TB_Q8_CROSS_CHAIN
+    matrix_successor.blocks = KV / 64;
+#endif
 #endif
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
     if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) goto read_failed;
@@ -1410,6 +1535,9 @@ static int expert(const struct layer *l, int e, int count) {
     {
 #ifdef TB_Q8_ASYNC_EXTRAS
     set_matrix_successor(l->up + offset, D);
+#ifdef TB_Q8_CROSS_CHAIN
+    matrix_successor.blocks = HIDDEN / 64;
+#endif
 #elif defined(TB_GATE_UP_PREFETCH)
     const uint32_t up_offset = l->up + offset;
     if (BODY_TYPE == Q8_0 && !(up_offset % SECTOR) && !(l->gate % SECTOR))
@@ -1420,6 +1548,9 @@ static int expert(const struct layer *l, int e, int count) {
 #ifdef TB_Q8_ASYNC_EXTRAS
     if (down == Q8_0) {
         set_matrix_successor(l->down + e * D * row_size(down, HIDDEN), HIDDEN);
+#ifdef TB_Q8_CROSS_CHAIN
+        matrix_successor.blocks = D / 64;
+#endif
     }
 #endif
     if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
@@ -1455,6 +1586,9 @@ static int expert(const struct layer *l, int e, int count) {
 #endif
 #ifdef TB_Q8_ASYNC_EXTRAS
     set_matrix_successor(next_expert_gate, D);
+#ifdef TB_Q8_CROSS_CHAIN
+    matrix_successor.blocks = HIDDEN / 64;
+#endif
 #endif
     return project_as(l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, jobs, n, down);
 }

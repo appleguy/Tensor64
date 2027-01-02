@@ -3,6 +3,12 @@
 #include <libdragon.h>
 #include "tinybrain.h"
 #include "inputs.h"
+#ifdef TB_Q8_SCAN_COMPACT
+#include "two_step.h"
+#ifdef TB_Q8_SCAN_RESCORE
+#include "tb-scan-rescore-shape.h"
+#endif
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
 #include "q8_plain_rsp.h"
 #ifdef TB_Q8_PIPELINE
@@ -21,6 +27,12 @@ _Static_assert(TB_D == TB_WORD_SCAN_COLS && TB_VOCAB == TB_WORD_SCAN_ROWS &&
     extern const uint8_t rsp_scan_##format##_start[], rsp_scan_##format##_end[]
 SCAN_IMAGE(q8n);
 SCAN_IMAGE(q8);
+#ifdef TB_Q8_SCAN_COMPACT
+SCAN_IMAGE(compact);
+#ifdef TB_Q8_SCAN_RESCORE
+SCAN_IMAGE(rescore);
+#endif
+#endif
 #undef SCAN_IMAGE
 
 static _Alignas(16) uint8_t lut[512], fixed[2 * TB_D], raw[4 * TB_D];
@@ -32,7 +44,152 @@ static struct {
     unsigned launches, replays, fallback;
 } scan_ticks;
 
+#ifdef TB_Q8_SCAN_COMPACT
+static struct {
+    uint64_t shortlist, fetch, gather, score, rescore;
+    unsigned checked;
+} compact_ticks;
 
+int t64_q8_word_shortlist(const float *state, uint16_t *rows)
+{
+    enum {
+        packet_rows = 256, tile_rows = 16, packet_bytes = packet_rows * (TB_D / 32) * 9,
+        compact_cart = 0x11b00000, regs = 0xff0 / 4,
+    };
+    _Static_assert(TB_VOCAB % packet_rows == 0 && (unsigned)packet_bytes <= TB_Q8_SCAN_LANDING_BYTES,
+                   "Compact vocabulary packet layout");
+    static _Alignas(16) int16_t output[272], params[TB_D + 64];
+    struct two_step_list list;
+    const uint64_t start = get_ticks();
+    const unsigned bytes = two_step_first(params, state, TB_D);
+    data_cache_hit_writeback(params, bytes);
+    rsp_load_code((void *)rsp_scan_compact_start, rsp_scan_compact_end - rsp_scan_compact_start, 0);
+    rsp_load_data(params, bytes, 0);
+    two_step_clear(&list);
+    int threshold = INT16_MIN;
+    tb_sd_compact_begin();
+    uint64_t fetch = get_ticks();
+    tb_sd_compact_start(tb_sd_scan_landing(0), compact_cart, packet_bytes);
+    for (unsigned row = 0; row < TB_VOCAB; row += packet_rows) {
+        const unsigned packet = row / packet_rows;
+        void *dst = tb_sd_scan_landing(packet & 1u);
+        tb_sd_compact_join();
+        compact_ticks.fetch += get_ticks() - fetch;
+        data_cache_hit_invalidate(output, sizeof output);
+        SP_DMEM[regs + 0] = PhysicalAddr(dst);
+        SP_DMEM[regs + 1] = PhysicalAddr(output);
+        SP_DMEM[regs + 2] = packet_rows / tile_rows;
+        SP_DMEM[regs + 3] = threshold;
+        MEMORY_BARRIER();
+        t64_q8_rsp_start();
+        const bool more = row + packet_rows < TB_VOCAB;
+        if (more) {
+            fetch = get_ticks();
+            tb_sd_compact_start(tb_sd_scan_landing((packet + 1u) & 1u),
+                                compact_cart + (packet + 1) * packet_bytes, packet_bytes);
+        }
+        if (!t64_q8_rsp_wait()) {
+            if (more) tb_sd_compact_join();
+            tb_sd_compact_end();
+            return -1;
+        }
+        threshold = two_step_offer(&list, output, packet_rows / tile_rows, row);
+    }
+    tb_sd_compact_end();
+    compact_ticks.shortlist = get_ticks() - start;
+    return two_step_rows(&list, rows);
+}
+
+void t64_q8_word_gather_report(uint64_t gather, uint64_t score)
+{
+    compact_ticks.gather = gather;
+    compact_ticks.score = score;
+}
+#ifdef TB_Q8_SCAN_RESCORE
+int t64_q8_word_rescore(const float *state, const uint8_t *landings, uint32_t offset,
+                       const uint16_t *rows, unsigned slot_bytes, uint8_t *check)
+{
+    enum { constants_addr = 0xfe0 / 4, regs = 0xff0 / 4 };
+    static _Alignas(16) int16_t input[TB_D];
+    static _Alignas(16) int32_t output[TWO_STEP_KEEP];
+    /* The gathered rows occupy the front of the pool. Reuse the final two
+     * scan slots for the contiguous RSP packet. */
+    _Static_assert(TWO_STEP_KEEP * SCAN_STRIDE <= 2 * TB_Q8_SCAN_LANDING_BYTES,
+                   "Rescore packet storage");
+    uint8_t *packet = tb_sd_scan_landing(TB_Q8_SCAN_LANDINGS - 2);
+    const uint64_t start = get_ticks();
+    for (unsigned i = 0; i < TWO_STEP_KEEP; ++i) {
+        const unsigned skew = (offset + rows[i] * SCAN_STRIDE) % SECTOR_BYTES;
+        const uint8_t *src = landings + i * slot_bytes + skew;
+        uint8_t *dst = packet + i * SCAN_STRIDE;
+        uint16_t *scale = (uint16_t *)(dst + TB_D);
+        for (unsigned group = 0; group < TB_D / 32; ++group, src += 34) {
+            const unsigned half = src[0] | (unsigned)src[1] << 8;
+            const unsigned exp = (half >> 10) & 31u;
+            if (exp < 3 || exp > 7 || (half & 0x8000u)) return 1;
+            scale[group] = (0x400u | (half & 0x3ffu)) << (exp - 3);
+            memcpy(dst + group * 32, src + 2, 32);
+        }
+    }
+    if (two_step_second(input, state, TB_D) <= 0.0f) return 1;
+    data_cache_hit_writeback(input, sizeof input);
+    data_cache_hit_writeback(packet, TWO_STEP_KEEP * SCAN_STRIDE);
+    data_cache_hit_invalidate(output, sizeof output);
+    rsp_load_code((void *)rsp_scan_rescore_start, rsp_scan_rescore_end - rsp_scan_rescore_start, 0);
+    rsp_load_data(input, sizeof input, 0);
+    SP_DMEM[constants_addr] = (8u << 16) | 2048u;
+    SP_DMEM[regs + 0] = PhysicalAddr(packet);
+    SP_DMEM[regs + 1] = PhysicalAddr(output);
+    SP_DMEM[regs + 2] = TWO_STEP_KEEP;
+    SP_DMEM[regs + 3] = sizeof output - 1;
+    MEMORY_BARRIER();
+    t64_q8_rsp_start();
+    if (!t64_q8_rsp_wait()) return -1;
+    int32_t top = INT32_MIN, second = INT32_MIN;
+    for (unsigned i = 0; i < TWO_STEP_KEEP; ++i) {
+        if (output[i] > top) {
+            second = top;
+            top = output[i];
+        } else if (output[i] > second) {
+            second = output[i];
+        }
+    }
+    const int32_t margin = two_step_margin(input, TB_D, TB_SCAN_WEIGHT_SUM, TB_SCAN_SCALE_SUM);
+    const int64_t threshold = (int64_t)second - 2 * (int64_t)margin;
+    for (unsigned i = 0; i < TWO_STEP_KEEP; ++i) {
+        check[i] = output[i] >= threshold;
+        compact_ticks.checked += check[i];
+    }
+    compact_ticks.rescore = get_ticks() - start;
+    return 0;
+}
+#endif
+#endif
+
+#ifdef TB_Q8_SCAN_GATHER_TIMING
+static uint64_t gather_ticks;
+
+/* Measure the scattered fetch separately from both scoring passes. The
+ * permutation supplies repeatable distinct IDs without a shortlist image. */
+static int scan_gather_probe(uint32_t offset, int (*read)(uint32_t, void *, size_t))
+{
+    enum { candidates = 64, slot_bytes = 3 * SECTOR_BYTES };
+    _Static_assert(candidates * slot_bytes <= TB_Q8_SCAN_LANDINGS * TB_Q8_SCAN_LANDING_BYTES,
+                   "Scan gather probe storage");
+    uint8_t *dst = tb_sd_scan_landing(0);
+    const uint64_t start = get_ticks();
+    for (unsigned i = 0; i < candidates; ++i) {
+        const unsigned id = (i * 3643u + 17u) % TB_VOCAB;
+        const uint32_t row = offset + id * SCAN_STRIDE;
+        const unsigned skew = row % SECTOR_BYTES;
+        const unsigned bytes = (skew + SCAN_STRIDE + SECTOR_BYTES - 1) /
+                               SECTOR_BYTES * SECTOR_BYTES;
+        if (read(row - skew, dst + i * slot_bytes, bytes)) return -1;
+    }
+    gather_ticks = get_ticks() - start;
+    return 0;
+}
+#endif
 
 static float score_from_key(int32_t key)
 {
@@ -207,6 +364,9 @@ int t64_q8_word_scan(uint8_t *buffer, uint32_t offset, const float *state,
 #endif
                            );
     }
+#ifdef TB_Q8_SCAN_GATHER_TIMING
+    if (result == 0 && scan_gather_probe(offset, read)) return -1;
+#endif
     return result;
 }
 
@@ -219,6 +379,18 @@ uint64_t t64_q8_scan_prepare_ticks(void)
 
 void t64_q8_word_scan_report(unsigned token)
 {
+#ifdef TB_Q8_SCAN_COMPACT
+    debugf("TB_Q8_SCAN_COMPACT,%u,shortlist=%llu,fetch=%llu,gather128=%llu,score=%llu\n",
+           token, compact_ticks.shortlist, compact_ticks.fetch, compact_ticks.gather, compact_ticks.score);
+#ifdef TB_Q8_SCAN_RESCORE
+    debugf("TB_Q8_SCAN_RESCORE,%u,pack_rsp=%llu,checked=%u\n",
+           token, compact_ticks.rescore, compact_ticks.checked);
+#endif
+    memset(&compact_ticks, 0, sizeof compact_ticks);
+#endif
+#ifdef TB_Q8_SCAN_GATHER_TIMING
+    debugf("TB_Q8_SCAN_GATHER,%u,rows=64,ticks=%llu\n", token, gather_ticks);
+#endif
     debugf("TB_Q8_SCAN,%u,launches=%u,replays=%u,fallback=%u,read=%llu,run=%llu\n",
            token, scan_ticks.launches, scan_ticks.replays, scan_ticks.fallback,
            (unsigned long long)scan_ticks.read, (unsigned long long)scan_ticks.wait);
