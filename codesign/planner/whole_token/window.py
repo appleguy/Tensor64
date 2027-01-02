@@ -33,7 +33,7 @@ def ways(machine, build):
     """{name: costs} of the ways a program may start its bus transfers, from a build's prices; {} if it lists none.
 
     "starts": {name: {"ask_us": CPU time before each transfer, "list_us": CPU time once for the transfers of one read,
-    "irq_us": CPU time an interrupt takes at each transfer's end, "gap_us": time the bus then waits for the next start,
+    "irq_us": CPU time an interrupt takes at each transfer's end, "gap_us": time the bus then waits for the next start, in place of the price's handover_us,
     "queued", "one_block_ahead": as in the bus price, "source": text}}. An interrupt does not wait for the CPU job it falls in; it
     makes that job longer."""
     found = machine.get("build_prices", {}).get(build, {}).get("starts", {})
@@ -271,14 +271,15 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, came + free)] if cost else came + free
                     if begun and not begun.get("ask_us") and moves:
                         ask = ask + jobs[moves[0]]["after"]      # The list was made before its first transfer.
+                    gap = (begun or {}).get("gap_us", bus.handover_us)
                     pieces, hold = block.get("pieces", [block["bytes"]]), block["bytes"]
                     if sum(pieces) != block["bytes"] or any(type(piece) is not int or piece <= 0 for piece in pieces):
                         raise ValueError(f"{block['name']}: pieces are whole bytes that add up to the block")
                     for k, piece in enumerate(pieces[:-1]):     # A block across two card reads: the CPU starts each piece after the one before.
-                        part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + bus.handover_us, ask, space=hold)
+                        part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + gap, ask, space=hold)
                         firsts, hold = firsts + [part], 0
                         ask = [add(f"{name} piece {k + 1} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, [part] + free)] if cost else [part]
-                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + bus.handover_us + (begun or {}).get("gap_us", 0.), ask,
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + gap, ask,
                                   space=hold)]
                     if begun and begun.get("irq_us"):
                         jobs[landed[0]]["steals"] = round(begun["irq_us"] * 1000)
