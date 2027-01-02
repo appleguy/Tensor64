@@ -111,6 +111,16 @@ class Window(unittest.TestCase):
 
     def test_cpu_work_takes_longer_while_the_rsp_moves_data(self):
         job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        # Both at once cost what both cost, not the sum; half of the RSP's time moving data costs half of the rest.
+        def three(moves, both):
+            return settled(ahead, dict(c=job("CPU", 1000, 0, beside=100, beside_rsp=400, beside_both=both), p=job("PI", 5000, 1),
+                                       r=job("RSP", 5000, 2, moves=moves)), 1, 1)[0]["c"]["ns"]
+        for moves, both, want in ((5000, 800, 1800), (5000, 450, 1450), (2500, 800, 1450)):
+            self.assertAlmostEqual(three(moves, both), want, delta=20)
+        # Times that have not settled grow to their most; a job that runs beside nothing keeps its own.
+        jobs = dict(c=job("CPU", 1000, 0, beside=200), b=job("PI", 500, 1), d=dict(job("CPU", 1000, 2, beside=200), after=["b", "c"]))
+        grown = settled(ahead, jobs, 1, 1, rounds=0)[0]
+        self.assertEqual((grown["c"]["ns"], grown["d"]["ns"]), (1200, 1000))
         slowed = lambda **r: settled(ahead, dict(c=job("CPU", 1000, 0, beside_rsp=400), r=job("RSP", 5000, 1, **r)), 1, 1)[0]["c"]["ns"]
         self.assertEqual(slowed(moves=5000), 1400)   # It moves data all the time.
         self.assertTrue(1195 <= slowed(moves=2500) <= 1210)

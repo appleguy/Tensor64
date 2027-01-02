@@ -35,6 +35,17 @@ class Console(unittest.TestCase):
         self.assertEqual(got.sd["default"].fixed_us, 289.5)
         self.assertEqual(got.bank["clock_mhz"], 133)
 
+    def test_work_beside_transfers_names_timed_pieces(self):
+        sys.path.insert(0, str(HERE.parent.parent / "frontend"))
+        from beside import shares
+        pieces = json.loads((HERE / M["beside"]["table"]).read_text())
+        for column in pieces.values():
+            for name, row in M["unit_prices"].items():
+                if "beside" in row:
+                    added = shares(row["beside"]["like"], column)
+                    self.assertTrue(0 <= added["bus"] < added["both"] < 1.2, name)
+                    self.assertLess(added["rsp"], added["both"], name)
+
     def test_gives_back_measured_totals(self):
         us = {name: row["us"] for name, row in M["unit_prices"].items()}
         for name, count, total in (("router", 36 * 512, 7490), ("activation, exact", 384, 1225), ("attention math, each position", 512, 950),

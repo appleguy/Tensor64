@@ -1,0 +1,242 @@
+{
+ "console": {
+  "convert 1": {
+   "alone": 29.93,
+   "bus": 1.94,
+   "rsp": 8.87,
+   "both": 12.16
+  },
+  "convert 20": {
+   "alone": 507.01,
+   "bus": 43.61,
+   "rsp": 195.26,
+   "both": 275.86
+  },
+  "code input 384": {
+   "alone": 238.08,
+   "bus": 17.34,
+   "rsp": 75.82,
+   "both": 96.06
+  },
+  "code input 512": {
+   "alone": 307.18,
+   "bus": 21.53,
+   "rsp": 94.14,
+   "both": 121.32
+  },
+  "activation 384": {
+   "alone": 1845.65,
+   "bus": 122.28,
+   "rsp": 538.33,
+   "both": 645.72
+  },
+  "score 8": {
+   "alone": 3176.96,
+   "bus": 288.85,
+   "rsp": 396.31,
+   "both": 501.82
+  },
+  "softmax 8": {
+   "alone": 509.23,
+   "bus": 3.75,
+   "rsp": 18.39,
+   "both": 21.08
+  },
+  "sum values 8": {
+   "alone": 3229.01,
+   "bus": 196.07,
+   "rsp": 471.68,
+   "both": 583.04
+  },
+  "rotate 512": {
+   "alone": 137.98,
+   "bus": 11.75,
+   "rsp": 44.57,
+   "both": 59.11
+  },
+  "store half 256": {
+   "alone": 126.63,
+   "bus": 8.13,
+   "rsp": 27.43,
+   "both": 36.89
+  },
+  "rms norm 512": {
+   "alone": 338.6,
+   "bus": 17.54,
+   "rsp": 117.89,
+   "both": 158.04
+  },
+  "add 512": {
+   "alone": 172.67,
+   "bus": 4.63,
+   "rsp": 47.21,
+   "both": 68.35
+  },
+  "mix 4 experts 512": {
+   "alone": 585.51,
+   "bus": 60.42,
+   "rsp": 153.58,
+   "both": 188.01
+  }
+ },
+ "event-forecast-128": {
+  "convert 1": {
+   "alone": 30.74,
+   "bus": 5.41,
+   "rsp": 6.02,
+   "both": 14.29
+  },
+  "convert 20": {
+   "alone": 542.68,
+   "bus": 115.18,
+   "rsp": 164.99,
+   "both": 321.1
+  },
+  "code input 384": {
+   "alone": 235.85,
+   "bus": 30.08,
+   "rsp": 59.58,
+   "both": 102.62
+  },
+  "code input 512": {
+   "alone": 304.49,
+   "bus": 37.86,
+   "rsp": 74.14,
+   "both": 125.46
+  },
+  "activation 384": {
+   "alone": 2005.65,
+   "bus": 87.04,
+   "rsp": 371.74,
+   "both": 698.3
+  },
+  "score 8": {
+   "alone": 3407.96,
+   "bus": 138.51,
+   "rsp": 307.42,
+   "both": 595.18
+  },
+  "softmax 8": {
+   "alone": 528.99,
+   "bus": 4.46,
+   "rsp": 15.38,
+   "both": 26.45
+  },
+  "sum values 8": {
+   "alone": 3379.98,
+   "bus": 121.36,
+   "rsp": 305.62,
+   "both": 540.42
+  },
+  "rotate 512": {
+   "alone": 189.86,
+   "bus": 17.76,
+   "rsp": 44.1,
+   "both": 89.04
+  },
+  "store half 256": {
+   "alone": 133.63,
+   "bus": 7.31,
+   "rsp": 18.86,
+   "both": 34.4
+  },
+  "rms norm 512": {
+   "alone": 368.1,
+   "bus": 31.2,
+   "rsp": 77.38,
+   "both": 143.63
+  },
+  "add 512": {
+   "alone": 185.51,
+   "bus": 12.34,
+   "rsp": 59.23,
+   "both": 86.67
+  },
+  "mix 4 experts 512": {
+   "alone": 620.64,
+   "bus": 43.38,
+   "rsp": 176.85,
+   "both": 259.95
+  }
+ },
+ "event-forecast": {
+  "convert 1": {
+   "alone": 30.74,
+   "bus": 5.41,
+   "rsp": 13.6,
+   "both": 22.69
+  },
+  "convert 20": {
+   "alone": 542.68,
+   "bus": 115.18,
+   "rsp": 275.22,
+   "both": 451.58
+  },
+  "code input 384": {
+   "alone": 235.85,
+   "bus": 30.08,
+   "rsp": 89.14,
+   "both": 140.32
+  },
+  "code input 512": {
+   "alone": 304.49,
+   "bus": 37.86,
+   "rsp": 105.57,
+   "both": 165.82
+  },
+  "activation 384": {
+   "alone": 2005.65,
+   "bus": 87.04,
+   "rsp": 694.18,
+   "both": 1110.98
+  },
+  "score 8": {
+   "alone": 3407.96,
+   "bus": 138.51,
+   "rsp": 582.7,
+   "both": 786.32
+  },
+  "softmax 8": {
+   "alone": 528.99,
+   "bus": 4.46,
+   "rsp": 29.26,
+   "both": 46.18
+  },
+  "sum values 8": {
+   "alone": 3379.98,
+   "bus": 121.36,
+   "rsp": 662.96,
+   "both": 875.07
+  },
+  "rotate 512": {
+   "alone": 189.86,
+   "bus": 17.76,
+   "rsp": 52.26,
+   "both": 98.14
+  },
+  "store half 256": {
+   "alone": 133.63,
+   "bus": 7.31,
+   "rsp": 45.31,
+   "both": 71.79
+  },
+  "rms norm 512": {
+   "alone": 368.1,
+   "bus": 31.2,
+   "rsp": 166.37,
+   "both": 222.37
+  },
+  "add 512": {
+   "alone": 185.51,
+   "bus": 12.34,
+   "rsp": 114.38,
+   "both": 175.01
+  },
+  "mix 4 experts 512": {
+   "alone": 620.64,
+   "bus": 43.38,
+   "rsp": 332.05,
+   "both": 464.02
+  }
+ }
+}

@@ -210,7 +210,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         rank += 1
         return name
 
-    extra = lambda row: {name: round(row[key] * 1000) for name, key in (("beside", "cpu_beside"), ("beside_rsp", "cpu_beside_rsp")) if row.get(key)}
+    extra = lambda row: {name: round(row[key] * 1000) for name, key in (("beside", "cpu_beside"), ("beside_rsp", "cpu_beside_rsp"), ("beside_both", "cpu_beside_both")) if row.get(key)}
     moving = lambda row: {"moves": round(row["rsp_moves"] * 1000)} if row.get("rsp_moves") else {}
 
     def steps():
@@ -251,7 +251,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
             order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
             turn_of[0] = None
-            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0., cpu_beside_rsp=0., rsp_moves=0.), order, [],
+            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0., cpu_beside_rsp=0., cpu_beside_both=0., rsp_moves=0.), order, [],
                    lambda block: told[block["name"] not in early], lambda block: gates[block["name"] in late])
             slot[0] = max((jobs[job]["rank"] for job, name in finished.items() if name in early), default=rank) + .5
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
@@ -643,6 +643,7 @@ def beside(jobs, start):
 
     beside: what a job takes longer when the bus works all through it (a card read: through the arrival of its data).
     beside_rsp: what it takes longer when the RSP moves data all through it; moves: how long an RSP job does that.
+    beside_both: what it takes longer when both do at once; without it, the sum of the two.
     same: what a card read takes longer still when those transfers read the cartridge memory bank it writes.
     Each read takes the free page whose bank clashes least with the transfers beside it. Those read pages filled earlier,
     so taking the reads in order settles every bank."""
@@ -684,20 +685,28 @@ def beside(jobs, start):
             clash = shared.get(job["banks"][page[name]], 0)
         elif "bank" in job:
             clash = shared.get(job["bank"], 0)
-        busy = 0.
+        busy, twice = 0., 0.                         # the RSP moves data; and a cartridge transfer runs at the same time
         if job.get("beside_rsp"):                    # The RSP runs one job at a time, so these do not overlap.
             at = max(0, bisect.bisect_right(launched, begin) - 1)
             while at < len(moving) and moving[at][0] < end:
-                busy += max(0, min(end, moving[at][1]) - max(begin, moving[at][0])) * moving[at][2]
+                low, high, share = max(begin, moving[at][0]), min(end, moving[at][1]), moving[at][2]
+                busy += max(0, high - low) * share
+                if "beside_both" in job and high > low:
+                    other = max(0, bisect.bisect_right(begins, low) - 1)
+                    while other < len(bus) and bus[other][0] < high:
+                        twice += max(0, min(high, bus[other][1]) - max(low, bus[other][0])) * share
+                        other += 1
                 at += 1
         if end > begin:
-            need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash + job.get("beside_rsp", 0) * busy) / (end - begin))
+            need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash + job.get("beside_rsp", 0) * busy
+                                                            + twice * (job.get("beside_both", 0) - job.get("beside", 0) - job.get("beside_rsp", 0))) / (end - begin))
     return need, page
 
 
 def extras(jobs):
     """{job: the most ns that transfers beside it can add}."""
-    most = {name: job.get("beside", 0) + job.get("same", 0) + job.get("beside_rsp", 0) for name, job in jobs.items()}
+    most = {name: job.get("same", 0) + (max(job.get("beside", 0), job.get("beside_rsp", 0), job["beside_both"]) if "beside_both" in job
+                                        else job.get("beside", 0) + job.get("beside_rsp", 0)) for name, job in jobs.items()}
     taking = [(job["ns"], job["steals"]) for job in jobs.values() if job.get("steals")]
     if taking:                                       # Transfers run one at a time, so only so many, the shortest, can end in a given time.
         each, ends = max(row[1] for row in taking), list(itertools.accumulate(sorted(row[0] for row in taking)))
@@ -784,17 +793,15 @@ def settled(order, jobs, pages, room, rounds=12):
         return jobs, start
     full = lambda name: jobs[name].get("plain", jobs[name]["ns"])
     short = lambda need: {name: min(need[name] + most[name] // 50, full(name) + most[name]) for name in most if need.get(name, 0) > jobs[name]["ns"]}
-    for turn in range(rounds + 1):
+    for turn in itertools.count():
         need, page = beside(jobs, start)
         grown = short(need)                          # A little more than it needs, or the last few would move for many rounds.
         if not grown:
             break
-        if turn == rounds - 1:                       # Still moving: give every one of them all it can need.
-            grown = {name: full(name) + extra for name, extra in most.items()}
+        if turn >= rounds - 1:                       # Still moving: these get all they can need, so each is here once at most.
+            grown = {name: full(name) + most[name] for name in grown}
         old, jobs = jobs, longer(jobs, grown)
         start = shifted(jobs, old, start)
-    else:
-        raise AssertionError("no job can need more than all of its extra time")
     length = lambda plan: max(plan[name] + job["ns"] for name, job in jobs.items())
     try:
         again = order(jobs, pages, room)
