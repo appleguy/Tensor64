@@ -11,6 +11,7 @@ OUT.json is what planner/whole_token/solve_reply.py reads.
 """
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from functools import lru_cache
@@ -24,11 +25,18 @@ import programs
 
 CONSOLE = HERE.parent / "planner/inputs/console.json"
 JOINT = {"q": "attention", "k": "attention", "v": "attention"}    # Matrices read at the same point of a pass.
-MATRIX = {"q8": "q8 matrix", "q4k": "q4 single", "q4": "q4 single", "q6k": "q6", "q6": "q6"}    # Wire form -> RSP program.
-BITS = {"q8": 8, "q6k": 6, "q6": 6, "q4k": 4, "q4": 4, "q5_0": 5}
+PROGRAM = {8: "q8 matrix", 6: "q6", 4: "q4 single"}    # Bits a weight -> RSP program.
 MOST = 16                                       # Positions of the largest timed launch.
 ATTENTION = (("attention prepare", "attention append", "attention score"), ("attention weights", "attention values", "attention code"))
 HEADS, SIZE = 4, 64                             # Shape the attention stages are timed in.
+
+
+def bits(wire):
+    """Bits a weight of a wire form, from its name: q8, q4k, q5_0, other-q6."""
+    found = re.search(r"(?:^|-)q(\d+)", wire)
+    if not found:
+        raise ValueError(f"wire form {wire!r} does not say its bits")
+    return int(found[1])
 
 
 @lru_cache(None)
@@ -118,9 +126,9 @@ class Prices:
                 out[str(n)] = [best[n][0], "event, this shape, + console transfer price" + ("" if n in timed else "; sum of launches")]
         else:
             for n in range(1, MOST + 1):
-                row = formula.price(f"q{BITS[wire]} matrix {rows}x{columns}", n)
+                row = formula.price(f"q{bits(wire)} matrix {rows}x{columns}", n)
                 out[str(n)] = [row["pass"][1] + n * row["position"][1], "formula: " + row["basis"]]
-                moves[str(n)] = rows * columns * BITS[wire] / 8 * programs.LOAD_BYTE      # One pass over the weights.
+                moves[str(n)] = rows * columns * bits(wire) / 8 * programs.LOAD_BYTE      # One pass over the weights.
         self.note(f"{wire} matrix {rows}x{columns}, 1 position", *out["1"])
         return dict(rsp_measured=out, rsp_moves=moves)
 
@@ -209,11 +217,11 @@ def join(work, machine):
                     us = p.library(f"q8 word scan {rows}x{columns}, no exact sums", "q8 word scan 128x512, no exact sums", rows * columns / (128 * 512))
                     b.update(job(f"word scan {rows}x{columns}", "word scan, 8 bits", us, alone=None))
                 else:
-                    row = formula.price(f"q{BITS[wire]} word scan {rows}x{columns}")
+                    row = formula.price(f"q{bits(wire)} word scan {rows}x{columns}")
                     b.update(job(f"word scan {rows}x{columns}", "word scan, 6 bits", [p.note(f"{wire} word scan {rows}x{columns}", row["pass"][1], "formula: " + row["basis"]), "formula"], alone=None))
                 b["cpu"] = p.need("word scan block, CPU part", "RSP launch", 1)
                 continue
-            b.update(job(f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}", MATRIX[wire], None, most=MOST, **p.matrix(wire, rows, columns)))
+            b.update(job(f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}", PROGRAM[bits(wire)], None, most=MOST, **p.matrix(wire, rows, columns)))
             cpu = p.need("clear a result slot", "result", rows) + p.need("convert a result", "result", rows)
             if code in shared:                  # Each block takes its share of the matrix's own copy of the shared code.
                 cpu += p.need("copy a saved code", "value", columns) * len(unit.split("/")) / matrices[b["name"].rsplit(" ", 1)[0]]

@@ -294,7 +294,7 @@ def build(spec, model_name=None):
             if read:    # A measured amount of the table, in the place of every row.
                 rows_read = json.loads(Path(read["file"]).read_text())["reads"]
                 total = sum(r["bytes"] for r in rows_read if r["pass"] == read["pass"] and r["operator"] == read["operator"])
-                groups = [(read["block_bytes"], f"{read['block_bytes']} B of")] * (total // read["block_bytes"])
+                groups = [(read["block_bytes"], round(read["block_bytes"] * values / (padded * size)))] * (total // read["block_bytes"])
             for start, (bytes_, block_rows) in enumerate(groups):
                 block = f"{stem} {count[stem]}"
                 count[stem] += 1
