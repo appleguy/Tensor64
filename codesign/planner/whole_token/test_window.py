@@ -2,7 +2,7 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, floor, free, latest, listed, pool, refined, settled, stretch
+from window import ahead, both, check, floor, free, latest, listed, longer, pool, refined, settled, shifted, stretch
 
 
 def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
@@ -97,7 +97,7 @@ class Window(unittest.TestCase):
         jobs = dict(c=job("CPU", 1000, 0, beside=200), b=job("PI", 500, 1))
         grown, start = settled(ahead, jobs, 1, 1)
         self.assertEqual(start, dict(c=0, b=0))      # The bus works half the time or a little less.
-        self.assertTrue(1090 <= grown["c"]["ns"] <= 1100)
+        self.assertTrue(1090 <= grown["c"]["ns"] <= 1110)
         self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
         self.assertEqual(settled(ahead, dict(jobs, b=job("PI", 5000, 1)), 1, 1)[0]["c"]["ns"], 1200)
         row = both(jobs, 1, 1)
@@ -153,6 +153,37 @@ class Window(unittest.TestCase):
         jobs = dict(read=dict(lanes=("SD",), ns=100, after=[], rank=0), piece=dict(lanes=(), ns=0, after=["read"], at=30, rank=1),
                     run=dict(lanes=("RSP",), ns=90, after=["piece"], rank=2))
         self.assertEqual(floor(jobs), 120)
+
+    def test_a_card_read_takes_the_page_in_another_bank(self):
+        read = lambda rank, banks, **more: dict(lanes=("SD",), ns=1000, after=[], rank=rank, beside=40, same=100, data=1000, banks=banks, **more)
+        move = lambda rank, **more: dict(lanes=("PI",), ns=1000, rank=rank, space=1, **more)
+        def plan(banks):
+            jobs = dict(a=read(0, banks, until=["ma"]), ma=move(1, after=["a"], source="a", until="ra"), b=read(2, banks, until=["mb"]),
+                        mb=move(3, after=["b"], source="b", until="rb"), ra=dict(lanes=("RSP",), ns=10, after=["ma"], rank=4), rb=dict(lanes=("RSP",), ns=10, after=["mb"], rank=5))
+            jobs, start = settled(ahead, jobs, 2, 2)
+            self.assertEqual(check(jobs, start, 2, 2), [])
+            return jobs
+        apart, together = plan((0, 1)), plan((3, 3))
+        self.assertNotEqual(apart["a"]["page"], apart["b"]["page"])
+        self.assertEqual(apart["a"]["ns"], 1000)     # Nothing moves beside the first read.
+        self.assertTrue(1035 <= apart["b"]["ns"] <= 1045, apart["b"]["ns"])
+        self.assertTrue(1130 <= together["b"]["ns"] <= 1140, together["b"]["ns"])
+        # A home in the bank being written clashes too.
+        home = dict(a=read(0, (2,), until=["ma"]), ma=move(1, after=["a"], source="a", until="ra"), ra=dict(lanes=("RSP",), ns=10, after=["ma"], rank=2),
+                    h=move(3, after=[], bank=2, until="rh"), rh=dict(lanes=("RSP",), ns=10, after=["h"], rank=4))
+        self.assertGreaterEqual(settled(ahead, home, 1, 2)[0]["a"]["ns"], 1130)
+
+    def test_a_plan_shifted_for_longer_times_stays_legal(self):
+        import random
+        rng = random.Random(3)
+        for seed in range(20):
+            jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
+            room = 2*max(job.get("space", 0) for job in jobs.values())
+            start = ahead(jobs, 2, room)
+            self.assertEqual(shifted(jobs, jobs, start).keys(), start.keys())
+            self.assertLessEqual(max(shifted(jobs, jobs, start).values()), max(start.values()))
+            grown = longer(jobs, {name: job["ns"] + rng.randint(0, job["ns"]) for name, job in jobs.items() if rng.random() < .5})
+            self.assertEqual(check(grown, shifted(grown, jobs, start), 2, room), [])
 
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.

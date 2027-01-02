@@ -88,15 +88,21 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     stages = planner.S if word is None else planner.S[starts[word]:starts[word + 1]][lo:hi]
     if cold and (not space or word):
         raise ValueError("a cold start begins with the first word and needs homes")
+    bank_of, page_bank = None, ()                    # cartridge memory banks of homes and card pages, when they are priced
     lives, arrived = {}, {}                          # arrived: the job after which a weight is in its home
     if space:
         landings, pages, rule = space
         put = planner.place(landings, read_blocks, pages, rule)
         if put is None:
             raise planner.PlacementError("the weights and buffers do not fit")
-        planner.placement(landings, read_blocks, pages, rule, *put)
+        where_at = planner.placement(landings, read_blocks, pages, rule, *put)[3]
         ram, far = put[0], set(put[1])
         lives = {block["name"]: "ram" if k in ram else "card" if k in far else "cart" for k, block in enumerate(planner.B)}
+        if planner.PRICE.bank:
+            mask = planner.PRICE.bank["bank_mask"]
+            bank = lambda at: (at & mask) // (mask & -mask)
+            bank_of = {planner.B[key[1]]["name"]: bank(at) for key, at in where_at.items() if key[0] == "b"}
+            page_bank = tuple(bank(where_at["page", k]) for k in range(pages) if ("page", k) in where_at)
     pool = {row["name"]: row for row in planner.D.get("pool", ())}
     price, place = planner.PRICE, {name: k for k, name in enumerate(pool)}
     sectors = lambda block: -(-block["bytes"] // 512)
@@ -114,7 +120,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         rank += 1
         return name
 
-    beside = lambda row: {"beside": round(row["cpu_beside"] * 1000)} if row.get("cpu_beside") else {}
+    extra = lambda row: {"beside": round(row["cpu_beside"] * 1000)} if row.get("cpu_beside") else {}
 
     def steps():
         """(label, stage, its blocks, what it waits for, what names a block, what else a block's launch waits for)."""
@@ -143,7 +149,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             for k, part in ((0, first), (1, second)):
                 turn_of[0] = None if k else slot[0]
                 work_us = part["pre_cpu"] + part.get("parallel_cpu_us", 0.)
-                gates.append([add(f"{op}{'ab'[k]} cpu", ("CPU",), work_us, fronts[k], **beside(part))] if work_us else list(fronts[k]))
+                gates.append([add(f"{op}{'ab'[k]} cpu", ("CPU",), work_us, fronts[k], **extra(part))] if work_us else list(fronts[k]))
             early, late = ({block["name"] for block in part["blocks"]} for part in (first, second))
             told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
             order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
@@ -162,7 +168,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         if any(key not in ("queued", "one_block_ahead") or type(value) is not bool for key, value in own.items()):
             raise ValueError(f"{stage['op']}: transfers takes queued and one_block_ahead, true or false")
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
-            gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **beside(stage))]
+            gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **extra(stage))]
         if stage["pre_rsp"]:
             gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate)]
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
@@ -199,6 +205,11 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
                 joins = sd.join_us or 0.
                 held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False) + joins * (len(group) - 1), ask)]
+                if bank_of is not None:              # Its writes wait for bus reads beside them, longer in the same bank.
+                    idle, same, other = price.bank["bank_samples"]
+                    to = bank_of.get(first["name"]) if rest(first) == "cart" else None
+                    jobs[held[0]].update(beside=round(size / 512 * (other - idle) * 1000), same=round(size / 512 * (same - other) * 1000),
+                                         data=round(size / sd.rate_MBps * 1000), **(dict(bank=to) if to is not None else dict(banks=page_bank)))
                 if sd.join_us is not None:
                     came = 0
                     for b, (_, block) in enumerate(group[:-1]):
@@ -230,6 +241,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
                                   space=block["bytes"])]
+                    if bank_of is not None:          # The bank it reads: its home's, or that of the page a card read took.
+                        jobs[landed[0]].update(dict(source=held[0]) if home(block) == "card" and rest(block) != "cart" and not block["name"] in arrived else
+                                               dict(bank=bank_of[block["name"]]) if block["name"] in bank_of else {})
                     if block["name"] in filling and rest(block) == "ram":
                         jobs[landed[0]]["stays"] = True
                     moves += landed
@@ -246,7 +260,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                             kept[block["name"]] = move
                     elif move == kept.get(block["name"]):
                         jobs[move]["until"] = [jobs[move]["until"], run]
-                after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run], **beside(block))
+                after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run], **extra(block))
                 if one_thread:
                     if prior and prior[0] == matrix(block) and landed:
                         jobs[prior[2]]["after"] = sorted({*jobs[prior[2]]["after"], *landed})
@@ -473,35 +487,122 @@ def refined(jobs, pages, room, rounds=3):
     return best
 
 
-def settled(order, jobs, pages, room, rounds=12):
-    """(jobs, starts) by `order`, where every CPU job has the time it needs beside the transfers that run during it.
+def beside(jobs, start):
+    """{job: ns it needs for the transfers that run during it}, and {card read: the page it takes}.
 
-    beside: what a job takes longer when the bus works all through it; it grows with the share the bus works. Times only
-    grow from one round to the next, so the plan is always one that can be kept, if sometimes a little too long."""
-    slow = {name: job["ns"] for name, job in jobs.items() if job.get("beside") and job["ns"]}
-    if not slow:
-        return jobs, order(jobs, pages, room)
-    jobs = dict(jobs)
+    beside: what a job takes longer when the bus works all through it (a card read: through the arrival of its data).
+    same: what a card read takes longer still when those transfers read the cartridge memory bank it writes.
+    Each read takes the free page whose bank clashes least with the transfers beside it. Those read pages filled earlier,
+    so taking the reads in order settles every bank."""
+    bus = sorted((start[name], start[name] + job["ns"], name) for name, job in jobs.items() if job["lanes"] == ("PI",) and job["ns"])
+    begins, need, page, taken = [row[0] for row in bus], {}, {}, {}
+
+    def bank(name):
+        job = jobs[name]
+        if "source" in job:                          # A piece that lands early belongs to its read.
+            name = job["source"] if "at" not in jobs[job["source"]] else jobs[job["source"]]["after"][0]
+            job = jobs[name]
+        return job.get("bank") if name not in page else job["banks"][page[name]]
+
+    for name in sorted((name for name, job in jobs.items() if job.get("beside") or "banks" in job), key=start.get):
+        job = jobs[name]
+        full, end = job.get("plain", job["ns"]), start[name] + job["ns"]
+        begin = start[name] + (full - job["data"] if "data" in job else 0)
+        shared, at = defaultdict(int), max(0, bisect.bisect_right(begins, begin) - 1)
+        while at < len(bus) and bus[at][0] < end:
+            if (both := min(end, bus[at][1]) - max(begin, bus[at][0])) > 0:
+                shared[bank(bus[at][2]) if "data" in job else None] += both
+            at += 1
+        clash = 0
+        if job.get("banks"):
+            spare = [k for k in range(len(job["banks"])) if taken.get(k, 0) <= start[name]]
+            if not spare:
+                raise ValueError(f"{name} finds no free card page")
+            page[name] = min(spare, key=lambda k: (shared.get(job["banks"][k], 0), taken.get(k, 0)))
+            taken[page[name]] = max(start[x] + jobs[x]["ns"] for x in users(job))
+            clash = shared.get(job["banks"][page[name]], 0)
+        elif "bank" in job:
+            clash = shared.get(job["bank"], 0)
+        if end > begin:
+            need[name] = full + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash) / (end - begin))
+    return need, page
+
+
+def longer(jobs, times):
+    """The same jobs with these longer times; pieces of a card read land later in step with it."""
+    jobs, inside = dict(jobs), moments(jobs)
+    for name, ns in times.items():
+        full = jobs[name].get("plain", jobs[name]["ns"])
+        jobs[name] = dict(jobs[name], ns=ns, plain=full)
+        for piece in inside.get(name, ()):
+            first = jobs[piece].get("plain", jobs[piece]["at"])
+            jobs[piece] = dict(jobs[piece], at=math.ceil(first * ns / full), plain=first)
+    return jobs
+
+
+def shifted(jobs, old, start):
+    """The plan `start` of the jobs `old`, moved only as far as the longer times in `jobs` need. Every lane keeps its order,
+    and a job that needs a page or landing space waits for all that had been given back when it started. So it is always legal."""
+    end = lambda name: start[name] + old[name]["ns"]
+    backs = {"page": [], "space": []}
+    for name, job in old.items():
+        if "until" in job:
+            backs["page" if job["lanes"] == ("SD",) else "space"].append((max(map(end, users(job))), name))
+    for rows in backs.values():
+        rows.sort()
+    new, lane_free, given, given_at = {}, dict.fromkeys(LANES, 0), dict(page=0, space=0), dict(page=0, space=0)
+    for name in sorted(jobs, key=lambda name: (start[name], jobs[name]["rank"])):
+        job = jobs[name]
+        if "at" in job:
+            new[name] = new[job["after"][0]] + job["at"]
+            continue
+        begin = max([new[other] + jobs[other]["ns"] for other in job["after"]] + [lane_free[lane] for lane in job["lanes"]], default=0)
+        if "until" in job or "stays" in job:
+            kind = "page" if job["lanes"] == ("SD",) else "space"
+            rows = backs[kind]
+            while given[kind] < len(rows) and rows[given[kind]][0] <= start[name]:
+                given_at[kind] = max([given_at[kind]] + [new[x] + jobs[x]["ns"] for x in users(old[rows[given[kind]][1]]) if x in new])
+                given[kind] += 1
+            begin = max(begin, given_at[kind])
+        new[name] = begin
+        for lane in job["lanes"]:
+            lane_free[lane] = begin + job["ns"]
+    return new
+
+
+def settled(order, jobs, pages, room, rounds=12):
+    """(jobs, starts) by `order`, where every job has the time it needs beside the transfers that run during it.
+
+    The order is found once; then times grow and the plan shifts with them until every job has what it needs. Times only grow,
+    so the result can always be kept, if sometimes a little too long. A fresh order for the grown times is taken if it is shorter."""
+    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
+    most = {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}
+    start = order(jobs, pages, room)
+    if not most:
+        return jobs, start
+    full = lambda name: jobs[name].get("plain", jobs[name]["ns"])
+    short = lambda need: {name: min(need[name] + most[name] // 50, full(name) + most[name]) for name in most if need.get(name, 0) > jobs[name]["ns"]}
     for turn in range(rounds + 1):
-        start = order(jobs, pages, room)
-        bus = sorted((start[name], start[name] + job["ns"]) for name, job in jobs.items() if job["lanes"] == ("PI",) and job["ns"])
-        begins, grown = [row[0] for row in bus], {}
-        for name, ns in slow.items():
-            lo, hi, shared = start[name], start[name] + jobs[name]["ns"], 0
-            at = max(0, bisect.bisect_right(begins, lo) - 1)
-            while at < len(bus) and bus[at][0] < hi:
-                shared += max(0, min(hi, bus[at][1]) - max(lo, bus[at][0]))
-                at += 1
-            need = ns + math.ceil(jobs[name]["beside"] * shared / (hi - lo))
-            if need > jobs[name]["ns"]:
-                grown[name] = need
+        need, page = beside(jobs, start)
+        grown = short(need)                          # A little more than it needs, or the last few would move for many rounds.
         if not grown:
-            return jobs, start
+            break
         if turn == rounds - 1:                       # Still moving: give every one of them all it can need.
-            grown = {name: ns + jobs[name]["beside"] for name, ns in slow.items()}
-        for name, ns in grown.items():
-            jobs[name] = dict(jobs[name], ns=ns)
-    raise AssertionError("no CPU job can need more than all of its extra time")
+            grown = {name: full(name) + extra for name, extra in most.items()}
+        old, jobs = jobs, longer(jobs, grown)
+        start = shifted(jobs, old, start)
+    else:
+        raise AssertionError("no job can need more than all of its extra time")
+    length = lambda plan: max(plan[name] + job["ns"] for name, job in jobs.items())
+    try:
+        again = order(jobs, pages, room)
+        if length(again) < length(start):
+            need, other = beside(jobs, again)
+            if not short(need):
+                start, page = again, other
+    except ValueError:
+        pass                                         # This order locks up with the longer times.
+    return {name: dict(job, page=page[name]) if name in page else job for name, job in jobs.items()}, start
 
 
 def check(jobs, start, pages, room):
@@ -615,10 +716,13 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
 def both(jobs, pages, room, *, seconds=None, name="window"):
     """Listed order, work-ahead order, and the free order searched from the shorter of them.
 
-    CPU work that takes longer beside a transfer gets all of that time here, which can always be kept. Without it no order
-    gains more than the sum of it, so the bound is lowered by that sum, and such a plan is not called proven."""
-    extra = sum(job.get("beside", 0) for job in jobs.values())
-    jobs = {name: dict(job, ns=job["ns"] + job["beside"]) if "beside" in job else job for name, job in jobs.items()}
+    Work that takes longer beside a transfer gets all of that time here, which can always be kept. Without it no order
+    gains more than the sum of it, so the bound is lowered by that sum, or is the floor of the jobs without it if that is
+    higher, and such a plan is not called proven."""
+    plain = floor(jobs)
+    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
+    extra = sum(most.values())
+    jobs = longer(jobs, {name: jobs[name]["ns"] + more for name, more in most.items() if more})
     length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6
     plans = {"listed": listed(jobs, pages, room)}
     try:
@@ -630,7 +734,7 @@ def both(jobs, pages, room, *, seconds=None, name="window"):
     for plan in plans.values():
         if wrong := check(jobs, plan, pages, room):
             raise ValueError("; ".join(wrong[:5]))
-    return dict(jobs=len(jobs), **{f"{kind}_ms": length(plan) for kind, plan in plans.items()}, bound_ms=max(0, low - extra) / 1e6, proven=proven and not extra,
+    return dict(jobs=len(jobs), **{f"{kind}_ms": length(plan) for kind, plan in plans.items()}, bound_ms=max(plain, low - extra) / 1e6, proven=proven and not extra,
                 busy_ms={lane: sum(job["ns"] for job in jobs.values() if lane in job["lanes"]) / 1e6 for lane in LANES},
                 starts=plans)
 

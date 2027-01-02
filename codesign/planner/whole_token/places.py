@@ -15,9 +15,10 @@ It is a search, not a proof: the result carries the floor no plan can beat (whol
 import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
+from coverage import coverage, lines
 from duties import program
 from window import ahead, both, check, pool, refined, settled, stretch
-from whole_reply import bound, settings
+from whole_reply import bound, page_banks, settings
 
 SHORT = 3
 
@@ -178,6 +179,13 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
                 stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes)
 
 
+def covered(task):
+    """What this search chose, only priced, or left out."""
+    own = {"prompt positions running ahead": range(task["prompt"] if task.get("ahead") is None else 1),
+           "when kept weights arrive": (False,) if task["cold"] else (False, True)}
+    return coverage(task["work"], task["choices"] | own, plan.PRICE, dict(standing="missing", why="this solver does not charge them"), jobs=True)
+
+
 def part(task, point, word, lo, hi, *, seconds=None):
     """One stretch of a plan with every order free (CP-SAT): best time, lower bound, and whether it ended on a proof."""
     jobs = build(task, point, task["reply"], word, lo, hi)
@@ -202,6 +210,8 @@ def main():
     load = lambda path: json.load(open(path))
     work, machine = load(args.work), load(args.machine)
     work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
+    if "sd_bank" in (profile := machine["build_prices"][args.build]):
+        work.setdefault("card_page_banks", page_banks(work, machine["sd_bank_overlap"][profile["sd_bank"]]["bank_mask"]))
     picks = load(args.picks) if args.picks else None
     task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple((json.loads(args.where) | args.fix).items()), cold=args.cold)
     task["choices"] = {name: options for name, options in task["choices"].items() if name not in args.fix}
@@ -227,11 +237,13 @@ def main():
     jobs = build(task, rows[0]["plan"], args.reply)
     needs = program(jobs, rows[0]["plan"][1], pool(jobs, rows[0]["plan"][0] * plan.SLOT), [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
     floor = bound(plan, work, machine, args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
-    json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs), open(args.output, "w"), indent=1)
+    json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs, coverage=covered(task)), open(args.output, "w"), indent=1)
     print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "
           f"floor {floor:.0f}, {tried} plans, a search and not a proof\n  {rows[0]['plan']}")
     print("  the program must give units their next work while the CPU computes; ms lost if it looks only between CPU jobs: "
           f"{needs['ms_lost_if_it_looks_only_between_cpu_jobs']}; if the CPU waits for each transfer: {needs['ms_lost_if_the_cpu_waits_for_each_transfer']}")
+    for line in lines(covered(task)):
+        print("  " + line)
 
 
 if __name__ == "__main__":

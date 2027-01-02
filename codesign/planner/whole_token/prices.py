@@ -217,7 +217,8 @@ def bank_price(key, machine):
     known_clock = _BANK_CLOCKS.get(key)
     if known_clock is not None:
         require_card_clock(known_clock, source_clock, f"bank class {key!r}")
-    return dict(bank_samples=periods, bank_mask=mask, clock_mhz=source_clock)
+    # rows: in words, with its source, why the open memory row changes no time here beyond these figures.
+    return dict(bank_samples=periods, bank_mask=mask, clock_mhz=source_clock, **({"rows": row["rows"]} if row.get("rows") else {}))
 
 
 def priced_banks(job, machine):
