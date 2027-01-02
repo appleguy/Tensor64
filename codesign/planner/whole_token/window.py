@@ -267,11 +267,12 @@ def listed(jobs, pages, room):
     return start
 
 
-def ahead(jobs, pages, room):
+def ahead(jobs, pages, room, notice=()):
     """Starts when every lane takes the first ready job in listed order, skipping those that cannot start yet.
 
     The last page and landing space are kept for the first listed job still to start, so the plan cannot lock itself up.
     What nobody can use yet fills at most half of the pages and of the landing space.
+    notice: lanes that get their next work only between CPU jobs, as in a program that does not look while it computes.
     """
     nexts, waiting = defaultdict(list), {name: len(job["after"]) for name, job in jobs.items()}
     for name, job in jobs.items():
@@ -281,11 +282,13 @@ def ahead(jobs, pages, room):
     frees, left = defaultdict(list), {}
     for name, job in jobs.items():
         if "until" in job:
-            users = job["until"] if job["lanes"] == ("SD",) else [job["until"]]
+            users = job["until"] if "SD" in job["lanes"] else [job["until"]]
             left[name] = len(users)
             for other in users:
                 frees[other].append(name)
-    lane_of = lambda job: "both" if len(job["lanes"]) > 1 else job["lanes"][0]
+    lane_of = lambda job: "both" if set(job["lanes"]) == {"CPU", "RSP"} else "+".join(job["lanes"])
+    move_of = lambda lane: next((x for x in lane.split("+") if x in ("SD", "PI")), None)
+    held = sorted({lane_of(job) for job in jobs.values()} - {*LANES, "both"})       # Transfers the CPU waits for.
     ready, queue, head = defaultdict(list), defaultdict(list), defaultdict(int)
     for name in sorted(jobs, key=turn.get):
         queue[lane_of(jobs[name])].append(name)
@@ -306,9 +309,9 @@ def ahead(jobs, pages, room):
                 elif other != move:
                     found.add(other)
         return found
-    user = {name: needs(name) for name, job in jobs.items() if job["lanes"] == ("PI",) and "until" in job}
+    user = {name: needs(name) for name, job in jobs.items() if "PI" in job["lanes"] and "until" in job}
     user.update({name: set().union(*(user[move] for move in job["until"] if move in user)) for name, job in jobs.items()
-                 if job["lanes"] == ("SD",) and "until" in job})
+                 if "SD" in job["lanes"] and "until" in job})
     missing = {name: len(rows) for name, rows in user.items()}      # work still to do before a block that landed can be used
     lets = defaultdict(list)
     for name, rows in user.items():
@@ -316,9 +319,9 @@ def ahead(jobs, pages, room):
             lets[other].append(name)
     busy, start, now, events = dict.fromkeys(LANES, False), {}, 0, []
     while True:
-        for lane in ("SD", "PI", "both", "RSP", "CPU"):
-            lanes = ("CPU", "RSP") if lane == "both" else (lane,)
-            if any(busy[x] for x in lanes) or not ready[lane]:
+        for lane in ("SD", "PI", *held, "both", "RSP", "CPU"):
+            lanes, move = ("CPU", "RSP") if lane == "both" else tuple(lane.split("+")), move_of(lane)
+            if any(busy[x] for x in lanes) or not ready[lane] or lane in notice and busy["CPU"]:
                 continue
             if lane == "both" and jobs[ready[lane][0][1]]["ns"] > 50_000 and any(ready[x] and ready[x][0] < ready[lane][0] for x in lanes):
                 continue                             # Earlier work of one processor goes first, except before a short set-up.
@@ -330,10 +333,10 @@ def ahead(jobs, pages, room):
             while ready[lane]:
                 row = heapq.heappop(ready[lane])
                 size, keep = jobs[row[1]].get("space", 0), row[1] != oldest
-                if keep and lane in half and missing.get(row[1]) and parked[lane] + (size or 1) > half[lane]:
+                if keep and move and missing.get(row[1]) and parked[move] + (size or 1) > half[move]:
                     passed.append(row)
                     continue
-                if (lane != "SD" or pages > keep or "until" not in jobs[row[1]]) and (lane != "PI" or room >= size + keep * biggest):
+                if (move != "SD" or pages > keep or "until" not in jobs[row[1]]) and (move != "PI" or room >= size + keep * biggest):
                     name = row[1]
                     break
                 passed.append(row)
@@ -341,10 +344,10 @@ def ahead(jobs, pages, room):
                 heapq.heappush(ready[lane], row)
             if name is None:
                 continue
-            pages -= lane == "SD" and "until" in jobs[name]
+            pages -= move == "SD" and "until" in jobs[name]
             room -= jobs[name].get("space", 0)
-            if lane in half and missing.get(name):
-                parked[lane] += jobs[name].get("space", 1)
+            if move and missing.get(name):
+                parked[move] += jobs[name].get("space", 1)
             start[name] = now
             for x in lanes:
                 busy[x] = True
@@ -359,12 +362,12 @@ def ahead(jobs, pages, room):
             for other in frees[name]:
                 left[other] -= 1
                 if not left[other]:
-                    pages += jobs[other]["lanes"] == ("SD",)
+                    pages += "SD" in jobs[other]["lanes"]
                     room += jobs[other].get("space", 0)
             for other in lets[name]:
                 missing[other] -= 1
                 if not missing[other] and other in start:
-                    parked[jobs[other]["lanes"][0]] -= jobs[other].get("space", 1)
+                    parked[move_of(lane_of(jobs[other]))] -= jobs[other].get("space", 1)
             for other in nexts[name]:
                 waiting[other] -= 1
                 if not waiting[other]:

@@ -12,6 +12,7 @@ It is a search, not a proof: the result carries the floor no plan can beat (whol
 import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
+from duties import program
 from window import ahead, check, stretch
 from whole_reply import bound, settings
 
@@ -34,14 +35,19 @@ def word_of(name, size):
     return int(name.split(" ")[0].split(".")[0].rstrip("ab")) // size
 
 
+def build(task, point, reply):
+    """Jobs of one plan."""
+    landings, pages, scouts, keep, blocks, way = point
+    rule = tuple(name for step, count in keep for name in task["names"][step][:count])
+    return stretch(plan, task["work"], task["machine"], task["prompt"], reply, None, 0, None, picks=task["picks"], where=way,
+                   scouts=scouts, cold=task["cold"], read_blocks=blocks, space=(landings, pages, rule))
+
+
 def replay(task, point, reply):
     """(whole ms, first ms, problem) of one plan, replayed for `reply` words and stretched to the full reply."""
-    landings, pages, scouts, keep, blocks, way = point
-    common = dict(picks=task["picks"], where=way, scouts=scouts, cold=task["cold"], read_blocks=blocks)
+    landings, pages = point[:2]
     try:
-        names = task["names"]
-        rule = tuple(name for step, count in keep for name in names[step][:count])
-        jobs = stretch(plan, task["work"], task["machine"], task["prompt"], reply, None, 0, None, space=(landings, pages, rule), **common)
+        jobs = build(task, point, reply)
         start = ahead(jobs, pages, landings * plan.SLOT)
     except (plan.PlacementError, ValueError) as problem:
         return None, None, str(problem)[:100]
@@ -187,10 +193,14 @@ def main():
         full = replay(task, point, args.reply)
         rows.append(dict(whole_ms=full[0], first_ms=full[1], problem=full[2], estimate_ms=whole, plan=point))
     rows.sort(key=lambda row: row["whole_ms"] or 1e18)
+    jobs = build(task, rows[0]["plan"], args.reply)
+    needs = program(jobs, rows[0]["plan"][1], rows[0]["plan"][0] * plan.SLOT, [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
     floor = bound(plan, work, machine, args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
-    json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows), open(args.output, "w"), indent=1)
+    json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs), open(args.output, "w"), indent=1)
     print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "
           f"floor {floor:.0f}, {tried} plans, a search and not a proof\n  {rows[0]['plan']}")
+    print("  the program must give units their next work while the CPU computes; ms lost if it looks only between CPU jobs: "
+          f"{needs['ms_lost_if_it_looks_only_between_cpu_jobs']}; if the CPU waits for each transfer: {needs['ms_lost_if_the_cpu_waits_for_each_transfer']}")
 
 
 if __name__ == "__main__":
