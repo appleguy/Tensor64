@@ -88,6 +88,13 @@ integer picoseconds and data intervals are physical byte addresses.
   `staging_bursts`. Every burst reaches the same arbiter. A `refresh` job
   supplies `cycles` and `close_banks` and takes the next available grant.
   Use explicit refresh releases for a timing scenario.
+- A `wait` job takes `ps` without the bus. `lanes` names what a job holds
+  (default: its agent), so a CPU job can hold the RSP too and a card read
+  has a lane of its own. `after_start` waits for the start of a job.
+- A `cpu` job whose traffic is known by count only gives `lines`
+  (`refills`, `writebacks`, `address`, `span`) instead of `events`: its
+  misses come evenly through `in_cache_ps`, and cache tags are not used.
+  `simulate/replay_plan.py` replays a solved plan this way.
 - Results are keyed by caller job ID. `start_ps`, `end_ps`, and `drain_ps`
   describe the admission, engine retirement and posted write drain. The
   wait fields report pre-admission queue time, summed event grant wait,

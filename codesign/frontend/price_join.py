@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE.parent / "kernels"))
 import costs
 import formula
 import programs
-from beside import shares
+from beside import lines, shares
 
 CONSOLE = HERE.parent / "planner/inputs/console.json"
 JOINT = {"q": "attention", "k": "attention", "v": "attention"}    # Matrices read at the same point of a pass.
@@ -46,36 +46,37 @@ def launches():
 
 
 class Cost(float):
-    """CPU microseconds, with what it takes longer beside a cartridge transfer (bus), an RSP that moves data (rsp), and both at once."""
-    def __new__(cls, us, bus=0., rsp=0., both=0.):
+    """CPU microseconds, and what comes with them: `more` holds, in the order of BESIDE, how much longer they take beside a
+    cartridge transfer, an RSP that moves data, and both at once; then the cache lines they read from RDRAM and write back."""
+    def __new__(cls, us, more=()):
         new = float.__new__(cls, us)
-        new.bus, new.rsp, new.both = bus, rsp, both
+        new.more = tuple(more) or (0.,) * len(BESIDE)
         return new
 
     def __add__(self, other):
-        return Cost(float(self) + float(other), self.bus + getattr(other, "bus", 0.), self.rsp + getattr(other, "rsp", 0.),
-                    self.both + getattr(other, "both", 0.))
+        return Cost(float(self) + float(other), map(sum, zip(self.more, getattr(other, "more", (0.,) * len(BESIDE)))))
     __radd__ = __add__
 
     def __mul__(self, times):
-        return Cost(float(self) * times, self.bus * times, self.rsp * times, self.both * times)
+        return Cost(float(self) * times, (part * times for part in self.more))
     __rmul__ = __mul__
 
     def __truediv__(self, parts):
         return self * (1 / parts)
 
 
-BESIDE = ("cpu_beside", "cpu_beside_rsp", "cpu_beside_both")
+BESIDE = ("cpu_beside", "cpu_beside_rsp", "cpu_beside_both", "cpu_refills", "cpu_writebacks")
 
 
 def slowed(item):
     """Puts the extra time beside transfers next to each CPU cost of a step, a block or one of their options."""
-    for key, names in (("pre_cpu", BESIDE), ("cpu", BESIDE), ("us", BESIDE), ("alone_cpu_us", ("alone_beside", None, None))):
+    for key, names in (("pre_cpu", BESIDE), ("cpu", BESIDE), ("us", BESIDE), ("alone_cpu_us", ("alone_beside",))):
         price = item.get(key)
         parts = price if isinstance(price, dict) else {"position": price}
-        for name, lane in zip(names, ("bus", "rsp", "both")):
-            if name and any(getattr(part, lane, 0.) for part in parts.values()):
-                item[name] = {part: getattr(us, lane, 0.) for part, us in parts.items()}
+        for at, name in enumerate(names):
+            found = {part: us.more[at] if isinstance(us, Cost) else 0. for part, us in parts.items()}
+            if any(found.values()):
+                item[name] = found
 
 
 class Prices:
@@ -83,7 +84,8 @@ class Prices:
         self.table, self.used, self.missing = machine["unit_prices"], {}, Counter()
         self.transfer = machine["rsp"]["transfer beyond the event simulator"]
         beside = machine["beside"]
-        self.pieces = json.loads((HERE.parent / "planner/inputs" / beside["table"]).read_text())[beside["use"]]
+        table = json.loads((HERE.parent / "planner/inputs" / beside["table"]).read_text())
+        self.pieces, self.lines = table["added"][beside["use"]], table["lines"]
 
     def note(self, name, us, source):
         self.used[name] = dict(us=us, source=source)
@@ -98,8 +100,8 @@ class Prices:
         if row["per"] != per:
             raise ValueError(f"{name}: priced per {row['per']}, asked per {per}")
         self.note(name, row["us"], f"{row['standing']}: {row['source']}")
-        added = shares(row["beside"]["like"], self.pieces) if "beside" in row else {}
-        return Cost(row["us"], *(row["us"] * added.get(load, 0.) for load in ("bus", "rsp", "both"))) * count
+        like = row["beside"]["like"] if "beside" in row else {}
+        return Cost(row["us"], (row["us"] * part for part in (*shares(like, self.pieces).values(), *lines(like, self.pieces, self.lines))) if like else ()) * count
 
     def need(self, name, per, count):
         value = self.unit(name, per, count)

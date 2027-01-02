@@ -28,7 +28,7 @@ from duties import program
 from link import linked
 from places import build, cheapest, covered, points, prepare, search, word_of
 from whole_reply import bound, page_banks
-from window import ahead, check, pool, refined, settled, users
+from window import ahead, check, demands, pool, refined, settled, users
 
 
 def compared(task, point):
@@ -99,12 +99,13 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
             buffers[job] = dict({key: True for key in ("lent", "work") if key in row}, space="cartridge" if page else "rdram", bytes=point[4] * plan.SLOT if page else row["bytes"],
                                 slot=point[4] * plan.SLOT if page else row["space"],   # 0: shares a slot, or has its own home.
                                 writer=job, readers=list(readers), start=start[job], end=max((end[other] for other in readers), default=finish))
+    asks = demands(jobs, start)
     floor = bound(plan, work, cheapest(machine, name), prompt, words, picks=picks, cold=cold)["ms"]
     last = link[-1] if link else None
     return dict(
         model=work.get("model"), start=priced["start"], prompt_positions=prompt, words=words, plan=point, plans_tried=tried,
         whole_ms=finish / 1e6, words_ms=[ends[word] / 1e6 for word in sorted(ends)], floor_ms=floor, gap_ms=finish / 1e6 - floor, finish=finish,
-        jobs={job: dict(start=start[job], end=end[job], lanes=list(row["lanes"]), **({"page": row["page"]} if "page" in row else {})) for job, row in jobs.items()},
+        jobs={job: dict(asks[job], start=start[job], end=end[job], lanes=list(row["lanes"]), **({"page": row["page"]} if "page" in row else {})) for job, row in jobs.items()},
         buffers=buffers, options=options, link=link, coverage=covered(task),
         the_program_must=program(jobs, pages, room, [stage["op"] for stage in plan.S][-task["stages"]:], words),
         proof="choices: a search that stopped on time, not proven. Order and start times: " + (

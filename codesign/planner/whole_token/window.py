@@ -25,6 +25,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from launches import price as cost_of
+from whole_reply import CPU_MORE
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "kernels"))     # instruction_memory
 
@@ -210,7 +211,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         rank += 1
         return name
 
-    extra = lambda row: {name: round(row[key] * 1000) for name, key in (("beside", "cpu_beside"), ("beside_rsp", "cpu_beside_rsp"), ("beside_both", "cpu_beside_both")) if row.get(key)}
+    extra = lambda row: {name: round(row[key] * 1000) for name, key in (("beside", "cpu_beside"), ("beside_rsp", "cpu_beside_rsp"), ("beside_both", "cpu_beside_both")) if row.get(key)} | {name: round(row[key]) for name, key in (("refills", "cpu_refills"), ("writebacks", "cpu_writebacks")) if row.get(key)}
     moving = lambda row: {"moves": round(row["rsp_moves"] * 1000)} if row.get("rsp_moves") else {}
 
     def steps():
@@ -251,7 +252,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
             order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
             turn_of[0] = None
-            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0., cpu_beside_rsp=0., cpu_beside_both=0., rsp_moves=0.), order, [],
+            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., rsp_moves=0., **dict.fromkeys(CPU_MORE, 0.)), order, [],
                    lambda block: told[block["name"] not in early], lambda block: gates[block["name"] in late])
             slot[0] = max((jobs[job]["rank"] for job, name in finished.items() if name in early), default=rank) + .5
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
@@ -355,13 +356,13 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     if sum(pieces) != block["bytes"] or any(type(piece) is not int or piece <= 0 for piece in pieces):
                         raise ValueError(f"{block['name']}: pieces are whole bytes that add up to the block")
                     for k, piece in enumerate(pieces[:-1]):     # A block across two card reads: the CPU starts each piece after the one before.
-                        part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + gap, ask, space=hold)
+                        part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + gap, ask, space=hold, carries=piece)
                         if begun and begun.get("irq_us"):
                             jobs[part]["steals"] = round(begun["irq_us"] * 1000)
                         firsts, hold = firsts + [part], 0
                         ask = [add(f"{name} piece {k + 1} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, [part] + free)] if cost else [part]
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + gap, ask,
-                                  space=hold)]
+                                  space=hold, carries=pieces[-1])]
                     if begun and begun.get("irq_us"):
                         jobs[landed[0]]["steals"] = round(begun["irq_us"] * 1000)
                     if bank_of is not None:          # The bank it reads: its home's, or that of the page a card read took.
@@ -701,6 +702,20 @@ def beside(jobs, start):
             need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash + job.get("beside_rsp", 0) * busy
                                                             + twice * (job.get("beside_both", 0) - job.get("beside", 0) - job.get("beside_rsp", 0))) / (end - begin))
     return need, page
+
+
+def demands(jobs, start):
+    """{job: what it asks of the console}, for the event simulator: its lanes, what it waits for, its ns with nothing else using
+    RDRAM (interrupts of transfers that end in it included), and its traffic: refills and writebacks (cache lines), moves
+    (ns of an RSP job spent moving data), carries (bytes of a cartridge transfer)."""
+    quiet = {name: {key: value for key, value in job.items() if key not in ("beside", "beside_rsp", "beside_both")} if "CPU" in job["lanes"] else job for name, job in jobs.items()}
+    need, _ = beside(quiet, start)
+    asks = {}
+    for name, job in jobs.items():
+        cpu = "CPU" in job["lanes"]
+        asks[name] = dict(alone=need.get(name, job.get("plain", job["ns"])) if cpu else job["ns"], after=job["after"],
+                          **{key: job[key] for key in ("at", "refills", "writebacks", "moves", "carries") if job.get(key) is not None})
+    return asks
 
 
 def extras(jobs):

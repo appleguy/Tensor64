@@ -39,7 +39,7 @@ class Console(unittest.TestCase):
         sys.path.insert(0, str(HERE.parent.parent / "frontend"))
         from beside import shares
         pieces = json.loads((HERE / M["beside"]["table"]).read_text())
-        for column in pieces.values():
+        for column in pieces["added"].values():
             for name, row in M["unit_prices"].items():
                 if "beside" in row:
                     added = shares(row["beside"]["like"], column)

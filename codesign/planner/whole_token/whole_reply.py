@@ -55,7 +55,8 @@ FREED = "working areas of the prompt, later"
 HOLD = "weights that stay from the second word on"
 BANKS = "cartridge bank of each card page"
 ORDERS = ("listed", "alternate", "most used first")
-COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside", "cpu_beside_rsp", "cpu_beside_both", "alone_beside", "rsp_moves")
+CPU_MORE = ("cpu_beside", "cpu_beside_rsp", "cpu_beside_both", "cpu_refills", "cpu_writebacks")     # what comes with CPU work; see the list of costs below
+COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", *CPU_MORE, "alone_beside", "rsp_moves")
 
 
 def cost(price, count, start):
@@ -138,7 +139,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
         for row in stage.pop("codes", ()):
             if (row["input"], row["format"]) not in coded:
                 coded.add((row["input"], row["format"]))
-                for key, us in (("pre_cpu", row["us"]), *((key, row[key]) for key in ("cpu_beside", "cpu_beside_rsp", "cpu_beside_both") if key in row)):
+                for key, us in (("pre_cpu", row["us"]), *((key, row[key]) for key in CPU_MORE if key in row)):
                     stage[key] = stage.get(key, 0.) + cost(us, here, begin)
         run(stage, "pre_cpu", "pre_rsp", here)
         blocks, ahead = [], []
@@ -242,10 +243,11 @@ def page_banks(work, mask):
 # cpu_beside      its CPU work, with a cartridge transfer running all through it
 # cpu_beside_rsp  its CPU work, with the RSP moving data all through it
 # cpu_beside_both its CPU work, with both all through it (not the sum of the two; without this cost it is)
+# cpu_refills     data-cache lines its CPU work reads from RDRAM, and cpu_writebacks those it writes back: for the event simulator
 # alone_beside    its work with the RSP idle (alone_cpu_us), with a cartridge transfer running all through it
 # rsp_moves       how much of its RSP time the RSP spends moving data
-BESIDES = ("parallel_cpu_us", "alone_cpu_us", "cpu_beside", "cpu_beside_rsp", "cpu_beside_both", "alone_beside", "rsp_moves")
-STEP_COSTS = ("pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside", "cpu_beside_rsp", "cpu_beside_both", "rsp_moves")
+BESIDES = ("parallel_cpu_us", "alone_cpu_us", *CPU_MORE, "alone_beside", "rsp_moves")
+STEP_COSTS = ("pre_cpu", "pre_rsp", "parallel_cpu_us", *CPU_MORE, "rsp_moves")
 BLOCK_COSTS = ("cpu", "rsp", *BESIDES)
 
 

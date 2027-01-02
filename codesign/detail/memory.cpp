@@ -137,6 +137,7 @@ public:
     void cpu(const Json& job) {
         Ps elapsed = 0;
         const auto total = number(job,"in_cache_ps");
+        if (job.contains("lines")) return lines(job.at("lines"),total);
         for (const auto& event : job.at("events")) {
             const auto before = number(event,"before_ps");
             elapsed = sum(elapsed,before);
@@ -159,6 +160,26 @@ public:
                 private_ps_ = number(costs_,event.at("op")=="write" ? "store_return" : "read_return");
         }
         tail_ = private_work(sum(private_ps_,total-elapsed),{tail_});
+        private_ps_ = 0;
+    }
+
+    // Cache-line traffic known by count, not by access: misses evenly apart, each on the next line of a
+    // range, and the written lines spread among them. Tags are not used.
+    void lines(const Json& work, Ps total) {
+        const Ps misses = number(work,"refills"), written = number(work,"writebacks");
+        const Ps base = number(work,"address")/16*16, span = std::max<Ps>(number(work,"span",16)/16,1);
+        if (written>misses) throw std::invalid_argument("more written lines than misses");
+        private_ps_ = 0;
+        for (Ps i=0; i<misses; ++i) {
+            const auto before = total/(misses+1) + (i<total%(misses+1) ? 1 : 0);
+            tail_ = private_work(sum(private_ps_,before),{tail_});
+            const auto line = product((lines_+i)%span,16);
+            tail_ = request(Agent::cpu,Direction::read,base+line,16,{tail_},"d_refill");
+            if ((i+1)*written/misses > i*written/misses) post({base+product(span,16)+line,16});
+            private_ps_ = number(costs_,"read_return");
+        }
+        lines_ += misses;
+        tail_ = private_work(sum(private_ps_,total/(misses+1)),{tail_});
         private_ps_ = 0;
     }
 
@@ -215,26 +236,29 @@ public:
         prefix_ = prefix(i);
         serial_ = 0;
         const auto agent = job.at("agent").get<std::string>();
-        if (agent=="cpu" && !cpu_tail_.empty()) after.push_back(cpu_tail_);
-        if (agent=="rsp" && !rsp_tail_.empty()) after.push_back(rsp_tail_);
-        if ((agent=="pi" || agent=="cartridge") && !pi_tail_.empty()) after.push_back(pi_tail_);
+        std::vector<std::string> own;
+        if (agent=="cpu" || agent=="rsp") own = {agent};
+        if (agent=="pi" || agent=="cartridge") own = {"pi"};
+        const auto lanes = job.value("lanes",own);
+        for (const auto& lane : lanes)
+            if (auto last = lane_tail_.find(lane); last!=lane_tail_.end()) after.push_back(last->second);
         fence("start",number(job,"release_ps"),std::move(after));
         tail_ = prefix_+"start";
         if (agent=="cpu") {
             cpu(job);
-            cpu_tail_ = prefix_+"end";
         } else if (agent=="rsp") {
             dma(job,Agent::rsp);
-            rsp_tail_ = prefix_+"end";
         } else if (agent=="pi" || agent=="cartridge") {
             dma(job,agent=="pi" ? Agent::pi : Agent::cartridge);
-            pi_tail_ = prefix_+"end";
+        } else if (agent=="wait") {
+            tail_ = private_work(number(job,"ps"),{tail_});
         } else if (agent=="refresh") {
             refresh(job);
         } else {
             throw std::invalid_argument("unknown job agent: "+agent);
         }
         fence("end",0,{tail_});
+        for (const auto& lane : lanes) lane_tail_[lane] = prefix_+"end";
         std::vector<std::string> drains{prefix_+"end"};
         if (agent=="cpu" && !posted_.empty()) drains.push_back(posted_.back());
         fence("drain",0,std::move(drains));
@@ -246,7 +270,9 @@ private:
     Ps rows_, buffer_lines_, private_ps_ = 0;
     std::size_t serial_ = 0;
     Cache cache_;
-    std::string prefix_, tail_, cpu_tail_, rsp_tail_, pi_tail_;
+    Ps lines_ = 0;
+    std::string prefix_, tail_;
+    std::map<std::string,std::string> lane_tail_;       // the last job of each lane: cpu, rsp, pi or any other name
     std::deque<std::string> posted_;
     std::map<Ps,std::string> pending_;
 
@@ -317,6 +343,8 @@ Json simulate(Board& board, const Json& work, const Json& machine) {
             after.push_back(prefix(ids.at(id))+"end");
         for (const auto& id : job.value("after_drain",std::vector<std::string>{}))
             after.push_back(prefix(ids.at(id))+"drain");
+        for (const auto& id : job.value("after_start",std::vector<std::string>{}))
+            after.push_back(prefix(ids.at(id))+"start");
         replay.lower(job,i,std::move(after));
         result[job.at("id").get<std::string>()] = {
             {"start_ps",nullptr},{"end_ps",nullptr},{"drain_ps",nullptr},{"release_ps",number(job,"release_ps")},
