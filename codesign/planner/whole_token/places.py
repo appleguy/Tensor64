@@ -16,7 +16,7 @@ import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
 from duties import program
-from window import ahead, both, check, pool, refined, stretch
+from window import ahead, both, check, pool, refined, settled, stretch
 from whole_reply import bound, settings
 
 SHORT = 3
@@ -51,7 +51,7 @@ def replay(task, point, reply, order=ahead):
     landings, pages = point[:2]
     try:
         jobs = build(task, point, reply)
-        start = order(jobs, pages, pool(jobs, landings * plan.SLOT))
+        jobs, start = settled(order, jobs, pages, pool(jobs, landings * plan.SLOT))
     except (plan.PlacementError, ValueError) as problem:
         return None, None, str(problem)[:100]
     wrong = check(jobs, start, pages, pool(jobs, landings * plan.SLOT))

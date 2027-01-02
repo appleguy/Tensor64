@@ -15,8 +15,10 @@ Not in it: bus beside card slowdown, cache refills, RDRAM rows, other sizes of r
 choice of homes, and what the stretch before left behind.
 """
 import argparse
+import bisect
 import heapq
 import json
+import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -112,6 +114,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         rank += 1
         return name
 
+    beside = lambda row: {"beside": round(row["cpu_beside"] * 1000)} if row.get("cpu_beside") else {}
+
     def steps():
         """(label, stage, its blocks, what it waits for, what names a block, what else a block's launch waits for)."""
         before = []                                  # what the next stage waits for
@@ -139,12 +143,12 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             for k, part in ((0, first), (1, second)):
                 turn_of[0] = None if k else slot[0]
                 work_us = part["pre_cpu"] + part.get("parallel_cpu_us", 0.)
-                gates.append([add(f"{op}{'ab'[k]} cpu", ("CPU",), work_us, fronts[k])] if work_us else list(fronts[k]))
+                gates.append([add(f"{op}{'ab'[k]} cpu", ("CPU",), work_us, fronts[k], **beside(part))] if work_us else list(fronts[k]))
             early, late = ({block["name"] for block in part["blocks"]} for part in (first, second))
             told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
             order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
             turn_of[0] = None
-            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0.), order, [],
+            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0.), order, [],
                    lambda block: told[block["name"] not in early], lambda block: gates[block["name"] in late])
             slot[0] = max((jobs[job]["rank"] for job, name in finished.items() if name in early), default=rank) + .5
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
@@ -155,7 +159,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         finished.clear()
         gate = before
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
-            gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate)]
+            gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **beside(stage))]
         if stage["pre_rsp"]:
             gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate)]
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
@@ -175,6 +179,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 last.append((at, block))
             else:
                 reads.append([(at, block)])
+        opened, last_launch = (None, None), []       # one block ahead: this matrix and its first launch, then the last launch so far
         prior = None                                 # one thread: matrix, set-up and CPU work of the block before
         for r, group in enumerate(reads):
             first = group[0][1]
@@ -217,6 +222,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     landed = [kept[block["name"]]]
                 elif home(block) != "ram":
                     came = [f"{name} landed"] if f"{name} landed" in jobs else held
+                    if bus.one_block_ahead:
+                        came = came + (opened[1] if opened[0] == matrix(block) else last_launch or before)
                     ask = [add(f"{name} ask bus", ("CPU",) if bus.queued else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
                                   space=block["bytes"])]
@@ -226,6 +233,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
                 run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
+                last_launch = ready if 0 < alone <= 50. else [run]
+                if opened[0] != matrix(block):
+                    opened = matrix(block), last_launch
                 for move in landed:
                     if move in moves and "stays" not in jobs[move]:
                         jobs[move]["until"] = run
@@ -233,7 +243,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                             kept[block["name"]] = move
                     elif move == kept.get(block["name"]):
                         jobs[move]["until"] = [jobs[move]["until"], run]
-                after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run])
+                after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run], **beside(block))
                 if one_thread:
                     if prior and prior[0] == matrix(block) and landed:
                         jobs[prior[2]]["after"] = sorted({*jobs[prior[2]]["after"], *landed})
@@ -460,6 +470,37 @@ def refined(jobs, pages, room, rounds=3):
     return best
 
 
+def settled(order, jobs, pages, room, rounds=12):
+    """(jobs, starts) by `order`, where every CPU job has the time it needs beside the transfers that run during it.
+
+    beside: what a job takes longer when the bus works all through it; it grows with the share the bus works. Times only
+    grow from one round to the next, so the plan is always one that can be kept, if sometimes a little too long."""
+    slow = {name: job["ns"] for name, job in jobs.items() if job.get("beside") and job["ns"]}
+    if not slow:
+        return jobs, order(jobs, pages, room)
+    jobs = dict(jobs)
+    for turn in range(rounds + 1):
+        start = order(jobs, pages, room)
+        bus = sorted((start[name], start[name] + job["ns"]) for name, job in jobs.items() if job["lanes"] == ("PI",) and job["ns"])
+        begins, grown = [row[0] for row in bus], {}
+        for name, ns in slow.items():
+            lo, hi, shared = start[name], start[name] + jobs[name]["ns"], 0
+            at = max(0, bisect.bisect_right(begins, lo) - 1)
+            while at < len(bus) and bus[at][0] < hi:
+                shared += max(0, min(hi, bus[at][1]) - max(lo, bus[at][0]))
+                at += 1
+            need = ns + math.ceil(jobs[name]["beside"] * shared / (hi - lo))
+            if need > jobs[name]["ns"]:
+                grown[name] = need
+        if not grown:
+            return jobs, start
+        if turn == rounds - 1:                       # Still moving: give every one of them all it can need.
+            grown = {name: ns + jobs[name]["beside"] for name, ns in slow.items()}
+        for name, ns in grown.items():
+            jobs[name] = dict(jobs[name], ns=ns)
+    raise AssertionError("no CPU job can need more than all of its extra time")
+
+
 def check(jobs, start, pages, room):
     """What a plan breaks, by its own sums."""
     end = {name: start[name] + job["ns"] for name, job in jobs.items()}
@@ -536,7 +577,12 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
 
 
 def both(jobs, pages, room, *, seconds=None, name="window"):
-    """Listed order, work-ahead order, and the free order searched from the shorter of them."""
+    """Listed order, work-ahead order, and the free order searched from the shorter of them.
+
+    CPU work that takes longer beside a transfer gets all of that time here, which can always be kept. Without it no order
+    gains more than the sum of it, so the bound is lowered by that sum, and such a plan is not called proven."""
+    extra = sum(job.get("beside", 0) for job in jobs.values())
+    jobs = {name: dict(job, ns=job["ns"] + job["beside"]) if "beside" in job else job for name, job in jobs.items()}
     length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6
     plans = {"listed": listed(jobs, pages, room)}
     try:
@@ -548,7 +594,7 @@ def both(jobs, pages, room, *, seconds=None, name="window"):
     for plan in plans.values():
         if wrong := check(jobs, plan, pages, room):
             raise ValueError("; ".join(wrong[:5]))
-    return dict(jobs=len(jobs), **{f"{kind}_ms": length(plan) for kind, plan in plans.items()}, bound_ms=low / 1e6, proven=proven,
+    return dict(jobs=len(jobs), **{f"{kind}_ms": length(plan) for kind, plan in plans.items()}, bound_ms=max(0, low - extra) / 1e6, proven=proven and not extra,
                 busy_ms={lane: sum(job["ns"] for job in jobs.values() if lane in job["lanes"]) / 1e6 for lane in LANES},
                 starts=plans)
 

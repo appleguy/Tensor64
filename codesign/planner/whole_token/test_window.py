@@ -2,13 +2,13 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, free, latest, listed, pool, refined, stretch
+from window import ahead, both, check, free, latest, listed, pool, refined, settled, stretch
 
 
-def built(work, cpu_us=0., prompt=2, word=1, join_us=None, queued=True, **more):
+def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
-    price["pi"]["default"]["queued"] = queued
+    price["pi"]["default"].update({key: more.pop(key) for key in ("queued", "one_block_ahead") if key in more})
     if join_us is not None:
         price["sd"]["default"]["join_us"] = join_us
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
@@ -69,6 +69,34 @@ class Window(unittest.TestCase):
         self.assertLess(long[True]["free_ms"], long[False]["free_ms"])
         with self.assertRaises(ValueError):          # Its cost has to be known.
             built(work, queued=False)
+
+    def test_one_block_ahead_holds_the_rest_of_the_next_matrix_back(self):
+        work = dense(2)
+        for stage in work["stages"]:
+            for k, block in enumerate(stage["blocks"]):
+                block.update(home="cart", name=f"{stage['op']} {'ab'[k // 2]} {k % 2}")
+        jobs = built(work, cpu_us=5., one_block_ahead=True)
+        # Block 1 of a matrix waits for the first launch of its own; block 0 of the next one for the last launch of this one.
+        self.assertIn("0.0.0 rsp", jobs["0.1.0 ask bus"]["after"])
+        self.assertIn("0.1.0 rsp", jobs["0.2.0 ask bus"]["after"])
+        self.assertIn("0.2.0 rsp", jobs["0.3.0 ask bus"]["after"])
+        self.assertNotIn("0.0.0 rsp", built(work, cpu_us=5.)["0.1.0 ask bus"]["after"])
+        for order in (listed, ahead):
+            self.assertEqual(check(jobs, order(jobs, 4, 10**6), 4, 10**6), [])
+
+    def test_cpu_work_takes_longer_beside_a_transfer(self):
+        job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        jobs = dict(c=job("CPU", 1000, 0, beside=200), b=job("PI", 500, 1))
+        grown, start = settled(ahead, jobs, 1, 1)
+        self.assertEqual(start, dict(c=0, b=0))      # The bus works half the time or a little less.
+        self.assertTrue(1090 <= grown["c"]["ns"] <= 1100)
+        self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
+        self.assertEqual(settled(ahead, dict(jobs, b=job("PI", 5000, 1)), 1, 1)[0]["c"]["ns"], 1200)
+        row = both(jobs, 1, 1)
+        self.assertEqual((row["free_ms"], row["bound_ms"], row["proven"]), (.0012, .001, False))
+        work = card(dense(1))
+        work["stages"][0]["blocks"][0]["cpu_beside"] = 2.
+        self.assertEqual([job["beside"] for job in built(work).values() if "beside" in job], [2000])
 
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)

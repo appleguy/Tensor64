@@ -46,6 +46,7 @@ class TransferPrice:
     irq_us: float | None
     cpu_us: float = 0.  # CPU time to ask for one transfer. 0: already inside the measured work, or not priced.
     queued: bool = True # False: the program has no transfer queue, so the CPU can ask only once the bus is idle.
+    one_block_ahead: bool = False   # True: of the matrix after the one being launched, the program asks for the first block only.
 
     def occupancy(self, size):
         return self.fixed_us + size / self.rate_MBps
@@ -141,7 +142,9 @@ class BuildPrices:
             irq = None if row["irq_us"] is None else number(row, "irq_us")
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
                                            number(row, "fixed_us"), number(row, "handover_us"), irq,
-                                           number({"cpu_us": 0., **row}, "cpu_us"), row.get("queued", True))
+                                           number({"cpu_us": 0., **row}, "cpu_us"), row.get("queued", True), row.get("one_block_ahead", False))
+            if self.pi[name].one_block_ahead not in (True, False):
+                raise ValueError(f"price profile {build}: one_block_ahead is true or false")
             if self.pi[name].queued not in (True, False) or not self.pi[name].queued and not self.pi[name].cpu_us:
                 raise ValueError(f"price profile {build}: transfers the CPU starts one by one need queued false and a cpu_us")
         self.sd = {}
