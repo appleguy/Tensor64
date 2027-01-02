@@ -412,8 +412,8 @@ static int embed(int token, float *state) {
     return 0;
 }
 
-static int norm(uint32_t offset, int count) {
-    if (tb_read(offset, buffer, D * 4)) return -1;
+
+static void norm_rows(int count) {
     for (int t = 0; t < count; ++t) {
         const float *state = tile[t].residual;
         float sum = 0;
@@ -422,6 +422,11 @@ static int norm(uint32_t offset, int count) {
         for (int i = 0; i < D; ++i)
             tile[t].x[i] = state[i] * inv * from_bits(u32(buffer + i * 4));
     }
+}
+
+static int norm(uint32_t offset, int count) {
+    if (tb_read(offset, buffer, D * 4)) return -1;
+    norm_rows(count);
     return 0;
 }
 
@@ -506,18 +511,33 @@ static struct {
 #ifdef TB_MODEL_Q8_REUSE
 static struct t64_q8_band_input normalized_input[TILE];
 
-static void code_normalized_inputs(int count)
+#ifdef TB_Q8_ASYNC_INPUT
+static int publish_next_matrix(void);
+#endif
+
+static int code_normalized_inputs(int count)
 {
     const uint64_t start = get_ticks();
-    for (int t = 0; t < count; ++t)
+    for (int t = 0; t < count; ++t) {
+#ifdef TB_Q8_ASYNC_INPUT
+        if (publish_next_matrix() < 0) return -1;
+#endif
         t64_q8_band_prepare(&normalized_input[t], tile[t].x, D, TB_MODEL_Q8_ALPHA_LIMIT);
+    }
     cpu_ticks.shared_input += get_ticks() - start;
+    return 0;
 }
 #endif
 
 struct matrix_stream {
     uint32_t offset;
     unsigned skip, span, published;
+#ifdef TB_Q8_LANDINGS
+    unsigned block_bytes;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    unsigned inflight;
+#endif
+#endif
 #ifdef TB_MODEL_KEEP_260
 #ifndef TB_MODEL_SD_AHEAD_260
     bool read_per_block;
@@ -529,21 +549,160 @@ struct matrix_stream {
 static struct {
     uint32_t offset;
     unsigned bytes, landed;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    unsigned inflight;
+#endif
 } next_matrix;
 
-static int publish_next_matrix(void)
+#ifdef TB_Q8_ASYNC_EXTRAS
+static typeof(next_matrix) matrix_successor;
+static uint32_t next_expert_gate;
+
+static void set_matrix_successor(uint32_t offset, unsigned cols)
 {
-    const int rc = tb_sd_ahead_try_read_rsp(next_matrix.offset, matrix_weights, next_matrix.bytes);
-    if (rc > 0)
-        next_matrix.landed = next_matrix.bytes;
-    return rc < 0 ? -1 : 0;
+    const unsigned bytes = cols / 128 * 8704;
+    matrix_successor = (typeof(matrix_successor)){0};
+    if (offset && offset % SECTOR == 0 && bytes <= TB_Q8_LANDING_BYTES)
+        matrix_successor = (typeof(matrix_successor)){
+            .offset=offset, .bytes=bytes,
+        };
 }
 #endif
 
-static int publish_matrix(void *ctx, unsigned need)
+static int publish_next_matrix(void)
+{
+#ifdef TB_Q8_ASYNC_EXTRAS
+    if (next_matrix.inflight) {
+        if (!tb_sd_ahead_collect(false))
+#ifdef TB_Q8_SERVICE_RSP
+            return 1;
+#else
+            return 0;
+#endif
+        next_matrix.landed += next_matrix.inflight;
+        next_matrix.inflight = 0;
+    }
+    if (next_matrix.landed == next_matrix.bytes)
+#ifdef TB_Q8_SERVICE_RSP
+        return 1;
+#else
+        return 0;
+#endif
+    uint8_t *dst = tb_sd_landing(
+        0
+        );
+    const unsigned at = next_matrix.landed;
+    const int started = tb_sd_ahead_start_prefix(next_matrix.offset + at, dst + at,
+                                                 next_matrix.bytes - at);
+    if (started < 0)
+        return -1;
+    next_matrix.inflight = (unsigned)started;
+#ifdef TB_Q8_SERVICE_RSP
+    return started > 0 || next_matrix.landed == next_matrix.bytes;
+#else
+    return 0;
+#endif
+#else
+    void *landing = matrix_weights;
+#ifdef TB_Q8_LANDINGS
+    if (next_matrix.bytes <= TB_Q8_LANDING_BYTES)
+        landing = tb_sd_landing(0);
+#endif
+    const int rc = tb_sd_ahead_try_read_rsp(next_matrix.offset, landing, next_matrix.bytes);
+    if (rc > 0)
+        next_matrix.landed = next_matrix.bytes;
+    return rc < 0 ? -1 : 0;
+#endif
+}
+#endif
+
+static int publish_matrix(void *ctx, unsigned need
+#ifdef TB_Q8_ASYNC_EXTRAS
+                          , bool required
+#endif
+                          )
 {
     struct matrix_stream *stream = ctx;
     if (need > stream->span - stream->skip) return -1;
+#ifdef TB_Q8_LANDINGS
+    if (stream->block_bytes) {
+        const unsigned block = stream->block_bytes;
+        /* Prime only block zero. Once launched, preserve its slot and
+         * opportunistically fill the other free slots from completed pages. */
+#ifdef TB_Q8_ASYNC_EXTRAS
+        const unsigned window = required ? need : need + (TB_Q8_LANDINGS - 2u) * block;
+#else
+        const unsigned window = need == block ? need : need + (TB_Q8_LANDINGS - 2u) * block;
+#endif
+        const unsigned limit = window < stream->span ? window : stream->span;
+#ifdef TB_Q8_ASYNC_EXTRAS
+        if (stream->inflight) {
+#ifdef TB_Q8_MATRIX_CHAIN
+            if (required && stream->published < need &&
+                need < stream->span &&
+                tb_sd_ahead_chain_ready(need - stream->published, true))
+                return 0;
+#endif
+            if (!tb_sd_ahead_collect(required && stream->published < need))
+#ifdef TB_Q8_SERVICE_RSP
+                return stream->published + stream->inflight >= need;
+#else
+                return 0;
+#endif
+            stream->published += stream->inflight;
+            stream->inflight = 0;
+        }
+#endif
+        while (stream->published < limit) {
+            const unsigned within = stream->published % block;
+            uint8_t *dst = tb_sd_landing(stream->published / block
+                                         );
+            const uint32_t off = stream->offset + stream->published;
+            const unsigned left = block - within;
+            int got;
+            if (stream->published < need
+#ifdef TB_Q8_ASYNC_EXTRAS
+                && required
+#endif
+                )
+                got = tb_sd_read_rsp_at(off, dst + within, left) ? -1 : (int)left;
+            else {
+#ifdef TB_Q8_ASYNC_EXTRAS
+#ifdef TB_Q8_MATRIX_CHAIN
+                const unsigned blocks = (limit - stream->published) / block;
+                if (!within && blocks >= 2) {
+                    got = tb_sd_ahead_start_chain_at(off, block, blocks, stream->published / block
+                                                       );
+                    if (got < 0) return -1;
+                    if (got > 0) {
+                        stream->inflight = (unsigned)got;
+                        break;
+                    }
+                }
+#endif
+                got = tb_sd_ahead_start_prefix(off, dst + within, left);
+                if (got < 0) return -1;
+                stream->inflight = (unsigned)got;
+                break;
+#else
+                got = tb_sd_ahead_try_read_prefix(off, dst + within, left);
+#endif
+            }
+            if (got < 0) return -1;
+            if (!got) break;
+            stream->published += (unsigned)got;
+        }
+#ifdef TB_Q8_SERVICE_RSP
+        return !required && stream->published + stream->inflight >= need;
+#else
+        return 0;
+#endif
+    }
+#endif
+#ifdef TB_Q8_ASYNC_EXTRAS
+    if (!required)
+        return 0;
+#endif
     while (stream->published < stream->skip + need) {
         const unsigned remaining = stream->span - stream->published;
         unsigned limit = TB_SD_PIECE_SECTORS * SECTOR;
@@ -563,6 +722,9 @@ static int publish_matrix(void *ctx, unsigned need)
 
 void tb_cpu_report(unsigned token)
 {
+#ifdef TB_Q8_REQUIRED_TIMING
+    tb_sd_required_report(token);
+#endif
     uint64_t input = t64_q8_matrix_prepare_ticks();
 #ifdef TB_MODEL_Q8_REUSE
     input += cpu_ticks.shared_input;
@@ -591,17 +753,38 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
     const unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
     if (bytes > MATRIX_WEIGHT_BYTES || skip % 16)
         return fail("Invalid whole Q8 matrix staging geometry");
+    const uint8_t *weights = matrix_weights + skip;
 #ifdef TB_MODEL_RSP_Q8_PIECES
     struct matrix_stream stream = {
         .offset=offset-skip, .skip=skip, .span=span,
+#ifdef TB_Q8_LANDINGS
+        .block_bytes=!skip && q8_matrix_bytes(cols, 64) <= TB_Q8_LANDING_BYTES ?
+                     q8_matrix_bytes(cols, 64) : 0,
+#endif
 #if defined(TB_MODEL_KEEP_260) && !defined(TB_MODEL_SD_AHEAD_260)
         .read_per_block=count >= 3,
 #endif
     };
 #ifdef TB_GATE_UP_PREFETCH
     const bool consuming_next = next_matrix.bytes && offset == next_matrix.offset;
-    if (consuming_next)
+    if (consuming_next) {
+#ifdef TB_Q8_ASYNC_EXTRAS
+        if (publish_next_matrix() < 0)
+            return fail("Q8 successor read failed");
+#endif
         stream.published = next_matrix.landed;
+#ifdef TB_Q8_ASYNC_EXTRAS
+        stream.inflight = next_matrix.inflight;
+#endif
+    }
+#ifdef TB_Q8_ASYNC_EXTRAS
+    next_matrix = matrix_successor;
+    matrix_successor = (typeof(matrix_successor)){0};
+#endif
+#endif
+#ifdef TB_Q8_LANDINGS
+    if (stream.block_bytes)
+        weights = tb_sd_landing(0);
 #endif
 #else
     /* A multi-block command can prefetch any block in its extent. */
@@ -619,7 +802,7 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
         prepared[t] = jobs[t].prepared;
 #endif
     }
-    if (t64_q8_matrix_project(matrix_weights + skip, rows, cols, weight_shift,
+    if (t64_q8_matrix_project(weights, rows, cols, weight_shift,
                               alpha_limit, count, input, output
 #ifdef TB_MODEL_Q8_REUSE
                               , prepared
@@ -628,7 +811,11 @@ static int project_q8_bands(uint32_t offset, int cols, int rows, const struct ma
                               , publish_matrix, &stream
 #endif
 #ifdef TB_GATE_UP_PREFETCH
-                              , next_matrix.bytes && !consuming_next ? publish_next_matrix : NULL
+                              , next_matrix.bytes
+#ifndef TB_Q8_ASYNC_EXTRAS
+                                && !consuming_next
+#endif
+                                ? publish_next_matrix : NULL
 #endif
                               ))
 #ifdef TB_MODEL_RSP_Q8_PIECES
@@ -972,12 +1159,48 @@ static void append_attention(int layer, int t, int query) {
 
 static void attend(int layer, int t) { append_attention(layer, t, 1); }
 
+#ifdef TB_MODEL_SD_AHEAD_260
+static struct tb_sd_span matrix_span(uint32_t offset, unsigned cols, unsigned rows)
+{
+    unsigned skip = offset % SECTOR;
+    unsigned bytes = q8_matrix_bytes(cols, rows);
+    return (struct tb_sd_span){
+        .offset = offset - skip,
+        .bytes = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR,
+    };
+}
+#endif
+
 static int attention_rows(int layer, int count, int first) {
     const struct layer *l = &layers[layer];
     struct matvec jobs[TILE] = {0};
+#ifdef TB_Q8_ASYNC_NORM
+    if (tb_read(l->attn_norm, buffer, D * 4)) return -1;
+#else
     if (norm(l->attn_norm, count)) return -1;
+#endif
+#ifdef TB_Q8_PIPELINE
+    struct tb_sd_span spans[4];
+    unsigned spans_used = 0;
+    if (first < count)
+        spans[spans_used++] = matrix_span(l->q, D, D);
+    spans[spans_used++] = matrix_span(l->k, D, KV);
+    spans[spans_used++] = matrix_span(l->v, D, KV);
+    if (first < count)
+        spans[spans_used++] = matrix_span(l->o, D, D);
+    const bool queued = tb_sd_ahead_begin_cold_kept(spans, spans_used, TB_SD_PIECE_SECTORS, false);
+#endif
+#ifdef TB_Q8_ASYNC_INPUT
+    set_matrix_successor(first < count ? l->q : l->k, D);
+    next_matrix = matrix_successor;
+    matrix_successor = (typeof(matrix_successor)){0};
+#endif
+#ifdef TB_Q8_ASYNC_NORM
+    if (publish_next_matrix() < 0) goto read_failed;
+    norm_rows(count);
+#endif
 #ifdef TB_MODEL_Q8_REUSE
-    code_normalized_inputs(count);
+    if (code_normalized_inputs(count)) goto read_failed;
 #endif
     for (int i = 0; i < count; ++i) {
         jobs[i] = (struct matvec){.in=tile[i].x, .out=tile[i].attn.q};
@@ -985,37 +1208,87 @@ static int attention_rows(int layer, int count, int first) {
         jobs[i].prepared = &normalized_input[i];
 #endif
     }
-    if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    set_matrix_successor(first < count ? l->k : l->v, D);
+#endif
+    if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) goto read_failed;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    set_matrix_successor(l->v, D);
+#endif
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
-    if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
+    if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) goto read_failed;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.v;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    set_matrix_successor(
+#ifdef TB_Q8_PI_CHAIN
+        0,
+#else
+        first < count ? l->o : 0,
+#endif
+        D);
+#endif
 #ifdef TB_V8
     if (value_stripe32) {
-        if (project_as(l->v, D, KV, jobs, count, VALUE_STRIPE32)) return -1;
+        if (project_as(l->v, D, KV, jobs, count, VALUE_STRIPE32)) goto read_failed;
     } else
 #endif
-    if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
+    if (project_as(l->v, D, KV, jobs, count, Q8_0)) goto read_failed;
+#ifdef TB_Q8_PI_CHAIN
+    if (first < count) {
+        set_matrix_successor(l->o, D);
+        next_matrix = matrix_successor;
+        matrix_successor = (typeof(matrix_successor)){0};
+        if (next_matrix.bytes && D > 64) {
+            unsigned blocks = D / 64;
+            if (blocks > TB_Q8_LANDINGS) blocks = TB_Q8_LANDINGS;
+            const int started = tb_sd_ahead_start_chain(l->o, next_matrix.bytes, blocks);
+            if (started < 0) goto read_failed;
+            if (started > 0) {
+                next_matrix.bytes = (unsigned)started;
+                next_matrix.inflight = (unsigned)started;
+            }
+        }
+    }
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
     uint64_t attention_start = get_ticks();
 #endif
     for (int i = 0; i < first; ++i) append_attention(layer, i, 0);
     if (first == count) {
+#ifdef TB_Q8_PIPELINE
+        if (queued) tb_sd_ahead_end(true);
+#endif
 #ifdef TB_MODEL_RSP_Q8_PIECES
         cpu_ticks.attention += get_ticks() - attention_start;
 #endif
         return 0;
     }
     for (int i = first; i < count; ++i) {
+#ifdef TB_Q8_ASYNC_EXTRAS
+        if (publish_next_matrix() < 0) goto read_failed;
+#endif
         attend(layer, i);
         jobs[i] = (struct matvec){.in=tile[i].attn.attended, .out=tile[i].attn.q};
     }
 #ifdef TB_MODEL_RSP_Q8_PIECES
     cpu_ticks.attention += get_ticks() - attention_start;
 #endif
-    if (project_as(l->o, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
+    if (project_as(l->o, D, D, jobs+first, count-first, BODY_TYPE)) goto read_failed;
+#ifdef TB_Q8_PIPELINE
+    if (queued) tb_sd_ahead_end(true);
+#endif
     for (int i = first; i < count; ++i)
         for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];
     return 0;
+
+read_failed:
+#ifdef TB_Q8_ASYNC_EXTRAS
+    tb_sd_ahead_collect(true);
+#endif
+#ifdef TB_Q8_PIPELINE
+    if (queued) tb_sd_ahead_end(false);
+#endif
+    return -1;
 }
 
 #ifdef TB_MODEL_ROUTER_RSP_260
@@ -1135,15 +1408,22 @@ static int expert(const struct layer *l, int e, int count) {
     } else
 #endif
     {
-#ifdef TB_GATE_UP_PREFETCH
+#ifdef TB_Q8_ASYNC_EXTRAS
+    set_matrix_successor(l->up + offset, D);
+#elif defined(TB_GATE_UP_PREFETCH)
     const uint32_t up_offset = l->up + offset;
     if (BODY_TYPE == Q8_0 && !(up_offset % SECTOR) && !(l->gate % SECTOR))
         next_matrix = (typeof(next_matrix)){.offset = up_offset, .bytes = q8_matrix_bytes(D, 64)};
 #endif
     if (project_as(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
+#ifdef TB_Q8_ASYNC_EXTRAS
+    if (down == Q8_0) {
+        set_matrix_successor(l->down + e * D * row_size(down, HIDDEN), HIDDEN);
+    }
+#endif
     if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
-#ifdef TB_GATE_UP_PREFETCH
+#if defined(TB_GATE_UP_PREFETCH) && !defined(TB_Q8_ASYNC_EXTRAS)
     next_matrix.bytes = next_matrix.landed = 0;
 #endif
     }
@@ -1153,6 +1433,10 @@ static int expert(const struct layer *l, int e, int count) {
     for (int j = 0; j < n; ++j) {
         float *gate = active[j]->ffn.gate, *up = active[j]->ffn.up;
         for (int i = 0; i < HIDDEN; ++i) {
+#ifdef TB_Q8_ASYNC_EXTRAS
+            if (!(i & 31) && publish_next_matrix() < 0)
+                return -1;
+#endif
             float a = gate[i];
             float t = fabsf(a) > 80.0f ? 0.0f : expf(-fabsf(a));
             float sigmoid = (a >= 0.0f ? 1.0f : t) / (1.0f + t);
@@ -1168,6 +1452,9 @@ static int expert(const struct layer *l, int e, int count) {
     }
 #ifdef TB_MODEL_RSP_Q8_PIECES
     cpu_ticks.activation += get_ticks() - activation_start;
+#endif
+#ifdef TB_Q8_ASYNC_EXTRAS
+    set_matrix_successor(next_expert_gate, D);
 #endif
     return project_as(l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, jobs, n, down);
 }
@@ -1236,15 +1523,6 @@ static bool exec_down(void *ctx, const struct v8x_batch *batch) {
 #ifdef TB_MODEL_SD_AHEAD_260
 static struct tb_sd_span expert_reads[EXPERTS * 3];
 
-static struct tb_sd_span expert_span(uint32_t offset, unsigned cols, unsigned rows)
-{
-    unsigned skip = offset % SECTOR;
-    unsigned bytes = q8_matrix_bytes(cols, rows);
-    return (struct tb_sd_span){
-        .offset = offset - skip,
-        .bytes = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR,
-    };
-}
 
 static int project_experts_ahead(const struct layer *l, int count)
 {
@@ -1258,14 +1536,36 @@ static int project_experts_ahead(const struct layer *l, int count)
         if (!wanted[e]) continue;
         const uint32_t input_offset = e * HIDDEN * row_size(BODY_TYPE, D);
         const uint32_t down_offset = e * D * row_size(BODY_TYPE, HIDDEN);
-        expert_reads[reads++] = expert_span(l->gate + input_offset, D, HIDDEN);
-        expert_reads[reads++] = expert_span(l->up + input_offset, D, HIDDEN);
-        expert_reads[reads++] = expert_span(l->down + down_offset, HIDDEN, D);
+        expert_reads[reads++] = matrix_span(l->gate + input_offset, D, HIDDEN);
+        expert_reads[reads++] = matrix_span(l->up + input_offset, D, HIDDEN);
+        expert_reads[reads++] = matrix_span(l->down + down_offset, HIDDEN, D);
     }
     tb_sd_ahead_begin(expert_reads, reads);
+#ifdef TB_Q8_ASYNC_INPUT
+    unsigned first = 0;
+    while (!wanted[first]) ++first;
+    set_matrix_successor(l->gate + first * HIDDEN * row_size(BODY_TYPE, D), D);
+    next_matrix = matrix_successor;
+    matrix_successor = (typeof(matrix_successor)){0};
+    if (code_normalized_inputs(count)) {
+        tb_sd_ahead_end(false);
+        return -1;
+    }
+#endif
     int rc = 0;
-    for (int e = 0; e < EXPERTS; ++e)
-        if (wanted[e] && (rc = expert(l, e, count)) != 0) break;
+    for (int e = 0; e < EXPERTS; ++e) {
+        if (!wanted[e]) continue;
+#ifdef TB_Q8_ASYNC_EXTRAS
+        next_expert_gate = 0;
+        for (int next = e + 1; next < EXPERTS; ++next) {
+            if (wanted[next]) {
+                next_expert_gate = l->gate + next * HIDDEN * row_size(BODY_TYPE, D);
+                break;
+            }
+        }
+#endif
+        if ((rc = expert(l, e, count)) != 0) break;
+    }
     tb_sd_ahead_end(rc == 0);
     return rc;
 }
@@ -1303,8 +1603,8 @@ static int mix(int layer, int count) {
         TB_ROUTE(position + t, layer, tile[t].ffn.ids, tile[t].ffn.prob);
 #endif
     }
-#ifdef TB_MODEL_Q8_REUSE
-    code_normalized_inputs(count);
+#if defined(TB_MODEL_Q8_REUSE) && !defined(TB_Q8_ASYNC_INPUT)
+    if (code_normalized_inputs(count)) return -1;
 #endif
 #ifdef TB_PACKED_EXECUTOR
     if (packed_reader) {
@@ -1361,6 +1661,9 @@ int tb_init(tb_reader read_at) {
 #ifdef TB_MODEL_RSP_Q8_PIECES
     /* The matrix staging range is DMA-only after initialization. */
     data_cache_hit_writeback_invalidate(matrix_weights, sizeof matrix_weights);
+#ifdef TB_Q8_LANDINGS
+    data_cache_hit_writeback_invalidate(tb_sd_landing(0), TB_Q8_LANDINGS * TB_Q8_LANDING_BYTES);
+#endif
 #endif
     initialized = 0;
     error = NULL;

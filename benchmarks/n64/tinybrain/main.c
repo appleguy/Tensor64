@@ -6,6 +6,10 @@
 #include <string.h>
 #endif
 
+#ifdef TB_Q8_PIPELINE
+#include <malloc.h>
+#endif
+
 #include "tinybrain.h"
 #include "sd_reader.h"
 #ifdef TB_INCREMENTAL_REPLY
@@ -94,6 +98,26 @@ static bool end_reply_reports(void)
 
 static _Noreturn void finish(uint64_t ticks, int ok)
 {
+#ifdef TB_Q8_PIPELINE
+    if (ok) {
+        /* Test the same contiguous allocation C would need, with the
+         * framebuffer and the deferred report buffer still live. */
+        enum { landing_bytes = 69632 };
+        static const unsigned depths[] = {12, 4};
+        const unsigned free_bytes = (unsigned)mallinfo().fordblks;
+        unsigned tested = 0;
+        for (unsigned i = 0; i < sizeof depths / sizeof depths[0]; ++i) {
+            void *room = memalign(64, depths[i] * landing_bytes);
+            if (room) {
+                free(room);
+                tested = depths[i];
+                break;
+            }
+        }
+        debugf("TB_LANDING_ROOM,ram=%u,heap_free=%u,contiguous_landings=%u\n",
+               (unsigned)get_memory_size(), free_bytes, tested);
+    }
+#endif
     tb_sd_close();
     /* libcart locks the SC64 registers on close. Restore AUX and USB access
        without reopening the card or filesystem. */

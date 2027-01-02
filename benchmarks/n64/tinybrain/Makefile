@@ -128,6 +128,42 @@ endif
 ifeq ($(MODEL_INCREMENTAL_REPLY),1)
 Q8_FLAGS += -DTB_INCREMENTAL_REPLY
 endif
+ifeq ($(MODEL_Q8_PIPELINE),1)
+Q8_FLAGS += -DTB_Q8_PIPELINE
+ifneq ($(strip $(MODEL_SD_AHEAD_PAGES)),)
+Q8_FLAGS += -DTB_SD_AHEAD_PAGES=$(MODEL_SD_AHEAD_PAGES)
+endif
+ifneq ($(strip $(MODEL_Q8_LANDINGS)),)
+Q8_FLAGS += -DTB_Q8_LANDINGS=$(MODEL_Q8_LANDINGS)
+ifeq ($(MODEL_Q8_COMPACT_LANDINGS),1)
+Q8_FLAGS += -DTB_Q8_COMPACT_LANDINGS
+endif
+ifeq ($(MODEL_Q8_ASYNC_EXTRAS),1)
+Q8_FLAGS += -DTB_Q8_ASYNC_EXTRAS
+ifeq ($(MODEL_Q8_ASYNC_INPUT),1)
+Q8_FLAGS += -DTB_Q8_ASYNC_INPUT
+ifeq ($(MODEL_Q8_ASYNC_NORM),1)
+Q8_FLAGS += -DTB_Q8_ASYNC_NORM
+endif
+ifeq ($(MODEL_Q8_PI_CHAIN),1)
+Q8_FLAGS += -DTB_Q8_PI_CHAIN
+endif
+ifeq ($(MODEL_Q8_MATRIX_CHAIN),1)
+Q8_FLAGS += -DTB_Q8_MATRIX_CHAIN
+endif
+ifeq ($(MODEL_Q8_REQUIRED_TIMING),1)
+Q8_FLAGS += -DTB_Q8_REQUIRED_TIMING
+endif
+ifeq ($(MODEL_Q8_SERVICE_RSP),1)
+Q8_FLAGS += -DTB_Q8_SERVICE_RSP
+endif
+endif
+ifeq ($(MODEL_Q8_ICACHE_LAYOUT),1)
+Q8_FLAGS += -DTB_Q8_ICACHE_LAYOUT
+endif
+endif
+endif
+endif
 ifeq ($(MODEL_GATE_UP_PREFETCH),1)
 Q8_FLAGS += -DTB_GATE_UP_PREFETCH
 endif
@@ -224,8 +260,13 @@ $(BUILD_DIR)/rsp_q8_matrix.elf: $(BUILD_DIR)/rsp_q8_matrix.S
 $(BUILD_DIR)/rsp_q8_matrix.bin: $(BUILD_DIR)/rsp_q8_matrix.elf
 	$(N64_OBJCOPY) -O binary -j .text $< $@
 
-$(BUILD_DIR)/q8_matrix_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_ucode.S $(BUILD_DIR)/rsp_q8_matrix.bin
-	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+Q8_MATRIX_IMAGE := $(BUILD_DIR)/rsp_q8_matrix.bin
+ifneq ($(strip $(MODEL_RSP_Q8_MATRIX_IMAGE)),)
+Q8_MATRIX_IMAGE := $(abspath $(MODEL_RSP_Q8_MATRIX_IMAGE))
+endif
+$(BUILD_DIR)/q8_matrix_ucode.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_ucode.S $(Q8_MATRIX_IMAGE)
+	@mkdir -p $(dir $@)
+	$(CC) -c $(ASFLAGS) '-DTB_Q8_MATRIX_IMAGE="$(abspath $(Q8_MATRIX_IMAGE))"' -o $@ $<
 
 $(BUILD_DIR)/q8_matrix_guest.o: $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_guest.c $(SOURCE_DIR)/../v6_value_rsp/q8_matrix_guest.h $(Q8_MATRIX_ROOT)/matrix.h $(Q8_MATRIX_ROOT)/prepare.h
 	@mkdir -p $(dir $@)

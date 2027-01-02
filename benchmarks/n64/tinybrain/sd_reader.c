@@ -14,6 +14,62 @@
 #ifdef TB_MODEL_CONFIG
 volatile uint32_t tb_pwd0_retain_reason;
 static unsigned handoff_resets;
+#ifdef TB_Q8_LANDINGS
+_Static_assert(TB_Q8_LANDINGS == 2 || TB_Q8_LANDINGS == 4 || TB_Q8_LANDINGS == 12, "Supported Q8 landing depths");
+static _Alignas(64) uint8_t model_landings[(TB_Q8_LANDINGS < 4 ? 4 : TB_Q8_LANDINGS) * TB_Q8_LANDING_BYTES];
+
+void *tb_sd_landing(unsigned index)
+{
+    return model_landings + (index % TB_Q8_LANDINGS) * TB_Q8_LANDING_BYTES;
+}
+#ifdef TB_Q8_COMPACT_LANDINGS
+_Static_assert(TB_Q8_SCAN_LANDINGS >= 2, "Need two vocabulary scan destinations");
+void *tb_sd_scan_landing(unsigned index)
+{
+    return model_landings + (index % TB_Q8_SCAN_LANDINGS) * TB_Q8_SCAN_LANDING_BYTES;
+}
+#endif
+#endif
+#ifdef TB_Q8_PIPELINE
+static volatile unsigned sd_card_errors;
+static void (*pi_work)(void *);
+static void *pi_work_context;
+
+void tb_sd_set_pi_work(void (*work)(void *), void *context)
+{
+    pi_work = work;
+    pi_work_context = context;
+}
+
+void tb_sd_run_pi_work(void)
+{
+    if (!pi_work)
+        return;
+    void (*work)(void *) = pi_work;
+    pi_work = NULL;
+    work(pi_work_context);
+}
+#endif
+#ifdef TB_Q8_REQUIRED_TIMING
+static struct {
+    uint64_t card_ticks, pi_ticks, tune_ticks, verify_ticks;
+    unsigned arms;
+    bool required;
+} required_timing;
+
+void tb_sd_required_block(bool waiting)
+{
+    required_timing.required = waiting;
+}
+
+void tb_sd_required_report(unsigned token)
+{
+    debugf("TB_BLOCK_WAIT,%u,card=%llu,pi=%llu,arms=%u,tune=%llu,verify=%llu\n",
+           token, required_timing.card_ticks, required_timing.pi_ticks,
+           required_timing.arms, required_timing.tune_ticks, required_timing.verify_ticks);
+    memset(&required_timing, 0, sizeof required_timing);
+}
+#endif
 #define V8C_MAPPED_FILE tb_sc64_pwd0_read_sectors
 #include "v8_image_c.h"
 
@@ -260,6 +316,9 @@ static void tb_list_wait(struct v8_image_c *c)
     bool saw_rate3 = false;
     for (;;) {
         uint32_t raw = v8c_peek(c, V8C_LIST);
+#ifdef TB_Q8_PIPELINE
+        if (raw & 0x40000000u) ++sd_card_errors;
+#endif
         uint32_t head = (raw >> 16) & TB_LIST_SLOT_MASK;
         if ((raw & ~0x0fff9fc0u) != (0x80000000u | list_slot) ||
             (head != list_slot && head != ((list_slot - 1u) & TB_LIST_SLOT_MASK)) ||
@@ -276,15 +335,29 @@ static void tb_list_wait(struct v8_image_c *c)
 }
 
 #ifdef TB_MODEL_SD_AHEAD_260
-enum { TB_AHEAD_B = 0x13000200u, TB_AHEAD_PAGES = 2 };
+#ifndef TB_SD_AHEAD_PAGES
+#define TB_SD_AHEAD_PAGES 2
+#endif
+enum { TB_AHEAD_B = 0x13000200u, TB_AHEAD_PAGES = TB_SD_AHEAD_PAGES };
+_Static_assert(TB_AHEAD_PAGES == 2 || TB_AHEAD_PAGES == 4 || TB_AHEAD_PAGES == 8,
+               "Supported cartridge queue depths");
+_Static_assert(TB_AHEAD_PAGES / 2 * 0x20000u <= TB_AHEAD_B - V8C_CART,
+               "Guarded cartridge pages must fit each bank");
 static struct sd_ahead {
     const struct tb_sd_span *spans;
     unsigned count, next_span, span_scheduled;
     unsigned start_slot, posted, head, released;
     unsigned last_rate;
-    uint32_t guards[2];
+    uint32_t guards[TB_AHEAD_PAGES][2];
+#ifdef TB_Q8_PIPELINE
+    bool fill_kept;
+    unsigned page_sectors;
+#endif
     struct sd_ahead_page {
         uint32_t lba, sectors, used;
+#ifdef TB_Q8_PIPELINE
+        uint32_t cart;
+#endif
     } page[TB_AHEAD_PAGES];
 } ahead;
 static volatile struct ahead_fault {
@@ -306,7 +379,8 @@ static uint32_t ahead_cart(unsigned index)
 #ifdef TB_MODEL_SD_LEAN_260
     index += ahead.start_slot;
 #endif
-    return index % TB_AHEAD_PAGES ? TB_AHEAD_B : V8C_CART;
+    const unsigned page = index % TB_AHEAD_PAGES;
+    return (page & 1u ? TB_AHEAD_B : V8C_CART) + (page / 2) * 0x20000u;
 }
 
 /* As in the V6 rolling follower, HEAD certifies a completed prefix.
@@ -314,12 +388,18 @@ static uint32_t ahead_cart(unsigned index)
 static void ahead_observe(struct v8_image_c *c, unsigned need, bool drain)
 {
     uint32_t start = v8c_clock();
+#ifdef TB_Q8_REQUIRED_TIMING
+    bool blocked = false;
+#endif
     if ((drain && need != ahead.posted) || need > ahead.posted) {
         ahead_note(271, 0, 0, need);
         v8c_retain(c, 271);
     }
     for (;;) {
         const uint32_t raw = v8c_peek(c, V8C_LIST);
+#ifdef TB_Q8_PIPELINE
+        if (raw & 0x40000000u) ++sd_card_errors;
+#endif
         const unsigned slot = (raw >> 16) & TB_LIST_SLOT_MASK;
         ahead.head += (slot - ahead.start_slot - ahead.head) & TB_LIST_SLOT_MASK;
         if ((raw & ~0x0fff9fc0u) != (0x80000000u | list_slot)) {
@@ -341,7 +421,14 @@ static void ahead_observe(struct v8_image_c *c, unsigned need, bool drain)
             ahead.last_rate = ahead.head;
         }
         if (ahead.head >= need && (!drain || !(raw & 0x8000u))) break;
+#ifdef TB_Q8_REQUIRED_TIMING
+        blocked = true;
+#endif
     }
+#ifdef TB_Q8_REQUIRED_TIMING
+    if (blocked && required_timing.required)
+        required_timing.card_ticks += v8c_clock() - start;
+#endif
     c->ahead_wait_ticks += v8c_clock() - start;
 }
 
@@ -354,11 +441,28 @@ static void ahead_refill(struct v8_image_c *c)
     while (ahead.posted - ahead.released < TB_AHEAD_PAGES && ahead.next_span < ahead.count) {
         const struct tb_sd_span *span = &ahead.spans[ahead.next_span];
         const unsigned remaining = span->bytes / SECTOR_BYTES - ahead.span_scheduled;
-        const unsigned sectors = remaining < V8C_MAX ? remaining : V8C_MAX;
+#ifdef TB_Q8_PIPELINE
+        const unsigned cap = ahead.page_sectors;
+#else
+        const unsigned cap = V8C_MAX;
+#endif
+        const unsigned sectors = remaining < cap ? remaining : cap;
         const unsigned lba = disk.base + span->offset / SECTOR_BYTES + ahead.span_scheduled;
         struct sd_ahead_page *page = &ahead.page[ahead.posted % TB_AHEAD_PAGES];
-        *page = (struct sd_ahead_page){lba, sectors, 0};
-        tb_list_write(c, lba, sectors, ahead_cart(ahead.posted));
+        *page = (struct sd_ahead_page){.lba=lba, .sectors=sectors};
+        uint32_t cart = ahead_cart(ahead.posted);
+#ifdef TB_Q8_PIPELINE
+        if (ahead.fill_kept) {
+            const uint32_t sector = lba - disk.base;
+            uint32_t available = sectors;
+            const struct kept_span *keep = kept_span_at(sector, &available);
+            if (!keep || sectors > keep->count - (sector - keep->sector))
+                v8c_retain(c, 268);
+            cart = keep->cart + (sector - keep->sector) * SECTOR_BYTES;
+        }
+        page->cart = cart;
+#endif
+        tb_list_write(c, lba, sectors, cart);
         ++ahead.posted;
         ++c->ahead_posts;
         ++c->calls;
@@ -375,6 +479,10 @@ static void ahead_refill(struct v8_image_c *c)
     if (ahead.posted != before) {
         v8c_poke(c, TB_LIST_TAIL, list_slot);
         c->ahead_publish_ticks += v8c_clock() - start;
+#if defined(TB_Q8_PIPELINE) && defined(TB_INCREMENTAL_REPLY)
+        extern void tb_reply_draw_during_io(void);
+        tb_reply_draw_during_io();
+#endif
     }
 }
 
@@ -395,7 +503,11 @@ static void ahead_read(struct v8_image_c *c, uint32_t lba, uint32_t *count)
         *count = page->sectors - page->used;
     if (ahead.head <= ahead.released)
         ahead_observe(c, ahead.released + 1, false);
+#ifdef TB_Q8_PIPELINE
+    c->landing_cart = page->cart + page->used * SECTOR_BYTES;
+#else
     c->landing_cart = ahead_cart(ahead.released) + page->used * SECTOR_BYTES;
+#endif
     c->resident = false;
     c->staged = true;
 }
@@ -403,6 +515,10 @@ static void ahead_read(struct v8_image_c *c, uint32_t lba, uint32_t *count)
 static void ahead_join(struct v8_image_c *c, uint32_t sectors)
 {
     struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+#ifdef TB_Q8_PIPELINE
+    if (ahead.fill_kept)
+        kept_publish(page->cart + page->used * SECTOR_BYTES, sectors);
+#endif
     page->used += sectors;
     if (page->used == page->sectors) {
         ++ahead.released;
@@ -580,8 +696,13 @@ static int read_sectors(uint32_t lba, void *dst, uint32_t sectors)
             kept_land(controller, lba - disk.base, &count);
 #endif
         rc = tb_sc64_pwd0_read_sectors(controller, lba, count, dst);
-        if (rc)
+        if (rc) {
+#ifdef TB_Q8_PIPELINE
+            if (controller->failure == 6 || controller->failure == 7)
+                ++sd_card_errors;
+#endif
             break;
+        }
 #ifdef TB_MODEL_SD_AHEAD_260
         if (controller->staged)
             ahead_join(controller, count);
@@ -674,24 +795,358 @@ void tb_sd_begin_token(unsigned index)
 
 #ifdef TB_MODEL_SD_AHEAD_260
 #ifdef TB_GATE_UP_PREFETCH
-int tb_sd_ahead_try_read_rsp(uint32_t offset, void *dst, size_t size)
+static int ahead_try_read(uint32_t offset, void *dst, size_t size, bool partial)
 {
     if (!ahead.spans || ahead.released == ahead.posted)
         return 0;
     const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
     const uint32_t lba = disk.base + offset / SECTOR_BYTES;
-    if (lba != page->lba + page->used || size > (page->sectors - page->used) * SECTOR_BYTES)
+    if (lba != page->lba + page->used)
         return 0;
+    const size_t available = (page->sectors - page->used) * SECTOR_BYTES;
+    if (size > available) {
+        if (!partial) return 0;
+        size = available;
+    }
     const uint32_t raw = v8c_peek(phase_io, V8C_LIST);
     const unsigned slot = (raw >> 16) & TB_LIST_SLOT_MASK;
     const unsigned head = ahead.head + ((slot - ahead.start_slot - ahead.head) & TB_LIST_SLOT_MASK);
+#ifdef TB_Q8_PIPELINE
+    if (raw & 0x40000000u) {
+        ++sd_card_errors;
+        v8c_retain(phase_io, 269);
+    }
+#endif
     if (head <= ahead.released)
         return 0;
-    return tb_sd_read_rsp_at(offset, dst, size) ? -1 : 1;
+    return tb_sd_read_rsp_at(offset, dst, size) ? -1 : (int)size;
+}
+
+int tb_sd_ahead_try_read_rsp(uint32_t offset, void *dst, size_t size)
+{
+    const int got = ahead_try_read(offset, dst, size, false);
+    return got > 0 ? 1 : got;
+}
+
+#ifdef TB_Q8_LANDINGS
+#ifdef TB_Q8_ASYNC_EXTRAS
+static struct {
+    uint32_t sectors, issued;
+    bool staged;
+} async_read;
+
+#ifdef TB_Q8_PI_CHAIN
+struct pi_chain_read {
+    void *dst;
+    uint32_t cart, bytes;
+};
+
+static struct {
+    struct pi_chain_read reads[TB_Q8_LANDINGS + TB_AHEAD_PAGES];
+    unsigned length;
+    volatile unsigned launched;
+#ifdef TB_Q8_MATRIX_CHAIN
+    volatile unsigned complete_bytes;
+#endif
+    volatile bool done, error;
+    uint32_t staged_chains, resident_chains, transfers, handler_ticks;
+} pi_chain;
+
+/* The SDK acknowledges PI before this callback. Only prevalidated chunks
+ * are eligible here; the foreground owns LIST and the PWD0 handback. */
+static void pi_chain_irq(void)
+{
+    const uint32_t start = v8c_clock();
+    if (*PI_STATUS & 4u) {
+        pi_chain.error = true;
+    } else {
+#ifdef TB_Q8_MATRIX_CHAIN
+        pi_chain.complete_bytes += pi_chain.reads[pi_chain.launched - 1].bytes;
+#endif
+        if (pi_chain.launched < pi_chain.length) {
+            const struct pi_chain_read *read = &pi_chain.reads[pi_chain.launched++];
+            dma_read_raw_async(read->dst, read->cart, read->bytes);
+        } else {
+            pi_chain.done = true;
+        }
+    }
+    pi_chain.handler_ticks += v8c_clock() - start;
 }
 #endif
 
-void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count)
+bool tb_sd_ahead_collect(bool wait)
+{
+    if (!async_read.sectors)
+        return true;
+    struct v8_image_c *c = phase_io;
+#ifdef TB_Q8_PI_CHAIN
+    if (pi_chain.length) {
+        if (!wait && !pi_chain.done && !pi_chain.error) return false;
+        const uint32_t start = v8c_clock();
+        while (!pi_chain.done && !pi_chain.error) {
+            if (v8c_clock() - start >= TICKS_FROM_MS(250))
+                v8c_retain(c, 113);
+        }
+#ifdef TB_Q8_REQUIRED_TIMING
+        if (required_timing.required)
+            required_timing.pi_ticks += v8c_clock() - start;
+#endif
+        set_PI_interrupt(0);
+        unregister_PI_handler(pi_chain_irq);
+        if (pi_chain.error) v8c_retain(c, 113);
+        if (async_read.staged)
+            ++pi_chain.staged_chains;
+        else
+            ++pi_chain.resident_chains;
+        pi_chain.transfers += pi_chain.length;
+    } else
+#endif
+    {
+        c->last_pi = *PI_STATUS;
+        if (c->last_pi & 4u) v8c_retain(c, 113);
+        if ((c->last_pi & 11u) != 8u) {
+            if (!wait)
+                return false;
+            c->first_pi = c->last_pi;
+            if (!v8c_ahead_pi_join(c))
+                v8c_retain(c, 113);
+        }
+    }
+    const uint32_t idle = v8c_clock();
+    *PI_STATUS = 2;
+    MEMORY_BARRIER();
+    v8c_idle(c);
+    if (v8c_tuple() != V8C_PWD0 || c->epoch != sc64aux_pi_reset_count())
+        v8c_retain(c, 108);
+    const uint32_t joined = v8c_clock();
+    v8c_tune(V8C_BOOT);
+    if (v8c_tuple() != V8C_BOOT)
+        v8c_retain(c, 108);
+    ++c->restored;
+    c->pi_ticks += idle - async_read.issued;
+    c->join_ticks += joined - idle;
+    c->restore_ticks += v8c_clock() - joined;
+    const uint32_t sectors = async_read.sectors;
+    async_read.sectors = 0;
+    if (async_read.staged) {
+        ++c->ahead_fragments;
+#ifdef TB_Q8_PI_CHAIN
+        if (pi_chain.length)
+            c->ahead_fragments += pi_chain.length - 1;
+#endif
+        unsigned remaining = sectors;
+        while (remaining) {
+            const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+            const unsigned available = page->sectors - page->used;
+            const unsigned joined = remaining < available ? remaining : available;
+            ahead_join(c, joined);
+            remaining -= joined;
+        }
+    } else {
+        c->resident_sectors += sectors;
+    }
+#ifdef TB_Q8_PI_CHAIN
+    pi_chain.length = 0;
+#endif
+    return true;
+}
+
+/* Called at boot timing with no program-owned PI outstanding. */
+static bool ahead_prefix_ready(struct v8_image_c *c, uint32_t lba)
+{
+    if (ahead.released == ahead.posted)
+        return false;
+    const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+    if (lba != page->lba + page->used)
+        return false;
+
+    const uint32_t status = v8c_peek(c, V8C_LIST);
+    const unsigned slot = (status >> 16) & TB_LIST_SLOT_MASK;
+    const unsigned head = ahead.head + ((slot - ahead.start_slot - ahead.head) & TB_LIST_SLOT_MASK);
+    if (status & 0x40000000u) {
+        ++sd_card_errors;
+        v8c_retain(c, 269);
+    }
+    if (head > ahead.posted)
+        v8c_retain(c, 270);
+    ahead.head = head;
+    return head > ahead.released;
+}
+
+static void ahead_launch(struct v8_image_c *c, void *dst, uint32_t cart,
+                         unsigned bytes, unsigned sectors, uint32_t start)
+{
+    if (c->epoch != sc64aux_pi_reset_count())
+        v8c_retain(c, 274);
+    async_read.staged = ahead.spans != NULL;
+    v8c_tune(V8C_PWD0);
+    if (v8c_tuple() != V8C_PWD0) v8c_retain(c, 108);
+    v8c_idle(c);
+    if (*PI_STATUS & 8u) {
+        *PI_STATUS = 2;
+        MEMORY_BARRIER();
+        if (*PI_STATUS & 8u) v8c_retain(c, 113);
+    }
+    async_read.sectors = sectors;
+    async_read.issued = v8c_clock();
+    ++c->armed;
+    c->arm_ticks += async_read.issued - start;
+#ifdef TB_Q8_PI_CHAIN
+    if (pi_chain.length) {
+        pi_chain.launched = 1;
+#ifdef TB_Q8_MATRIX_CHAIN
+        pi_chain.complete_bytes = 0;
+#endif
+        pi_chain.done = false;
+        pi_chain.error = false;
+        MEMORY_BARRIER();
+        register_PI_handler(pi_chain_irq);
+        set_PI_interrupt(1);
+    }
+#endif
+    dma_read_raw_async(dst, cart, bytes);
+    const uint32_t first = *PI_STATUS;
+    if (first & 4u) v8c_retain(c, 113);
+    if (async_read.staged) c->ahead_first_idle += (first & 1u) == 0;
+}
+
+int tb_sd_ahead_start_prefix(uint32_t offset, void *dst, size_t size)
+{
+    if ((offset | size) % SECTOR_BYTES || !size ||
+        offset > disk.bytes || size > disk.bytes - offset || !v8c_landing(dst, size))
+        return -1;
+    if (async_read.sectors || !tb_list_active)
+        return 0;
+    struct v8_image_c *c = phase_io;
+    uint32_t sectors = size / SECTOR_BYTES;
+    uint32_t cart;
+    const uint32_t start = v8c_clock();
+    if (ahead.spans) {
+        if (!ahead_prefix_ready(c, disk.base + offset / SECTOR_BYTES))
+            return 0;
+        const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+        const unsigned available = page->sectors - page->used;
+        if (sectors > available) sectors = available;
+        cart = page->cart + page->used * SECTOR_BYTES;
+    } else {
+        kept_land(c, offset / SECTOR_BYTES, &sectors);
+        if (!c->resident)
+            return 0;
+        cart = c->landing_cart;
+    }
+    const unsigned bytes = sectors * SECTOR_BYTES;
+    ahead_launch(c, dst, cart, bytes, sectors, start);
+    return bytes;
+}
+
+
+#ifdef TB_Q8_PI_CHAIN
+static int start_chain(uint32_t offset, size_t block, unsigned blocks, unsigned landing)
+{
+    if ((offset | block) % SECTOR_BYTES || !block || block > TB_Q8_LANDING_BYTES ||
+        blocks < 2 || blocks > TB_Q8_LANDINGS ||
+        offset > disk.bytes || blocks * block > disk.bytes - offset)
+        return -1;
+    if (async_read.sectors || !tb_list_active)
+        return 0;
+
+    struct v8_image_c *c = phase_io;
+    const uint32_t start = v8c_clock();
+    unsigned lba = disk.base + offset / SECTOR_BYTES;
+    const unsigned block_sectors = block / SECTOR_BYTES;
+    const unsigned sectors = blocks * block_sectors;
+    unsigned read_sectors = 0, length = 0;
+    if (!ahead.spans) {
+        for (unsigned i = 0; i < blocks; ++i) {
+            uint32_t available = block_sectors;
+            kept_land(c, lba - disk.base, &available);
+            if (!c->resident || available != block_sectors)
+                break;
+            pi_chain.reads[length++] = (struct pi_chain_read){
+                .dst = tb_sd_landing(landing + i),
+                .cart = c->landing_cart,
+                .bytes = block,
+            };
+            lba += block_sectors;
+            read_sectors += block_sectors;
+        }
+    } else {
+        if (!ahead_prefix_ready(c, lba)) return 0;
+        for (unsigned i = ahead.released; i < ahead.head && read_sectors < sectors; ++i) {
+            const struct sd_ahead_page *page = &ahead.page[i % TB_AHEAD_PAGES];
+            if (page->lba + page->used != lba) break;
+            for (unsigned pos = page->used; pos < page->sectors && read_sectors < sectors;) {
+                const unsigned within = read_sectors % block_sectors;
+                const unsigned left = block_sectors - within;
+                const unsigned avail = page->sectors - pos;
+                const unsigned take = left < avail ? left : avail;
+                uint8_t *dst = tb_sd_landing(landing + read_sectors / block_sectors);
+                if (length == sizeof pi_chain.reads / sizeof pi_chain.reads[0])
+                    return -1;
+                pi_chain.reads[length++] = (struct pi_chain_read){
+                    .dst = dst + within * SECTOR_BYTES,
+                    .cart = page->cart + pos * SECTOR_BYTES,
+                    .bytes = take * SECTOR_BYTES,
+                };
+                pos += take;
+                lba += take;
+                read_sectors += take;
+            }
+        }
+    }
+    if (length < 2) return 0;
+    pi_chain.length = length;
+    const struct pi_chain_read *first = &pi_chain.reads[0];
+    ahead_launch(c, first->dst, first->cart, first->bytes, read_sectors, start);
+    return read_sectors * SECTOR_BYTES;
+}
+
+int tb_sd_ahead_start_chain(uint32_t offset, size_t block, unsigned blocks)
+{
+    return start_chain(offset, block, blocks, 0);
+}
+
+#ifdef TB_Q8_MATRIX_CHAIN
+int tb_sd_ahead_start_chain_at(uint32_t offset, size_t block, unsigned blocks, unsigned landing)
+{
+    return start_chain(offset, block, blocks, landing);
+}
+
+
+bool tb_sd_ahead_chain_ready(unsigned bytes, bool wait)
+{
+    if (!pi_chain.length || bytes > async_read.sectors * SECTOR_BYTES)
+        return false;
+    if (pi_chain.error) v8c_retain(phase_io, 113);
+    if (pi_chain.complete_bytes >= bytes) return true;
+    if (!wait) return false;
+    const uint32_t start = v8c_clock();
+    while (pi_chain.complete_bytes < bytes) {
+        if (pi_chain.error || v8c_clock() - start >= TICKS_FROM_MS(250))
+            v8c_retain(phase_io, 113);
+    }
+#ifdef TB_Q8_REQUIRED_TIMING
+    if (required_timing.required)
+        required_timing.pi_ticks += v8c_clock() - start;
+#endif
+    return true;
+}
+#endif
+#endif
+#endif
+
+int tb_sd_ahead_try_read_prefix(uint32_t offset, void *dst, size_t size)
+{
+    return ahead_try_read(offset, dst, size, true);
+}
+#endif
+#endif
+
+static void ahead_begin(const struct tb_sd_span *spans, unsigned count
+#ifdef TB_Q8_PIPELINE
+                        , bool fill_kept, unsigned page_sectors
+#endif
+                        )
 {
     if (ahead.spans || !tb_list_active || !spans || !count) v8c_retain(phase_io, 268);
 #ifdef TB_MODEL_SD_LEAN_260
@@ -704,24 +1159,80 @@ void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count)
             v8c_retain(phase_io, 268);
     }
     ahead = (struct sd_ahead){.spans=spans, .count=count, .start_slot=list_slot, .last_rate=UINT32_MAX};
-    ahead.guards[0] = v8c_peek(phase_io, TB_AHEAD_B - 4);
-    ahead.guards[1] = v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES);
+#ifdef TB_Q8_PIPELINE
+    ahead.fill_kept = fill_kept;
+    ahead.page_sectors = page_sectors;
+#endif
+    for (unsigned i = 0; i < TB_AHEAD_PAGES; ++i) {
+#if TB_SD_AHEAD_PAGES == 2
+        if (ahead_cart(i) == V8C_CART) continue;
+#endif
+        const uint32_t cart = ahead_cart(i);
+        ahead.guards[i][0] = v8c_peek(phase_io, cart - 4);
+        ahead.guards[i][1] = v8c_peek(phase_io, cart + V8C_MAX * SECTOR_BYTES);
+    }
     ahead_refill(phase_io);
 }
 
+void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count)
+{
+    ahead_begin(spans, count
+#ifdef TB_Q8_PIPELINE
+                , false, V8C_MAX
+#endif
+                );
+}
+
+#ifdef TB_Q8_PIPELINE
+bool tb_sd_ahead_begin_cold_kept(const struct tb_sd_span *spans, unsigned count, unsigned page_sectors, bool allow_partial)
+{
+    if (kept_preloaded || !page_sectors || page_sectors > V8C_MAX)
+        return false;
+    bool missing = false;
+    for (unsigned j = 0; j < count; ++j) {
+        const uint32_t sector = spans[j].offset / SECTOR_BYTES;
+        const uint32_t sectors = spans[j].bytes / SECTOR_BYTES;
+        uint32_t available = sectors;
+        const struct kept_span *keep = kept_span_at(sector, &available);
+        if (!keep || sectors > keep->count - (sector - keep->sector))
+            return false;
+        const uint32_t first = (keep->cart - TB_KEEP_BEGIN) / SECTOR_BYTES + sector - keep->sector;
+        for (uint32_t i = 0; i < sectors; ++i) {
+            if (!kept_has(first + i))
+                missing = true;
+            else if (!allow_partial)
+                return false;
+        }
+    }
+    if (!missing)
+        return false;
+    ahead_begin(spans, count, true, page_sectors);
+    return true;
+}
+#endif
+
 void tb_sd_ahead_end(bool complete)
 {
+#ifdef TB_Q8_ASYNC_EXTRAS
+    tb_sd_ahead_collect(true);
+#endif
     if (!ahead.spans || (complete && (ahead.released != ahead.posted || ahead.next_span != ahead.count)))
         v8c_retain(phase_io, 268);
     ahead_observe(phase_io, ahead.posted, true);
-    if (ahead.guards[0] != v8c_peek(phase_io, TB_AHEAD_B - 4) ||
-        ahead.guards[1] != v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES)
-#ifdef TB_MODEL_SD_LEAN_260
-        || scratch_guards[0] != v8c_peek(phase_io, V8C_CART - 4)
-        || scratch_guards[1] != v8c_peek(phase_io, V8C_CART + V8C_MAX * SECTOR_BYTES)
+    for (unsigned i = 0; i < TB_AHEAD_PAGES; ++i) {
+#if TB_SD_AHEAD_PAGES == 2
+        if (ahead_cart(i) == V8C_CART) continue;
 #endif
-        )
+        const uint32_t cart = ahead_cart(i);
+        if (ahead.guards[i][0] != v8c_peek(phase_io, cart - 4) ||
+            ahead.guards[i][1] != v8c_peek(phase_io, cart + V8C_MAX * SECTOR_BYTES))
+            v8c_retain(phase_io, 268);
+    }
+#ifdef TB_MODEL_SD_LEAN_260
+    if (scratch_guards[0] != v8c_peek(phase_io, V8C_CART - 4) ||
+        scratch_guards[1] != v8c_peek(phase_io, V8C_CART + V8C_MAX * SECTOR_BYTES))
         v8c_retain(phase_io, 268);
+#endif
     phase_io->staged = false;
     ahead.spans = NULL;
 }
@@ -818,6 +1329,16 @@ void tb_sd_log_io(void)
                    c->fail_pwd0, c->last_mode, c->armed, c->restored,
                    sc64aux_pi_reset_count() - c->epoch);
     }
+#endif
+#ifdef TB_Q8_PIPELINE
+    /* The mapped reader retains custody on a LIST fault and never retries. */
+    debugf("TB_SD_CARD,retries=0,errors=%u\n", sd_card_errors);
+#ifdef TB_Q8_PI_CHAIN
+    debugf("TB_PI_CHAIN,staged=%" PRIu32 ",resident=%" PRIu32
+           ",transfers=%" PRIu32 ",callback_ticks=%" PRIu32 "\n",
+           pi_chain.staged_chains, pi_chain.resident_chains, pi_chain.transfers,
+           pi_chain.handler_ticks);
+#endif
 #endif
     log_io("metadata", &metadata_io);
     log_io("first", &first_io);
