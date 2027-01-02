@@ -253,7 +253,7 @@ last:
         f"    addiu t1, zero, {w['command']:#x}\n    lqv $v26, 0, 0, t1\n", "")
 
 
-def test_program(where, code, seed=1, blocks=16, q=None, scale=None, x=None, threshold=0, name=None):
+def test_program(where, code, seed=1, blocks=16, q=None, scale=None, x=None, threshold=0, name=None, packet=0x200000, out=0x280000):
     """A launch with its expected words, for event_run."""
     from event_run import Program
     r = np.random.default_rng(seed)
@@ -262,7 +262,6 @@ def test_program(where, code, seed=1, blocks=16, q=None, scale=None, x=None, thr
         q = r.integers(-127, 128, (rows, where["cols"])).astype(np.int8)
         scale = r.integers(0, 128, (rows, where["groups"])).astype(np.uint8)
         x = encode(r.normal(size=where["cols"]) * np.exp(r.normal(size=where["cols"]) * .5))
-    packet, out = 0x200000, 0x280000
     s = scores(x, q, scale)
     flags = np.packbits((s >= threshold).reshape(-1, 16), axis=1, bitorder="little").reshape(-1, 2)[:, ::-1]
     answer = s.astype(">i2").tobytes()
