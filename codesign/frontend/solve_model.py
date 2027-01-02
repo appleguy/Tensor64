@@ -105,9 +105,12 @@ def addresses(out, plan, seconds):
         if not large:
             continue
         size = max(row["slot"] for row in large.values())
-        count += sum(not row["readers"] for row in large.values()) - bool(small)     # Homes serve other blocks first (window.pool).
+        count += sum(not row["readers"] and not row.get("lent") or bool(row.get("work")) for row in large.values()) - bool(small)     # Homes serve other blocks first (window.pool).
         try:
             at = place.slots(large, size, count)
+            areas = sorted(at[name] for name, row in large.items() if row.get("work"))
+            if areas and areas[-1] - areas[0] != (len(areas) - 1) * size:
+                raise ValueError("the working areas of the prompt are not side by side")
             here = {name: dict(row, address=at[name]) for name, row in large.items()}
             if small:
                 got = place.assign({"buffers": small}, {"memory": {space: dict(base=count * size, capacity=size, alignment=16)}}, seconds=seconds)

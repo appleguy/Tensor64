@@ -18,7 +18,7 @@ import plan
 from coverage import coverage, lines
 from duties import program, step_of
 from window import STARTS, ahead, both, check, pool, refined, settled, stretch, ways
-from whole_reply import PASS, bound, page_banks, settings
+from whole_reply import FREED, HOLD, PASS, bound, page_banks, settings
 
 SHORT = 3
 
@@ -92,7 +92,10 @@ def fitted(point, task):
     way = tuple((name, option) for name, option in way if name not in task["choices"] or option in task["choices"][name])
     way += tuple((name, option) for name, option in task["where"] if name not in dict(way))
     scouts = scouts if passes(task, way) == 1 else 0
-    room, kept = task["room"] - landings * task["landing"] + task["a_position"] * (task["prompt"] - dict(way).get(PASS, task["prompt"])), []
+    each = dict(way).get(PASS, task["prompt"])
+    room, kept = task["room"] - landings * task["landing"] + task["a_position"] * (task["prompt"] - each), []
+    if dict(way).get(FREED) == "landing space":
+        room += task["a_position"] * (each - 1) + -(each * task["a_position"] // task["landing"]) * task["landing"]
     for step, count in keep:
         if step not in task["names"]:
             continue
@@ -177,10 +180,14 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
     if offered := ways(machine, work.get("build")):
         choices.update({name: tuple(offered) for name in STARTS if len(offered) > 1})
     choices[PASS] = tuple(dict.fromkeys(-(-prompt // k) for k in range(1, prompt + 1)))
+    if reply > 2:
+        choices[HOLD] = ("none", *((which, many) for many in (1, 2, 4, 6, 8, 12, 16, 24, 32, 48) for which in ("first", "spread", "last")))
+        if prompt > 1 and any(row.get("bytes_per_batch_position") for row in work["ram_fixed"]):
+            choices[FREED] = ("kept", "landing space")
     where = tuple(({name: options[0] for name, options in choices.items()} | dict(where)).items())
     names, sizes = {}, {}
     for option in itertools.product(*work.get("options", {}).values()):
-        way = tuple((dict(where) | dict(zip(work.get("options", {}), option)) | {PASS: prompt}).items())
+        way = tuple((dict(where) | dict(zip(work.get("options", {}), option)) | {PASS: prompt, FREED: "kept", HOLD: "none"}).items())
         stretch(plan, work, machine, prompt, 2, None, 0, None, picks=picks, where=way, space=(4, 4, "first"), cold=cold)
         for step, rows in steps().items():
             if step not in names:

@@ -1,3 +1,4 @@
+import itertools
 import random
 import unittest
 
@@ -5,7 +6,7 @@ import places
 import plan
 from duties import program
 from test_window import MACHINE, dense
-from whole_reply import PASS, bound
+from whole_reply import FREED, HOLD, PASS, bound
 from window import pool
 
 
@@ -55,6 +56,25 @@ class PlacesTests(unittest.TestCase):
         self.assertLess(launches[2], launches[1])
         self.assertLess(ends[3], ends[1])
         self.assertEqual(places.fitted((4, 4, 2, (), 2, ways[1], 2, False), self.task)[2], 0)     # Parts do not run ahead.
+
+    def test_memory_can_change_hands_after_the_first_word(self):
+        work = small()
+        work["ram_fixed"] = [*work["ram_fixed"], dict(name="areas", bytes=0, bytes_per_batch_position=5000)]
+        work["pool"] = [dict(row, home="cart") for row in work["pool"]]
+        task = places.prepare(work, MACHINE, 3, 4, picks=None, where=(), cold=False)
+        found = {}
+        for freed, hold in itertools.product(task["choices"][FREED], ("none", ("first", 1), ("spread", 2), ("last", 2))):
+            point = (8, 4, 0, (), 2, tuple((dict(task["where"]) | {FREED: freed, HOLD: hold}).items()), 0, False)
+            jobs = places.build(task, point, 4)
+            areas, lent = ([name for name, job in jobs.items() if key in job] for key in ("work", "lent"))
+            self.assertEqual(len(areas), -(-15000 // plan.SLOT) if freed == "landing space" else 0)
+            self.assertEqual(len(lent), 0 if hold == "none" else hold[1])
+            self.assertEqual(pool(jobs, 8 * plan.SLOT), (8 + len(areas)) * plan.SLOT)
+            self.assertTrue(all(places.word_of(name, task["stages"]) == 1 for name in lent))
+            found[freed, hold] = places.replay(task, point, 4)
+            self.assertIsNone(found[freed, hold][2])
+        for freed in task["choices"][FREED]:
+            self.assertLess(found[freed, ("spread", 2)][0], found[freed, "none"][0])
 
     def test_a_short_replay_is_close_to_the_full_reply(self):
         point = (4, 4, 0, (), 2, self.task["where"], 0, False)

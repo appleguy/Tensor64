@@ -6,7 +6,7 @@ chooses or prices it exists, never by wording: each line below reads the descrip
 
 from launches import largest
 
-CHOSEN, PRICED, MISSING, NONE = "chosen", "priced only", "missing", "no choice"     # no choice: shown by test to change nothing
+CHOSEN, PRICED, MISSING, NONE = "chosen", "priced only", "missing", "no choice"     # no choice: shown by test to change nothing, or set by the question
 
 
 def coverage(work, settings, prices, refills, *, jobs=False):
@@ -28,10 +28,13 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("landing buffers and card pages", CHOSEN, "bytes of landing space and number of pages" if timed else "number and address"),
         ("landing addresses over time", PRICED, "a whole equal slot for each block, so an address is always free; small ones share a slot") if timed else
         ("landing addresses over time", PRICED, "equal fixed buffers used in turn; other shapes are not tried"),
+        ("kept weights that change during a reply", CHOSEN, "more may stay from the second word on, also where the prompt had its working areas; none leaves, and picked ones never stay")
+        if has("stay from the second word") else
         ("kept weights that change during a reply", CHOSEN, "in RDRAM from the start or from their first use; no later change is tried")
         if has("when kept weights arrive") else
         ("kept weights that change during a reply", MISSING, "the same weights stay from first word to last"),
         ("what is loaded before the prompt", CHOSEN, "the kept weights, or nothing and each comes at its first use") if has("when kept weights arrive") else
+        ("what is loaded before the prompt", NONE, "a cold start was asked for: nothing but the program, and each weight comes at its first use") if "when kept weights arrive" in settings else
         ("what is loaded before the prompt", MISSING, "fixed by the kind of start asked for"),
         ("prompt positions a pass", CHOSEN, "whole prompt, or equal parts one after another; only a whole prompt can run some ahead") if timed and has("positions a pass") else
         ("prompt positions a pass", MISSING, "one pass for the whole prompt") if timed else
