@@ -4,8 +4,11 @@ true times go back into the plan. Works on any jobs of window.py.
 In a stretch, jobs that started before it keep their times. Jobs after it keep their order and distances and move earlier
 together, by as much as the stretch allows. CP-SAT looks for the largest move and bounds it. So every step is a legal plan of
 the whole reply, never longer than the one before, and a stretch that is proven to give nothing says so."""
+import multiprocessing
+import os
 import time
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from window import LANES, beside, check, extras, loaded, longer, shifted, users
 
 
@@ -118,31 +121,78 @@ def kept(jobs, start):
     return None
 
 
-def linked(jobs, start, pages, room, *, size=250, seconds=20, total=None, workers=None, log=None):
-    """A whole plan improved stretch by stretch, each of about `size` jobs and half over the one before, until a full round
-    gains nothing or `total` seconds are gone. Returns dict(jobs, starts, ms, was_ms, rounds, windows, proven_windows, settled)."""
-    was, clock, rounds, settled_ = length(jobs, start), time.time(), 0, False
-    rows = []
-    while not settled_:
-        before, at, rows = length(jobs, start), 0, []
+def merged(jobs, start, moves, pages, room):
+    """(jobs, starts, which moves were taken): the plan with the moves of several stretches, each found with the rest as it was.
+
+    Two moves can want the same page or wait for each other, so the plan is made legal again, and counts only if it is
+    checked and shorter. If all of them together fail, each half is tried, down to single ones."""
+    if not moves:
+        return jobs, start, []
+    new = dict(start)
+    for _, inner, after, gain in moves:
+        for name, by in inner.items():
+            new[name] += by
+        for name in after:
+            new[name] -= gain
+    try:
+        trial = kept(jobs, shifted(jobs, jobs, new))
+    except (KeyError, ValueError):                   # One move put a job before what it waits for.
+        trial = None
+    if trial is not None and length(*trial) < length(jobs, start) and not check(*trial, pages, room):
+        return *trial, [move[0] for move in moves]
+    if len(moves) == 1:
+        return jobs, start, []
+    half = len(moves) // 2
+    jobs, start, first = merged(jobs, start, moves[:half], pages, room)
+    jobs, start, second = merged(jobs, start, moves[half:], pages, room)
+    return jobs, start, first + second
+
+
+_plan = None                                         # what the processes of a round share
+
+
+def _stretch(at, lo, hi, seconds, workers, until):
+    jobs, start, pages, room = _plan
+    left = seconds if until is None else min(seconds, until - time.time())
+    if left <= 0:
+        return None
+    new, gain, most, proven = freed(jobs, start, pages, room, lo, hi, seconds=left, workers=workers, name=f"link {at}")
+    first = lambda n: start[jobs[n]["after"][0]] if "at" in jobs[n] else start[n]
+    inner = {n: new[n] - start[n] for n in jobs if lo <= first(n) < hi and new[n] != start[n]} if gain else {}
+    after = [n for n in jobs if first(n) >= hi] if gain else []
+    return dict(at_ms=lo / 1e6, gain_ms=gain / 1e6, most_ms=most / 1e6, proven=proven, taken=False), (at, inner, after, gain)
+
+
+def linked(jobs, start, pages, room, *, size=250, seconds=20, total=None, workers=None, each=4, log=None):
+    """A whole plan improved stretch by stretch, each of about `size` jobs, until a full round gains nothing or `total` seconds
+    are gone. A round has two halves, the second half a stretch further on. Stretches of one half do not overlap, so they are
+    solved at the same time, `each` threads apiece, and their moves are put together. Returns dict(jobs, starts, ms, was_ms,
+    rounds, windows, proven_windows, settled)."""
+    global _plan
+    workers = workers or os.cpu_count()
+    was, until, rounds, settled_, rows = length(jobs, start), None if total is None else time.time() + total, 0, False, []
+    while not settled_ and (until is None or time.time() < until):
+        before, rows, whole = length(jobs, start), [], True
         rounds += 1
-        while True:
+        for offset in (0, max(1, size // 2)):
             order = sorted((start[n], n) for n, job in jobs.items() if "at" not in job)
-            if at >= len(order) or total and time.time() - clock > total:
-                break
-            lo, hi = order[at][0], order[at + size][0] if at + size < len(order) else length(jobs, start) + 1
-            new, gain, most, proven = freed(jobs, start, pages, room, lo, max(hi, lo + 1), seconds=seconds, workers=workers, name=f"link {rounds}.{at}")
-            new = shifted(jobs, jobs, new)           # Close what the move opened up.
-            trial = kept(jobs, new)
-            took = trial is not None and length(*trial) < length(jobs, start) and not check(*trial, pages, room)
-            rows.append(dict(at_ms=lo / 1e6, gain_ms=gain / 1e6, most_ms=most / 1e6, proven=proven, taken=took))
-            if took:
-                jobs, start = trial
+            cuts = sorted({order[at][0] for at in range(offset, len(order), size)} | ({0} if not offset else set())) + [length(jobs, start) + 1]
+            todo = [(at, lo, hi, seconds, each, until) for at, (lo, hi) in enumerate(zip(cuts, cuts[1:]))]
+            _plan = jobs, start, pages, room
+            most = max(1, min(workers // each, len(todo)))
+            if most == 1:
+                found = [_stretch(*row) for row in todo]
+            else:
+                with ProcessPoolExecutor(most, mp_context=multiprocessing.get_context("fork")) as pool:
+                    found = list(pool.map(_stretch, *zip(*todo)))
+            whole = whole and None not in found
+            found = [row for row in found if row]
+            jobs, start, took = merged(jobs, start, [move for _, move in found if move[3] > 0], pages, room)
+            for row, move in found:
+                row["taken"] = move[0] in took
+                rows.append(row)
             if log:
-                log(f"round {rounds}, {lo / 1e6:.0f} ms: {length(jobs, start) / 1e6:.2f} ms, gain {gain / 1e6:.3f} of at most {most / 1e6:.3f}{'' if proven else ', stopped on time'}")
-            at += max(1, size // 2)
-        if total and time.time() - clock > total:
-            break
-        settled_ = length(jobs, start) >= before
+                log(f"round {rounds}, {len(found)} of {len(todo)} stretches, {sum(row['proven'] for row, _ in found)} proven, {len(took)} moves taken: {length(jobs, start) / 1e6:.2f} ms")
+        settled_ = whole and length(jobs, start) >= before
     return dict(jobs=jobs, starts=start, ms=length(jobs, start) / 1e6, was_ms=was / 1e6, rounds=rounds, windows=len(rows),
                 proven_windows=sum(row["proven"] for row in rows), settled=settled_, last_round=rows)
