@@ -157,7 +157,7 @@ def forecast(args):
             [args.binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as board:
         keys = ("probe", "name", "a", "b", "heat", "load", "model_ticks", "in_cache_ticks",
                 "i_refills", "d_refills", "writebacks", "cpu_bus_wait_ps")
-        csv_out = csv.DictWriter(output, fieldnames=keys)
+        csv_out = csv.DictWriter(output, fieldnames=keys, lineterminator="\n")
         csv_out.writeheader()
         for trace in traces:
             test = {key: trace[key] for key in ("probe", "name", "a", "b")}
@@ -209,7 +209,7 @@ def score(args):
         forecast_rows = list(csv.DictReader(file))
     keys = tuple(forecast_rows[0]) + ("console_ticks", "console_low", "console_high", "error_pct")
     with Path(args.output).open("w") as out:
-        writer = csv.DictWriter(out, fieldnames=keys)
+        writer = csv.DictWriter(out, fieldnames=keys, lineterminator="\n")
         writer.writeheader()
         for row in forecast_rows:
             observed = measured.pop(tuple(row[field] for field in key_fields), None)
