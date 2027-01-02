@@ -24,6 +24,13 @@ class PlacesTests(unittest.TestCase):
     def setUpClass(cls):
         cls.task = places.prepare(small(), MACHINE, 3, 4, picks=None, where=(), cold=True)
 
+    def test_the_number_of_positions_ahead_can_be_held(self):
+        rng, task = random.Random(2), dict(self.task, ahead=0)
+        point = places.fitted((8, 4, 2, (), 1, task["where"], 2, False), task)
+        for _ in range(40):
+            point = places.fitted(places.near(point, task, rng), task)
+            self.assertEqual((point[2], point[6]), (0, 0))
+
     def test_named_weights_stay_and_others_need_not(self):
         step = next(iter(self.task["names"]))
         names = self.task["names"][step]
