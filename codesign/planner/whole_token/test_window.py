@@ -202,7 +202,7 @@ class Window(unittest.TestCase):
 
     def test_one_interrupt_a_block_against_one_a_list(self):
         from window import STARTS
-        starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., source="test")}
+        starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., ask_low_us=0., ask_high_us=3., source="test")}
         made = lambda way: built(experts(2), picks=[{str(k): [0, 1] for k in range(2)}]*3, starts=starts, where=tuple((name, way) for name in STARTS))
         each, chain = made("each"), made("chain")
         asks = lambda jobs: sum(job["ns"] for name, job in jobs.items() if name.endswith("ask bus"))
