@@ -43,6 +43,13 @@ class PlacesTests(unittest.TestCase):
         self.assertGreaterEqual(needs["ms_lost_if_it_looks_only_between_cpu_jobs"]["bus"], 0)
         self.assertLessEqual(set(needs["next_work_while_the_cpu_computes"]), {"first word", "later words"})
 
+    def test_a_stretch_of_a_plan_is_solved_to_a_proof(self):
+        point = (4, 4, 0, (), 2, self.task["where"])
+        for word in 0, 1:
+            row = places.part(self.task, point, word, 0, 2, seconds=30)
+            self.assertTrue(row["proven"])
+            self.assertLessEqual(row["free_ms"], row["listed_ms"])
+
     def test_plans_name_only_what_fits(self):
         rng, point = random.Random(1), (4, 4, 0, (), 2, self.task["where"])
         for _ in range(200):

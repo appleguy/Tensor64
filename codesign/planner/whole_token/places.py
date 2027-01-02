@@ -4,6 +4,7 @@ orders). Every plan is replayed as jobs with every wait (window.py); the best le
 
   python places.py WORK.json MACHINE.json --prompt 16 --reply 10 --picks P.json --where JSON [--cold] [--workers 8]
                    [--minutes 30] [--build 260m] --output OUT.json
+  python places.py ... --start OUT.json --part 0 20 28 [--seconds S] --output PART.json    every order free in a stretch of its best plan
 
 Weights are named by step: {step: pieces kept}. Only weights every word uses can stay, so nothing depends on a prompt.
 Later words are alike, so the search replays three words and repeats the last; the answer is replayed in full.
@@ -13,7 +14,7 @@ import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
 from duties import program
-from window import ahead, check, stretch
+from window import ahead, both, check, stretch
 from whole_reply import bound, settings
 
 SHORT = 3
@@ -35,12 +36,12 @@ def word_of(name, size):
     return int(name.split(" ")[0].split(".")[0].rstrip("ab")) // size
 
 
-def build(task, point, reply):
-    """Jobs of one plan."""
+def build(task, point, reply, word=None, lo=0, hi=None):
+    """Jobs of one plan: the whole reply, or stages lo to hi of one word (0 is the prompt)."""
     landings, pages, scouts, keep, blocks, way = point
     rule = tuple(name for step, count in keep for name in task["names"][step][:count])
-    return stretch(plan, task["work"], task["machine"], task["prompt"], reply, None, 0, None, picks=task["picks"], where=way,
-                   scouts=scouts, cold=task["cold"], read_blocks=blocks, space=(landings, pages, rule))
+    return stretch(plan, task["work"], task["machine"], task["prompt"], reply, word, lo, hi, picks=task["picks"], where=way,
+                   scouts=0 if word else scouts, cold=task["cold"] and not word, read_blocks=blocks, space=(landings, pages, rule))
 
 
 def replay(task, point, reply):
@@ -170,6 +171,13 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
                 stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes)
 
 
+def part(task, point, word, lo, hi, *, seconds=None):
+    """One stretch of a plan with every order free (CP-SAT): best time, lower bound, and whether it ended on a proof."""
+    jobs = build(task, point, task["reply"], word, lo, hi)
+    return dict(word=word, stages=[lo, hi], plan=point, **both(
+        jobs, point[1], point[0] * plan.SLOT, seconds=seconds, name=f"{task['work']['model']} word {word} stages {lo}-{hi}"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("work"); parser.add_argument("machine")
@@ -178,6 +186,8 @@ def main():
     parser.add_argument("--picks"); parser.add_argument("--where", default="{}")
     parser.add_argument("--cold", action="store_true"); parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=30); parser.add_argument("--start", help="an earlier OUT.json")
+    parser.add_argument("--part", type=int, nargs=3, metavar=("WORD", "LO", "HI"), help="no search: solve these stages of the best plan in --start")
+    parser.add_argument("--seconds", type=float, help="with --part: stop early; the result then says so")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     load = lambda path: json.load(open(path))
@@ -187,6 +197,13 @@ def main():
     task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple(json.loads(args.where).items()), cold=args.cold)
     if args.start:
         task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way))) for a, b, c, keep, d, way in (row["plan"] for row in load(args.start)["best"])]
+    if args.part:
+        row = part(task, task["from"][0], *args.part, seconds=args.seconds)
+        row["stopped_early"] = not row["proven"]
+        json.dump(row, open(args.output, "w"))
+        print(f"word {args.part[0]} stages {args.part[1]}-{args.part[2]}: {row['jobs']} jobs, rule {row.get('ahead_ms', row['listed_ms']):.1f} ms, every order free "
+              f"{row['free_ms']:.1f}, bound {row['bound_ms']:.1f}, gap {row['free_ms'] - row['bound_ms']:.1f}, {'proven best' if row['proven'] else 'stopped on time, not proven'}")
+        return
     best, tried = search(task, args.minutes, args.workers, log=lambda line: print(line, flush=True))
     rows = []
     for whole, first, point in best[:5]:
