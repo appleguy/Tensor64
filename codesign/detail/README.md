@@ -88,6 +88,10 @@ integer picoseconds and data intervals are physical byte addresses.
   `staging_bursts`. Every burst reaches the same arbiter. A `refresh` job
   supplies `cycles` and `close_banks` and takes the next available grant.
   Use explicit refresh releases for a timing scenario.
+- `work_ps` on a transfer is what the engine computes on it once it has
+  landed, in order. With `buffers` above 1 later transfers load meanwhile,
+  until every buffer holds work not yet done. This is how the matrix and
+  scan programs run, and why a slow load rarely makes them wait.
 - A `wait` job takes `ps` without the bus. `lanes` names what a job holds
   (default: its agent), so a CPU job can hold the RSP too and a card read
   has a lane of its own. `after_start` waits for the start of a job.

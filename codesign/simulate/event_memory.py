@@ -13,6 +13,14 @@ import subprocess
 PROFILE = Path(__file__).resolve().parent.parent / "detail" / "event-console.json"
 
 
+def console():
+    """The console's memory as measured so far: the first profile with the RSP's turns as probe 9 found them."""
+    machine, newer = (json.loads(PROFILE.with_name(name).read_text()) for name in (PROFILE.name, "event-console-9.json"))
+    machine["detail"]["rdram"]["rsp_timing"] = newer["rsp_timing"]
+    machine["cache"]["read_return"] = newer["read_return_ps"]
+    return machine
+
+
 def simulate(jobs, *, binary, machine=PROFILE, prepare=()):
     """Return per-job edges, wait/service times, and cache traffic counts."""
     return _batch(({"jobs": list(jobs), "prepare": list(prepare)},), binary, machine)[0]

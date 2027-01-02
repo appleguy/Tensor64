@@ -191,6 +191,10 @@ public:
         std::deque<std::string> landed;
         std::string source = tail_;
         const bool paced = source_ps!=0;
+        const Ps buffers = number(job,"buffers",1);
+        if (!buffers) throw std::invalid_argument("a DMA job needs a buffer");
+        std::string worked;                          // end of the newest work_ps
+        std::deque<std::string> full;                // work that frees each buffer
         for (const auto& transfer : job.at("transfers")) {
             const auto dir = transfer.at("direction").get<std::string>();
             if (dir!="read" && dir!="write") throw std::invalid_argument("unknown DMA direction");
@@ -200,6 +204,10 @@ public:
             sum(base,bytes);
             const auto gap = number(transfer,"before_ps");
             if (gap) source = tail_ = private_work(gap,{tail_});
+            if (full.size()==buffers) {
+                tail_ = private_work(0,{tail_,full.front()});
+                full.pop_front();
+            }
             for (Ps offset=0; offset<bytes;) {
                 const auto address = base+offset;
                 const auto width = std::min({burst,bytes-offset,rows_-address%rows_});
@@ -217,7 +225,14 @@ public:
                 if (paced) landed.push_back(tail_);
                 offset += width;
             }
+            if (transfer.contains("work_ps")) {
+                std::vector<std::string> needs{tail_};
+                if (!worked.empty()) needs.push_back(worked);
+                worked = private_work(number(transfer,"work_ps"),std::move(needs));
+                full.push_back(worked);
+            }
         }
+        if (!worked.empty()) tail_ = private_work(0,{tail_,worked});
     }
 
     void refresh(const Json& job) {

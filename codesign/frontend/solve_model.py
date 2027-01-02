@@ -2,9 +2,10 @@
 
     python solve_model.py MODEL.json --out DIR [--start cold|preloaded] [--prompt-positions N] [--words N] [--picks PICKS.json]
                           [--minutes M] [--link-minutes M] [--host here|x570|flux] [--workers N] [--from PLAN.json] [--no-solve]
+                          [--memory-run BINARY]
 
-DIR gets work.json (what the model needs), priced.json (the same with costs), plan.json (the solved reply), addresses.json and
-REPORT.md. Every price comes from planner/inputs/console.json and the kernel library. Without --picks every item a router can
+DIR gets work.json (what the model needs), priced.json (the same with costs), plan.json (the solved reply), addresses.json,
+with --memory-run (built from detail/) events.json, the plan replayed as events, and REPORT.md. Every price comes from planner/inputs/console.json and the kernel library. Without --picks every item a router can
 choose is taken as equally likely. The command ends with 0 only if a whole plan came out.
 """
 import argparse
@@ -17,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CODE = HERE.parent
-sys.path[:0] = [str(CODE / "planner/whole_token")]
+sys.path[:0] = [str(CODE / "planner/whole_token"), str(CODE / "simulate")]
 import price_join
 
 REMOTE = """#!/bin/bash
@@ -82,6 +83,17 @@ def report(out, priced, plan):
                 say.append(f"| {row['choice']} | {row['option']} | {row['state']} | {change} |")
         say += ["", "A change is what that one option does to this plan with its other choices as they are.", "", "## Not chosen by the solver", ""]
         say += [f"- {row['choice']} ({row['state']}): {row['why']}" for row in rows if row["option"] is None] or ["- nothing"]
+        say += ["", "## The plan replayed as events", ""]
+        if (out / "events.json").exists():
+            got = json.loads((out / "events.json").read_text())
+            say += ["Every transfer and cache miss asks for the memory itself, in the plan's order. The plan uses fixed prices for that.", "",
+                    "| | Plan, ms | Events, ms | Change |", "|---|---:|---:|---:|"]
+            say += [f"| {name} | {said:,.0f} | {ms:,.0f} | {100 * (ms / said - 1):+.2f}% |" for name, said, ms in
+                    (("First word", got["plan_ms"][0], got["words_ms"][0]), ("Whole reply", got["plan_ms"][-1], got["words_ms"][-1]))]
+            say += [f"| {lane.upper()} work | {row['plan']:,.0f} | {row['events']:,.0f} | {100 * (row['events'] / row['plan'] - 1):+.2f}% |" for lane, row in got["lanes_ms"].items() if row["plan"]]
+            say += ["", f"CPU time whose cache traffic is not known: {100 * got['cpu_time_without_known_traffic']:.0f}%."] + [f"- {note}: {n} kinds of job" for note, n in got["notes"].items()]
+        else:
+            say += ["Not done: give --memory-run."]
         if (out / "addresses.json").exists():
             say += ["", "## Addresses", ""] + [f"- {line}" for line in json.loads((out / "addresses.json").read_text())["said"]]
     else:
@@ -133,7 +145,7 @@ def main():
     parser.add_argument("--seconds", type=float, default=30, help="most for one stretch of the order search")
     parser.add_argument("--workers", type=int); parser.add_argument("--host", default="here")
     parser.add_argument("--from", dest="begin", type=Path); parser.add_argument("--address-seconds", type=float, default=120)
-    parser.add_argument("--no-solve", action="store_true")
+    parser.add_argument("--no-solve", action="store_true"); parser.add_argument("--memory-run", type=Path)
     a = parser.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     import whole
@@ -153,6 +165,10 @@ def main():
     plan = json.loads((a.out / "plan.json").read_text()) if solve(a.out, a.host, flags) else None
     if plan:
         addresses(a.out, plan, a.address_seconds)
+        (a.out / "events.json").unlink(missing_ok=True)
+        if a.memory_run:
+            import replay_plan
+            (a.out / "events.json").write_text(json.dumps(replay_plan.whole(a.out, a.memory_run), indent=1))
     report(a.out, priced, plan)
     print(a.out / "REPORT.md")
     return 0 if plan else 2

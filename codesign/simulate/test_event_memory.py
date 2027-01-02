@@ -57,6 +57,22 @@ def run(binary):
     observed = simulate_test(cpu([cache(0x10, 0x4000), code]), prepare=[code])["cpu"]
     assert observed["i_refills"] == 1
 
+    def launch(buffers, bus=()):
+        loads = [dict(address=k * 1024, bytes=1024, direction="read", work_ps=5_000_000) for k in range(8)]
+        return simulate_test(dict(id="sp", agent="rsp", burst_bytes=128, buffers=buffers, transfers=loads), *bus)["sp"]["end_ps"]
+    cart = dict(id="cart", agent="pi", burst_bytes=128, staging_bursts=2, source_ps_per_byte=16_000,
+                transfers=[dict(address=0x10000, bytes=8192, direction="write")])
+    one, two = launch(1), launch(2)
+    assert 40_000_000 < two < 43_000_000 < 58_000_000 < one      # only the first load is waited for
+    assert launch(1, [cart]) - one > 5 * (launch(2, [cart]) - two) > 0
+
+    first, late = dict(id="a", agent="wait", ps=100, lanes=["x"]), dict(id="b", agent="wait", ps=10, lanes=["y"], after_start=["a"])
+    rows = simulate_test(first, late, dict(id="c", agent="wait", ps=5, lanes=["x", "y"]))
+    assert (rows["b"]["start_ps"], rows["c"]["start_ps"], rows["c"]["end_ps"]) == (0, 100, 105)
+    counted = dict(id="cpu", agent="cpu", in_cache_ps=1_000_000, lines=dict(refills=10, writebacks=4, address=0, span=4096))
+    rows = simulate_test(counted)["cpu"]
+    assert (rows["d_refills"], rows["writebacks"]) == (10, 4) and rows["end_ps"] > 1_000_000
+
     refresh = {"id": "ref", "agent": "refresh", "cycles": 16, "close_banks": [0]}
     observed = simulate_test(refresh, job)
     assert observed["ref"]["bus_service_ps"] == 16 * 16_000
