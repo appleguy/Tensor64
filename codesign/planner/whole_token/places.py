@@ -1,6 +1,7 @@
 """Choose together, over a whole reply: landings, the weights that stay in RDRAM, card pages, blocks a card read, how many
-prompt positions run ahead, and every choice the work itself lists (whole_reply.settings: processors, launch sizes, scans,
-orders). Every plan is replayed as jobs with every wait (window.py); the best legal one is kept.
+prompt positions run ahead, how many blocks stay landed for the positions behind them, and every choice the work itself
+lists (whole_reply.settings: processors, launch sizes, scans, orders). Every plan is replayed as jobs with every wait
+(window.py); the best legal one is kept.
 
   python places.py WORK.json MACHINE.json --prompt 16 --reply 10 --picks P.json --where JSON [--cold] [--workers 8]
                    [--minutes 30] [--build 260m] --output OUT.json
@@ -38,10 +39,10 @@ def word_of(name, size):
 
 def build(task, point, reply, word=None, lo=0, hi=None):
     """Jobs of one plan: the whole reply, or stages lo to hi of one word (0 is the prompt)."""
-    landings, pages, scouts, keep, blocks, way = point
+    landings, pages, scouts, keep, blocks, way, share = point
     rule = tuple(name for step, count in keep for name in task["names"][step][:count])
     return stretch(plan, task["work"], task["machine"], task["prompt"], reply, word, lo, hi, picks=task["picks"], where=way,
-                   scouts=0 if word else scouts, cold=task["cold"] and not word, read_blocks=blocks, space=(landings, pages, rule))
+                   scouts=0 if word else scouts, cold=task["cold"] and not word, read_blocks=blocks, space=(landings, pages, rule), share=share)
 
 
 def replay(task, point, reply):
@@ -77,7 +78,7 @@ def trial(point):
 
 def fitted(point, task):
     """The same plan naming only weights that fit beside its landings, so that equal plans are tried once."""
-    landings, pages, scouts, keep, blocks, way = point
+    landings, pages, scouts, keep, blocks, way, share = point
     room, kept = task["room"] - landings * task["landing"], []
     for step, count in keep:
         count = min(count, max(0, room) // task["sizes"][step])
@@ -85,12 +86,12 @@ def fitted(point, task):
             kept.append((step, count))
             room -= count * task["sizes"][step]
     order = list(task["names"])
-    return landings, pages, scouts, tuple(sorted(kept, key=lambda row: order.index(row[0]))), blocks, way
+    return landings, pages, scouts, tuple(sorted(kept, key=lambda row: order.index(row[0]))), blocks, way, share if scouts else 0
 
 
 def near(point, task, rng):
     """A plan close to this one: one or two changes in any of the choices."""
-    landings, pages, scouts, keep, blocks, way = point
+    landings, pages, scouts, keep, blocks, way, share = point
     names, most, keep, way = task["names"], max(0, task["prompt"] - 1), dict(keep), dict(way)
     for _ in range(rng.choice((1, 1, 2))):
         kind = rng.random()
@@ -102,7 +103,9 @@ def near(point, task, rng):
             scouts = max(0, min(most, scouts + rng.choice((-2, -1, 1, 2))))
         elif kind < .42:
             blocks = rng.choice((1, 2, 3, 4, 6, 8))
-        elif kind < .62 and task["choices"]:
+        elif kind < .47:
+            share = rng.choice((0, 2, 4, 8, 99))
+        elif kind < .65 and task["choices"]:
             name = rng.choice(list(task["choices"]))
             way[name] = rng.choice(task["choices"][name])
         else:
@@ -119,7 +122,7 @@ def near(point, task, rng):
     order = [step for step in names if keep.get(step)]
     if rng.random() < .3:
         rng.shuffle(order)
-    return landings, pages, scouts, tuple((step, keep[step]) for step in order), blocks, tuple(way.items())
+    return landings, pages, scouts, tuple((step, keep[step]) for step in order), blocks, tuple(way.items()), share
 
 
 def starts(task):
@@ -128,7 +131,7 @@ def starts(task):
     full = [(step, len(names[step])) for step in names]
     for landings in (16, 32, 48, 64):
         for keep in (full, [(names_step, 0) for names_step in names], full[len(full) // 2:], full[-1:]):
-            yield landings, 16, min(6, max(0, prompt - 1)), tuple(row for row in keep if row[1]), 4, task["where"]
+            yield landings, 16, min(6, max(0, prompt - 1)), tuple(row for row in keep if row[1]), 4, task["where"], 0
 
 
 def search(task, minutes, workers, seed=1, log=print):
@@ -196,7 +199,7 @@ def main():
     picks = load(args.picks) if args.picks else None
     task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple(json.loads(args.where).items()), cold=args.cold)
     if args.start:
-        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way))) for a, b, c, keep, d, way in (row["plan"] for row in load(args.start)["best"])]
+        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way)), *rest) for a, b, c, keep, d, way, *rest in (row["plan"] for row in load(args.start)["best"])]
     if args.part:
         row = part(task, task["from"][0], *args.part, seconds=args.seconds)
         row["stopped_early"] = not row["proven"]

@@ -78,6 +78,22 @@ class Window(unittest.TestCase):
                 block["home"] = "card"
         return work, [{"0": [0, 1], "1": [0, 1]}, {"0": [1, 2], "1": [2, 3]}, {"0": [3, 4], "1": [1, 4]}, {"0": [0, 4], "1": [1, 2]}, {"0": [0, 1], "1": [0, 1]}]
 
+    def test_landed_blocks_serve_the_later_positions_too(self):
+        work, picks = self.routed()
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "cart"
+        twice, once = (built(work, prompt=4, word=0, picks=picks, scouts=1, share=share) for share in (0, 99))
+        moves = lambda jobs: sum("PI" in job["lanes"] for job in jobs.values())
+        runs = lambda jobs: sum(job["lanes"] == ("RSP",) for job in jobs.values())
+        shared = [job for job in once.values() if "PI" in job["lanes"] and isinstance(job["until"], list)]
+        self.assertTrue(shared)
+        self.assertEqual(moves(twice) - moves(once), len(shared))
+        self.assertEqual(runs(twice), runs(once))
+        room = 8 * max(job.get("space", 0) for job in once.values())
+        for plan_ in (listed(once, 8, room), ahead(once, 8, room)):
+            self.assertEqual(check(once, plan_, 8, room), [])
+
     def test_first_positions_run_ahead(self):
         work, picks = self.routed()
         plain = built(work, prompt=4, word=0, picks=picks)

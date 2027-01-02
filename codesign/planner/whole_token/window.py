@@ -23,7 +23,12 @@ from pathlib import Path
 LANES = "SD", "PI", "RSP", "CPU"
 
 
-def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False, scouts=0, space=None, cold=False):
+def users(job):
+    """Jobs after which the page or landing space this job took is free again."""
+    return job["until"] if isinstance(job["until"], list) else [job["until"]]
+
+
+def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, where=(), read_blocks=4, read_sectors=None, one_thread=False, scouts=0, space=None, cold=False, share=0):
     """Jobs of stages lo to hi of pass number word (0 is the prompt): {name: dict(lanes, ns, after, until, space)}.
 
     word None: the whole reply, one pass after another; lo and hi must then cover everything.
@@ -41,7 +46,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     scouts: so many of the first positions of a prompt run ahead. A position needs only itself and earlier ones, so once the
     items the first few use are done, those go on to the next choice and name items to read while the other items still run.
     Each item still runs once for all its positions, so results do not change. Steps between choices run in two parts and
-    bring their weights from the cartridge twice.
+    bring their weights from the cartridge twice, except for the first `share` blocks of each such step: those stay landed
+    until the later positions have used them too.
     """
     from whole_reply import reply_work
     halves = None
@@ -123,7 +129,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
             fronts[1] = gates[1] + list(ends[at])
 
-    fronts, finished, reader, last_word = [[], []], {}, {}, []
+    fronts, finished, reader, last_word, kept = [[], []], {}, {}, [], {}     # kept: blocks still landed for the later positions
     for op, stage, listed_blocks, before, told, wait in steps():
         finished.clear()
         gate = before
@@ -134,6 +140,10 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
         turn = lambda prior, block, gate: gate if prior is None else prior[1] if prior[0] == matrix(block) else [prior[2]]
         reads, done, items = [], [], defaultdict(lambda: dict(done=[], wall=[]))
+        early = bool(halves) and stage["op"].startswith("pass.0.") and op[-1] == "a"
+        if early:
+            kept.clear()
+            holds = {block["name"] for block in listed_blocks[:share]}
         for block in listed_blocks:
             at = place.get(block.get("pool"))
             last = reads[-1] if reads else None
@@ -176,6 +186,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 landed = []
                 if home(block) == "ram" and block["name"] in arrived:
                     landed = [arrived[block["name"]]]
+                elif op[-1] == "b" and block["name"] in kept:
+                    landed = [kept[block["name"]]]
                 elif home(block) != "ram":
                     ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held + free)] if bus.cpu_us else held + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
@@ -187,6 +199,10 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 for move in landed:
                     if move in moves and jobs[move]["space"]:
                         jobs[move]["until"] = run
+                        if early and block["name"] in holds:
+                            kept[block["name"]] = move
+                    elif move == kept.get(block["name"]):
+                        jobs[move]["until"] = [jobs[move]["until"], run]
                 after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run])
                 if one_thread:
                     if prior and prior[0] == matrix(block) and landed:
@@ -217,7 +233,7 @@ def listed(jobs, pages, room):
     for name, job in jobs.items():
         if "until" in job:
             kind = "page" if job["lanes"] == ("SD",) else "space"
-            for other in job["until"] if kind == "page" else [job["until"]]:
+            for other in users(job):
                 frees[other].append(name)
                 left[name] += 1
     queue = {lane: [n for n, job in jobs.items() if lane in job["lanes"]] for lane in LANES}
@@ -282,9 +298,8 @@ def ahead(jobs, pages, room, notice=()):
     frees, left = defaultdict(list), {}
     for name, job in jobs.items():
         if "until" in job:
-            users = job["until"] if "SD" in job["lanes"] else [job["until"]]
-            left[name] = len(users)
-            for other in users:
+            left[name] = len(users(job))
+            for other in users(job):
                 frees[other].append(name)
     lane_of = lambda job: "both" if set(job["lanes"]) == {"CPU", "RSP"} else "+".join(job["lanes"])
     move_of = lambda lane: next((x for x in lane.split("+") if x in ("SD", "PI")), None)
@@ -301,7 +316,7 @@ def ahead(jobs, pages, room, notice=()):
 
     def needs(move):
         """What the launch that uses a landed block waits for, apart from that block."""
-        found, look = set(), [jobs[move]["until"]]
+        found, look = set(), users(jobs[move])[:1]
         while look:
             for other in jobs[look.pop()]["after"]:
                 if move in jobs[other]["after"]:     # Its set-up, which waits for the block too.
@@ -389,7 +404,7 @@ def check(jobs, start, pages, room):
         for name, job in jobs.items():
             if "until" in job and (job["lanes"] == ("SD",)) == (kind == "page"):
                 size = 1 if kind == "page" else job["space"]
-                last = max(end[n] for n in job["until"]) if kind == "page" else end[job["until"]]
+                last = max(end[n] for n in users(job))
                 moves += [(start[name], size), (last, -size)]
         used = 0
         for at, size in sorted(moves):
@@ -418,7 +433,7 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
             model.add(start[n] >= end[other])
         if "until" in job:
             page = job["lanes"] == ("SD",)
-            until = job["until"] if page else [job["until"]]
+            until = users(job)
             last = model.new_int_var(0, limit, n + " free")
             model.add_hint(last, max(hint[x] + jobs[x]["ns"] for x in until))
             for other in until:
