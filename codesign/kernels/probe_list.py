@@ -24,12 +24,15 @@ WANTED = {  # Program: DMEM words that hold RDRAM addresses, so the probe may mo
 
 
 def write(programs, pointers, predicted, folder):
-    blob, pages, jobs = bytearray(), [], []
+    blob, pages, jobs, placed = bytearray(), [], [], {}
 
     def span(data):
-        blob.extend(bytes(-len(blob) % 8))
-        blob.extend(data)
-        return dict(offset=len(blob) - len(data), bytes=len(data))
+        data = bytes(data)
+        if data not in placed:  # Equal bytes are stored once.
+            blob.extend(bytes(-len(blob) % 8))
+            placed[data] = len(blob)
+            blob.extend(data)
+        return dict(offset=placed[data], bytes=len(data))
     seen = {}
     for program in programs:
         code = program.imem.ljust(4096, b"\0")

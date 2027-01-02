@@ -164,7 +164,7 @@ last:
 """
 
 
-def test_program(w, code, seed=1, rows=None):
+def test_program(w, code, seed=1, rows=None, packet=0x200000, out=0x280000):
     from event_run import Program
     r = np.random.default_rng(seed)
     rows = rows or w["rows"]
@@ -179,9 +179,9 @@ def test_program(w, code, seed=1, rows=None):
     data = bytearray(4096)
     struct.pack_into(f">{x.size}h", data, 0, *x.tolist())
     struct.pack_into(">2h", data, w["constants"], 8, 2048)
-    struct.pack_into(">4I", data, w["command"], 0x200000, 0x280000, rows, 4 * rows - 1)
-    return Program(f"rescore {rows}x{w['cols']} seed {seed}", code, bytes(data), inputs=[(0x200000, pack(q, scale))],
-                   outputs=[("rdram", 0x280000, s.astype(">i4").tobytes())])
+    struct.pack_into(">4I", data, w["command"], packet, out, rows, 4 * rows - 1)
+    return Program(f"rescore {rows}x{w['cols']} seed {seed}", code, bytes(data), inputs=[(packet, pack(q, scale))],
+                   outputs=[("rdram", out, s.astype(">i4").tobytes())])
 
 
 if __name__ == "__main__":
