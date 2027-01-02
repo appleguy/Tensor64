@@ -91,7 +91,13 @@ def join(work, spec, today=False):
             b.pop("kernel")
             if unit in ("first pass", "rows again"):
                 name = f"word scan {unit}, {wire} {rows}x{columns}"
-                rsp, cpu = p.get(f"{name}, RSP"), p.get(f"{name}, CPU")
+                kernel_name = f"scan first pass {rows}x{columns}"
+                if unit == "first pass" and wire == "q8" and kernel_name in costs.table():
+                    rsp, standing = costs.cost(kernel_name)
+                    p.used[kernel_name] = (rsp, f"kernel library, {standing}")
+                    cpu = p.get(f"CPU for one block of {rows} word rows")
+                else:
+                    rsp, cpu = p.get(f"{name}, RSP"), p.get(f"{name}, CPU")
                 if rsp is None or cpu is None:
                     unpriced.add(stage["op"])
                 else:
