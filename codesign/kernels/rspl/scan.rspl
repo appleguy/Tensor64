@@ -1,0 +1,97 @@
+// One 32-column group for 16 rows. The library driver owns DMA and the loop.
+state { u32 unused; }
+
+macro unpack4(vec16 activation, vec16 aligned, vec16 rotated) {
+    vec16 code_0 = aligned & masks.x;
+    vec16 code_1 = aligned & masks.y;
+    vec16 code_2 = rotated & masks.x;
+    vec16 code_3 = rotated & masks.y;
+    @Barrier("scan-acc") discard = code_0:sint +* activation:sint.x;
+    @Barrier("scan-acc") discard = code_1:sint +* activation:sint.y;
+    @Barrier("scan-acc") discard = code_2:sint +* activation:sint.z;
+    @Barrier("scan-acc") discard = code_3:sint +* activation:sint.w;
+}
+
+macro unpack4_upper(vec16 activation, vec16 aligned, vec16 rotated) {
+    vec16 code_0 = aligned & masks.x;
+    vec16 code_1 = aligned & masks.y;
+    vec16 code_2 = rotated & masks.x;
+    vec16 code_3 = rotated & masks.y;
+    @Barrier("scan-acc") discard = code_0:sint +* activation:sint.X;
+    @Barrier("scan-acc") discard = code_1:sint +* activation:sint.Y;
+    @Barrier("scan-acc") discard = code_2:sint +* activation:sint.Z;
+    @Barrier("scan-acc") discard = code_3:sint +* activation:sint.W;
+}
+
+function scan_group(u32<$t0> input, u32<$t1> weights, u32<$t6> odd_weights,
+                    u32<$t5> biases, u32<$t3> remaining) {
+    // Reuse the library ABI. This block needs no RSPL shift constants.
+    undef VSHIFT, VSHIFT8;
+
+    vec16<$v20> masks;
+    vec16<$v30> ones;
+    vec16<$v27> sign_bit;
+    vec16<$v28> score_low;
+    vec16<$v31> discard;
+
+    vec16 bias;
+    bias.xy = load(biases).xy;
+    @Barrier("scan-acc") discard = ones:sint * bias:sint.x;
+    @Barrier("scan-acc") discard = sign_bit:sint +* bias:sint.y;
+
+    vec16 aligned, rotated;
+    vec16 activation = load(input, 0);
+    // LRV wraps within the same 16-byte packet. load_unaligned reads the next one.
+    aligned = load(weights, 0);
+    rotated = load(odd_weights, 0);
+    asm_op("lrv", rotated, 0, 0, odd_weights);
+    unpack4(activation, aligned, rotated);
+    aligned = load(weights, 16);
+    rotated = load(odd_weights, 16);
+    asm_op("lrv", rotated, 0, 16, odd_weights);
+    unpack4_upper(activation, aligned, rotated);
+    activation = load(input, 16);
+    aligned = load(weights, 32);
+    rotated = load(odd_weights, 32);
+    asm_op("lrv", rotated, 0, 32, odd_weights);
+    unpack4(activation, aligned, rotated);
+    aligned = load(weights, 48);
+    rotated = load(odd_weights, 48);
+    asm_op("lrv", rotated, 0, 48, odd_weights);
+    unpack4_upper(activation, aligned, rotated);
+    activation = load(input, 32);
+    aligned = load(weights, 64);
+    rotated = load(odd_weights, 64);
+    asm_op("lrv", rotated, 0, 64, odd_weights);
+    unpack4(activation, aligned, rotated);
+    aligned = load(weights, 80);
+    rotated = load(odd_weights, 80);
+    asm_op("lrv", rotated, 0, 80, odd_weights);
+    unpack4_upper(activation, aligned, rotated);
+    activation = load(input, 48);
+    aligned = load(weights, 96);
+    rotated = load(odd_weights, 96);
+    asm_op("lrv", rotated, 0, 96, odd_weights);
+    unpack4(activation, aligned, rotated);
+    aligned = load(weights, 112);
+    rotated = load(odd_weights, 112);
+    asm_op("lrv", rotated, 0, 112, odd_weights);
+    unpack4_upper(activation, aligned, rotated);
+
+    @Barrier("scan-acc") vec16 low = get_acc_mid();
+    @Barrier("scan-acc") vec16 high = get_acc_high();
+    vec16 scale_low = load_vec_s8(weights, 128);
+    vec16 scale_high = load_vec_s8(weights, 136);
+    @Barrier("scan-acc") low:sfract = low * masks.z;
+    @Barrier("scan-acc") low:sfract = low * scale_low;
+    @Barrier("scan-acc") high:sfract = high * scale_high;
+    // These scores are live on entry and survive into the next turn.
+    asm_op("vadd", score_low, score_low, low);
+    asm_op("vadd", VTEMP, VTEMP, high);
+
+    input += 64;
+    weights += 144;
+    odd_weights += 144;
+    biases += 4;
+    remaining -= 1;
+}
