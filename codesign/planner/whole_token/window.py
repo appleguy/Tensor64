@@ -432,10 +432,6 @@ def ahead(jobs, pages, room, notice=()):
     ready, queue, head = defaultdict(list), defaultdict(list), defaultdict(int)
     for name in sorted(jobs, key=turn.get):
         queue[lane_of(jobs[name])].append(name)
-        if not waiting[name]:
-            ready[lane_of(jobs[name])].append((turn[name], name))
-    for rows in ready.values():
-        heapq.heapify(rows)
     biggest = max((job.get("space", 0) for job in jobs.values()), default=0)
     half, parked = dict(SD=pages / 2, PI=room / 2), dict(SD=0, PI=0)
 
@@ -458,10 +454,36 @@ def ahead(jobs, pages, room, notice=()):
         for other in rows:
             lets[other].append(name)
     busy, start, now, events = dict.fromkeys(LANES, False), {}, 0, []
+    alike = defaultdict(lambda: defaultdict(list))   # Transfers that are ready, by what decides whether they can start.
+
+    def offer(name):
+        job, lane = jobs[name], lane_of(jobs[name])
+        rows = alike[lane][job.get("space", 0), "until" in job, bool(missing.get(name))] if move_of(lane) else ready[lane]
+        heapq.heappush(rows, (turn[name], name))
+
+    def fits(move, size, paged, early, keep):
+        if keep and early and parked[move] + (size or 1) > half[move]:
+            return False
+        return (pages > keep or not paged) if move == "SD" else room >= size + keep * biggest
+
+    def transfer(lane, move, oldest):
+        """The first ready transfer that can start: the head of a group of like ones, or the first listed, which may take the last space."""
+        found = []
+        if not waiting[oldest] and fits(move, jobs[oldest].get("space", 0), "until" in jobs[oldest], bool(missing.get(oldest)), False):
+            found.append((turn[oldest], oldest))
+        for kind, rows in alike[lane].items():
+            while rows and (rows[0][1] in start or bool(missing.get(rows[0][1])) != kind[2]):
+                heapq.heappop(rows)                  # It started, or moved to another group.
+            if rows and fits(move, *kind, True):
+                found.append(rows[0])
+        return min(found)[1] if found else None
+    for name in jobs:
+        if not waiting[name]:
+            offer(name)
     while True:
         for lane in ("SD", "PI", *held, "both", "RSP", "CPU"):
             lanes, move = ("CPU", "RSP") if lane == "both" else tuple(lane.split("+")), move_of(lane)
-            if any(busy[x] for x in lanes) or not ready[lane] or lane in notice and busy["CPU"]:
+            if any(busy[x] for x in lanes) or not (alike if move else ready)[lane] or lane in notice and busy["CPU"]:
                 continue
             if lane == "both" and jobs[ready[lane][0][1]]["ns"] > 50_000 and any(ready[x] and ready[x][0] < ready[lane][0] for x in lanes):
                 continue                             # Earlier work of one processor goes first, except before a short set-up.
@@ -469,19 +491,9 @@ def ahead(jobs, pages, room, notice=()):
                 continue                             # The RSP waits for the CPU to join it.
             while head[lane] < len(queue[lane]) and queue[lane][head[lane]] in start:
                 head[lane] += 1
-            oldest, passed, name = queue[lane][head[lane]], [], None
-            while ready[lane]:
-                row = heapq.heappop(ready[lane])
-                size, keep = jobs[row[1]].get("space", 0), row[1] != oldest
-                if keep and move and missing.get(row[1]) and parked[move] + (size or 1) > half[move]:
-                    passed.append(row)
-                    continue
-                if (move != "SD" or pages > keep or "until" not in jobs[row[1]]) and (move != "PI" or room >= size + keep * biggest):
-                    name = row[1]
-                    break
-                passed.append(row)
-            for row in passed:
-                heapq.heappush(ready[lane], row)
+            if head[lane] == len(queue[lane]):
+                continue
+            name = transfer(lane, move, queue[lane][head[lane]]) if move else heapq.heappop(ready[lane])[1]
             if name is None:
                 continue
             pages -= move == "SD" and "until" in jobs[name]
@@ -511,10 +523,12 @@ def ahead(jobs, pages, room, notice=()):
                 missing[other] -= 1
                 if not missing[other] and other in start:
                     parked[move_of(lane_of(jobs[other]))] -= jobs[other].get("space", 1)
+                elif not missing[other] and not waiting[other]:
+                    offer(other)
             for other in nexts[name]:
                 waiting[other] -= 1
                 if not waiting[other]:
-                    heapq.heappush(ready[lane_of(jobs[other])], (turn[other], other))
+                    offer(other)
     if len(start) < len(jobs):
         raise ValueError("this order cannot finish with so few pages or so little landing space")
     return start
