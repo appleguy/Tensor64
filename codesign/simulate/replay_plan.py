@@ -22,12 +22,15 @@ PS = 1000                                            # a ns
 LANES = {"CPU": "cpu", "RSP": "rsp", "PI": "pi", "SD": "sd"}
 RSP_NS_A_BYTE = 2.85                                 # kernels/programs.py LOAD_BYTE: how `moves` was priced
 RSP_LOAD, RSP_BUFFERS = 1088, 2                      # bytes of one RSP transfer; the next loads while this one is worked on
-CART_PS_A_BYTE, CART_BURST = 16000, 128              # the cartridge bus fills its own buffer; the probes' forecast uses the same
+# The cartridge bus fills its one 128-byte buffer at 62.5 MB/s and stops until RDRAM has taken it. The stop beyond that is set by
+# one quiet 256 KB read (51.32 MB/s, kernel probe 3). Beside an RSP that copies without a break this forecasts 45.7 to 49.2; console 45.3.
+CART_BURST, CART_BUFFERS, CART_PS_A_BYTE = 128, 1, 16000 + 167_000 // 128
 LANDING, HOMES, CPU_DATA = 0x100000, 0x500000, (0x700000, 0x10000)
 
 
 class Board:
-    def __init__(self, binary, turn):
+    def __init__(self, binary, turn, rate=None):
+        self.rate = rate                             # MB/s the plan priced cartridge bytes at; the stops now decide that
         self.run = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.machine, self.turn, self.rest, self.over = console(), turn, {}, Counter()
 
@@ -42,7 +45,7 @@ class Board:
     def traffic(self, job, address, spare):
         """The job's traffic, with `spare` ps of its time off the bus."""
         if "carries" in job:
-            return dict(agent="pi", burst_bytes=CART_BURST, staging_bursts=2, source_ps_per_byte=job["pace"],
+            return dict(agent="pi", burst_bytes=CART_BURST, staging_bursts=CART_BUFFERS, source_ps_per_byte=job["pace"],
                         transfers=[dict(address=address, bytes=job["carries"], direction="write", before_ps=spare)])
         if job.get("moves"):
             size = max(8, round(job["moves"] / RSP_NS_A_BYTE / 8) * 8)
@@ -57,6 +60,8 @@ class Board:
         """One job for the simulator: alone it takes exactly its price, if its traffic fits in that."""
         if "carries" in job:
             job = dict(job, pace=CART_PS_A_BYTE)
+            if self.rate:
+                return self.traffic(job, address, max(0, job["alone"] * PS - round(job["carries"] / self.rate * 1e6)))
         if not any(job.get(key) for key in ("carries", "moves", "refills")) or not job["alone"]:
             return dict(agent="wait", ps=job["alone"] * PS)
         shape = tuple(job.get(key) for key in ("alone", "carries", "moves", "refills", "writebacks"))
@@ -138,7 +143,7 @@ def whole(folder, binary, turn=128, size=900, count=None, traffic=True):
     """The words, lanes and notes of a whole replay of the plan in `folder`."""
     plan, places = (json.loads((folder / name).read_text()) for name in ("plan.json", "addresses.json"))
     buffers = {name: dict(row, address=places["buffers"][name]["address"]) for name, row in plan["buffers"].items() if "address" in places["buffers"].get(name, ())}
-    board = Board(binary, turn)
+    board = Board(binary, turn, plan.get("pi_rate"))
     ends, waits = replay(plan, buffers, board, size, count, traffic)
     marks, words = [ms * 1e6 for ms in plan["words_ms"]], []
     for mark in marks[:count]:
@@ -146,7 +151,8 @@ def whole(folder, binary, turn=128, size=900, count=None, traffic=True):
     lanes = {x: {key: waits[x, key] / 1e6 for key in ("alone", "plan", "events")} for x in LANES.values()}
     cpu = [job for name, job in plan["jobs"].items() if name in ends and "CPU" in job["lanes"]]
     unknown = sum(job["alone"] for job in cpu if not job.get("refills")) / max(1, sum(job["alone"] for job in cpu))
-    result = dict(words_ms=words, plan_ms=plan["words_ms"][:len(words)], lanes_ms=lanes, cpu_time_without_known_traffic=unknown, notes=dict(board.over))
+    carried = sum(job.get("carries", 0) for name, job in plan["jobs"].items() if name in ends)
+    result = dict(cartridge_MBps={key: carried / lanes["pi"][key] / 1e3 for key in ("plan", "events")} if carried else None, words_ms=words, plan_ms=plan["words_ms"][:len(words)], lanes_ms=lanes, cpu_time_without_known_traffic=unknown, notes=dict(board.over))
     return result
 
 
@@ -163,6 +169,8 @@ def main():
         print(f"word {k + 1:2}  events {got:10,.1f} ms   plan {said:10,.1f} ms   {100 * (got / said - 1):+.2f}%")
     for name, row in lanes.items():
         print(f"{name:4} work, ms   alone {row['alone']:9,.1f}   in the plan {row['plan']:9,.1f}   by events {row['events']:9,.1f}")
+    if result["cartridge_MBps"]:
+        print("cartridge bus, starts included: plan {plan:.2f} MB/s, by events {events:.2f}".format(**result["cartridge_MBps"]))
     print(f"CPU time whose cache traffic is not known: {100 * unknown:.0f}%", *(f"\n{text}: {count} kinds of job" for text, count in result["notes"].items()))
     if args.out:
         args.out.write_text(json.dumps(result, indent=1) + "\n")

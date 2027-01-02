@@ -104,6 +104,7 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
     last = link[-1] if link else None
     return dict(
         model=work.get("model"), start=priced["start"], prompt_positions=prompt, words=words, plan=point, plans_tried=tried,
+        pi_rate=max(row["rate_MBps"] for row in machine["build_prices"][name]["pi"].values()),
         whole_ms=finish / 1e6, words_ms=[ends[word] / 1e6 for word in sorted(ends)], floor_ms=floor, gap_ms=finish / 1e6 - floor, finish=finish,
         jobs={job: dict(asks[job], start=start[job], end=end[job], lanes=list(row["lanes"]), **({"page": row["page"]} if "page" in row else {})) for job, row in jobs.items()},
         buffers=buffers, options=options, link=link, coverage=covered(task),
