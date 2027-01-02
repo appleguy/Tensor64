@@ -401,7 +401,7 @@ def reply_work(work, prompt, reply, *, picks=None, batch=None, carry=1, where=()
     return result, sum(start < prompt for start, _ in spans)
 
 
-def bound(planner, work, machine, prompt, reply, *, picks=None):
+def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
     """A time no plan of this model can beat, whatever its settings, in milliseconds.
 
     Tokens follow one another, since each needs the one before it. Processor work
@@ -411,10 +411,15 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     token before it ended. So each pass takes at least its largest limit, and the
     passes add up. Transfer starts, ordering inside a token and contention are
     left out, so the true limit is higher.
+
+    The bus and card sums also hold when a word's weights are read ahead during the word before: no launch of a word
+    starts before the last word ends, so all that memory did not hold at that moment still has to move after it.
+
+    cold: memory starts with only what the description itself puts there, and keeps what it reads.
     """
     options = kinds(work)
     if work.get("options"):          # The least over every program; each has its own fixed memory and its own passes.
-        programs = [bound(planner, under(work, dict(zip(work["options"], names))), machine, prompt, reply, picks=picks)
+        programs = [bound(planner, under(work, dict(zip(work["options"], names))), machine, prompt, reply, picks=picks, cold=cold)
                     for names in itertools.product(*work["options"].values())]
         return min(programs, key=lambda row: row["ms"])
     best = None
@@ -450,20 +455,21 @@ def bound(planner, work, machine, prompt, reply, *, picks=None):
     moved = [sum(row["bytes"].values()) for row in passes]
     pi = max(price.rate_MBps for price in planner.PRICE.pi.values())
     sd = max(price.rate_MBps for price in planner.PRICE.sd.values())
-    def floors(moved, passes):
+    def floors(moved, passes, empty=False):
+        hold = [(0, 0) if empty and not k else (ram, cart) for k in range(len(passes))]
         return {"CPU": sum(row["cpu"] for row in passes) / 1000, "RSP": sum(row["rsp"] for row in passes) / 1000,
-                "PI": sum(max(0, size - ram) + row["card"] for size, row in zip(moved, passes)) / pi / 1000,
-                "SD": sum(max(0, size - ram - cart) + row["card"] for size, row in zip(moved, passes)) / sd / 1000}
-    alone = floors(moved, passes)
+                "PI": sum(max(0, size - near) + row["card"] for size, row, (near, _) in zip(moved, passes, hold)) / pi / 1000,
+                "SD": sum(max(0, size - near - far) + row["card"] for size, row, (near, far) in zip(moved, passes, hold)) / sd / 1000}
+    alone = floors(moved, passes, cold)
     limits = {"processors": compute, "PI": alone["PI"], "SD": alone["SD"]}
     # The processor mix above is the one with least compute; only without a choice may passes mix limits.
-    mixed = sum(max(floors([size], [row]).values()) for size, row in zip(moved, passes))
+    mixed = sum(max(floors([size], [row], cold and not k).values()) for k, (size, row) in enumerate(zip(moved, passes)))
     if all(len(names) < 2 for names in options.values()):
         limits["each word by its largest limit"] = mixed
     name = max(limits, key=limits.get)
     return dict(ms=limits[name], limit=name, limits_ms=limits,
                 # Each resource by itself, for the processors picked in this bound.
-                floors_ms=dict(first=floors(moved[:first], passes[:first]), reply=alone))
+                floors_ms=dict(first=floors(moved[:first], passes[:first], cold), reply=alone))
 
 
 def evaluate(planner, work, machine, prompt, reply, choice, *, picks=None, batch=None, carry=1, where=()):
