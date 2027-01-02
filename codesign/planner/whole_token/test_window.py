@@ -2,7 +2,7 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, free, listed, stretch
+from window import ahead, both, check, free, listed, pool, stretch
 
 
 def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
@@ -165,7 +165,10 @@ class Window(unittest.TestCase):
         self.assertEqual(count(warm, "PI"), 2*passes)
         self.assertEqual(count(cold, "PI"), 2*passes + 5)    # Five go on to RDRAM once.
         for jobs in (warm, cold):
-            room = 4*max(job.get("space", 0) for job in jobs.values())
+            landing = 4*max(job.get("space", 0) for job in jobs.values())
+            room = pool(jobs, landing)               # Homes lend their room until their weights come.
+            self.assertEqual(sum("stays" in job for job in jobs.values()), 5 if jobs is cold else 0)
+            self.assertEqual(room > landing, jobs is cold)
             for order in (listed, ahead):
                 self.assertEqual(check(jobs, order(jobs, 2, room), 2, room), [])
         with self.assertRaises(ValueError):

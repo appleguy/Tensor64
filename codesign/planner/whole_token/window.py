@@ -32,6 +32,12 @@ def moments(jobs):
     return found
 
 
+def pool(jobs, landing):
+    """RDRAM for these jobs: `landing` bytes, and the homes of weights that arrive during them. A home is free for other
+    blocks until its weight comes, so a cold first word has far more landing space than the words after it."""
+    return landing + sum(job["space"] for job in jobs.values() if "stays" in job)
+
+
 def users(job):
     """Jobs after which the page or landing space this job took is free again."""
     return job["until"] if isinstance(job["until"], list) else [job["until"]]
@@ -210,13 +216,15 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     came = [f"{name} landed"] if f"{name} landed" in jobs else held
                     ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
-                                  space=0 if block["name"] in filling and rest(block) == "ram" else block["bytes"])]
+                                  space=block["bytes"])]
+                    if block["name"] in filling and rest(block) == "ram":
+                        jobs[landed[0]]["stays"] = True
                     moves += landed
                 if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
                 run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
                 for move in landed:
-                    if move in moves and jobs[move]["space"]:
+                    if move in moves and "stays" not in jobs[move]:
                         jobs[move]["until"] = run
                         if early and block["name"] in holds:
                             kept[block["name"]] = move
@@ -428,6 +436,8 @@ def check(jobs, start, pages, room):
     for kind, limit in (("page", pages), ("space", room)):
         moves = []
         for name, job in jobs.items():
+            if "stays" in job and kind == "space":
+                moves.append((start[name], job["space"]))
             if "until" in job and (job["lanes"] == ("SD",)) == (kind == "page"):
                 size = 1 if kind == "page" else job["space"]
                 last = max(end[n] for n in users(job))
@@ -455,6 +465,10 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
         span = model.new_fixed_size_interval_var(start[n], job["ns"], n)
         for lane in job["lanes"]:
             lanes[lane].append(span)
+        if "stays" in job:                           # Its home is taken from here to the end.
+            size = model.new_int_var(0, limit, n + " held")
+            held["space"].append((model.new_interval_var(start[n], size, limit, n + " hold"), job["space"]))
+            model.add_hint(size, limit - hint[n])
         for other in job["after"]:
             if "at" in job:
                 model.add(start[n] == start[other] + job["at"])

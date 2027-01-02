@@ -15,7 +15,7 @@ import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
 from duties import program
-from window import ahead, both, check, stretch
+from window import ahead, both, check, pool, stretch
 from whole_reply import bound, settings
 
 SHORT = 3
@@ -50,10 +50,10 @@ def replay(task, point, reply):
     landings, pages = point[:2]
     try:
         jobs = build(task, point, reply)
-        start = ahead(jobs, pages, landings * plan.SLOT)
+        start = ahead(jobs, pages, pool(jobs, landings * plan.SLOT))
     except (plan.PlacementError, ValueError) as problem:
         return None, None, str(problem)[:100]
-    wrong = check(jobs, start, pages, landings * plan.SLOT)
+    wrong = check(jobs, start, pages, pool(jobs, landings * plan.SLOT))
     if wrong:
         return None, None, str(wrong[0])[:100]
     ends, size = {}, task["stages"]
@@ -178,7 +178,7 @@ def part(task, point, word, lo, hi, *, seconds=None):
     """One stretch of a plan with every order free (CP-SAT): best time, lower bound, and whether it ended on a proof."""
     jobs = build(task, point, task["reply"], word, lo, hi)
     return dict(word=word, stages=[lo, hi], plan=point, **both(
-        jobs, point[1], point[0] * plan.SLOT, seconds=seconds, name=f"{task['work']['model']} word {word} stages {lo}-{hi}"))
+        jobs, point[1], pool(jobs, point[0] * plan.SLOT), seconds=seconds, name=f"{task['work']['model']} word {word} stages {lo}-{hi}"))
 
 
 def main():
@@ -214,7 +214,7 @@ def main():
         rows.append(dict(whole_ms=full[0], first_ms=full[1], problem=full[2], estimate_ms=whole, plan=point))
     rows.sort(key=lambda row: row["whole_ms"] or 1e18)
     jobs = build(task, rows[0]["plan"], args.reply)
-    needs = program(jobs, rows[0]["plan"][1], rows[0]["plan"][0] * plan.SLOT, [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
+    needs = program(jobs, rows[0]["plan"][1], pool(jobs, rows[0]["plan"][0] * plan.SLOT), [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
     floor = bound(plan, work, machine, args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
     json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs), open(args.output, "w"), indent=1)
     print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "

@@ -5,6 +5,7 @@ import places
 import plan
 from duties import program
 from test_window import MACHINE, dense
+from window import pool
 
 
 def small():
@@ -38,7 +39,7 @@ class PlacesTests(unittest.TestCase):
 
     def test_a_program_that_looks_less_often_is_never_faster_here(self):
         jobs = places.build(self.task, (4, 4, 0, (), 2, self.task["where"], 0), 4)
-        needs = program(jobs, 4, 4 * plan.SLOT, [stage["op"] for stage in plan.S][:self.task["stages"]], 4)
+        needs = program(jobs, 4, pool(jobs, 4 * plan.SLOT), [stage["op"] for stage in plan.S][:self.task["stages"]], 4)
         self.assertGreater(needs["ms_lost_if_the_cpu_waits_for_each_transfer"]["bus"], 0)
         self.assertGreaterEqual(needs["ms_lost_if_it_looks_only_between_cpu_jobs"]["bus"], 0)
         self.assertLessEqual(set(needs["next_work_while_the_cpu_computes"]), {"first word", "later words"})
