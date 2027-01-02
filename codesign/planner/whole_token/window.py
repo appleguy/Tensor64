@@ -258,7 +258,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 if alone > 50.:                      # More than a launch: it uses what this item's blocks before it made.
                     ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"])]
                     free = ready if one_thread else free
-                landed = []
+                landed, firsts = [], []
                 if home(block) == "ram" and block["name"] in arrived:
                     landed = [arrived[block["name"]]]
                 elif op[-1] == "b" and block["name"] in kept:
@@ -271,8 +271,15 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, came + free)] if cost else came + free
                     if begun and not begun.get("ask_us") and moves:
                         ask = ask + jobs[moves[0]]["after"]      # The list was made before its first transfer.
-                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us + (begun or {}).get("gap_us", 0.), ask,
-                                  space=block["bytes"])]
+                    pieces, hold = block.get("pieces", [block["bytes"]]), block["bytes"]
+                    if sum(pieces) != block["bytes"] or any(type(piece) is not int or piece <= 0 for piece in pieces):
+                        raise ValueError(f"{block['name']}: pieces are whole bytes that add up to the block")
+                    for k, piece in enumerate(pieces[:-1]):     # A block across two card reads: the CPU starts each piece after the one before.
+                        part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + bus.handover_us, ask, space=hold)
+                        firsts, hold = firsts + [part], 0
+                        ask = [add(f"{name} piece {k + 1} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, [part] + free)] if cost else [part]
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + bus.handover_us + (begun or {}).get("gap_us", 0.), ask,
+                                  space=hold)]
                     if begun and begun.get("irq_us"):
                         jobs[landed[0]]["steals"] = round(begun["irq_us"] * 1000)
                     if bank_of is not None:          # The bank it reads: its home's, or that of the page a card read took.
@@ -287,6 +294,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 last_launch = ready if 0 < alone <= 50. else [run]
                 if opened[0] != matrix(block):
                     opened = matrix(block), last_launch
+                for part in firsts:
+                    jobs[part]["until"] = run
                 for move in landed:
                     if move in moves and "stays" not in jobs[move]:
                         jobs[move]["until"] = run

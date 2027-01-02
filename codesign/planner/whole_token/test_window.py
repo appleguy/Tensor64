@@ -212,6 +212,24 @@ class Window(unittest.TestCase):
         self.assertTrue(1100 <= grown["c"]["ns"] <= 1110, grown["c"]["ns"])
         self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
 
+    def test_a_block_across_two_card_reads_takes_two_starts(self):
+        whole, split = experts(2), experts(2)
+        for stage in split["stages"]:
+            for block in stage["blocks"]:
+                block["pieces"] = [512, block["bytes"] - 512]
+        picks = [{str(k): [0, 1] for k in range(2)}]*3
+        one, two = (built(work, picks=picks, cpu_us=5.) for work in (whole, split))
+        asks = lambda jobs: sum(name.endswith("ask bus") for name in jobs)
+        buses = lambda jobs: sum(job["ns"] for name, job in jobs.items() if name.endswith(" bus") and not name.endswith("ask bus"))
+        self.assertEqual(asks(two), 2 * asks(one))
+        self.assertAlmostEqual(buses(two) - buses(one), 20000 * asks(one), delta=asks(two))      # only the fixed part comes twice
+        room = 2*max(job.get("space", 0) for job in two.values())
+        self.assertEqual(room, 2*max(job.get("space", 0) for job in one.values()))
+        self.assertEqual(check(two, ahead(two, 2, room), 2, room), [])
+        split["stages"][-1]["blocks"][0]["pieces"] = [1, 2]
+        with self.assertRaises(ValueError):
+            built(split, picks=picks)
+
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.
         job = lambda rank, lane, ns, after=(), **more: dict(lanes=(lane,), ns=ns, after=list(after), rank=rank, **more)
