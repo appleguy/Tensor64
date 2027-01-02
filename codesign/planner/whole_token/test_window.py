@@ -183,8 +183,27 @@ class Window(unittest.TestCase):
         warm, cold = (bound(plan, work, MACHINE, 3, 4, cold=start)["floors_ms"]["reply"] for start in (False, True))
         size = sum(block["bytes"] for block in blocks)
         self.assertEqual((warm["PI"], warm["SD"]), (0, 0))   # All of it fits in RDRAM.
-        for lane, prices in (("PI", plan.PRICE.pi), ("SD", plan.PRICE.sd)):
-            self.assertAlmostEqual(cold[lane], size / max(price.rate_MBps for price in prices.values()) / 1000)
+        bus, card = plan.PRICE.pi["default"], plan.PRICE.sd["default"]
+        self.assertAlmostEqual(cold["PI"], sum(bus.occupancy(block["bytes"]) + bus.handover_us for block in blocks) / 1000)
+        self.assertAlmostEqual(cold["SD"], (size / card.rate_MBps + card.fixed_us) / 1000)        # All neighbours: one start.
+        # A block nobody reads between two neighbours costs a start, or its own bytes when that is less.
+        for spare in (512, 10**7):
+            work["pool"].insert(1, dict(name="spare", bytes=spare, uses=1))
+            more = bound(plan, work, MACHINE, 3, 4, cold=True)["floors_ms"]["reply"]["SD"] - cold["SD"]
+            self.assertAlmostEqual(more, min(card.fixed_us, spare / card.rate_MBps) / 1000)
+            del work["pool"][1]
+
+    def test_no_plan_beats_the_floor(self):
+        import places
+        from test_places import small
+        from whole_reply import bound
+        for cold in (False, True):
+            task = places.prepare(small(), MACHINE, 3, 4, picks=None, where=(), cold=cold)
+            low = bound(plan, small(), MACHINE, 3, 4, cold=cold)["ms"]
+            for point in places.starts(task):
+                whole, _, problem = places.replay(task, places.fitted(point, task), 4)
+                if problem is None:
+                    self.assertGreaterEqual(whole, low - 1e-6)
 
     def test_weights_that_always_stay_leave_less_room(self):
         from whole_reply import bound, reply_work
