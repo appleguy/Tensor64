@@ -1,0 +1,499 @@
+{
+ "note": "Machine prices measured on the console, or labelled otherwise. Nothing here names or depends on a model: multiply \"us\" by the count of \"per\". Kernel times are in kernels/costs.json and program sizes in kernels/programs.json. An entry marked \"by subtraction\" holds whatever no counter saw, so it is the first place to look when a new model is off. t64-kernels, Opus 5.6",
+ "build": "console",
+ "unit_prices": {
+  "code a value": {
+   "us": 0.99,
+   "per": "value",
+   "standing": "console",
+   "source": "260M run, best build of Jan 1: input less matrix prepare, 195 ms for 196,608 values"
+  },
+  "code and pack a value in place": {
+   "us": 1.05,
+   "per": "value",
+   "standing": "console",
+   "source": "260M run, best build of Jan 1: prepare, 652 ms, less the copies. Only the sum with the copies is measured"
+  },
+  "copy a saved code": {
+   "us": 0.22,
+   "per": "value",
+   "standing": "by subtraction",
+   "source": "260M run, best build of Jan 1: what the matrix counter left over"
+  },
+  "convert a result": {
+   "us": 0.375,
+   "per": "result",
+   "standing": "console",
+   "source": "260M run, best build of Jan 1: 0.379 us first word, 0.346 later"
+  },
+  "launch set-up": {
+   "us": 8.2,
+   "per": "RSP launch",
+   "standing": "console",
+   "source": "260M run, best build of Jan 1: set-up and start counters, 6,820 launches with 19,200 positions and 1,200 with 1,200"
+  },
+  "clear a result slot": {
+   "us": 0.0503125,
+   "per": "result",
+   "standing": "console",
+   "source": "same counters: 3.22 us a position for 64 results of 4 bytes"
+  },
+  "activation, exact": {
+   "us": 3.1901041666666665,
+   "per": "output value",
+   "standing": "console",
+   "source": "260M run: 1,225 us for 384 values of x*sigmoid(x) times a second input"
+  },
+  "activation, table": {
+   "us": 0.672,
+   "per": "output value",
+   "standing": "console",
+   "source": "V6 run, 63 CPU cycles a value"
+  },
+  "attention math, each position": {
+   "us": 1.85546875,
+   "per": "value of layer width",
+   "standing": "console",
+   "source": "260M run, best build of Jan 1: attention counter, 687 ms first word; measured at width 512, scaled by width"
+  },
+  "attention math, each earlier position": {
+   "us": 0.662109375,
+   "per": "value of layer width",
+   "standing": "console",
+   "source": "same counter, its growth over nine later words; one key and one value row"
+  },
+  "router": {
+   "us": 0.4063585069444444,
+   "per": "weight",
+   "standing": "console",
+   "source": "260M run, 36 x 512 in floating point"
+  },
+  "work around an RSP router": {
+   "us": 0.654296875,
+   "per": "input value",
+   "standing": "by subtraction",
+   "source": "260M run, router counter less the RSP time"
+  },
+  "code the word scan input": {
+   "us": 1.1953125,
+   "per": "input value",
+   "standing": "console",
+   "source": "260M build D family, coding counter; revise.py"
+  },
+  "word scan block, CPU part": {
+   "us": 10.5,
+   "per": "RSP launch",
+   "standing": "console",
+   "source": "260M build D family; revise.py"
+  },
+  "rest of a layer, each pass": {
+   "us": 740.0,
+   "per": "layer and pass",
+   "standing": "by subtraction",
+   "source": "260M run, best build of Jan 1: whole word less every counter, 411 ms first and 34 ms later. Two equations, no check"
+  },
+  "rest of a layer, each position": {
+   "us": 4.08203125,
+   "per": "value of layer width",
+   "standing": "by subtraction",
+   "source": "same two numbers, 2,090 us at width 512. Norms, additions, mixing experts; scaled by width"
+  },
+  "activation on the RSP": {
+   "us": 0.192375,
+   "per": "output value",
+   "standing": "console",
+   "source": "V6 run, 512 values. RSP time, kept here until the kernel library has this shape",
+   "unit": "RSP"
+  }
+ },
+ "events": {
+  "queue entry, CPU starts the transfer": {
+   "us": 35.0,
+   "per": "transfer",
+   "standing": "by subtraction",
+   "source": "260M run: block calls less bus, card wait, posts and RSP wait, 32 us first and 37 later over 20,120 blocks. Includes address work, cache clean-up and waiting code"
+  },
+  "queue entry, card list": {
+   "us": 27.6,
+   "per": "card read",
+   "standing": "console",
+   "source": "260M run, CPU time to post one read"
+  },
+  "finished-transfer interrupt, short handler": {
+   "us": 10.0,
+   "per": "transfer",
+   "standing": "emulator",
+   "source": "work/grounding/events/task18.md: 9.4 and 10.7 us, 4,861 and 4,902 interrupts. The console needs about 7 to 8% more CPU there",
+   "low": 9.4,
+   "high": 11.5
+  },
+  "finished-transfer interrupt, general handler": {
+   "us": 30.0,
+   "per": "transfer",
+   "standing": "emulator",
+   "source": "same table: 85.5 ms for 2,855",
+   "low": 30.0,
+   "high": 32.5
+  },
+  "bus idle between queued transfers, short handler": {
+   "us": 4.8,
+   "per": "transfer",
+   "standing": "console",
+   "source": "two console layouts, 1,930 and 1,049 transfers; 5.8 in an earlier run",
+   "unit": "PI"
+  },
+  "bus idle between queued transfers, general handler": {
+   "us": 17.0,
+   "per": "transfer",
+   "standing": "console",
+   "source": "V6 console before the short handler: about 17 us between transfers, plus 24.1 us fixed in place of 13.5",
+   "unit": "PI"
+  },
+  "poll that finds nothing": {
+   "us": 1.03,
+   "per": "check",
+   "standing": "console",
+   "source": "work/grounding/task22-first-capture.md, busy bus poll"
+  },
+  "poll inside a calculation loop": {
+   "us": 3.0,
+   "per": "check",
+   "standing": "console",
+   "source": "260M build D less build C: 2.5 us each over 10,608 checks, 3.6 over 576",
+   "low": 2.5,
+   "high": 3.6
+  },
+  "card poll": {
+   "us": 4.2,
+   "per": "check",
+   "standing": "console",
+   "source": "work/grounding/task22-first-capture.md, word-scan poll brackets"
+  },
+  "interrupt mask off and on": {
+   "us": 0.229,
+   "per": "pair",
+   "standing": "console",
+   "source": "work/grounding/probes/KINDS-FORECAST.md, console Jan 1, RSP stopped, steady loops"
+  },
+  "status read, cartridge bus": {
+   "us": 0.321,
+   "per": "read",
+   "standing": "console",
+   "source": "work/grounding/probes/KINDS-FORECAST.md, console Jan 1, RSP stopped, steady loops"
+  },
+  "status write, RSP": {
+   "us": 0.177,
+   "per": "write",
+   "standing": "console",
+   "source": "work/grounding/probes/KINDS-FORECAST.md, console Jan 1, RSP stopped, steady loops"
+  }
+ },
+ "memory": {
+  "source": "work/grounding/probes/KINDS-FORECAST.md, console Jan 1, RSP stopped, steady loops. Differences between neighbouring lines and a new row each time",
+  "cpu_us": {
+   "data refill": {
+    "open_row": 0.508,
+    "new_row": 0.589
+   },
+   "instruction refill": {
+    "open_row": 0.638,
+    "new_row": 0.725
+   },
+   "data refill pushing out a changed line": {
+    "open_row": 0.848,
+    "new_row": 0.852
+   },
+   "uncached read": {
+    "open_row": 0.499,
+    "new_row": 0.579
+   },
+   "uncached write": {
+    "open_row": 0.261,
+    "new_row": 0.372
+   }
+  },
+  "added_us_beside_cartridge_read": {
+   "data refill": {
+    "same_bank": 0.052,
+    "other_bank": 0.02,
+    "same_bank_new_row": 0.061,
+    "other_bank_new_row": 0.042
+   },
+   "instruction refill": {
+    "same_bank": 0.003,
+    "other_bank": 0.031,
+    "same_bank_new_row": 0.066,
+    "other_bank_new_row": 0.088
+   }
+  },
+  "added_us_beside_rsp_transfer": {
+   "data refill": {
+    "same_bank": 0.39680000000000004,
+    "other_bank": 0.3392,
+    "source": "work/grounding/probes/SPARSE-RESULT.md part 2a, 4 KB moves"
+   }
+  },
+  "cartridge_bus_MBps": {
+   "quiet": 51.68,
+   "beside_steady_rsp_copies": 45.3,
+   "source": "work/gateware/MEMORY-PRICES.md, 128 KiB reads"
+  },
+  "bank_bytes": 1048576,
+  "row_bytes": 2048,
+  "not_measured": [
+   "CPU refill with cartridge read and RSP transfer together in real code",
+   "RSP transfer, new row against open row, by bank of its partner",
+   "screen refresh beside each"
+  ]
+ },
+ "rsp": {
+  "program load, handling": {
+   "us": 7.1,
+   "per": "program load",
+   "standing": "console",
+   "source": "V6 console log of Jan 1: 2,475 loads of the 4-bit program, 15.94 us each, less the transfer formula"
+  },
+  "transfer": {
+   "formula": "((375*bytes+815)//816 + 24)/187.5 us",
+   "source": "event simulator, kernels/formula.py dma"
+  },
+  "transfer beyond the event simulator": {
+   "us": 0.164,
+   "per": "1,000 bytes",
+   "standing": "console",
+   "source": "kernel probe 3, 24 launches"
+  },
+  "clock_MHz": 62.5,
+  "data_bytes": 4096,
+  "instruction_bytes": 4096
+ },
+ "build_prices": {
+  "console": {
+   "sd_clock_mhz": 133,
+   "source": "console Jan 1: queued-list card reads (SMTC card) and a cartridge bus the CPU starts, short refresh gap",
+   "pi": {
+    "default": {
+     "rate_MBps": 49.48,
+     "fixed_us": 0.2,
+     "handover_us": 4.8,
+     "irq_us": null,
+     "cpu_us": 35.0,
+     "source": "49.5 to 50.2 MB/s by the guest's own bus counter; start and gap from two console layouts"
+    }
+   },
+   "sd": {
+    "default": {
+     "rate_MBps": 51.7,
+     "fixed_us": 289.5,
+     "jump_us": 0,
+     "cpu_us": 27.6,
+     "join_us": 0.77,
+     "join_source": "work/gateware/MEMORY-PRICES.md: joined next job 0.77 us, Endurance card; finished-entry count advances inside a joined run",
+     "source": "289.5 us a read and 9.9 us a sector; includes average 1 MB card marks (+0.13 to +0.33 ms each)"
+    }
+   },
+   "sd_bank": "console-133-gap"
+  }
+ },
+ "sd_bank_overlap": {
+  "console-133-gap": {
+   "source": "work/gateware/MEMORY-PRICES.md, differences between quiet, other bank and same bank with the 45-clock gap, on the 260M runs own 9.9 us",
+   "sd_clock_mhz": 133,
+   "bank_mask": 50331648,
+   "idle_us_sector": 9.9,
+   "other_us_sector": 10.28,
+   "same_us_sector": 10.76,
+   "timing": "console"
+  }
+ },
+ "layout_prices": {
+  "i_refill.solo": {
+   "ns": 541.8666666666667,
+   "lo_ns": 539.7333333333332,
+   "hi_ns": 544.0,
+   "source": "work/grounding/probes/ICACHE-RESULT.md, ICACHE r8",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "i_refill.pi": {
+   "ns": 567.4666666666667,
+   "lo_ns": 565.3333333333334,
+   "hi_ns": 569.6,
+   "source": "work/grounding/probes/ICACHE-RESULT.md, ICACHE r8",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "i_refill.sp": {
+   "ns": 834.1333333333333,
+   "lo_ns": 832.0,
+   "hi_ns": 836.2666666666667,
+   "source": "work/grounding/probes/ICACHE-RESULT.md, ICACHE r8",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "i_refill.both": {
+   "ns": 898.1333333333333,
+   "lo_ns": 896.0,
+   "hi_ns": 900.2666666666667,
+   "source": "work/grounding/probes/ICACHE-RESULT.md, ICACHE r8",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "d_refill.solo": {
+   "ns": 441.6,
+   "lo_ns": 405.3333333333333,
+   "hi_ns": 554.6666666666666,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, gate2; first-line and marginal envelope",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "d_refill.pi": {
+   "ns": 441.6,
+   "lo_ns": 279.46666666666664,
+   "hi_ns": 554.6666666666666,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, gate2; zero PI uplift; range covers low-end measured relief",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "d_refill.sp": {
+   "ns": 785.0666666666667,
+   "lo_ns": 721.0666666666667,
+   "hi_ns": 957.8666666666667,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, rsp1; pooled bank mean CI envelope",
+   "evidence": "console",
+   "version": "console-cache-probes-r8"
+  },
+  "d_refill.both": {
+   "ns": 785.0666666666667,
+   "lo_ns": 721.0666666666667,
+   "hi_ns": 957.8666666666667,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, rsp1 proxy; PI plus SP is unmeasured",
+   "evidence": "assumed",
+   "version": "console-cache-probes-r8"
+  },
+  "d_writeback.solo": {
+   "ns": 80.0,
+   "lo_ns": 0.0,
+   "hi_ns": 133.33333333333334,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, gate2; buffered single writeback, four-line upper scenario",
+   "evidence": "console",
+   "version": "console-cache-probes-r8",
+   "standing": "bound, not a measurement: a single buffered write-back measured 0; charged at the low end of the four-line upper limit (80 to 133)"
+  },
+  "d_writeback.pi": {
+   "ns": 80.0,
+   "lo_ns": 0.0,
+   "hi_ns": 133.33333333333334,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, gate2; buffered single writeback, four-line upper scenario",
+   "evidence": "console",
+   "version": "console-cache-probes-r8",
+   "standing": "bound, not a measurement: a single buffered write-back measured 0; charged at the low end of the four-line upper limit (80 to 133)"
+  },
+  "d_writeback.sp": {
+   "ns": 80.0,
+   "lo_ns": 0.0,
+   "hi_ns": 133.33333333333334,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, rsp1; buffered, four-line same-bank CI upper scenario",
+   "evidence": "console",
+   "version": "console-cache-probes-r8",
+   "standing": "bound, not a measurement: a single buffered write-back measured 0; charged at the low end of the four-line upper limit (80 to 133)"
+  },
+  "d_writeback.both": {
+   "ns": 80.0,
+   "lo_ns": 0.0,
+   "hi_ns": 133.33333333333334,
+   "source": "work/grounding/probes/SPARSE-RESULT.md, gating and rsp1 proxy; PI plus SP is unmeasured",
+   "evidence": "assumed",
+   "version": "console-cache-probes-r8",
+   "standing": "bound, not a measurement: a single buffered write-back measured 0; charged at the low end of the four-line upper limit (80 to 133)"
+  },
+  "uncached_read_4b.row_switch.solo": {
+   "ns": 80.58,
+   "lo_ns": 79,
+   "hi_ns": 89,
+   "evidence": "console",
+   "source": "repo/docs/research_notes/2026-10-29_rdram_geometry_expansion_v1.md; matched alternating warm-row 32-bit CPU loads, video blanked"
+  }
+ },
+ "pi": {
+  "classes": {
+   "direct-polled": {
+    "rate_MBps": 50.92,
+    "fixed_us": 1.612,
+    "handover_us": 0,
+    "irq_us": 0,
+    "source": "grounding/probes/CATALOGUE.md, planner/measure on Image C, cold fast fit over 8 B to 128 KiB, screen on. Fixed time includes the direct start; guest polls with no queue IRQ or queued turn."
+   }
+  },
+  "min_start_us": 20
+ },
+ "sd": {
+  "bank_class": "r8-216",
+  "max_command_bytes": 131072,
+  "join_lead_us": 50,
+  "short_skip_us": 20,
+  "short_skip_sectors": 512,
+  "console_reply": {
+   "sector_us": 13.0,
+   "separate_us": 300,
+   "joined_fixed_us": 0,
+   "long_jump_us": 120,
+   "join_lead_us": 50,
+   "read_through_max_sectors": 30,
+   "source": "SD-COST-MODEL.md, ah-b reply sector count, tbzj3 11:23 AM posted joins and gap tests, SD-JUMPS.md for the long jump. The gap threshold came from PI-quiet measurements."
+  },
+  "console_quiet": {
+   "sector_us": 10.9,
+   "separate_us": 350,
+   "joined_fixed_us": 0,
+   "long_jump_us": 120,
+   "join_lead_us": 20,
+   "read_through_max_sectors": 30,
+   "source": "SD-COST-MODEL.md, tbzj3 11:23 AM, 29 cases x 60; SD-JUMPS.md for the long jump."
+  },
+  "src": "fixed_us and jump_us: measured on the console by t64-gateware, SD-JUMPS.md 2026-12-30, 112 cases, cartridge bus quiet (quiet rates 32.0 and 47.0 MB/s). rate_MBps: measured with the bus busy, from recorder runs with those two costs held (cardruns.py): 734 reads at 66.7 MHz, 363 reads of row 19's console run at 100 MHz (cardfit.py, 12-30 9:35 PM; it was 43.7 from 49 reads, 10% too fast on a 112 KB read). Skips up to 512 sectors cost 20 us or less; 4,096 or more cost the full jump; between is not known. One command carries up to 128 KiB",
+  "rate_MBps": 31.6,
+  "fixed_us": 260,
+  "jump_us": 120,
+  "clocks": {
+   "66.7": {
+    "rate_MBps": 31.6,
+    "fixed_us": 260,
+    "jump_us": 120
+   },
+   "100": {
+    "rate_MBps": 40.0,
+    "fixed_us": 330,
+    "jump_us": 120,
+    "source": "SD-COST-MODEL.md 11:23 AM and existing console machine prices. Retain this rounded default (40 MB/s and 330 us) pending the bus ROM; console_reply and console_quiet record the separate probe measurements."
+   }
+  }
+ },
+ "cart": {
+  "total": 67108864,
+  "reserved": {
+   "rom": 1048576,
+   "scratch, four SD pages included": 131072,
+   "usb tx": 1048576,
+   "save": 131072,
+   "usb writer": 7208960
+  }
+ },
+ "fixed_ram": {
+  "two pictures, 320x240x16": {
+   "bytes": 307200,
+   "source": "display_init call; counts only while a display is on"
+  },
+  "stack": {
+   "bytes": 65536,
+   "source": "estimate, not measured"
+  }
+ },
+ "probes_wanted": [
+  "interrupt time on the console, short and general handler, at 1 to 64 transfers a list",
+  "program load time at 256 to 4,096 bytes",
+  "rest of a layer split into norms, additions and expert mixing",
+  "attention math at a second width",
+  "RSP transfer by row and bank"
+ ]
+}

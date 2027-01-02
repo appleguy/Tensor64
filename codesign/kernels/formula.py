@@ -41,30 +41,38 @@ def matrix_rates():
     return one - each, each
 
 
-def matrix(rows, columns, bits, positions, held=None):
-    """The fastest loop order that fits data memory: (us, plan). held fixes how many positions share one weight load.
+def matrix_layouts(rows, columns, bits, positions, held=None, buffers=(2,)):
+    """Every loop order that fits data memory: (us, plan). plan["bytes"] is the data memory it needs, constants included.
 
     Weights stream through in pieces of `tile` rows x 32. The kernel keeps `held` positions of an input slice. If the
     slice is not the whole input, either unfinished sums leave and return, or input slices are read again for each tile.
+    One weight buffer instead of two saves its bytes, and the arithmetic then waits for every weight transfer.
     """
     bring, each = matrix_rates()
-    best = None
     for tile in (8, 16, 32, 64):
         for share in ([held] if held else range(1, positions + 1)):
-            fixed = 2 * tile * 32 + (tile * 32 * bits // 8 if bits < 8 else 0) + 4 * tile * share
-            slices = [s for s in {columns, *range(32, columns, 32)} if fixed + 2 * s * share <= ROOM]
-            for piece in slices:
-                tiles, cuts = -(-rows // tile), -(-columns // piece)
-                loads = -(-positions // share)
-                keep = {"whole input": loads * dma(2 * columns * share)} if cuts == 1 else {
-                    "sums leave": loads * cuts * (dma(2 * piece * share) + 2 * tiles * dma(4 * tile * share)),
-                    "inputs again": loads * cuts * tiles * dma(2 * piece * share)}
-                for order, moved in keep.items():
-                    us = (loads * rows * columns * (bring * bits / 8 + UNPACK[bits]) / 1000
-                          + positions * rows * columns * each / 1000 + moved + positions * rows * SUM_CYCLES / CLOCK)
-                    if best is None or us < best[0]:
-                        best = us, dict(rows_a_tile=tile, positions_held=share, input_slice=piece, order=order)
-    return best
+            for count in buffers:
+                page = tile * 32 * bits // 8
+                fixed = (count * tile * 32 if count > 1 else page) + (page if bits < 8 and count > 1 else 0) + 4 * tile * share
+                slices = [s for s in {columns, *range(32, columns, 32)} if fixed + 2 * s * share <= ROOM]
+                for piece in slices:
+                    tiles, cuts = -(-rows // tile), -(-columns // piece)
+                    loads = -(-positions // share)
+                    keep = {"whole input": loads * dma(2 * columns * share)} if cuts == 1 else {
+                        "sums leave": loads * cuts * (dma(2 * piece * share) + 2 * tiles * dma(4 * tile * share)),
+                        "inputs again": loads * cuts * tiles * dma(2 * piece * share)}
+                    waits = loads * tiles * (columns // 32) * dma(page) if count == 1 else 0.
+                    for order, moved in keep.items():
+                        us = (loads * rows * columns * (bring * bits / 8 + UNPACK[bits]) / 1000
+                              + positions * rows * columns * each / 1000 + moved + waits + positions * rows * SUM_CYCLES / CLOCK)
+                        yield us, dict(rows_a_tile=tile, positions_held=share, input_slice=piece, order=order,
+                                       weight_buffers=count, bytes=fixed + 2 * piece * share + 4096 - ROOM)
+
+
+def matrix(rows, columns, bits, positions, held=None):
+    """The fastest loop order that fits data memory: (us, plan). held fixes how many positions share one weight load."""
+    us, plan = min(matrix_layouts(rows, columns, bits, positions, held), key=lambda row: row[0])
+    return us, {key: value for key, value in plan.items() if key not in ("weight_buffers", "bytes")}
 
 
 def spread(us):
