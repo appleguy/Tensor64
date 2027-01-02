@@ -8,7 +8,7 @@ Rank every row from its top two bits, then score the best 128 rows in full. Weig
 | Second, 128 rows | `rescore.py` | 544 | 733.9 us |
 | Last, CPU | rows within `two_step_margin` of the best, in float | | 1.5 rows on average, 14 at most |
 
-Times are from the event emulator (rules `console-3b`), bus idle. No console run yet. Other first-pass times per 256 rows: 64 columns 57.0 us, 384 columns 267.8, 768 columns 526.4, 1,024 columns 713.2. All output words matched the numpy model at each width.
+Times are from the event emulator (rules `console-3b`), bus idle. Console (probe 4): 350.2 us for the first pass's 256 rows and 737.9 us for the second pass. Other first-pass times per 256 rows: 64 columns 57.0 us, 384 columns 267.8, 768 columns 526.4, 1,024 columns 713.2. All output words matched the numpy model at each width.
 
 **Chosen words.** On 260M's own table and final states, the two passes and the float check gave the full scan's word in all 9,176 states tried: 1,176 from the 12 console prompts with greedy replies, 8,000 from replies sampled at temperature 1. This is a test, not a proof: the first pass has no bound. On all 20,437 sampled states a float model of the first pass with the stored scales left 3 best words outside the first 64 rows and 1 outside the first 128. The second pass and the float check are exact among the 128 rows, because `margin` covers every rounding step; the largest error seen was 15% of it.
 
