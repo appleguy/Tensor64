@@ -1,0 +1,27 @@
+// Eight lanes of block-normalized gate/up and Q15 sigmoid interpolation.
+vec16<$v28> rounding;
+vec16<$v27> one;
+
+function activation_products(u32<$t0> scratch) {
+    vec16 gate = load(scratch, 0);
+    vec16 up = load(scratch, 16);
+    vec16 lo = load(scratch, 32);
+    vec16 hi = load(scratch, 48);
+    vec16 frac = load(scratch, 64);
+    vec16 work;
+    asm_op("vsub", work, hi, lo);
+    @Barrier("interpolate") asm_op("vmudm", work, work, frac);
+    @Barrier("interpolate") asm_op("vmadn", work, rounding, one.x);
+    @Barrier("interpolate") vec16 step = get_acc_mid();
+    vec16 sigmoid;
+    asm_op("vaddc", sigmoid, lo, step);
+    @Barrier("gate") asm_op("vmudm", work, gate, sigmoid);
+    @Barrier("gate") asm_op("vmadm", work, gate, sigmoid);
+    @Barrier("gate") asm_op("vmadn", work, rounding, one.x);
+    @Barrier("gate") vec16 gated = get_acc_mid();
+    @Barrier("product") asm_op("vmudh", work, gated, up);
+    @Barrier("product") vec16 high = get_acc_high();
+    @Barrier("product") vec16 low = get_acc_mid();
+    store(high, scratch, 0);
+    store(low, scratch, 16);
+}
