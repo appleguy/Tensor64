@@ -288,13 +288,16 @@ def build(spec, model_name=None):
                 bytes_ = min(height, m["rows"] - start) * padded * size // values
                 block = f"{stem} {count[stem]}"
                 count[stem] += 1
-                b = dict(name=block, pool=block, bytes=bytes_, kernel=f"{unit}|{wire}", positions_per_load="open")
+                b = dict(name=block, pool=block, bytes=bytes_, kernel=f"{unit}|{wire}")
                 if item is not None:
                     b["choice"] = [str(layer), item]
+                if role == "down":    # The activation runs where the product it scales is read.
+                    b.update(kind="activation", either={"cpu": {}, "rsp": {}})
                 s["blocks"].append(b)
                 pool.append(dict(name=block, bytes=bytes_))
         c = codes[code_of[n]]
-        entry = dict(input=code_name(c), format=formats.code.get(form[0] if form else None, "q8 blocks"), either=c["either"])
+        entry = dict(input=code_name(c), format=formats.code.get(form[0] if form else None, "q8 blocks"), kind="input coding",
+                     either={way: {} for way in c["either"]})
         if entry not in s["codes"]:
             s["codes"].append(entry)
 
@@ -322,9 +325,9 @@ def build(spec, model_name=None):
         s["op"] = s["op"].strip()
 
     for (layer, g), s in stages.items():
-        work = {"attention output": "attention math", "router": "router", "experts": "activation"}.get(g)
+        work = {"attention output": "attention math", "router": "router"}.get(g)
         if work:
-            s["processor_choices"] = {work: ["cpu", "rsp"]}
+            s.update(kind=work, either={"cpu": {}, "rsp": {}})
 
     states = []
     for i, n in enumerate([n for n in nodes if n.op == "call_function" and kind(n) == "t64.attend"]):

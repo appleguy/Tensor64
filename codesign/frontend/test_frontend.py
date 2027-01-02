@@ -75,10 +75,17 @@ class Whole(unittest.TestCase):
         self.assertEqual(self.routed["choices"]["1"], {"items": 6, "take": 2})
         self.assertEqual({b["kernel"] for b in experts["blocks"]}, {"gate/up|q8", "down|q8"})
 
-    def test_positions_per_load_is_open_and_no_price_is_written(self):
+    def test_choices_take_the_planner_shapes_and_no_price_is_written(self):
         blocks = [b for s in self.routed["stages"] for b in s["blocks"]]
-        self.assertEqual({b["positions_per_load"] for b in blocks}, {"open"})
-        self.assertFalse({"rsp", "cpu", "alone_cpu_us"} & {k for b in blocks for k in b})
+        self.assertFalse({"rsp", "cpu", "alone_cpu_us", "positions_per_load"} & {k for b in blocks for k in b})
+        empty = {"cpu": {}, "rsp": {}}
+        self.assertEqual({(b["kind"], b["kernel"]) for b in blocks if "either" in b}, {("activation", "down|q8")})
+        self.assertTrue(all(b["either"] == empty for b in blocks if "either" in b))
+        for name, kind in (("1 attention output", "attention math"), ("1 router", "router")):
+            self.assertEqual((self.stage(self.routed, name)["kind"], self.stage(self.routed, name)["either"]), (kind, empty))
+        codes = [c for s in self.routed["stages"] for c in s["codes"]]
+        self.assertEqual({c["kind"] for c in codes}, {"input coding"})
+        self.assertEqual({tuple(c["either"]) for c in codes}, {("code",), ("code", "norm_code")})
 
 
 if __name__ == "__main__":
