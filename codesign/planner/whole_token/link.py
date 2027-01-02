@@ -151,6 +151,11 @@ def merged(jobs, start, moves, pages, room):
 _plan = None                                         # what the processes of a round share
 
 
+def _share(*plan):
+    global _plan
+    _plan = plan
+
+
 def _stretch(at, lo, hi, seconds, workers, until):
     jobs, start, pages, room = _plan
     left = seconds if until is None else min(seconds, until - time.time())
@@ -168,7 +173,6 @@ def linked(jobs, start, pages, room, *, size=250, seconds=20, total=None, worker
     are gone. A round has two halves, the second half a stretch further on. Stretches of one half do not overlap, so they are
     solved at the same time, `each` threads apiece, and their moves are put together. Returns dict(jobs, starts, ms, was_ms,
     rounds, windows, proven_windows, settled)."""
-    global _plan
     workers = workers or os.cpu_count()
     was, until, rounds, settled_, rows = length(jobs, start), None if total is None else time.time() + total, 0, False, []
     while not settled_ and (until is None or time.time() < until):
@@ -178,12 +182,13 @@ def linked(jobs, start, pages, room, *, size=250, seconds=20, total=None, worker
             order = sorted((start[n], n) for n, job in jobs.items() if "at" not in job)
             cuts = sorted({order[at][0] for at in range(offset, len(order), size)} | ({0} if not offset else set())) + [length(jobs, start) + 1]
             todo = [(at, lo, hi, seconds, each, until) for at, (lo, hi) in enumerate(zip(cuts, cuts[1:]))]
-            _plan = jobs, start, pages, room
             most = max(1, min(workers // each, len(todo)))
             if most == 1:
+                _share(jobs, start, pages, room)
                 found = [_stretch(*row) for row in todo]
             else:
-                with ProcessPoolExecutor(most, mp_context=multiprocessing.get_context("fork")) as pool:
+                with ProcessPoolExecutor(most, mp_context=multiprocessing.get_context("spawn"), initializer=_share,
+                                         initargs=(jobs, start, pages, room)) as pool:
                     found = list(pool.map(_stretch, *zip(*todo)))
             whole = whole and None not in found
             found = [row for row in found if row]
