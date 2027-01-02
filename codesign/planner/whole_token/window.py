@@ -602,8 +602,8 @@ def extras(jobs):
         for name, job in jobs.items():
             if "CPU" in job["lanes"] and job["ns"]:
                 base = job.get("plain", job["ns"]) + most[name]
-                count = 0                            # those that end inside the job, which grows with each: one under way, then whole ones
-                while (more := min(len(ends), bisect.bisect_right(ends, base + each * count) + 1)) > count:
+                count = 0                            # those that end inside the job, which grows with each: one under way, then whole ones, and one just before it
+                while (more := min(len(ends), bisect.bisect_right(ends, base + each * (count + 1)) + 1)) > count:
                     count = more
                 most[name] += each * count
     return {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}

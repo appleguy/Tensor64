@@ -1,3 +1,4 @@
+import random
 import unittest
 
 import plan
@@ -224,6 +225,23 @@ class Window(unittest.TestCase):
         grown, start = settled(ahead, jobs, 1, 1)
         self.assertTrue(1100 <= grown["c"]["ns"] <= 1110, grown["c"]["ns"])
         self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
+
+    def test_no_plan_has_more_interrupts_than_the_bound_allows(self):
+        from window import beside, extras
+        rng = random.Random(3)
+        for _ in range(300):
+            jobs, at, start = {}, 0, {}
+            for k in range(rng.randrange(1, 12)):    # Transfers with no pause between them, a tiny one now and then.
+                ns = rng.choice((20, 100, 300))
+                jobs[f"b{k}"] = dict(lanes=("PI",), ns=ns, after=[], rank=k, steals=50)
+                start[f"b{k}"], at = at, at + ns
+            plain = rng.randrange(1, 800)
+            jobs["c"], start["c"] = dict(lanes=("CPU",), ns=plain, after=[], rank=99), rng.randrange(0, at + 60)
+            most = plain + extras(jobs)["c"]
+            for _ in range(20):                      # Grow the job as far as the interrupts beside it ask.
+                need = beside(jobs, start)[0]["c"]
+                self.assertLessEqual(need, most)
+                jobs["c"] = dict(jobs["c"], ns=max(need, jobs["c"]["ns"]), plain=plain)
 
     def test_a_block_across_two_card_reads_takes_two_starts(self):
         whole, split = experts(2), experts(2)
