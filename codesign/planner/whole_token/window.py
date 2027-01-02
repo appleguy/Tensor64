@@ -217,7 +217,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     landed = [kept[block["name"]]]
                 elif home(block) != "ram":
                     came = [f"{name} landed"] if f"{name} landed" in jobs else held
-                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, came + free)] if bus.cpu_us else came + free
+                    ask = [add(f"{name} ask bus", ("CPU",) if bus.queued else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
                                   space=block["bytes"])]
                     if block["name"] in filling and rest(block) == "ram":

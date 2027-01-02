@@ -5,9 +5,10 @@ from test_whole_reply import MACHINE, dense, experts
 from window import ahead, both, check, free, latest, listed, pool, refined, stretch
 
 
-def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
+def built(work, cpu_us=0., prompt=2, word=1, join_us=None, queued=True, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
+    price["pi"]["default"]["queued"] = queued
     if join_us is not None:
         price["sd"]["default"]["join_us"] = join_us
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
@@ -48,6 +49,26 @@ class Window(unittest.TestCase):
         self.assertIn("0.1.0 bus", cpu["after"])
         room = 2*max(job.get("space", 0) for job in jobs.values())
         self.assertEqual(check(jobs, listed(jobs, 1, room), 1, room), [])
+
+    def test_without_a_transfer_queue_the_cpu_asks_when_the_bus_is_idle(self):
+        long, work = {}, dense(2)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "cart"
+        for queued in (True, False):
+            jobs = built(work, cpu_us=5., queued=queued)
+            for order in (listed, ahead, refined):
+                start = order(jobs, 4, 10**6)
+                self.assertEqual(check(jobs, start, 4, 10**6), [])
+            bus = [(start[name], start[name] + job["ns"]) for name, job in jobs.items() if job["lanes"] == ("PI",)]
+            asks = [start[name] for name in jobs if name.endswith("ask bus")]
+            inside = any(lo < ask < hi for ask in asks for lo, hi in bus)
+            self.assertEqual(inside, queued)
+            long[queued] = both(jobs, 4, 10**6)
+            self.assertTrue(long[queued]["proven"])
+        self.assertLess(long[True]["free_ms"], long[False]["free_ms"])
+        with self.assertRaises(ValueError):          # Its cost has to be known.
+            built(work, queued=False)
 
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
