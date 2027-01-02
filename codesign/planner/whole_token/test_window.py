@@ -2,12 +2,17 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, free, listed, stretch
+from window import ahead, both, check, floor, free, latest, listed, longer, pool, refined, settled, shifted, stretch
 
 
-def built(work, cpu_us=0., prompt=2, word=1, **more):
+def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
+    price["pi"]["default"].update({key: more.pop(key) for key in ("queued", "one_block_ahead") if key in more})
+    if "starts" in more:
+        price["starts"] = more.pop("starts")
+    if join_us is not None:
+        price["sd"]["default"]["join_us"] = join_us
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
 
 
@@ -47,6 +52,62 @@ class Window(unittest.TestCase):
         room = 2*max(job.get("space", 0) for job in jobs.values())
         self.assertEqual(check(jobs, listed(jobs, 1, room), 1, room), [])
 
+    def test_without_a_transfer_queue_the_cpu_asks_when_the_bus_is_idle(self):
+        long, work = {}, dense(2)
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "cart"
+        for queued in (True, False):
+            jobs = built(work, cpu_us=5., queued=queued)
+            for order in (listed, ahead, refined):
+                start = order(jobs, 4, 10**6)
+                self.assertEqual(check(jobs, start, 4, 10**6), [])
+            bus = [(start[name], start[name] + job["ns"]) for name, job in jobs.items() if job["lanes"] == ("PI",)]
+            asks = [start[name] for name in jobs if name.endswith("ask bus")]
+            inside = any(lo < ask < hi for ask in asks for lo, hi in bus)
+            self.assertEqual(inside, queued)
+            long[queued] = both(jobs, 4, 10**6)
+            self.assertTrue(long[queued]["proven"])
+        self.assertLess(long[True]["free_ms"], long[False]["free_ms"])
+        with self.assertRaises(ValueError):          # Its cost has to be known.
+            built(work, queued=False)
+
+    def test_one_block_ahead_holds_the_rest_of_the_next_matrix_back(self):
+        work = dense(2)
+        for stage in work["stages"]:
+            for k, block in enumerate(stage["blocks"]):
+                block.update(home="cart", name=f"{stage['op']} {'ab'[k // 2]} {k % 2}")
+        jobs = built(work, cpu_us=5., one_block_ahead=True)
+        # Block 1 of a matrix waits for the first launch of its own; block 0 of the next one for the last launch of this one.
+        self.assertIn("0.0.0 rsp", jobs["0.1.0 ask bus"]["after"])
+        self.assertIn("0.1.0 rsp", jobs["0.2.0 ask bus"]["after"])
+        self.assertIn("0.2.0 rsp", jobs["0.3.0 ask bus"]["after"])
+        self.assertNotIn("0.0.0 rsp", built(work, cpu_us=5.)["0.1.0 ask bus"]["after"])
+        for stage in work["stages"]:                 # A stage may ask in its own way.
+            stage["transfers"] = dict(one_block_ahead=False, queued=True)
+        free_ = built(work, cpu_us=5., one_block_ahead=True, queued=False)
+        self.assertNotIn("0.0.0 rsp", free_["0.1.0 ask bus"]["after"])
+        self.assertEqual(free_["0.1.0 ask bus"]["lanes"], ("CPU",))
+        work["stages"][0]["transfers"] = dict(chain=True)
+        with self.assertRaises(ValueError):
+            built(work, cpu_us=5.)
+        for order in (listed, ahead):
+            self.assertEqual(check(jobs, order(jobs, 4, 10**6), 4, 10**6), [])
+
+    def test_cpu_work_takes_longer_beside_a_transfer(self):
+        job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        jobs = dict(c=job("CPU", 1000, 0, beside=200), b=job("PI", 500, 1))
+        grown, start = settled(ahead, jobs, 1, 1)
+        self.assertEqual(start, dict(c=0, b=0))      # The bus works half the time or a little less.
+        self.assertTrue(1090 <= grown["c"]["ns"] <= 1110)
+        self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
+        self.assertEqual(settled(ahead, dict(jobs, b=job("PI", 5000, 1)), 1, 1)[0]["c"]["ns"], 1200)
+        row = both(jobs, 1, 1)
+        self.assertEqual((row["free_ms"], row["bound_ms"], row["proven"]), (.0012, .001, False))
+        work = card(dense(1))
+        work["stages"][0]["blocks"][0]["cpu_beside"] = 2.
+        self.assertEqual([job["beside"] for job in built(work).values() if "beside" in job], [2000])
+
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
         room = 2*max(job.get("space", 0) for job in jobs.values())
@@ -54,6 +115,102 @@ class Window(unittest.TestCase):
         self.assertLessEqual(found["free_ms"], found["listed_ms"])
         self.assertLessEqual(found["bound_ms"], found["free_ms"] + 1e-6)
         self.assertGreaterEqual(found["bound_ms"], max(found["busy_ms"].values()) - 1e-6)
+
+    def test_the_floor_is_the_best_window_and_never_above_the_best_order(self):
+        import random
+        from itertools import permutations
+        rng = random.Random(7)
+        for _ in range(60):
+            jobs = {}
+            for k in range(6):
+                after = [f"j{x}" for x in range(k) if rng.random() < .3]
+                jobs[f"j{k}"] = dict(lanes=(("A",), ("B",), ("A", "B"))[rng.randrange(3)], ns=rng.randint(1, 9), after=after, rank=k)
+            early, left = {}, {}
+            for n, job in jobs.items():
+                early[n] = max((early[o] + jobs[o]["ns"] for o in job["after"]), default=0)
+            for n in reversed(jobs):
+                left[n] = max((left[o] + jobs[o]["ns"] for o in jobs if n in jobs[o]["after"]), default=0)
+            want = max(early[n] + job["ns"] + left[n] for n, job in jobs.items())
+            for lane in "AB":
+                for a in early.values():
+                    for t in left.values():
+                        some = [n for n, job in jobs.items() if lane in job["lanes"] and early[n] >= a and left[n] >= t]
+                        if some:
+                            want = max(want, a + t + sum(jobs[n]["ns"] for n in some))
+            self.assertEqual(floor(jobs), want)
+            best = 10**9
+            for order in permutations(jobs):
+                free_at, end = dict(A=0, B=0), {}
+                for n in order:
+                    if any(o not in end for o in jobs[n]["after"]):
+                        break
+                    begin = max([free_at[x] for x in jobs[n]["lanes"]] + [end[o] for o in jobs[n]["after"]])
+                    end[n] = begin + jobs[n]["ns"]
+                    free_at.update({x: end[n] for x in jobs[n]["lanes"]})
+                else:
+                    best = min(best, max(end.values()))
+            self.assertLessEqual(floor(jobs), best)
+
+    def test_the_floor_counts_pieces_that_land_during_a_read(self):
+        jobs = dict(read=dict(lanes=("SD",), ns=100, after=[], rank=0), piece=dict(lanes=(), ns=0, after=["read"], at=30, rank=1),
+                    run=dict(lanes=("RSP",), ns=90, after=["piece"], rank=2))
+        self.assertEqual(floor(jobs), 120)
+
+    def test_a_card_read_takes_the_page_in_another_bank(self):
+        read = lambda rank, banks, **more: dict(lanes=("SD",), ns=1000, after=[], rank=rank, beside=40, same=100, data=1000, banks=banks, **more)
+        move = lambda rank, **more: dict(lanes=("PI",), ns=1000, rank=rank, space=1, **more)
+        def plan(banks):
+            jobs = dict(a=read(0, banks, until=["ma"]), ma=move(1, after=["a"], source="a", until="ra"), b=read(2, banks, until=["mb"]),
+                        mb=move(3, after=["b"], source="b", until="rb"), ra=dict(lanes=("RSP",), ns=10, after=["ma"], rank=4), rb=dict(lanes=("RSP",), ns=10, after=["mb"], rank=5))
+            jobs, start = settled(ahead, jobs, 2, 2)
+            self.assertEqual(check(jobs, start, 2, 2), [])
+            return jobs
+        apart, together = plan((0, 1)), plan((3, 3))
+        self.assertNotEqual(apart["a"]["page"], apart["b"]["page"])
+        self.assertEqual(apart["a"]["ns"], 1000)     # Nothing moves beside the first read.
+        self.assertTrue(1035 <= apart["b"]["ns"] <= 1045, apart["b"]["ns"])
+        self.assertTrue(1130 <= together["b"]["ns"] <= 1140, together["b"]["ns"])
+        # A home in the bank being written clashes too.
+        home = dict(a=read(0, (2,), until=["ma"]), ma=move(1, after=["a"], source="a", until="ra"), ra=dict(lanes=("RSP",), ns=10, after=["ma"], rank=2),
+                    h=move(3, after=[], bank=2, until="rh"), rh=dict(lanes=("RSP",), ns=10, after=["h"], rank=4))
+        self.assertGreaterEqual(settled(ahead, home, 1, 2)[0]["a"]["ns"], 1130)
+
+    def test_a_plan_shifted_for_longer_times_stays_legal(self):
+        import random
+        rng = random.Random(3)
+        for seed in range(20):
+            jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
+            room = 2*max(job.get("space", 0) for job in jobs.values())
+            start = ahead(jobs, 2, room)
+            self.assertEqual(shifted(jobs, jobs, start).keys(), start.keys())
+            self.assertLessEqual(max(shifted(jobs, jobs, start).values()), max(start.values()))
+            grown = longer(jobs, {name: job["ns"] + rng.randint(0, job["ns"]) for name, job in jobs.items() if rng.random() < .5})
+            self.assertEqual(check(grown, shifted(grown, jobs, start), 2, room), [])
+
+    def test_one_interrupt_a_block_against_one_a_list(self):
+        from window import STARTS
+        starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., source="test")}
+        made = lambda way: built(experts(2), picks=[{str(k): [0, 1] for k in range(2)}]*3, starts=starts, where=tuple((name, way) for name in STARTS))
+        each, chain = made("each"), made("chain")
+        asks = lambda jobs: sum(job["ns"] for name, job in jobs.items() if name.endswith("ask bus"))
+        buses = [name for name in each if name.endswith(" bus") and not name.endswith("ask bus")]
+        self.assertEqual(asks(each), 5000 * len(buses))
+        self.assertLess(asks(chain), 8000 * len(buses) + 1)
+        for name in buses:
+            self.assertEqual(chain[name]["ns"], each[name]["ns"] + 1000)
+            self.assertEqual(chain[name]["steals"], 2000)
+        room = 4*max(job.get("space", 0) for job in chain.values())
+        grown, start = settled(ahead, chain, 2, room)
+        self.assertEqual(check(grown, start, 2, room), [])
+        with self.assertRaises(ValueError):
+            made("nobody")
+
+    def test_an_interrupt_lengthens_the_cpu_job_it_falls_in(self):
+        job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        jobs = dict(c=job("CPU", 1000, 0), b=job("PI", 300, 1, steals=50), d=job("PI", 300, 2, steals=50))
+        grown, start = settled(ahead, jobs, 1, 1)
+        self.assertTrue(1100 <= grown["c"]["ns"] <= 1110, grown["c"]["ns"])
+        self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
 
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.
@@ -77,6 +234,52 @@ class Window(unittest.TestCase):
             for block in stage["blocks"]:
                 block["home"] = "card"
         return work, [{"0": [0, 1], "1": [0, 1]}, {"0": [1, 2], "1": [2, 3]}, {"0": [3, 4], "1": [1, 4]}, {"0": [0, 4], "1": [1, 2]}, {"0": [0, 1], "1": [0, 1]}]
+
+    def test_landed_blocks_serve_the_later_positions_too(self):
+        work, picks = self.routed()
+        for stage in work["stages"]:
+            for block in stage["blocks"]:
+                block["home"] = "cart"
+        twice, once = (built(work, prompt=4, word=0, picks=picks, scouts=1, share=share) for share in (0, 99))
+        moves = lambda jobs: sum("PI" in job["lanes"] for job in jobs.values())
+        runs = lambda jobs: sum(job["lanes"] == ("RSP",) for job in jobs.values())
+        shared = [job for job in once.values() if "PI" in job["lanes"] and isinstance(job["until"], list)]
+        self.assertTrue(shared)
+        self.assertEqual(moves(twice) - moves(once), len(shared))
+        self.assertEqual(runs(twice), runs(once))
+        room = 8 * max(job.get("space", 0) for job in once.values())
+        for plan_ in (listed(once, 8, room), ahead(once, 8, room)):
+            self.assertEqual(check(once, plan_, 8, room), [])
+
+    def test_a_piece_moves_while_the_rest_of_its_read_arrives(self):
+        work = dense(2)
+        for stage in work["stages"]:
+            for k, block in enumerate(stage["blocks"]):
+                block.update(home="card", pool=block["name"])
+        work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1, home="card") for stage in work["stages"] for block in stage["blocks"]]
+        whole, early = (built(work, join_us=join) for join in (None, 1.))
+        pieces = [name for name, job in early.items() if "at" in job]
+        self.assertTrue(pieces)
+        room = 8 * max(job.get("space", 0) for job in early.values())
+        for order in listed, ahead:
+            old, new = order(whole, 8, room), order(early, 8, room)
+            self.assertEqual(check(early, new, 8, room), [])
+            self.assertLess(max(new[n] + job["ns"] for n, job in early.items()), max(old[n] + job["ns"] for n, job in whole.items()))
+            self.assertTrue(check(early, {**new, pieces[0]: new[pieces[0]] - 1}, 8, room))
+        best, low, proven = free(early, 8, room, ahead(early, 8, room), seconds=30)
+        self.assertEqual(check(early, best, 8, room), [])
+
+    def test_latest_starts_as_priorities_never_make_a_plan_longer(self):
+        work, picks = self.routed()
+        for scouts in 0, 1, 2:
+            jobs = built(work, prompt=4, word=0, picks=picks, scouts=scouts)
+            room = 6 * max(job.get("space", 0) for job in jobs.values())
+            end = lambda plan_: max(plan_[name] + job["ns"] for name, job in jobs.items())
+            first, better = ahead(jobs, 4, room), refined(jobs, 4, room)
+            self.assertLessEqual(end(better), end(first))
+            self.assertEqual(check(jobs, better, 4, room), [])
+            late = latest(jobs, first)
+            self.assertTrue(all(late[name] >= first[name] for name in jobs))
 
     def test_first_positions_run_ahead(self):
         work, picks = self.routed()
@@ -129,7 +332,10 @@ class Window(unittest.TestCase):
         self.assertEqual(count(warm, "PI"), 2*passes)
         self.assertEqual(count(cold, "PI"), 2*passes + 5)    # Five go on to RDRAM once.
         for jobs in (warm, cold):
-            room = 4*max(job.get("space", 0) for job in jobs.values())
+            landing = 4*max(job.get("space", 0) for job in jobs.values())
+            room = pool(jobs, landing)               # Homes lend their room until their weights come.
+            self.assertEqual(sum("stays" in job for job in jobs.values()), 5 if jobs is cold else 0)
+            self.assertEqual(room > landing, jobs is cold)
             for order in (listed, ahead):
                 self.assertEqual(check(jobs, order(jobs, 2, room), 2, room), [])
         with self.assertRaises(ValueError):
@@ -147,8 +353,27 @@ class Window(unittest.TestCase):
         warm, cold = (bound(plan, work, MACHINE, 3, 4, cold=start)["floors_ms"]["reply"] for start in (False, True))
         size = sum(block["bytes"] for block in blocks)
         self.assertEqual((warm["PI"], warm["SD"]), (0, 0))   # All of it fits in RDRAM.
-        for lane, prices in (("PI", plan.PRICE.pi), ("SD", plan.PRICE.sd)):
-            self.assertAlmostEqual(cold[lane], size / max(price.rate_MBps for price in prices.values()) / 1000)
+        bus, card = plan.PRICE.pi["default"], plan.PRICE.sd["default"]
+        self.assertAlmostEqual(cold["PI"], sum(bus.occupancy(block["bytes"]) + bus.handover_us for block in blocks) / 1000)
+        self.assertAlmostEqual(cold["SD"], (size / card.rate_MBps + card.fixed_us) / 1000)        # All neighbours: one start.
+        # A block nobody reads between two neighbours costs a start, or its own bytes when that is less.
+        for spare in (512, 10**7):
+            work["pool"].insert(1, dict(name="spare", bytes=spare, uses=1))
+            more = bound(plan, work, MACHINE, 3, 4, cold=True)["floors_ms"]["reply"]["SD"] - cold["SD"]
+            self.assertAlmostEqual(more, min(card.fixed_us, spare / card.rate_MBps) / 1000)
+            del work["pool"][1]
+
+    def test_no_plan_beats_the_floor(self):
+        import places
+        from test_places import small
+        from whole_reply import bound
+        for cold in (False, True):
+            task = places.prepare(small(), MACHINE, 3, 4, picks=None, where=(), cold=cold)
+            low = bound(plan, small(), MACHINE, 3, 4, cold=cold)["ms"]
+            for point in places.starts(task):
+                whole, _, problem = places.replay(task, places.fitted(point, task), 4)
+                if problem is None:
+                    self.assertGreaterEqual(whole, low - 1e-6)
 
     def test_weights_that_always_stay_leave_less_room(self):
         from whole_reply import bound, reply_work

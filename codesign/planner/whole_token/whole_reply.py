@@ -52,7 +52,7 @@ ORDER = "order of the picked items"
 AHEAD = "launches prepared ahead"
 BANKS = "cartridge bank of each card page"
 ORDERS = ("listed", "alternate", "most used first")
-COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us")
+COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside")
 
 
 def cost(price, count, start):
@@ -126,7 +126,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
         begin = start + count - here
         stage["op"] = prefix + stage["op"]
         stage["token_start"] = index == 0
-        for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us"):
+        for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside"):
             if key in stage:
                 stage[key] = cost(stage[key], here, begin)
         # A vector read by several matrices is coded once a pass and number format, at its first use.
@@ -148,7 +148,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
                 if fence and any(item in pick.get("early", {}).get(group, ()) for pick in picks[count-here:]):
                     block["prefetch_after"] = prefix + fence
             if not block.get("lookup"):
-                for key in ("cpu", "rsp", "parallel_cpu_us", "alone_cpu_us"):
+                for key in ("cpu", "rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside"):
                     if key in block:
                         block[key] = cost(block[key], users, begin)
                 run(block, "cpu", "rsp", users)
@@ -231,7 +231,8 @@ def page_banks(work, mask):
     return sorted({(at & mask) // stride for lo, hi in windows for at in range(lo // stride * stride, hi, stride)})
 
 
-STEP_COSTS, BLOCK_COSTS = {"pre_cpu", "pre_rsp", "parallel_cpu_us"}, {"cpu", "rsp", "parallel_cpu_us", "alone_cpu_us"}
+# cpu_beside: how much longer its CPU work takes when a transfer runs all through it. Only window.py and places.py charge it.
+STEP_COSTS, BLOCK_COSTS = {"pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside"}, {"cpu", "rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside"}
 
 
 def refuse_lost_costs(work):
@@ -310,14 +311,14 @@ def combine_pool(work, most):
             last = blocks[-1] if blocks else None
             row = rows[block["pool"]]
             if (last and len(last["members"]) < most and all(last.get(key) == block.get(key) for key in gates)
-                    and all((key in last) == (key in block) for key in ("parallel_cpu_us", "alone_cpu_us"))
+                    and all((key in last) == (key in block) for key in ("parallel_cpu_us", "alone_cpu_us", "cpu_beside"))
                     and not {"handover", "either", "sd_sector"} & (set(last) | set(block))
                     and all(rows[last["members"][0]].get(key) == row.get(key) for key in ("uses", "home"))
                     and type(last["cpu"]) is type(block["cpu"]) is not dict
                     and type(last["rsp"]) is type(block["rsp"]) is not dict):
                 last["members"].append(block["pool"])
                 last["parts"].append((block.get("kernel", "-"), block["bytes"]))
-                for key in ("bytes", "cpu", "rsp", *(key for key in ("parallel_cpu_us", "alone_cpu_us") if key in block)):
+                for key in ("bytes", "cpu", "rsp", *(key for key in ("parallel_cpu_us", "alone_cpu_us", "cpu_beside") if key in block)):
                     last[key] += block[key]
                 if "runs" in block:
                     last["runs"] = [*last.get("runs", ()), *block["runs"]]
@@ -409,8 +410,10 @@ def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
     Each pass must move what it reads beyond all memory that could hold it, at
     the full rate, while it runs: memory was at most full of its blocks when the
     token before it ended. So each pass takes at least its largest limit, and the
-    passes add up. Transfer starts, ordering inside a token and contention are
-    left out, so the true limit is higher.
+    passes add up. Every block that moves costs its own transfer with its start; memory is taken to hold
+    those that save most bus time for their bytes. A first word from an empty start reads every block it uses from the
+    card, and each run of neighbours on the card (in the order of the description's pool) costs a start, or the gap
+    before it is read too. Ordering inside a token and contention are left out, so the true limit is higher.
 
     The bus and card sums also hold when a word's weights are read ahead during the word before: no launch of a word
     starts before the last word ends, so all that memory did not hold at that moment still has to move after it.
@@ -429,7 +432,7 @@ def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
         passes = []
         for stage in planner.S:
             if stage.get("token_start") or not passes:
-                passes.append(dict(cpu=0., rsp=0., bytes={}, card=0))
+                passes.append(dict(cpu=0., rsp=0., bytes={}, card=0, us={}, card_us=0., reads=set()))
             row = passes[-1]
             row["cpu"] += stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.)
             row["rsp"] += stage["pre_rsp"]
@@ -437,10 +440,16 @@ def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
                 row["cpu"] += block["cpu"] + block.get("parallel_cpu_us", 0.) + block.get("alone_cpu_us", 0.)
                 row["rsp"] += block["rsp"]
                 home = planner.POOL.get(block.get("pool"), block).get("home")
+                bus = planner.PRICE.transfer(block)
+                us = bus.occupancy(block["bytes"]) + bus.handover_us
                 if home == "card":
                     row["card"] += block["bytes"]
+                    row["card_us"] += us
                 elif home != "ram":
                     row["bytes"][block["name"]] = block["bytes"]
+                    row["us"][block["name"]] = us
+                if home != "ram" and block.get("pool") in planner.POOL:
+                    row["reads"].add(block["pool"])
             if "program" in stage:
                 raise ValueError(f'{stage["op"]}: no bound yet for an ordered program')
         compute = sum(max(row["cpu"], row["rsp"]) for row in passes) / 1000
@@ -455,13 +464,36 @@ def bound(planner, work, machine, prompt, reply, *, picks=None, cold=False):
     ram = max(0, planner.RAM[1] - planner.RAM[0] - used)
     cart = sum(hi - lo for lo, hi in planner.CART) - sum(row["bytes"] for row in work.get("cart_fixed", ()))
     moved = [sum(row["bytes"].values()) for row in passes]
-    pi = max(price.rate_MBps for price in planner.PRICE.pi.values())
     sd = max(price.rate_MBps for price in planner.PRICE.sd.values())
+    start = min(price.fixed_us for price in planner.PRICE.sd.values())
+    rows = list(planner.POOL.values())
+
+    def crossing(row, near):
+        """Least bus time of a pass when memory already holds `near` bytes of its blocks."""
+        left = row["card_us"]
+        for name in sorted(row["us"], key=lambda name: -row["us"][name] / max(1, row["bytes"][name])):
+            part = min(1., near / row["bytes"][name]) if row["bytes"][name] else 1.
+            near -= part * row["bytes"][name]
+            left += row["us"][name] * (1 - part)
+        return left
+
+    def runs(row):
+        """Least card time beyond the bytes of a pass that reads all its blocks: starts, or gaps read through."""
+        extra, gap = 0., None                       # gap: bytes since the last block read; None before the first
+        for block in rows:
+            if block["name"] in row["reads"]:
+                extra += start if gap is None else min(start, gap / sd)
+                gap = 0
+            elif gap is not None:
+                gap += block["bytes"]
+        return extra
+
     def floors(moved, passes, empty=False):
         hold = [(0, 0) if empty and not k else (ram, cart) for k in range(len(passes))]
         return {"CPU": sum(row["cpu"] for row in passes) / 1000, "RSP": sum(row["rsp"] for row in passes) / 1000,
-                "PI": sum(max(0, size - near) + row["card"] for size, row, (near, _) in zip(moved, passes, hold)) / pi / 1000,
-                "SD": sum(max(0, size - near - far) + row["card"] for size, row, (near, far) in zip(moved, passes, hold)) / sd / 1000}
+                "PI": sum(crossing(row, near) for row, (near, _) in zip(passes, hold)) / 1000,
+                "SD": sum((max(0, size - near - far) + row["card"]) / sd + (0 if near or far else runs(row))
+                          for size, row, (near, far) in zip(moved, passes, hold)) / 1000}
     alone = floors(moved, passes, cold)
     limits = {"processors": compute, "PI": alone["PI"], "SD": alone["SD"]}
     # The processor mix above is the one with least compute; only without a choice may passes mix limits.

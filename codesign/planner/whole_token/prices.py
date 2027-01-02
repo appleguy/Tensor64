@@ -45,6 +45,8 @@ class TransferPrice:
     handover_us: float
     irq_us: float | None
     cpu_us: float = 0.  # CPU time to ask for one transfer. 0: already inside the measured work, or not priced.
+    queued: bool = True # False: the program has no transfer queue, so the CPU can ask only once the bus is idle.
+    one_block_ahead: bool = False   # True: of the matrix after the one being launched, the program asks for the first block only.
 
     def occupancy(self, size):
         return self.fixed_us + size / self.rate_MBps
@@ -56,6 +58,7 @@ class CardPrice:
     fixed_us: float
     jump_us: float | None
     cpu_us: float = 0.
+    join_us: float | None = None    # Each list entry joined to the one before it. Then a piece can be used once its entry has ended. None: not possible.
 
     def occupancy(self, size, jump):
         return self.fixed_us + card_jump_us(self, int(bool(jump))) + size / self.rate_MBps
@@ -139,7 +142,11 @@ class BuildPrices:
             irq = None if row["irq_us"] is None else number(row, "irq_us")
             self.pi[name] = TransferPrice(number(row, "rate_MBps", positive=True),
                                            number(row, "fixed_us"), number(row, "handover_us"), irq,
-                                           number({"cpu_us": 0., **row}, "cpu_us"))
+                                           number({"cpu_us": 0., **row}, "cpu_us"), row.get("queued", True), row.get("one_block_ahead", False))
+            if self.pi[name].one_block_ahead not in (True, False):
+                raise ValueError(f"price profile {build}: one_block_ahead is true or false")
+            if self.pi[name].queued not in (True, False) or not self.pi[name].queued and not self.pi[name].cpu_us:
+                raise ValueError(f"price profile {build}: transfers the CPU starts one by one need queued false and a cpu_us")
         self.sd = {}
         profile_clock = profile.get("sd_clock_mhz")
         if profile_clock is not None:
@@ -149,7 +156,8 @@ class BuildPrices:
                                f"build {build!r} SD class {name!r}")
             jump = None if "jump_us" in row and row["jump_us"] is None else number(row, "jump_us")
             self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
-                                      number(row, "fixed_us"), jump, number({"cpu_us": 0., **row}, "cpu_us"))
+                                      number(row, "fixed_us"), jump, number({"cpu_us": 0., **row}, "cpu_us"),
+                                      number(row, "join_us") if "join_us" in row else None)
         self.check_bank_clocks(description, clock)
         stages = description["stages"]
         for stage in stages:
@@ -209,7 +217,8 @@ def bank_price(key, machine):
     known_clock = _BANK_CLOCKS.get(key)
     if known_clock is not None:
         require_card_clock(known_clock, source_clock, f"bank class {key!r}")
-    return dict(bank_samples=periods, bank_mask=mask, clock_mhz=source_clock)
+    # rows: in words, with its source, why the open memory row changes no time here beyond these figures.
+    return dict(bank_samples=periods, bank_mask=mask, clock_mhz=source_clock, **({"rows": row["rows"]} if row.get("rows") else {}))
 
 
 def priced_banks(job, machine):

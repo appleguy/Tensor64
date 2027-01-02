@@ -10,3 +10,9 @@ rsp_scan_\format\()_end:
 
 scan q8n
 scan q8
+#ifdef TB_Q8_SCAN_COMPACT
+scan compact
+#ifdef TB_Q8_SCAN_RESCORE
+scan rescore
+#endif
+#endif

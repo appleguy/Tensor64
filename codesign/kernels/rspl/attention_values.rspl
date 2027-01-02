@@ -1,0 +1,36 @@
+// Eight features per RSP vector. The two input spans meet at a weight boundary.
+state { u32 unused; }
+
+function attention_values(u32<$t0> w, u32<$t1> values, u32<$t2> end,
+                          u32<$t3> split, u32<$t4> tail, u32<$t5> output) {
+    vec16 discard;
+    @Barrier("values") discard:sfract = VZERO * VZERO;
+    loop {
+        vec16 weight = load(w, 0);
+        vec16 a = load(values, 0);
+        vec16 b = load(values, 16);
+        vec16 c = load(values, 32);
+        vec16 d = load(values, 48);
+        vec16 e = load(values, 64);
+        vec16 f = load(values, 80);
+        vec16 g = load(values, 96);
+        vec16 h = load(values, 112);
+        @Barrier("values") discard:sfract = a +* weight.x;
+        @Barrier("values") discard:sfract = b +* weight.y;
+        @Barrier("values") discard:sfract = c +* weight.z;
+        @Barrier("values") discard:sfract = d +* weight.w;
+        @Barrier("values") discard:sfract = e +* weight.X;
+        @Barrier("values") discard:sfract = f +* weight.Y;
+        @Barrier("values") discard:sfract = g +* weight.Z;
+        @Barrier("values") discard:sfract = h +* weight.W;
+        values += 128;
+        if (w == split) {
+            values = tail;
+        }
+        w += 16;
+    } while (w != end)
+    @Barrier("values") vec16 high = get_acc_high();
+    @Barrier("values") vec16 low = get_acc_mid();
+    store(high, output, 0);
+    store(low, output, 16);
+}

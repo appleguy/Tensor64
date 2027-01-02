@@ -130,6 +130,9 @@ static inline void v8c_idle(struct v8_image_c *c)
 static inline bool v8c_ahead_pi_join(struct v8_image_c *c)
 {
     const uint32_t start=v8c_clock();
+#if defined(TB_Q8_REQUIRED_TIMING) && defined(V8C_MAPPED_FILE)
+    const bool charge_wait = required_timing.required && ((*PI_STATUS & 11u) != 8u);
+#endif
 #ifdef TB_MODEL_SD_LEAN_260
     c->last_pi=c->first_pi;
     while ((c->last_pi&11u)!=8u) {
@@ -140,6 +143,9 @@ static inline bool v8c_ahead_pi_join(struct v8_image_c *c)
         c->last_pi=*PI_STATUS;
         if (c->last_pi&4u) v8c_retain(c,113);
     }
+#if defined(TB_Q8_REQUIRED_TIMING) && defined(V8C_MAPPED_FILE)
+    if (charge_wait) required_timing.pi_ticks += v8c_clock() - start;
+#endif
     return true;
 #else
     do {
@@ -291,8 +297,19 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
                          "t64_pwd0_arm_verified:" ::: "memory");
 #endif
         ++c->armed;
+#if defined(TB_Q8_REQUIRED_TIMING) && defined(V8C_MAPPED_FILE)
+        const uint32_t tune_start = v8c_clock();
+#endif
         v8c_tune(V8C_PWD0);
+#if defined(TB_Q8_REQUIRED_TIMING) && defined(V8C_MAPPED_FILE)
+        const uint32_t verify_start = v8c_clock();
+#endif
         ok=v8c_tuple()==V8C_PWD0;
+#if defined(TB_Q8_REQUIRED_TIMING) && defined(V8C_MAPPED_FILE)
+        required_timing.tune_ticks += verify_start - tune_start;
+        required_timing.verify_ticks += v8c_clock() - verify_start;
+        ++required_timing.arms;
+#endif
     }
     v8c_idle(c);
     uint32_t issued=v8c_clock(), idle=issued, joined=issued;
@@ -313,6 +330,9 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
 #endif
         c->first_pi=*PI_STATUS;
         if (c->first_pi&4u) v8c_retain(c,113);
+#ifdef TB_Q8_PIPELINE
+        tb_sd_run_pi_work();
+#endif
 #ifdef TB_MODEL_KEEP_260
         ok=v8c_ahead_pi_join(c);
 #ifdef TB_MODEL_SD_AHEAD_260
