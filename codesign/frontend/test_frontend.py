@@ -1,5 +1,5 @@
 """Run: python -m unittest test_frontend   (from this folder, in the trial's venv)."""
-import tempfile
+import json
 import unittest
 from pathlib import Path
 
@@ -99,26 +99,37 @@ class Whole(unittest.TestCase):
         self.assertEqual(scan["chosen rows, card"]["blocks"][0]["bytes"], 512)
         self.assertEqual({s["words"] for name, s in scan.items() if name != "output"}, {"unchecked"})
 
-    def test_join_lists_what_has_no_price_and_does_not_offer_it(self):
-        with tempfile.TemporaryDirectory(dir=".") as folder:
-            table, times = Path(folder, "prices.tsv"), Path(folder, "times.json")
-            rows = ["launch set-up", "launch set-up, position", "convert a result", "copy a saved code",
-                    "code and pack a value in place", "code a value"]
-            table.write_text("".join(f"{n}\t1.0\tmade up console\n" for n in rows) + "router on the CPU\t5.0\tanother model\n")
-            times.write_text("{}")
-            priced = price_join.join(self.routed, {"table": str(table), "accept": ["made up"], "launch_times": str(times),
-                                                   "matrix_program": {}, "positions_a_launch": 4, "unattributed_share": {}, "machine": {}})
-        router = self.stage(priced, "1 router")
-        self.assertNotIn("either", router)
-        self.assertIn("router on the CPU", priced["missing_prices"])
-        self.assertEqual(priced["jobs"], {})
-        self.assertEqual(priced["options"]["word scan"], ["one pass"])
-        self.assertEqual(priced["not_offered"]["words"], "unchecked")
-        experts = self.stage(priced, "1 experts")
-        self.assertEqual([c for c in experts["codes"]][0]["either"]["code"]["us"], 128.0)
-        self.assertEqual({row["uses"] for row in priced["pool"]}, {1, 2 / 6})
-        self.assertEqual({row["group"] for row in priced["pool"] if "group" in row},
-                         {f"{layer} {item}" for layer in (0, 1) for item in range(6)})
+    def priced(self, drop=()):
+        machine = json.loads(price_join.CONSOLE.read_text())
+        for name in drop:
+            del machine["unit_prices"][name]
+        return price_join.join(self.routed, machine)
+
+    def test_join_prices_every_step_from_the_shared_machine(self):
+        work = self.priced()
+        router, attention = self.stage(work, "1 router"), self.stage(work, "1 attention output")
+        self.assertEqual(set(router["either"]), {"cpu", "rsp"})
+        self.assertEqual(set(attention["either"]), {"cpu", "rsp"})
+        self.assertEqual({tuple(sorted(b["either"])) for s in work["stages"] for b in s["blocks"] if "either" in b},
+                         {("cpu, exact", "cpu, table", "rsp, coded there too", "rsp, tables")})
+        for job in work["jobs"].values():
+            self.assertLessEqual(job["code_bytes"], work["imem_bytes"])
+        self.assertTrue(all(row["source"] for row in work["prices"].values()))
+        self.assertEqual({row["uses"] for row in work["pool"]}, {1, 2 / 6})
+
+    def test_a_way_without_a_price_is_named_and_not_offered(self):
+        work = self.priced(["activation, exact", "work around an RSP router"])
+        self.assertEqual(set(self.stage(work, "1 router")["either"]), {"cpu"})
+        self.assertIn("activation, exact", work["missing_prices"])
+        self.assertNotIn("cpu, exact", [way for s in work["stages"] for b in s["blocks"] for way in b.get("either", ())])
+
+    def test_a_step_with_no_priced_way_stops(self):
+        with self.assertRaisesRegex(KeyError, "convert a result"):
+            self.priced(["convert a result"])
+
+    def test_a_price_for_another_unit_stops(self):
+        with self.assertRaisesRegex(ValueError, "priced per"):
+            price_join.Prices(json.loads(price_join.CONSOLE.read_text())).unit("router", "launch", 1)
 
 
 if __name__ == "__main__":

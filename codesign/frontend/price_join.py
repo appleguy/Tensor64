@@ -1,234 +1,277 @@
-"""Join the kernel library and the machine's measured prices to an imported work list.
+"""Put prices on an imported work list: shapes and formats in, costs out. No model is named here.
 
-    python price_join.py WORK.json PRICES.json OUT.json [--planner-today]
+    python price_join.py WORK.json OUT.json [--machine CONSOLE.json] [--start cold|preloaded] [--prompt-positions N] [--words N] [--picks PICKS.json]
 
-A price is found by operation, format and shape. Every price used is listed with its source label; one that has
-no acceptable source stays out of the list and is named in missing_prices, and an alternative with no price is
-not offered. --planner-today writes input codes the way the planner reads them now (one cost a code).
+Prices come from three places, in this order: the machine's measured prices (planner/inputs/console.json), the kernel library
+(kernels/costs.json, matrix_launches.json) and the library's formulas. Every price used is listed with its source under
+work["prices"]. A way to do a step that has no price is not offered, and is named in work["missing_prices"]; a step with no
+priced way at all stops the join.
+
+OUT.json is what planner/whole_token/solve_reply.py reads.
 """
+import argparse
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "kernels"))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "kernels"))
 import costs
+import formula
+import programs
 
+CONSOLE = HERE.parent / "planner/inputs/console.json"
 JOINT = {"q": "attention", "k": "attention", "v": "attention"}    # Matrices read at the same point of a pass.
+MATRIX = {"q8": "q8 matrix", "q4k": "q4 single", "q4": "q4 single", "q6k": "q6", "q6": "q6"}    # Wire form -> RSP program.
+BITS = {"q8": 8, "q6k": 6, "q6": 6, "q4k": 4, "q4": 4, "q5_0": 5}
+MOST = 16                                       # Positions of the largest timed launch.
+ATTENTION = (("attention prepare", "attention append", "attention score"), ("attention weights", "attention values", "attention code"))
+HEADS, SIZE = 4, 64                             # Shape the attention stages are timed in.
+
+
+@lru_cache(None)
+def launches():
+    return json.loads((HERE.parent / "kernels/matrix_launches.json").read_text())
 
 
 class Prices:
-    def __init__(self, spec):
-        self.spec, self.used, self.missing = spec, {}, Counter()
-        self.units = {name: row.get("per") for name, row in spec.get("unit_prices", {}).items()}
-        self.table = {}
-        if "unit_prices" in spec:
-            for name, row in spec["unit_prices"].items():
-                if row.get("us") is not None and row.get("source"):
-                    self.table[name] = float(row["us"]), row["source"]
-            self.launches = spec.get("launches", {})
-        else:
-            for line in Path(spec["table"]).read_text().splitlines():
-                name, value, source = line.split("\t")
-                if source.startswith(tuple(spec["accept"])) and "other numbers" not in source:
-                    self.table[name] = float(value), source
-            self.launches = json.loads(Path(spec["launch_times"]).read_text())
+    def __init__(self, machine):
+        self.table, self.used, self.missing = machine["unit_prices"], {}, Counter()
+        self.transfer = machine["rsp"]["transfer beyond the event simulator"]
 
-    def get(self, name, count=1):
-        """The price of an operation, or None; count says how many items asked for a missing one."""
-        if name in self.table:
-            self.used[name] = self.table[name]
-            return self.table[name][0]
-        self.missing[name] += count
-        return None
+    def note(self, name, us, source):
+        self.used[name] = dict(us=us, source=source)
+        return us
 
-    def need(self, name):
-        value = self.get(name)
+    def unit(self, name, per, count):
+        """A measured price a unit, times how many units; None if nobody measured it. A wrong unit is a mistake and stops."""
+        row = self.table.get(name)
+        if row is None or row.get("us") is None:
+            self.missing[name] += 1
+            return None
+        if row["per"] != per:
+            raise ValueError(f"{name}: priced per {row['per']}, asked per {per}")
+        self.note(name, row["us"], f"{row['standing']}: {row['source']}")
+        return row["us"] * count
+
+    def need(self, name, per, count):
+        value = self.unit(name, per, count)
         if value is None:
-            raise KeyError(f"no price for {name!r}, and the list cannot be written without it")
+            raise KeyError(f"no price for {name!r}, and the step has no other way")
         return value
 
-    def for_count(self, name, unit, count):
-        """Price a known number of units; never silently change the unit of a measurement."""
-        if self.units.get(name) != unit:
-            self.missing[f"{name} (per {unit})"] += 1
+    def library(self, name, scaled_from=None, scale=1.):
+        """RSP time of a program of this shape, or of the nearest timed shape by size."""
+        if name in costs.table():
+            us, standing = costs.cost(name)
+            return [self.note(name, us, standing), standing]
+        if scaled_from is None:
+            self.missing[name] += 1
             return None
-        value = self.get(name)
-        return None if value is None else value * count
+        us, standing = costs.cost(scaled_from)
+        return [self.note(name, us * scale, f"{standing}, by size"), f"{standing}, by size"]
 
     def matrix(self, wire, rows, columns):
-        """RSP microseconds by positions for one launch of a whole-matrix program, or None."""
-        code = self.spec["matrix_program"].get(wire)
-
-        def one(n):
-            key = f"{code} {rows}x{columns}x{n}"
-            if key not in self.launches:
-                return None
-            us, size, _ = self.launches[key]
-            return us + size / 1000 * self.need("RSP transfers over event, 1,000 bytes")
+        """{positions: [us, source]} of one launch on a block of rows."""
+        timed = {n: launches()[key] for n in range(1, MOST + 1) if (key := f"hand {rows}x{columns}x{n}") in launches()} if wire == "q8" else {}
         out = {}
-        for n in range(1, self.spec["positions_a_launch"] + 1):
-            direct = one(n)
-            if direct is None:    # A count nobody timed: launches of three and a rest, each timed.
-                parts = [one(3)] * (n // 3) + ([one(n % 3)] if n % 3 else [])
-                if not parts or None in parts:
-                    return None
-                out[str(n)] = [sum(parts), "sum of event launches"]
-            else:
-                out[str(n)] = [direct, "event, this shape, + console transfer price a byte"]
+        if 1 in timed:
+            extra = self.transfer["us"] / 1000
+            self.note("RSP transfers over event, 1,000 bytes", self.transfer["us"], f"console: {self.transfer['source']}")
+            best = {0: 0.}
+            for n in range(1, MOST + 1):
+                best[n] = min(best[n - k] + us + size * extra for k, (us, size, _) in timed.items() if k <= n)
+                out[str(n)] = [best[n], "event, this shape, + console transfer price" + ("" if n in timed else "; sum of launches")]
+        else:
+            for n in range(1, MOST + 1):
+                row = formula.price(f"q{BITS[wire]} matrix {rows}x{columns}", n)
+                out[str(n)] = [row["pass"][1] + n * row["position"][1], "formula: " + row["basis"]]
+        self.note(f"{wire} matrix {rows}x{columns}, 1 position", *out["1"])
         return out
 
+    def attention(self, heads, kept_heads, size):
+        """RSP attention from its six timed stages: (us a position, us more for each earlier position, launches)."""
+        planes, wide = heads / HEADS, size / SIZE
 
-def join(work, spec, today=False):
-    p = Prices(spec)
+        def line(name, tail=""):
+            (a, x), (b, y) = ((n, costs.cost(f"{name}, {n} positions{tail}")[0]) for n in (24, 128))
+            return x - a * (y - x) / (b - a), (y - x) / (b - a)
+        score, soft, mix = line("attention score 4 queries"), line("attention softmax weights, 4 queries"), line("attention weighted values, 4 queries x 64 features")
+        fixed = [costs.cost(n)[0] for n in ("attention query prepare, 4 heads x 64 features", "attention Q12 coding, 4 queries x 64 features")]
+        append = costs.cost("attention K/V append, 64 features, capacity 128")[0]
+        first = planes * (wide * (sum(fixed) + score[0] + mix[0]) + soft[0]) + kept_heads * wide * append
+        past = planes * (wide * (score[1] + mix[1]) + soft[1])
+        source = "event: six RSPL stages, straight line through 24 and 128 positions" + ("" if wide == 1 else ", by head size")
+        self.note("attention math on the RSP, a position", first + past, source)
+        self.note("attention math on the RSP, each earlier position", past, source)
+        return first + past, past, int(-(-heads // HEADS)) * 5 + kept_heads
+
+
+def with_programs(jobs):
+    """Code size and load time of each job's program."""
+    for job in jobs.values():
+        if job["kernel"] == "attention stages":    # Two loads a run; it stands here as its larger half.
+            halves = [sum(programs.program(p)["code"] for p in half) for half in ATTENTION]
+            job.update(code_bytes=max(halves), load_us=[round(sum(programs.load(half[0])[0] - programs.moved(programs.program(half[0])["code"])
+                                                                  + programs.moved(size) for half, size in zip(ATTENTION, halves)), 2), programs.LOADED])
+        else:
+            job.update(code_bytes=programs.program(job["kernel"])["code"], load_us=list(programs.load(job["kernel"])))
+    return jobs
+
+
+def join(work, machine):
+    p = Prices(machine)
     out = json.loads(json.dumps(work))
-    jobs, packed, unpriced = {}, set(), set()
+    jobs = {}
+    setup = p.need("launch set-up", "RSP launch", 1)
+    start = {"launch set-up": [setup, p.used["launch set-up"]["source"]]}
+
+    def job(name, kernel, rsp, *, alone=start, most=1, **more):
+        """A program run; the same name always means the same run."""
+        row = dict(kernel=kernel, most=most, **(dict(rsp={"launch": rsp}) if rsp is not None else {}), **more, **(dict(alone=alone) if alone else {}))
+        if jobs.setdefault(name, row) != row:
+            raise ValueError(f"{name}: two prices for one job")
+        return dict(job=name, launches=1)
+
+    width = {}                                  # Values of a layer's state, from the matrices that read it.
     for stage in out["stages"]:
-        group = stage["op"].split(" ", 1)[1] if stage["op"][0].isdigit() else stage["op"]
-        stage["pre_cpu"], stage["pre_rsp"] = {}, 0.0
+        for block in stage["blocks"]:
+            if block["kernel"].split("|")[0] in ("q", "k", "v", "gate/up", "word rows"):
+                width.setdefault(stage["op"].split(" ")[0], block["shape"][1])
+    layer_steps = Counter(stage["op"].split(" ")[0] for stage in out["stages"] if stage["op"][0].isdigit())
 
-        def add(field, value):
-            stage["pre_cpu"][field] = stage["pre_cpu"].get(field, 0.0) + value
+    for stage in out["stages"]:
+        layer = stage["op"].split(" ")[0]
+        before = {}
 
-        if group in spec["unattributed_share"]:
-            share = spec["unattributed_share"][group]
-            for field in ("pass", "position"):
-                value = p.get(f"rest, {field}")
-                if value is not None:
-                    add(field, share * value)
+        def add(field, us):
+            before[field] = before.get(field, 0.) + us
+
+        if layer in layer_steps:                # Norms, additions and the rest, spread evenly over the steps of a layer.
+            share = 1 / layer_steps[layer]
+            add("pass", share * p.need("rest of a layer, each pass", "layer and pass", 1))
+            add("position", share * p.need("norms, additions and mixing", "value of layer width", width[layer]))
+            add("position", share * p.need("rest of a layer, each position", "value of layer width", width[layer]))
         entries = {c["input"]: c for c in stage["codes"]}
-        in_place = {name for name, c in entries.items() if c["readers"] == 1 and list(c["either"]) == ["code"]}
+        own = {name for name, c in entries.items() if c["readers"] == 1 and list(c["either"]) == ["code"]}    # Coded where it stands.
+        shared = {name for name in entries if name not in own}
         matrices = Counter(b["name"].rsplit(" ", 1)[0] for b in stage["blocks"])
+        scan = False
         for b in stage["blocks"]:
-            unit, wire, (rows, columns) = b["kernel"].split("|")[0], b.pop("wire"), b.pop("shape")
-            code = b.pop("code")
-            stem = b["name"].rsplit(" ", 1)[0]
-            b.pop("kernel")
-            if unit in ("first pass", "rows again"):
-                name = f"word scan {unit}, {wire} {rows}x{columns}"
-                kernel_name = f"scan first pass {rows}x{columns}"
-                if unit == "first pass" and wire == "q8" and kernel_name in costs.table():
-                    rsp, standing = costs.cost(kernel_name)
-                    p.used[kernel_name] = (rsp, f"kernel library, {standing}")
-                    cpu = p.get(f"CPU for one block of {rows} word rows")
+            (unit, _), wire, (rows, columns), code = b.pop("kernel").split("|"), b.pop("wire"), b.pop("shape"), b.pop("code")
+            b.update(rsp=0., cpu=0.)
+            if unit in ("word rows", "first pass", "rows again"):
+                scan = unit
+                if unit == "rows again":
+                    b["rsp"] = p.library(f"scan second pass {rows}x{columns}", "scan second pass 128x512", rows * columns / (128 * 512))[0]
+                    b["cpu"] = p.need("pack a chosen word row", "value", rows * columns)
+                    continue
+                if unit == "first pass":
+                    us = p.library(f"scan first pass {rows}x{columns}", "scan first pass 256x512", rows * columns / (256 * 512))
+                    b.update(job(f"first pass {rows}x{columns}", "scan first pass", us, alone=None))
+                elif wire == "q8":
+                    us = p.library(f"q8 word scan {rows}x{columns}, no exact sums", "q8 word scan 128x512, no exact sums", rows * columns / (128 * 512))
+                    b.update(job(f"word scan {rows}x{columns}", "word scan, 8 bits", us, alone=None))
                 else:
-                    rsp, cpu = p.get(f"{name}, RSP"), p.get(f"{name}, CPU")
-                if rsp is None or cpu is None:
-                    unpriced.add(stage["op"])
-                else:
-                    b.update(rsp=rsp, cpu=cpu)
+                    row = formula.price(f"q{BITS[wire]} word scan {rows}x{columns}")
+                    b.update(job(f"word scan {rows}x{columns}", "word scan, 6 bits", [p.note(f"{wire} word scan {rows}x{columns}", row["pass"][1], "formula: " + row["basis"]), "formula"], alone=None))
+                b["cpu"] = p.need("word scan block, CPU part", "RSP launch", 1)
                 continue
-            if unit == "word rows":
-                name = f"{wire} word scan {rows}x{columns}, no exact sums"
-                try:
-                    us, standing = costs.cost(name)
-                    b["rsp"], p.used[name] = us, (us, f"kernel library, {standing}")
-                except KeyError:
-                    p.missing[name] += 1
-                cpu = p.get(f"CPU for one block of {rows} word rows")
-                if cpu is not None:
-                    b["cpu"] = cpu
-                continue
-            job = f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}"
-            if job not in jobs:
-                times = p.matrix(wire, rows, columns)
-                setup = p.get("launch set-up")
-                jobs[job] = None if times is None or setup is None else dict(
-                    kernel=f"{wire} matrix", most=len(times), rsp_measured=times,
-                    alone={"launch set-up": [setup, p.used["launch set-up"][1]]})
-            if jobs[job] is None:
-                p.missing[f"matrix program {wire} {rows}x{columns}"] += 1
-            else:
-                b.update(job=job, launches=1, rsp=0.0)
-            if p.units:
-                clear = p.for_count("clear a result slot", "result", rows)
-                convert = p.for_count("convert a result", "result", rows)
-                cpu = None if clear is None or convert is None else clear + convert
-            else:
-                cpu = p.need("launch set-up, position") + rows * p.need("convert a result")
-            if cpu is None:
-                raise KeyError("missing price for clear a result slot or convert a result")
-            if code in entries and entries[code]["readers"] > 1:    # Each block takes its own copy of the shared code.
-                per_matrix = matrices[stem] / len(unit.split("/"))
-                cpu += columns * p.need("copy a saved code") / per_matrix
+            b.update(job(f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}", MATRIX[wire], None, most=MOST, rsp_measured=p.matrix(wire, rows, columns)))
+            cpu = p.need("clear a result slot", "result", rows) + p.need("convert a result", "result", rows)
+            if code in shared:                  # Each block takes its share of the matrix's own copy of the shared code.
+                cpu += p.need("copy a saved code", "value", columns) * len(unit.split("/")) / matrices[b["name"].rsplit(" ", 1)[0]]
             b["cpu"] = {"position": cpu}
-            if "either" in b:    # The activation, and with it the code of the product, waits for the other results.
-                if code in in_place:
-                    b["alone_cpu_us"] = {"position": columns * p.need("code and pack a value in place")}
-                    packed.add(code)
-                exact, fast = p.get("activation on the CPU, exact"), p.get("activation on the RSP")
-                b["either"] = {way: cost for way, cost in (
-                    ("cpu", exact is not None and {"alone_cpu_us": {"position": exact}}),
-                    ("rsp", fast is not None and {"rsp": {"position": fast}})) if cost}
-                if not b["either"]:
-                    del b["either"], b["kind"]
+            if b.get("kind") == "activation":   # It waits for the other two products, so the RSP stands still meanwhile.
+                coding = p.need("code and pack a value in place", "value", columns)
+                ways = {}
+                for way, name in (("cpu, exact", "activation, exact"), ("cpu, table", "activation, table")):
+                    us = p.unit(name, "output value", columns)
+                    if us is not None:
+                        ways[way] = dict(alone_cpu_us={"position": us + coding})
+                us = p.unit("activation on the RSP", "output value", columns)
+                if us is not None:
+                    ways["rsp, tables"] = dict(alone_cpu_us={"position": coding}, **job(f"activation {columns}", "activation, V6 tables", [us, p.used["activation on the RSP"]["source"]]))
+                us = p.library(f"gated SiLU and Q12 input, {columns} columns", "gated SiLU and Q12 input, 384 columns", columns / 384)
+                ways["rsp, coded there too"] = job(f"activation and coding {columns}", "activation", us)
+                b["either"] = ways
+                own.discard(code)
+        if scan:                                # Each pass codes the input in its own steps.
+            add("pass", p.need("code the word scan input", "input value", width[""] if "" in width else columns))
+        if scan == "word rows":
+            stage["pre_rsp"] = p.need("word scan, likely rows summed exactly", "value of layer width", columns)
+        if scan == "rows again":                # One launch for all of them, after the last has landed.
+            stage.update(job("chosen rows", "scan second pass", [0., "its time is with the rows"]))
+        stage["pre_rsp"] = stage["pre_rsp"] or 0.
+        coding = sum(p.need("code and pack a value in place", "value", entries[name]["values"]) for name in sorted(own) if matrices and not any(
+            b.get("kind") == "activation" for b in stage["blocks"]))
         if stage.get("kind") == "attention math":
-            first, grows = p.get("attention math, position"), p.get("attention math, each earlier position")
-            rsp = p.get("attention math on the RSP")
-            stage["either"] = {way: cost for way, cost in (
-                ("cpu", first is not None and grows is not None and {"pre_cpu": {"position": first, "past": grows}}),
-                ("rsp", rsp is not None and {"pre_rsp": rsp})) if cost}
+            heads = stage.pop("heads")
+            size = heads["query"] * heads["size"]
+            first, past = (p.need(f"attention math, {n}", "value of layer width", size) for n in ("each position", "each earlier position"))
+            rsp, more, runs = p.attention(**{"heads": heads["query"], "kept_heads": heads["kept"], "size": heads["size"]})
+            stage["either"] = {
+                "cpu": dict(pre_cpu={"position": first + coding, "past": past}),
+                "rsp": dict(pre_rsp={"position": rsp, "past": more}, **job(f"attention math {heads['query']}x{heads['size']}", "attention stages", [0., "its time grows with the position"],
+                            alone={"launch set-up": [runs * setup, start["launch set-up"][1]]}))}
+        elif coding:
+            add("position", coding)
         if stage.get("kind") == "router":
-            cpu, rsp, around = (p.get(n) for n in ("router on the CPU", "router on the RSP", "CPU around the RSP router"))
-            stage["either"] = {way: cost for way, cost in (
-                ("cpu", cpu is not None and {"pre_cpu": cpu}),
-                ("rsp", rsp is not None and around is not None and {"pre_cpu": around, "pre_rsp": rsp})) if cost}
-        if "either" in stage and not stage["either"]:
-            del stage["either"], stage["kind"]
-        if any(b["name"].startswith("word rows") for b in stage["blocks"]):
-            again = p.get("word scan, rows checked again")
-            if again is not None:
-                stage["pre_rsp"] = again
-        kept = []
+            rows, columns = stage.pop("weights")
+            name = f"router {rows}x{columns}"
+            ways = {"cpu": dict(pre_cpu={"position": p.need("router", "weight", rows * columns)})}
+            us, around = p.library(name, "router 36x512", rows * columns / (36 * 512)), p.unit("work around an RSP router", "input value", columns)
+            if around is not None:
+                ways["rsp"] = dict(pre_cpu={"position": around}, **job(name, "router 36x512", us, alone=None))
+            stage["either"] = ways
+        codes = []
         for c in stage["codes"]:
-            if c["input"] in in_place:
-                if c["input"] not in packed and not any(b.get("kind") == "activation" for b in stage["blocks"]):
-                    add("position", c["values"] * p.need("code and pack a value in place"))
-                    packed.add(c["input"])
+            if c["input"] not in shared:
                 continue
-            either = {}
-            for way, operation in (("code", "code a value"), ("norm_code", "code and normalize a value")):
-                if way in c["either"]:
-                    value = p.get(operation)
-                    if value is not None:
-                        either[way] = {"us": c["values"] * value}
-            c.pop("readers"), c.pop("values")
-            c["either"] = either
-            if today:    # The planner reads one cost a code and none of the alternatives.
-                if "code" in either:
-                    kept.append(dict(input=c["input"], format=c["format"], us=either["code"]["us"]))
-            else:
-                kept.append(c)
-        stage["codes"] = kept
-        if not stage["pre_cpu"]:
-            stage["pre_cpu"] = 0.0
-    if unpriced:    # A program with no price would count as free: do not offer it, and say so.
-        gone = {name for s in out["stages"] if s["op"] in unpriced for name in s["when"]["word scan"]}
-        ways = [w for w in out["options"]["word scan"] if w not in gone]
-        out["not_offered"] = {"word scan": sorted(gone), "words": "unchecked", "stages": [
-            s for s in out["stages"] if s["op"] in unpriced]}
-        out["options"]["word scan"] = ways
-        out["stages"] = [s for s in out["stages"] if s["op"] not in unpriced]
-        dropped = {b["pool"] for s in out["not_offered"]["stages"] for b in s["blocks"]}
-        out["pool"] = [row for row in out["pool"] if row["name"] not in dropped]
-        out["cart_fixed"] = [row for row in out["cart_fixed"] if set(row["when"]["word scan"]) & set(ways)]
-    uses = {}
-    for stage in out["stages"]:
-        for b in stage["blocks"]:
-            if "choice" in b:
-                chosen = out["choices"][b["choice"][0]]
-                uses[b["pool"]] = chosen["take"] / chosen["items"]
-    out["pool"] = [dict(row, uses=uses.get(row["name"], 1)) for row in out["pool"]]
-    out.update(spec["machine"])
-    out["jobs"] = {name: job for name, job in jobs.items() if job}
-    out["prices"] = {name: {"us": value, "source": source} for name, (value, source) in sorted(p.used.items())}
-    out["missing_prices"] = dict(sorted(p.missing.items()))
+            if "norm_code" in c["either"]:
+                p.missing["norm and code in one pass"] += 1
+            codes.append(dict(input=c["input"], format=c["format"], us=p.need("code a value", "value", c["values"])))
+        stage["codes"] = [] if scan else codes
+        stage["pre_cpu"] = before or 0.
+
+    uses = {b["pool"]: out["choices"][b["choice"][0]] for s in out["stages"] for b in s["blocks"] if "choice" in b}
+    out["pool"] = [dict(row, uses=uses[row["name"]]["take"] / uses[row["name"]]["items"] if row["name"] in uses else 1) for row in out["pool"]]
+    fixed = machine["fixed_ram"]
+    routed = any("rsp" in s["either"] for s in out["stages"] if s.get("kind") == "router")
+    most = max(width.values())
+    small = [w for w in out.pop("other_weights") if w.get("bytes")]
+    out["ram_fixed"] = [
+        dict(name="attention history", bytes=sum(s["bytes_per_position_16bit"] for s in out.pop("states")) * fixed["history"]["positions"]),
+        dict(name="router and norm weights", bytes=sum(
+            round(w["bytes"] / 4 * fixed["router weights"]["bytes_a_weight"]) if w.get("role") == "router" and routed else w["bytes"] for w in small)),
+        dict(name="working areas", bytes=0, bytes_per_batch_position=round(fixed["working areas"]["bytes_a_value_and_position"] * most)),
+        *(dict(name=name, bytes=row["bytes"]) for name, row in fixed.items() if "bytes" in row)]
+    out.update(jobs=with_programs(jobs), imem_bytes=programs.IMEM, prices=dict(sorted(p.used.items())), missing_prices=dict(sorted(p.missing.items())))
     return out
 
 
+def envelope(work, machine, *, start="cold", prompt_positions=16, words=10, picks=None, where=None):
+    """What solve_reply.py reads."""
+    return dict(work=join(work, machine), machine=machine, build=machine["build"], start=start, prompt_positions=prompt_positions, words=words,
+                **(dict(picks=picks) if picks else {}), **(dict(where=where) if where else {}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("work", type=Path); parser.add_argument("out", type=Path)
+    parser.add_argument("--machine", type=Path, default=CONSOLE)
+    parser.add_argument("--start", choices=("cold", "preloaded"), default="cold")
+    parser.add_argument("--prompt-positions", type=int, default=16); parser.add_argument("--words", type=int, default=10)
+    parser.add_argument("--picks", type=Path)
+    a = parser.parse_args()
+    priced = envelope(json.loads(a.work.read_text()), json.loads(a.machine.read_text()), start=a.start, prompt_positions=a.prompt_positions,
+                      words=a.words, picks=json.loads(a.picks.read_text()) if a.picks else None)
+    a.out.write_text(json.dumps(priced))
+    print("jobs:", ", ".join(priced["work"]["jobs"]))
+    print("not priced, so not offered:", priced["work"]["missing_prices"] or "nothing")
+
+
 if __name__ == "__main__":
-    work, spec = (json.loads(Path(path).read_text()) for path in sys.argv[1:3])
-    priced = join(work, spec, today="--planner-today" in sys.argv)
-    Path(sys.argv[3]).write_text(json.dumps(priced))
-    print("jobs", list(priced["jobs"]))
-    print("missing", priced["missing_prices"])
+    main()

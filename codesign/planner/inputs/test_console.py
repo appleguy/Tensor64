@@ -38,7 +38,7 @@ class Console(unittest.TestCase):
     def test_gives_back_measured_totals(self):
         us = {name: row["us"] for name, row in M["unit_prices"].items()}
         for name, count, total in (("router", 36 * 512, 7490), ("activation, exact", 384, 1225), ("attention math, each position", 512, 950),
-                                   ("attention math, each earlier position", 512, 339), ("rest of a layer, each position", 512, 2090),
+                                   ("attention math, each earlier position", 512, 339), ("norms, additions and mixing", 512, 1618), ("rest of a layer, each position", 512, 472),
                                    ("clear a result slot", 64, 3.22), ("activation on the RSP", 384, 73.872)):
             self.assertAlmostEqual(us[name] * count, total, places=6, msg=name)
 

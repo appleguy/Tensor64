@@ -269,7 +269,9 @@ def build(spec, model_name=None):
         s = stage("" if role == "output" else layer, where)
         s["positions"] = positions_of(m)
         if not m["coded"]:
-            other.append(dict(name=name or f"{layer} {role}", stage=s["op"], bytes=prod((m["rows"], m["columns"])) * 4, format="F32"))
+            other.append(dict(name=name or f"{layer} {role}", stage=s["op"], bytes=prod((m["rows"], m["columns"])) * 4, format="F32", role=role))
+            if role == "router":
+                s["weights"] = [m["rows"], m["columns"]]
             continue
         if role == "output":
             form = formats.wire[encoding] if encoding else None
@@ -345,7 +347,8 @@ def build(spec, model_name=None):
     split_output(out, pool, target.get("word_splits", {}), options, cart_fixed)
     states = []
     for i, n in enumerate([n for n in nodes if n.op == "call_function" and kind(n) == "t64.attend"]):
-        _, k, v = (shape(a) for a in n.args[:3])
+        q, k, v = (shape(a) for a in n.args[:3])
+        stages[i, "attention output"]["heads"] = {"query": q[1], "kept": k[1], "size": k[3]}
         states.append({"name": f"{i}.history", "kind": "grows", "order": "prompt",
                        "bytes_per_position_16bit": 2 * (k[1] * k[3] + v[1] * v[3])})
 

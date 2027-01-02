@@ -93,10 +93,10 @@
    "source": "260M run, best build of Jan 1: whole word less every counter, 411 ms first and 34 ms later. Two equations, no check"
   },
   "rest of a layer, each position": {
-   "us": 4.08203125,
+   "us": 0.921875,
    "per": "value of layer width",
    "standing": "by subtraction",
-   "source": "same two numbers, 2,090 us at width 512. Norms, additions, mixing experts; scaled by width"
+   "source": "what is left of 2,090 us at width 512 (260M run, whole word less every counter) after the measured norms, additions and mixing; cause not known"
   },
   "activation on the RSP": {
    "us": 0.192375,
@@ -104,6 +104,25 @@
    "standing": "console",
    "source": "V6 run, 512 values. RSP time, kept here until the kernel library has this shape",
    "unit": "RSP"
+  },
+  "norms, additions and mixing": {
+   "us": 3.16015625,
+   "per": "value of layer width",
+   "standing": "console",
+   "source": "kernel probe 6c, console Jan 1: 1,618 us a position at width 512; 2,489 at 768 (3.24 a value)"
+  },
+  "word scan, likely rows summed exactly": {
+   "us": 26.171875,
+   "per": "value of layer width",
+   "standing": "console",
+   "source": "260M run counter, mean of nine words with 10 to 22 rows summed exactly. RSP time",
+   "unit": "RSP"
+  },
+  "pack a chosen word row": {
+   "us": 0.0887,
+   "per": "value",
+   "standing": "console",
+   "source": "two-step builds, Jan 1: pack and rescore counter 7,166 us for 128 rows of 512, less the second pass and the input coding. Cold rows, scales unpacked"
   }
  },
  "events": {
@@ -534,6 +553,26 @@
   "stack": {
    "bytes": 65536,
    "source": "estimate, not measured"
+  },
+  "program, tables and small buffers": {
+   "bytes": 397664,
+   "source": "link map of the 260M console program of Jan 1, by subtraction"
+  },
+  "other heap": {
+   "bytes": 23448,
+   "source": "emulator run of the same program: heap top less free at the end, less the pictures"
+  },
+  "history": {
+   "positions": 128,
+   "source": "longest text the program takes"
+  },
+  "working areas": {
+   "bytes_a_value_and_position": 45.75,
+   "source": "same link map: 23,424 B a position at width 512, arrays built for 32 positions"
+  },
+  "router weights": {
+   "bytes_a_weight": 2.2265625,
+   "source": "the fixed point form the RSP router reads; 36 x 512 takes 41,040 B"
   }
  },
  "probes_wanted": [
