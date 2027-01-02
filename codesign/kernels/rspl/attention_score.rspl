@@ -1,0 +1,59 @@
+// One vector contains eight history positions for one query head.
+// Query halfwords are contiguous, and each key column has eight signed halfwords.
+state { u32 unused; }
+
+function attention_dot(u32<$t0> query, u32<$t1> key, u32<$t2> query_end,
+                       u32<$t3> score) {
+    vec16 discard;
+    @Barrier("dot") discard:sfract = VZERO * VZERO; // ACC = 0x8000
+    loop {
+        vec16 q = load(query, 0);
+        vec16 k0 = load(key, 0);
+        vec16 k1 = load(key, 16);
+        vec16 k2 = load(key, 32);
+        vec16 k3 = load(key, 48);
+        vec16 k4 = load(key, 64);
+        vec16 k5 = load(key, 80);
+        vec16 k6 = load(key, 96);
+        vec16 k7 = load(key, 112);
+        @Barrier("dot") discard:sfract = k0 +* q.x;
+        @Barrier("dot") discard:sfract = k1 +* q.y;
+        @Barrier("dot") discard:sfract = k2 +* q.z;
+        @Barrier("dot") discard:sfract = k3 +* q.w;
+        @Barrier("dot") discard:sfract = k4 +* q.X;
+        @Barrier("dot") discard:sfract = k5 +* q.Y;
+        @Barrier("dot") discard:sfract = k6 +* q.Z;
+        @Barrier("dot") discard:sfract = k7 +* q.W;
+        query += 16;
+        key += 128;
+    } while (query != query_end)
+
+    @Barrier("dot") vec16 high = get_acc_high();
+    @Barrier("dot") vec16 low = get_acc_mid();
+    store(high, score, 0);
+    store(low, score, 16);
+}
+
+// Saturate the shifted dot first, then multiply by the key scale and
+// take the high 32 bits of the product shifted right by 16, with saturation.
+function attention_scale(u32<$t3> scratch, u32<$t4> scales,
+                         u32<$t5> output, u32<$t6> factor) {
+    vec32 dot = load(scratch);
+    vec32 scale = load(scales);
+    vec16 factor_x;
+    factor_x.x = factor; // 1 << up, prepared once per query head
+    vec32 shifted;
+    vec16<alias(dot:sint)> dot_hi;
+    vec16<alias(dot:ufract)> dot_lo;
+    vec16<alias(shifted:sint)> shifted_hi;
+    vec16<alias(shifted:ufract)> shifted_lo;
+    @Barrier("product") asm_op("vmudn", shifted_lo, dot_lo, factor_x.x);
+    @Barrier("product") asm_op("vmadh", shifted_hi, dot_hi, factor_x.x);
+    @Barrier("product") asm_op("vmadn", shifted_lo, VZERO, VZERO);
+    @Barrier("product") vec32 score = shifted * scale;
+    // Native vec32 multiplication writes the low result before VMADH adds
+    // the high halves. Read it again so both halves reflect saturation.
+    vec16<alias(score:ufract)> score_lo;
+    @Barrier("product") asm_op("vmadn", score_lo, VZERO, VZERO);
+    store(score, output);
+}

@@ -22,8 +22,10 @@ def compile_rs(source, name, reorder=False, seed=1):
     flags = ["--reorder", f"--opt-seed={seed}", "--opt-iters=2000", "--opt-time=4", "--opt-workers=1"] if reorder else []
     cmd = ["node", "--import", str(HERE / "resolve.mjs"), "src/cli.js", str(source),
            "--no-rspq-wrapper", "-o", str(output), *flags]
-    result = subprocess.run(cmd, cwd=RSPL, check=True, capture_output=True, text=True)
+    result = subprocess.run(cmd, cwd=RSPL, capture_output=True, text=True)
     (EVIDENCE / f"{name}.log").write_text(result.stdout + result.stderr)
+    if result.returncode:
+        raise RuntimeError(result.stderr or result.stdout)
     return output.read_text()
 
 
