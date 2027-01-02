@@ -17,7 +17,7 @@ from multiprocessing import Pool
 import plan
 from coverage import coverage, lines
 from duties import program
-from window import ahead, both, check, pool, refined, settled, stretch
+from window import STARTS, ahead, both, check, pool, refined, settled, stretch, ways
 from whole_reply import bound, page_banks, settings
 
 SHORT = 3
@@ -162,6 +162,8 @@ def search(task, minutes, workers, seed=1, log=print):
 def prepare(work, machine, prompt, reply, *, picks, where, cold):
     """The task for `search`: every choice with its options, and the weights that may stay, over all options."""
     choices = {name: options for name, options in settings(work, prompt).items() if len(options) > 1}
+    if offered := ways(machine, work.get("build")):
+        choices.update({name: tuple(offered) for name in STARTS if len(offered) > 1})
     where = tuple(({name: options[0] for name, options in choices.items()} | dict(where)).items())
     names, sizes = {}, {}
     for option in itertools.product(*work.get("options", {}).values()):
@@ -177,6 +179,17 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
         plan.up(row["bytes"], 16) + 8 for row in plan.POOL.values() if row.get("home") == "ram")
     return dict(work=work, machine=machine, prompt=prompt, reply=reply, picks=picks, where=where, cold=cold, names=names,
                 stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes)
+
+
+def cheapest(machine, build):
+    """The machine with the least CPU time any way of starting a transfer takes, for a floor that holds for all of them."""
+    offered = ways(machine, build)
+    if not offered:
+        return machine
+    least = min(row.get("ask_us", 0.) + row.get("irq_us", 0.) for row in offered.values())
+    profile = machine["build_prices"][build]
+    bus = {name: dict(row, cpu_us=min(row.get("cpu_us") or 0., least)) for name, row in profile["pi"].items()}
+    return {**machine, "build_prices": {**machine["build_prices"], build: {**profile, "pi": bus}}}
 
 
 def covered(task):
@@ -236,7 +249,7 @@ def main():
     rows.sort(key=lambda row: row["whole_ms"] or 1e18)
     jobs = build(task, rows[0]["plan"], args.reply)
     needs = program(jobs, rows[0]["plan"][1], pool(jobs, rows[0]["plan"][0] * plan.SLOT), [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
-    floor = bound(plan, work, machine, args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
+    floor = bound(plan, work, cheapest(machine, args.build), args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
     json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs, coverage=covered(task)), open(args.output, "w"), indent=1)
     print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "
           f"floor {floor:.0f}, {tried} plans, a search and not a proof\n  {rows[0]['plan']}")

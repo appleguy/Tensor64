@@ -73,6 +73,14 @@ class PlacesTests(unittest.TestCase):
             self.assertLessEqual(used, max(self.task["room"], point[0] * self.task["landing"]))
             self.assertTrue(0 <= point[2] < self.task["prompt"])
 
+    def test_the_floor_takes_the_cheapest_way_to_start_a_transfer(self):
+        from places import cheapest
+        price = dict(pi=dict(default=dict(rate_MBps=50., cpu_us=35.)))
+        self.assertIs(cheapest(machine := {"build_prices": dict(t=price)}, "t"), machine)
+        offered = dict(each=dict(ask_us=35., source="t"), chain=dict(list_us=30., irq_us=4., source="t"))
+        self.assertEqual(cheapest({"build_prices": dict(t=dict(price, starts=offered))}, "t")["build_prices"]["t"]["pi"]["default"]["cpu_us"], 4.)
+        self.assertEqual(price["pi"]["default"]["cpu_us"], 35.)
+
 
 if __name__ == "__main__":
     unittest.main()

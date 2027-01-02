@@ -70,6 +70,8 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("cartridge memory banks", PRICED if getattr(prices, "bank", None) else MISSING, "no bank choice offered with these prices"),
         ("cartridge memory rows", NONE, prices.bank["rows"]) if (getattr(prices, "bank", None) or {}).get("rows") else
         ("cartridge memory rows", MISSING, "no price by row"),
+        ("polls and interrupts", CHOSEN, "how transfers start: " + ", ".join(next(options for name, options in settings.items() if "how transfers start" in name)))
+        if has("how transfers start") else
         ("polls and interrupts", PRICED, "inside measured CPU work; moments are not chosen"),
     ]
     return [dict(part=part, standing=standing, why=why) for part, standing, why in rows]

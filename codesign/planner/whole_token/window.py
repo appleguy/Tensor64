@@ -17,12 +17,33 @@ choice of homes, and what the stretch before left behind.
 import argparse
 import bisect
 import heapq
+import itertools
 import json
 import math
 from collections import defaultdict
 from pathlib import Path
 
 LANES = "SD", "PI", "RSP", "CPU"
+
+
+STARTS = "how transfers start, picked items", "how transfers start, other steps"
+
+
+def ways(machine, build):
+    """{name: costs} of the ways a program may start its bus transfers, from a build's prices; {} if it lists none.
+
+    "starts": {name: {"ask_us": CPU time before each transfer, "list_us": CPU time once for the transfers of one read,
+    "irq_us": CPU time an interrupt takes at each transfer's end, "gap_us": time the bus then waits for the next start,
+    "queued", "one_block_ahead": as in the bus price, "source": text}}. An interrupt does not wait for the CPU job it falls in; it
+    makes that job longer."""
+    found = machine.get("build_prices", {}).get(build, {}).get("starts", {})
+    for name, row in found.items():
+        if not row.get("source") or set(row) - {"ask_us", "list_us", "irq_us", "gap_us", "queued", "one_block_ahead", "source"}:
+            raise ValueError(f"way to start transfers {name!r}: needs a source and only known costs")
+        if any(not 0 <= row.get(key, 0.) < 1e4 for key in ("ask_us", "list_us", "irq_us", "gap_us")) or any(
+                type(row.get(key, True)) is not bool for key in ("queued", "one_block_ahead")):
+            raise ValueError(f"way to start transfers {name!r}: a cost is out of range")
+    return found
 
 
 def moments(jobs):
@@ -73,6 +94,10 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     has ended, while the rest of the read still arrives. Each piece but the last then has a job "STAGE.item.block landed": no lane, no time, at a fixed moment after its read starts ("at").
     """
     from whole_reply import reply_work
+    offered, asked = ways(machine, work.get("build")), {name: way for name, way in dict(where).items() if name in STARTS}
+    if set(asked.values()) - set(offered):
+        raise ValueError(f"no such way to start transfers: {sorted(set(asked.values()) - set(offered))}")
+    where = tuple((name, way) for name, way in dict(where).items() if name not in STARTS)
     halves = None
     if scouts:
         if word or one_thread or not 0 < scouts < prompt:
@@ -165,6 +190,10 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         finished.clear()
         gate = before
         own = stage.get("transfers", {})             # a stage whose program asks for transfers in its own way
+        picked = any("choice" in block for block in listed_blocks)
+        begun = offered.get(asked.get(STARTS[0 if picked else 1]))
+        if begun:
+            own = {"queued": True, "one_block_ahead": False, **{key: begun[key] for key in ("queued", "one_block_ahead") if key in begun}}
         if any(key not in ("queued", "one_block_ahead") or type(value) is not bool for key, value in own.items()):
             raise ValueError(f"{stage['op']}: transfers takes queued and one_block_ahead, true or false")
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
@@ -238,9 +267,14 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     came = [f"{name} landed"] if f"{name} landed" in jobs else held
                     if own.get("one_block_ahead", bus.one_block_ahead):
                         came = came + (opened[1] if opened[0] == matrix(block) else last_launch or before)
-                    ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), bus.cpu_us, came + free)] if bus.cpu_us else came + free
-                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
+                    cost = bus.cpu_us if not begun else begun.get("ask_us", 0.) + (0. if moves else begun.get("list_us", 0.))
+                    ask = [add(f"{name} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, came + free)] if cost else came + free
+                    if begun and not begun.get("ask_us") and moves:
+                        ask = ask + jobs[moves[0]]["after"]      # The list was made before its first transfer.
+                    landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us + (begun or {}).get("gap_us", 0.), ask,
                                   space=block["bytes"])]
+                    if begun and begun.get("irq_us"):
+                        jobs[landed[0]]["steals"] = round(begun["irq_us"] * 1000)
                     if bank_of is not None:          # The bank it reads: its home's, or that of the page a card read took.
                         jobs[landed[0]].update(dict(source=held[0]) if home(block) == "card" and rest(block) != "cart" and not block["name"] in arrived else
                                                dict(bank=bank_of[block["name"]]) if block["name"] in bank_of else {})
@@ -496,6 +530,8 @@ def beside(jobs, start):
     so taking the reads in order settles every bank."""
     bus = sorted((start[name], start[name] + job["ns"], name) for name, job in jobs.items() if job["lanes"] == ("PI",) and job["ns"])
     begins, need, page, taken = [row[0] for row in bus], {}, {}, {}
+    ends = sorted((end, jobs[name]["steals"]) for _, end, name in bus if "steals" in jobs[name])
+    stolen, total = [row[0] for row in ends], [0, *itertools.accumulate(row[1] for row in ends)]
 
     def bank(name):
         job = jobs[name]
@@ -504,6 +540,11 @@ def beside(jobs, start):
             job = jobs[name]
         return job.get("bank") if name not in page else job["banks"][page[name]]
 
+    if ends:                                         # An interrupt just before a job still holds the CPU when it starts.
+        late = max(row[1] for row in ends)
+        for name, job in jobs.items():
+            if "CPU" in job["lanes"] and job["ns"]:
+                need[name] = job.get("plain", job["ns"]) + total[bisect.bisect_left(stolen, start[name] + job["ns"])] - total[bisect.bisect_right(stolen, start[name] - late)]
     for name in sorted((name for name, job in jobs.items() if job.get("beside") or "banks" in job), key=start.get):
         job = jobs[name]
         full, end = job.get("plain", job["ns"]), start[name] + job["ns"]
@@ -524,8 +565,23 @@ def beside(jobs, start):
         elif "bank" in job:
             clash = shared.get(job["bank"], 0)
         if end > begin:
-            need[name] = full + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash) / (end - begin))
+            need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash) / (end - begin))
     return need, page
+
+
+def extras(jobs):
+    """{job: the most ns that transfers beside it can add}."""
+    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
+    taking = [(job["ns"], job["steals"]) for job in jobs.values() if job.get("steals")]
+    if taking:                                       # Transfers run one at a time, so only so many can end in a given time.
+        each, apart = max(row[1] for row in taking), min(row[0] for row in taking)
+        if each * 2 > apart:
+            raise ValueError("interrupts would take more than half of the CPU")
+        for name, job in jobs.items():
+            if "CPU" in job["lanes"] and job["ns"]:
+                base = job.get("plain", job["ns"]) + most[name]
+                most[name] += math.ceil(each * (base / apart + 3) / (1 - each / apart))
+    return {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}
 
 
 def longer(jobs, times):
@@ -575,8 +631,7 @@ def settled(order, jobs, pages, room, rounds=12):
 
     The order is found once; then times grow and the plan shifts with them until every job has what it needs. Times only grow,
     so the result can always be kept, if sometimes a little too long. A fresh order for the grown times is taken if it is shorter."""
-    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
-    most = {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}
+    most = extras(jobs)
     start = order(jobs, pages, room)
     if not most:
         return jobs, start
@@ -720,7 +775,7 @@ def both(jobs, pages, room, *, seconds=None, name="window"):
     gains more than the sum of it, so the bound is lowered by that sum, or is the floor of the jobs without it if that is
     higher, and such a plan is not called proven."""
     plain = floor(jobs)
-    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
+    most = extras(jobs)
     extra = sum(most.values())
     jobs = longer(jobs, {name: jobs[name]["ns"] + more for name, more in most.items() if more})
     length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6

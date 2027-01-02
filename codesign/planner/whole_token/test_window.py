@@ -9,6 +9,8 @@ def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
     price["pi"]["default"].update({key: more.pop(key) for key in ("queued", "one_block_ahead") if key in more})
+    if "starts" in more:
+        price["starts"] = more.pop("starts")
     if join_us is not None:
         price["sd"]["default"]["join_us"] = join_us
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
@@ -184,6 +186,31 @@ class Window(unittest.TestCase):
             self.assertLessEqual(max(shifted(jobs, jobs, start).values()), max(start.values()))
             grown = longer(jobs, {name: job["ns"] + rng.randint(0, job["ns"]) for name, job in jobs.items() if rng.random() < .5})
             self.assertEqual(check(grown, shifted(grown, jobs, start), 2, room), [])
+
+    def test_one_interrupt_a_block_against_one_a_list(self):
+        from window import STARTS
+        starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., source="test")}
+        made = lambda way: built(experts(2), picks=[{str(k): [0, 1] for k in range(2)}]*3, starts=starts, where=tuple((name, way) for name in STARTS))
+        each, chain = made("each"), made("chain")
+        asks = lambda jobs: sum(job["ns"] for name, job in jobs.items() if name.endswith("ask bus"))
+        buses = [name for name in each if name.endswith(" bus") and not name.endswith("ask bus")]
+        self.assertEqual(asks(each), 5000 * len(buses))
+        self.assertLess(asks(chain), 8000 * len(buses) + 1)
+        for name in buses:
+            self.assertEqual(chain[name]["ns"], each[name]["ns"] + 1000)
+            self.assertEqual(chain[name]["steals"], 2000)
+        room = 4*max(job.get("space", 0) for job in chain.values())
+        grown, start = settled(ahead, chain, 2, room)
+        self.assertEqual(check(grown, start, 2, room), [])
+        with self.assertRaises(ValueError):
+            made("nobody")
+
+    def test_an_interrupt_lengthens_the_cpu_job_it_falls_in(self):
+        job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        jobs = dict(c=job("CPU", 1000, 0), b=job("PI", 300, 1, steals=50), d=job("PI", 300, 2, steals=50))
+        grown, start = settled(ahead, jobs, 1, 1)
+        self.assertTrue(1100 <= grown["c"]["ns"] <= 1110, grown["c"]["ns"])
+        self.assertEqual(settled(ahead, dict(c=jobs["c"]), 1, 1)[0]["c"]["ns"], 1000)
 
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.
