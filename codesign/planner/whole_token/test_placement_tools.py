@@ -1,7 +1,7 @@
 import unittest
 
 from addresses import assign
-from codesign.planner.whole_token.link_layout import choose, emit, eviction_names, relink_moves, sections
+from codesign.planner.whole_token.link_layout import choose, emit, eviction_names, proposal_collisions, relink_moves, sections
 from solve_reply import solve
 from test_places import MACHINE, small
 
@@ -67,3 +67,13 @@ class PlacementTools(unittest.TestCase):
         self.assertEqual(len(translated), 2)
         self.assertFalse(warnings)
         self.assertNotEqual(*(new_address // 32 % 512 for _, _, new_address in translated))
+
+    def test_projected_cache_addresses_must_not_alias_stationary_lines(self):
+        old, _ = sections("""Linker script and memory map
+.text 0x80000400 0x8060
+ .text.hot 0x80000400 0x40 hot.o
+ .text.next 0x80008420 0x20 next.o
+""")
+        hot, other = old
+        self.assertTrue(proposal_collisions(old, [(hot, other.address)]))
+        self.assertFalse(proposal_collisions(old, [(hot, other.address), (other, hot.address)]))
