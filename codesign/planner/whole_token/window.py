@@ -64,6 +64,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     bring their weights from the cartridge twice, except for the first `share` blocks of each such step: those stay landed
     until the later positions have used them too.
 
+    cold="ram": the cartridge starts full, and weights kept in RDRAM come from the card at their first use, so that their
+    homes can serve transfers until then.
+
     With a card price that has join_us, each piece of a read is a list entry of its own: it can move on as soon as its entry
     has ended, while the rest of the read still arrives. Each piece but the last then has a job "STAGE.item.block landed": no lane, no time, at a fixed moment after its read starts ("at").
     """
@@ -97,7 +100,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     sectors = lambda block: -(-block["bytes"] // 512)
     rest = lambda block: lives.get(block["name"]) or block.get("home") or pool.get(block.get("pool"), {}).get("home", "card")
     given = lambda block: (pool.get(block.get("pool"), {}).get("home") or block.get("home")) == "ram"
-    fills = lambda block: cold and rest(block) != "card" and not given(block) and block["name"] not in arrived and not block.get("lookup")
+    fills = lambda block: cold and rest(block) in (("ram",) if cold == "ram" else ("ram", "cart")) and not given(block) and block["name"] not in arrived and not block.get("lookup")
     home = lambda block: "card" if fills(block) else rest(block)
     jobs, ends, rank, turn_of, slot = {}, {}, 0, [None], [None]
 
@@ -425,6 +428,38 @@ def ahead(jobs, pages, room, notice=()):
     return start
 
 
+def latest(jobs, start):
+    """The latest start of every job that keeps each lane's order and the end of the plan; space is not looked at."""
+    last = max(start[name] + job["ns"] for name, job in jobs.items())
+    after, late = defaultdict(list), {}
+    for name, job in jobs.items():
+        for other in job["after"]:
+            after[other].append(name)
+    for lane in LANES:
+        row = sorted((name for name, job in jobs.items() if lane in job["lanes"]), key=lambda name: (start[name], start[name] + jobs[name]["ns"]))
+        for name, other in zip(row, row[1:]):
+            after[name].append(other)
+    for name in sorted(jobs, key=lambda name: (start[name] + jobs[name]["ns"], start[name]), reverse=True):
+        late[name] = min((late.get(other, start[other]) for other in after[name]), default=last) - jobs[name]["ns"]
+    return late
+
+
+def refined(jobs, pages, room, rounds=3):
+    """`ahead`, then again with each job's turn set by how late it could have started: what the end waits for goes first."""
+    length = lambda plan: max(plan[name] + job["ns"] for name, job in jobs.items())
+    best = start = ahead(jobs, pages, room)
+    for _ in range(rounds):
+        late = latest(jobs, start)
+        try:
+            start = ahead({name: dict(job, turn=late[name] + job["rank"] / 1e7) for name, job in jobs.items()}, pages, room)
+        except ValueError:
+            break
+        if length(start) >= length(best):
+            break
+        best = start
+    return best
+
+
 def check(jobs, start, pages, room):
     """What a plan breaks, by its own sums."""
     end = {name: start[name] + job["ns"] for name, job in jobs.items()}
@@ -505,7 +540,7 @@ def both(jobs, pages, room, *, seconds=None, name="window"):
     length = lambda plan: max(plan[n] + job["ns"] for n, job in jobs.items()) / 1e6
     plans = {"listed": listed(jobs, pages, room)}
     try:
-        plans["ahead"] = ahead(jobs, pages, room)
+        plans["ahead"] = refined(jobs, pages, room)
     except ValueError:
         pass                                         # Too little space to work ahead.
     best, low, proven = free(jobs, pages, room, min(plans.values(), key=length), seconds=seconds, name=name)

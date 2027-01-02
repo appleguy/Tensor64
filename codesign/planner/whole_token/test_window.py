@@ -2,7 +2,7 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, free, listed, pool, stretch
+from window import ahead, both, check, free, latest, listed, pool, refined, stretch
 
 
 def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
@@ -113,6 +113,18 @@ class Window(unittest.TestCase):
             self.assertTrue(check(early, {**new, pieces[0]: new[pieces[0]] - 1}, 8, room))
         best, low, proven = free(early, 8, room, ahead(early, 8, room), seconds=30)
         self.assertEqual(check(early, best, 8, room), [])
+
+    def test_latest_starts_as_priorities_never_make_a_plan_longer(self):
+        work, picks = self.routed()
+        for scouts in 0, 1, 2:
+            jobs = built(work, prompt=4, word=0, picks=picks, scouts=scouts)
+            room = 6 * max(job.get("space", 0) for job in jobs.values())
+            end = lambda plan_: max(plan_[name] + job["ns"] for name, job in jobs.items())
+            first, better = ahead(jobs, 4, room), refined(jobs, 4, room)
+            self.assertLessEqual(end(better), end(first))
+            self.assertEqual(check(jobs, better, 4, room), [])
+            late = latest(jobs, first)
+            self.assertTrue(all(late[name] >= first[name] for name in jobs))
 
     def test_first_positions_run_ahead(self):
         work, picks = self.routed()

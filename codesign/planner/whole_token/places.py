@@ -1,7 +1,8 @@
 """Choose together, over a whole reply: landings, the weights that stay in RDRAM, card pages, blocks a card read, how many
-prompt positions run ahead, how many blocks stay landed for the positions behind them, and every choice the work itself
-lists (whole_reply.settings: processors, launch sizes, scans, orders). Every plan is replayed as jobs with every wait
-(window.py); the best legal one is kept.
+prompt positions run ahead, how many blocks stay landed for the positions behind them, from a preloaded start whether kept
+weights are in RDRAM already or come at their first use, and every choice the work itself lists (whole_reply.settings:
+processors, launch sizes, scans, orders). Every plan is replayed as jobs with every wait (window.py); the best legal one
+is kept.
 
   python places.py WORK.json MACHINE.json --prompt 16 --reply 10 --picks P.json --where JSON [--cold] [--workers 8]
                    [--minutes 30] [--build 260m] --output OUT.json
@@ -15,7 +16,7 @@ import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
 from duties import program
-from window import ahead, both, check, pool, stretch
+from window import ahead, both, check, pool, refined, stretch
 from whole_reply import bound, settings
 
 SHORT = 3
@@ -39,18 +40,18 @@ def word_of(name, size):
 
 def build(task, point, reply, word=None, lo=0, hi=None):
     """Jobs of one plan: the whole reply, or stages lo to hi of one word (0 is the prompt)."""
-    landings, pages, scouts, keep, blocks, way, share = point
+    landings, pages, scouts, keep, blocks, way, share, late = point
     rule = tuple(name for step, count in keep for name in task["names"][step][:count])
     return stretch(plan, task["work"], task["machine"], task["prompt"], reply, word, lo, hi, picks=task["picks"], where=way,
-                   scouts=0 if word else scouts, cold=task["cold"] and not word, read_blocks=blocks, space=(landings, pages, rule), share=share)
+                   scouts=0 if word else scouts, cold=not word and (task["cold"] or late and "ram"), read_blocks=blocks, space=(landings, pages, rule), share=share)
 
 
-def replay(task, point, reply):
+def replay(task, point, reply, order=ahead):
     """(whole ms, first ms, problem) of one plan, replayed for `reply` words and stretched to the full reply."""
     landings, pages = point[:2]
     try:
         jobs = build(task, point, reply)
-        start = ahead(jobs, pages, pool(jobs, landings * plan.SLOT))
+        start = order(jobs, pages, pool(jobs, landings * plan.SLOT))
     except (plan.PlacementError, ValueError) as problem:
         return None, None, str(problem)[:100]
     wrong = check(jobs, start, pages, pool(jobs, landings * plan.SLOT))
@@ -78,7 +79,7 @@ def trial(point):
 
 def fitted(point, task):
     """The same plan naming only weights that fit beside its landings, so that equal plans are tried once."""
-    landings, pages, scouts, keep, blocks, way, share = point
+    landings, pages, scouts, keep, blocks, way, share, late = point
     room, kept = task["room"] - landings * task["landing"], []
     for step, count in keep:
         count = min(count, max(0, room) // task["sizes"][step])
@@ -86,12 +87,12 @@ def fitted(point, task):
             kept.append((step, count))
             room -= count * task["sizes"][step]
     order = list(task["names"])
-    return landings, pages, scouts, tuple(sorted(kept, key=lambda row: order.index(row[0]))), blocks, way, share if scouts else 0
+    return landings, pages, scouts, tuple(sorted(kept, key=lambda row: order.index(row[0]))), blocks, way, share if scouts else 0, late and not task["cold"]
 
 
 def near(point, task, rng):
     """A plan close to this one: one or two changes in any of the choices."""
-    landings, pages, scouts, keep, blocks, way, share = point
+    landings, pages, scouts, keep, blocks, way, share, late = point
     names, most, keep, way = task["names"], max(0, task["prompt"] - 1), dict(keep), dict(way)
     for _ in range(rng.choice((1, 1, 2))):
         kind = rng.random()
@@ -105,6 +106,8 @@ def near(point, task, rng):
             blocks = rng.choice((1, 2, 3, 4, 6, 8, 9, 12, 18, 24, 36))
         elif kind < .47:
             share = rng.choice((0, 2, 4, 8, 99))
+        elif kind < .5 and not task["cold"]:
+            late = not late
         elif kind < .65 and task["choices"]:
             name = rng.choice(list(task["choices"]))
             way[name] = rng.choice(task["choices"][name])
@@ -122,7 +125,7 @@ def near(point, task, rng):
     order = [step for step in names if keep.get(step)]
     if rng.random() < .3:
         rng.shuffle(order)
-    return landings, pages, scouts, tuple((step, keep[step]) for step in order), blocks, tuple(way.items()), share
+    return landings, pages, scouts, tuple((step, keep[step]) for step in order), blocks, tuple(way.items()), share, late
 
 
 def starts(task):
@@ -131,7 +134,7 @@ def starts(task):
     full = [(step, len(names[step])) for step in names]
     for landings in (16, 32, 48, 64):
         for keep in (full, [(names_step, 0) for names_step in names], full[len(full) // 2:], full[-1:]):
-            yield landings, 16, min(6, max(0, prompt - 1)), tuple(row for row in keep if row[1]), 4, task["where"], 0
+            yield landings, 16, min(6, max(0, prompt - 1)), tuple(row for row in keep if row[1]), 4, task["where"], 0, False
 
 
 def search(task, minutes, workers, seed=1, log=print):
@@ -189,6 +192,7 @@ def main():
     parser.add_argument("--picks"); parser.add_argument("--where", default="{}")
     parser.add_argument("--cold", action="store_true"); parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=30); parser.add_argument("--start", help="an earlier OUT.json")
+    parser.add_argument("--fix", type=json.loads, default={}, help="choices that may not change, as JSON, to price what an option is worth")
     parser.add_argument("--part", type=int, nargs=3, metavar=("WORD", "LO", "HI"), help="no search: solve these stages of the best plan in --start")
     parser.add_argument("--seconds", type=float, help="with --part: stop early; the result then says so")
     parser.add_argument("--output", required=True)
@@ -197,9 +201,13 @@ def main():
     work, machine = load(args.work), load(args.machine)
     work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
     picks = load(args.picks) if args.picks else None
-    task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple(json.loads(args.where).items()), cold=args.cold)
+    task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple((json.loads(args.where) | args.fix).items()), cold=args.cold)
+    task["choices"] = {name: options for name, options in task["choices"].items() if name not in args.fix}
     if args.start:
-        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way)), *rest) for a, b, c, keep, d, way, *rest in (row["plan"] for row in load(args.start)["best"])]
+        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way)), *rest, *(0, False)[len(rest):]) for a, b, c, keep, d, way, *rest in (row["plan"] for row in load(args.start)["best"])]
+        task["from"] = [(*point[:5], tuple((dict(point[5]) | args.fix).items()), *point[6:]) for point in task["from"]]
+        if not args.cold:                            # A preloaded start can do all a cold one can.
+            task["from"] += [(*point[:7], True) for point in task["from"]]
     if args.part:
         row = part(task, task["from"][0], *args.part, seconds=args.seconds)
         row["stopped_early"] = not row["proven"]
@@ -210,7 +218,7 @@ def main():
     best, tried = search(task, args.minutes, args.workers, log=lambda line: print(line, flush=True))
     rows = []
     for whole, first, point in best[:5]:
-        full = replay(task, point, args.reply)
+        full = replay(task, point, args.reply, refined)
         rows.append(dict(whole_ms=full[0], first_ms=full[1], problem=full[2], estimate_ms=whole, plan=point))
     rows.sort(key=lambda row: row["whole_ms"] or 1e18)
     jobs = build(task, rows[0]["plan"], args.reply)

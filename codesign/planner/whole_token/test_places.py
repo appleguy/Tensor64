@@ -27,32 +27,39 @@ class PlacesTests(unittest.TestCase):
     def test_named_weights_stay_and_others_need_not(self):
         step = next(iter(self.task["names"]))
         names = self.task["names"][step]
-        places.replay(self.task, (4, 4, 0, ((step, len(names)),), 2, self.task["where"], 0), 3)
+        places.replay(self.task, (4, 4, 0, ((step, len(names)),), 2, self.task["where"], 0, False), 3)
         homes, _ = plan.shelve(4, 2, 4, tuple(names) + ("a name of another option",))
         self.assertTrue(all(homes[name] == "ram" for name in names))
 
     def test_a_short_replay_is_close_to_the_full_reply(self):
-        point = (4, 4, 0, (), 2, self.task["where"], 0)
+        point = (4, 4, 0, (), 2, self.task["where"], 0, False)
         short, full = places.replay(self.task, point, 3), places.replay(self.task, point, 4)
         self.assertIsNone(full[2])
         self.assertLess(abs(short[0] / full[0] - 1), .05)      # Later words grow a little with the history.
 
     def test_a_program_that_looks_less_often_is_never_faster_here(self):
-        jobs = places.build(self.task, (4, 4, 0, (), 2, self.task["where"], 0), 4)
+        jobs = places.build(self.task, (4, 4, 0, (), 2, self.task["where"], 0, False), 4)
         needs = program(jobs, 4, pool(jobs, 4 * plan.SLOT), [stage["op"] for stage in plan.S][:self.task["stages"]], 4)
         self.assertGreater(needs["ms_lost_if_the_cpu_waits_for_each_transfer"]["bus"], 0)
         self.assertGreaterEqual(needs["ms_lost_if_it_looks_only_between_cpu_jobs"]["bus"], 0)
         self.assertLessEqual(set(needs["next_work_while_the_cpu_computes"]), {"first word", "later words"})
 
     def test_a_stretch_of_a_plan_is_solved_to_a_proof(self):
-        point = (4, 4, 0, (), 2, self.task["where"], 0)
+        point = (4, 4, 0, (), 2, self.task["where"], 0, False)
         for word in 0, 1:
             row = places.part(self.task, point, word, 0, 2, seconds=30)
             self.assertTrue(row["proven"])
             self.assertLessEqual(row["free_ms"], row["listed_ms"])
 
+    def test_a_preloaded_start_is_never_slower_than_a_cold_one(self):
+        task = dict(self.task, cold=False)
+        for point in places.starts(self.task):
+            cold, late = places.replay(self.task, point, 4), places.replay(task, (*point[:7], True), 4)
+            if cold[2] is None and late[2] is None:
+                self.assertLessEqual(late[0], cold[0] + 1e-6)
+
     def test_plans_name_only_what_fits(self):
-        rng, point = random.Random(1), (4, 4, 0, (), 2, self.task["where"], 0)
+        rng, point = random.Random(1), (4, 4, 0, (), 2, self.task["where"], 0, False)
         for _ in range(200):
             point = places.fitted(places.near(point, self.task, rng), self.task)
             used = point[0] * self.task["landing"] + sum(count * self.task["sizes"][step] for step, count in point[3])
