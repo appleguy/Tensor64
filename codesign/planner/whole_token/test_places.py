@@ -1,0 +1,48 @@
+import random
+import unittest
+
+import places
+import plan
+from test_window import MACHINE, dense
+
+
+def small():
+    work = dense(2)
+    for stage in work["stages"]:
+        for block in stage["blocks"]:
+            del block["home"]
+            block["pool"] = block["name"]
+    blocks = [block for stage in work["stages"] for block in stage["blocks"]]
+    work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1) for block in blocks]
+    return work
+
+
+class PlacesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.task = places.prepare(small(), MACHINE, 3, 4, picks=None, where=(), cold=True)
+
+    def test_named_weights_stay_and_others_need_not(self):
+        step = next(iter(self.task["names"]))
+        names = self.task["names"][step]
+        places.replay(self.task, (4, 4, 0, ((step, len(names)),), 2, self.task["where"]), 3)
+        homes, _ = plan.shelve(4, 2, 4, tuple(names) + ("a name of another option",))
+        self.assertTrue(all(homes[name] == "ram" for name in names))
+
+    def test_a_short_replay_is_close_to_the_full_reply(self):
+        point = (4, 4, 0, (), 2, self.task["where"])
+        short, full = places.replay(self.task, point, 3), places.replay(self.task, point, 4)
+        self.assertIsNone(full[2])
+        self.assertLess(abs(short[0] / full[0] - 1), .05)      # Later words grow a little with the history.
+
+    def test_plans_name_only_what_fits(self):
+        rng, point = random.Random(1), (4, 4, 0, (), 2, self.task["where"])
+        for _ in range(200):
+            point = places.fitted(places.near(point, self.task, rng), self.task)
+            used = point[0] * self.task["landing"] + sum(count * self.task["sizes"][step] for step, count in point[3])
+            self.assertLessEqual(used, max(self.task["room"], point[0] * self.task["landing"]))
+            self.assertTrue(0 <= point[2] < self.task["prompt"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -135,7 +135,9 @@ def shelve(slots,join,pages,where, *, keep_bytes=None):
         room = min(room, keep_bytes)
     always = [p for p in POOL.values() if p['uses'] >= 1 and p['name'] not in h]
     count = min(len(always),max(1,room//max((p['bytes'] for p in always),default=1)))
-    if where == 'stage start':
+    if isinstance(where, tuple):                     # Names in order of preference; the others follow as listed. A name only other options use is skipped.
+        order = [POOL[name] for name in where if name in POOL and POOL[name]['uses'] >= 1] + always
+    elif where == 'stage start':
         seen = {}
         for index, block in enumerate(B):
             seen.setdefault(block['pool'], (index, block['stage']))

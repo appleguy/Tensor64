@@ -1,0 +1,197 @@
+"""Choose together, over a whole reply: landings, the weights that stay in RDRAM, card pages, blocks a card read, how many
+prompt positions run ahead, and every choice the work itself lists (whole_reply.settings: processors, launch sizes, scans,
+orders). Every plan is replayed as jobs with every wait (window.py); the best legal one is kept.
+
+  python places.py WORK.json MACHINE.json --prompt 16 --reply 10 --picks P.json --where JSON [--cold] [--workers 8]
+                   [--minutes 30] [--build 260m] --output OUT.json
+
+Weights are named by step: {step: pieces kept}. Only weights every word uses can stay, so nothing depends on a prompt.
+Later words are alike, so the search replays three words and repeats the last; the answer is replayed in full.
+It is a search, not a proof: the result carries the floor no plan can beat (whole_reply.bound).
+"""
+import argparse, itertools, json, random, time
+from multiprocessing import Pool
+import plan
+from window import ahead, check, stretch
+from whole_reply import bound, settings
+
+SHORT = 3
+
+
+def steps():
+    """{step: [names of weights every word uses]} of the loaded work, without those the description places itself."""
+    found, seen = {}, set()
+    for stage in plan.S:
+        for block in stage["blocks"]:
+            row = plan.POOL.get(block.get("pool"))
+            if row and row["uses"] >= 1 and not row.get("home") and row["name"] not in seen:
+                seen.add(row["name"])
+                found.setdefault(stage["op"], []).append(row["name"])
+    return found
+
+
+def word_of(name, size):
+    return int(name.split(" ")[0].split(".")[0].rstrip("ab")) // size
+
+
+def replay(task, point, reply):
+    """(whole ms, first ms, problem) of one plan, replayed for `reply` words and stretched to the full reply."""
+    landings, pages, scouts, keep, blocks, way = point
+    common = dict(picks=task["picks"], where=way, scouts=scouts, cold=task["cold"], read_blocks=blocks)
+    try:
+        names = task["names"]
+        rule = tuple(name for step, count in keep for name in names[step][:count])
+        jobs = stretch(plan, task["work"], task["machine"], task["prompt"], reply, None, 0, None, space=(landings, pages, rule), **common)
+        start = ahead(jobs, pages, landings * plan.SLOT)
+    except (plan.PlacementError, ValueError) as problem:
+        return None, None, str(problem)[:100]
+    wrong = check(jobs, start, pages, landings * plan.SLOT)
+    if wrong:
+        return None, None, str(wrong[0])[:100]
+    ends, size = {}, task["stages"]
+    for name, job in jobs.items():
+        word = word_of(name, size)
+        ends[word] = max(ends.get(word, 0), start[name] + job["ns"])
+    words = [ends[word] / 1e6 for word in sorted(ends)]
+    return words[-1] + (task["reply"] - reply) * (words[-1] - words[-2]), words[0], None
+
+
+TASK = None
+
+
+def begin(task):
+    global TASK
+    TASK = task
+
+
+def trial(point):
+    return point, replay(TASK, point, min(SHORT, TASK["reply"]))
+
+
+def fitted(point, task):
+    """The same plan naming only weights that fit beside its landings, so that equal plans are tried once."""
+    landings, pages, scouts, keep, blocks, way = point
+    room, kept = task["room"] - landings * task["landing"], []
+    for step, count in keep:
+        count = min(count, max(0, room) // task["sizes"][step])
+        if count:
+            kept.append((step, count))
+            room -= count * task["sizes"][step]
+    order = list(task["names"])
+    return landings, pages, scouts, tuple(sorted(kept, key=lambda row: order.index(row[0]))), blocks, way
+
+
+def near(point, task, rng):
+    """A plan close to this one: one or two changes in any of the choices."""
+    landings, pages, scouts, keep, blocks, way = point
+    names, most, keep, way = task["names"], max(0, task["prompt"] - 1), dict(keep), dict(way)
+    for _ in range(rng.choice((1, 1, 2))):
+        kind = rng.random()
+        if kind < .2:
+            landings = max(4, landings + rng.choice((-16, -8, -4, -2, 2, 4, 8, 16)))
+        elif kind < .27:
+            pages = max(2, min(64, rng.choice((pages // 2, pages * 2, pages - 1, pages + 1))))
+        elif kind < .37:
+            scouts = max(0, min(most, scouts + rng.choice((-2, -1, 1, 2))))
+        elif kind < .42:
+            blocks = rng.choice((1, 2, 3, 4, 6, 8))
+        elif kind < .62 and task["choices"]:
+            name = rng.choice(list(task["choices"]))
+            way[name] = rng.choice(task["choices"][name])
+        else:
+            to = rng.choice(list(names))
+            kept = [step for step in keep if step != to]
+            count = rng.choice((1, 2, 4, 8, len(names[to])))
+            if kept and rng.random() < .8:
+                out = rng.choice(kept)
+                count = min(count, keep[out])
+                keep[out] -= count
+            if rng.random() < .8:
+                keep[to] = min(len(names[to]), keep.get(to, 0) + count)
+    # Any order of the steps, as the last ones named lose out when room is short.
+    order = [step for step in names if keep.get(step)]
+    if rng.random() < .3:
+        rng.shuffle(order)
+    return landings, pages, scouts, tuple((step, keep[step]) for step in order), blocks, tuple(way.items())
+
+
+def starts(task):
+    """Keep the first steps' weights, the last steps', or none by name, at a few sizes of landing space."""
+    names, prompt = task["names"], task["prompt"]
+    full = [(step, len(names[step])) for step in names]
+    for landings in (16, 32, 48, 64):
+        for keep in (full, [(names_step, 0) for names_step in names], full[len(full) // 2:], full[-1:]):
+            yield landings, 16, min(6, max(0, prompt - 1)), tuple(row for row in keep if row[1]), 4, task["where"]
+
+
+def search(task, minutes, workers, seed=1, log=print):
+    rng, best, seen, tried, end = random.Random(seed), [], set(), 0, time.time() + minutes * 60
+    with Pool(workers, begin, (task,)) as pool:
+        batch = list(starts(task)) + list(task.get("from", ()))
+        while True:
+            batch = [point for point in dict.fromkeys(fitted(point, task) for point in batch) if point not in seen]
+            seen.update(batch)
+            for point, (whole, first, problem) in pool.imap_unordered(trial, batch):
+                tried += 1
+                if problem is None:
+                    best.append((whole, first, point))
+            best = sorted(best, key=lambda row: (row[0], row[1]))[:24]
+            log(f"{tried} plans, best {best[0][0]:.0f} ms, first word {best[0][1]:.0f}, {best[0][2]}")
+            if time.time() > end:
+                return best, tried
+            batch = []
+            while len(batch) < workers * 4:          # Better plans are changed more often; the rest keep the search broad.
+                batch.append(near(best[min(len(best) - 1, int(rng.expovariate(.35)))][2], task, rng))
+
+
+def prepare(work, machine, prompt, reply, *, picks, where, cold):
+    """The task for `search`: every choice with its options, and the weights that may stay, over all options."""
+    choices = {name: options for name, options in settings(work, prompt).items() if len(options) > 1}
+    where = tuple(({name: options[0] for name, options in choices.items()} | dict(where)).items())
+    names, sizes = {}, {}
+    for option in itertools.product(*work.get("options", {}).values()):
+        way = tuple((dict(where) | dict(zip(work.get("options", {}), option))).items())
+        stretch(plan, work, machine, prompt, 2, None, 0, None, picks=picks, where=way, space=(4, 4, "first"), cold=cold)
+        for step, rows in steps().items():
+            if step not in names:
+                names[step] = rows
+                sizes[step] = max(plan.up(plan.POOL[name]["bytes"], 16) + 8 for name in rows)
+    stages = next(index for index, stage in enumerate(plan.S) if index and stage.get("token_start"))
+    # What is left of RDRAM after the program and the weights that always stay, as plan.shelve counts it.
+    room = plan.RAM[1] - plan.RAM[0] - plan.ramfix - 4096 - sum(
+        plan.up(row["bytes"], 16) + 8 for row in plan.POOL.values() if row.get("home") == "ram")
+    return dict(work=work, machine=machine, prompt=prompt, reply=reply, picks=picks, where=where, cold=cold, names=names,
+                stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("work"); parser.add_argument("machine")
+    parser.add_argument("--build", required=True)
+    parser.add_argument("--prompt", type=int, required=True); parser.add_argument("--reply", type=int, required=True)
+    parser.add_argument("--picks"); parser.add_argument("--where", default="{}")
+    parser.add_argument("--cold", action="store_true"); parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--minutes", type=float, default=30); parser.add_argument("--start", help="an earlier OUT.json")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    load = lambda path: json.load(open(path))
+    work, machine = load(args.work), load(args.machine)
+    work.update(build=args.build, sd_clock_mhz=machine["build_prices"][args.build].get("sd_clock_mhz"))
+    picks = load(args.picks) if args.picks else None
+    task = prepare(work, machine, args.prompt, args.reply, picks=picks, where=tuple(json.loads(args.where).items()), cold=args.cold)
+    if args.start:
+        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way))) for a, b, c, keep, d, way in (row["plan"] for row in load(args.start)["best"])]
+    best, tried = search(task, args.minutes, args.workers, log=lambda line: print(line, flush=True))
+    rows = []
+    for whole, first, point in best[:5]:
+        full = replay(task, point, args.reply)
+        rows.append(dict(whole_ms=full[0], first_ms=full[1], problem=full[2], estimate_ms=whole, plan=point))
+    rows.sort(key=lambda row: row["whole_ms"] or 1e18)
+    floor = bound(plan, work, machine, args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
+    json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows), open(args.output, "w"), indent=1)
+    print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "
+          f"floor {floor:.0f}, {tried} plans, a search and not a proof\n  {rows[0]['plan']}")
+
+
+if __name__ == "__main__":
+    main()
