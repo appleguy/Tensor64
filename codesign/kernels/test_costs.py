@@ -12,6 +12,16 @@ class Costs(unittest.TestCase):
         with self.assertRaises(KeyError):
             cost("q8 tile 8x512")
 
+    def test_scan_and_attention_are_idle_bus_event_costs(self):
+        names = ["scan first pass 256x512",
+                 *(f"attention score 4 queries, {n} positions" for n in (8, 24, 64, 128))]
+        for name in names:
+            with self.subTest(name=name):
+                self.assertNotIn("console", table()[name])
+                self.assertEqual(table()[name]["event"]["bus"], "idle")
+                self.assertGreater(table()[name]["event"]["output_words_exact"], 0)
+                self.assertTrue(cost(name)[1].startswith("event"))
+
     def test_transfers_fit_inside_their_launch(self):
         for name, row in table().items():
             if "blocks" in row:
