@@ -117,6 +117,8 @@ class Whole(unittest.TestCase):
         experts = self.stage(priced, "1 experts")
         self.assertEqual([c for c in experts["codes"]][0]["either"]["code"]["us"], 128.0)
         self.assertEqual({row["uses"] for row in priced["pool"]}, {1, 2 / 6})
+        self.assertEqual({row["group"] for row in priced["pool"] if "group" in row},
+                         {f"{layer} {item}" for layer in (0, 1) for item in range(6)})
 
 
 if __name__ == "__main__":

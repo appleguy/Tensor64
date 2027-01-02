@@ -303,7 +303,10 @@ def build(spec, model_name=None):
                 if role == "down" and start == 0:    # The activation runs where the product it scales is first read.
                     b.update(kind="activation", either={"cpu": {}, "rsp": {}})
                 s["blocks"].append(b)
-                pool.append(dict(name=block, bytes=bytes_))
+                row = dict(name=block, bytes=bytes_)
+                if item is not None:    # One picked item's blocks: the card may start on the rest while the cartridge sends the first.
+                    row["group"] = f"{layer} {item}"
+                pool.append(row)
         entry = dict(input=code_name(c), format=formats.code.get(form[0] if form else None, "q8 blocks"), kind="input coding",
                      readers=c["readers"], values=c["values"],
                      either={way: {} for way in c["either"]})
