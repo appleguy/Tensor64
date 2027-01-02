@@ -5,9 +5,11 @@ from test_whole_reply import MACHINE, dense, experts
 from window import ahead, both, check, free, listed, stretch
 
 
-def built(work, cpu_us=0., prompt=2, word=1, **more):
+def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
     price = dict(source="t", sd_clock_mhz=100, pi=dict(default=dict(rate_MBps=50., fixed_us=20., handover_us=0., irq_us=None, cpu_us=cpu_us)),
                  sd=dict(default=dict(rate_MBps=40., fixed_us=300., jump_us=100., cpu_us=cpu_us)))
+    if join_us is not None:
+        price["sd"]["default"]["join_us"] = join_us
     return stretch(plan, dict(work, build="t"), {**MACHINE, "build_prices": dict(t=price)}, prompt, 2, word, 0, None, **more)
 
 
@@ -93,6 +95,24 @@ class Window(unittest.TestCase):
         room = 8 * max(job.get("space", 0) for job in once.values())
         for plan_ in (listed(once, 8, room), ahead(once, 8, room)):
             self.assertEqual(check(once, plan_, 8, room), [])
+
+    def test_a_piece_moves_while_the_rest_of_its_read_arrives(self):
+        work = dense(2)
+        for stage in work["stages"]:
+            for k, block in enumerate(stage["blocks"]):
+                block.update(home="card", pool=block["name"])
+        work["pool"] = [dict(name=block["name"], bytes=block["bytes"], uses=1, home="card") for stage in work["stages"] for block in stage["blocks"]]
+        whole, early = (built(work, join_us=join) for join in (None, 1.))
+        pieces = [name for name, job in early.items() if "at" in job]
+        self.assertTrue(pieces)
+        room = 8 * max(job.get("space", 0) for job in early.values())
+        for order in listed, ahead:
+            old, new = order(whole, 8, room), order(early, 8, room)
+            self.assertEqual(check(early, new, 8, room), [])
+            self.assertLess(max(new[n] + job["ns"] for n, job in early.items()), max(old[n] + job["ns"] for n, job in whole.items()))
+            self.assertTrue(check(early, {**new, pieces[0]: new[pieces[0]] - 1}, 8, room))
+        best, low, proven = free(early, 8, room, ahead(early, 8, room), seconds=30)
+        self.assertEqual(check(early, best, 8, room), [])
 
     def test_first_positions_run_ahead(self):
         work, picks = self.routed()

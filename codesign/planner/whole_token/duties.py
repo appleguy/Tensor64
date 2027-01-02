@@ -23,7 +23,7 @@ def duties(jobs, start, steps, words):
     rows = sorted((start[name], start[name] + job["ns"], name) for name, job in jobs.items() if "CPU" in job["lanes"])
     begins, found = [row[0] for row in rows], defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for name, job in jobs.items():
-        if "CPU" in job["lanes"]:
+        if "CPU" in job["lanes"] or "at" in job:
             continue
         at = bisect.bisect_left(begins, start[name]) - 1          # The CPU job that began before this start.
         if at >= 0 and rows[at][1] > start[name]:

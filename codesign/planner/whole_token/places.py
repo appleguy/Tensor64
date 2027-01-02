@@ -102,7 +102,7 @@ def near(point, task, rng):
         elif kind < .37:
             scouts = max(0, min(most, scouts + rng.choice((-2, -1, 1, 2))))
         elif kind < .42:
-            blocks = rng.choice((1, 2, 3, 4, 6, 8))
+            blocks = rng.choice((1, 2, 3, 4, 6, 8, 9, 12, 18, 24, 36))
         elif kind < .47:
             share = rng.choice((0, 2, 4, 8, 99))
         elif kind < .65 and task["choices"]:

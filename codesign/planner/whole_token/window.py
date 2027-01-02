@@ -23,6 +23,15 @@ from pathlib import Path
 LANES = "SD", "PI", "RSP", "CPU"
 
 
+def moments(jobs):
+    """{read: its pieces that land before it ends}"""
+    found = defaultdict(list)
+    for name, job in jobs.items():
+        if "at" in job:
+            found[job["after"][0]].append(name)
+    return found
+
+
 def users(job):
     """Jobs after which the page or landing space this job took is free again."""
     return job["until"] if isinstance(job["until"], list) else [job["until"]]
@@ -48,6 +57,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     Each item still runs once for all its positions, so results do not change. Steps between choices run in two parts and
     bring their weights from the cartridge twice, except for the first `share` blocks of each such step: those stay landed
     until the later positions have used them too.
+
+    With a card price that has join_us, each piece of a read is a list entry of its own: it can move on as soon as its entry
+    has ended, while the rest of the read still arrives. Each piece but the last then has a job "STAGE.item.block landed": no lane, no time, at a fixed moment after its read starts ("at").
     """
     from whole_reply import reply_work
     halves = None
@@ -168,7 +180,13 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             elif home(first) == "card":
                 sd = price.read(stage)
                 ask = [add(f"{op}.{r} ask card", ("CPU",), sd.cpu_us, address)] if sd.cpu_us else address
-                held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False), ask)]
+                joins = sd.join_us or 0.
+                held = [add(f"{op}.{r} card", ("SD",), sd.occupancy(size, False) + joins * (len(group) - 1), ask)]
+                if sd.join_us is not None:
+                    came = 0
+                    for b, (_, block) in enumerate(group[:-1]):
+                        came += sectors(block) * 512
+                        add(f"{op}.{r}.{b} landed", (), 0, held, at=round((sd.occupancy(came, False) + joins * b) * 1000))
             elif first["name"] in arrived and home(first) == "cart":
                 held = address + [arrived[first["name"]]]
             moves, filling = [], {block["name"] for _, block in group if fills(block)}
@@ -189,7 +207,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 elif op[-1] == "b" and block["name"] in kept:
                     landed = [kept[block["name"]]]
                 elif home(block) != "ram":
-                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, held + free)] if bus.cpu_us else held + free
+                    came = [f"{name} landed"] if f"{name} landed" in jobs else held
+                    ask = [add(f"{name} ask bus", ("CPU",), bus.cpu_us, came + free)] if bus.cpu_us else came + free
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(block["bytes"]) + bus.handover_us, ask,
                                   space=0 if block["name"] in filling and rest(block) == "ram" else block["bytes"])]
                     moves += landed
@@ -225,9 +244,9 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
 def listed(jobs, pages, room):
     """Starts when card, bus and RSP keep the listed order; the CPU takes the earliest listed piece that is ready."""
     waiting = {name: len(job["after"]) for name, job in jobs.items()}
-    nexts, left = defaultdict(list), defaultdict(int)
+    nexts, left, inside = defaultdict(list), defaultdict(int), moments(jobs)
     for name, job in jobs.items():
-        for other in job["after"]:
+        for other in () if "at" in job else job["after"]:
             nexts[other].append(name)
     frees = defaultdict(list)
     for name, job in jobs.items():
@@ -249,6 +268,9 @@ def listed(jobs, pages, room):
             if lane != "CPU":
                 head[lane] += 1
         heapq.heappush(events, (now + job["ns"], job["rank"], name))
+        for other in inside.get(name, ()):
+            start[other] = now + jobs[other]["at"]
+            heapq.heappush(events, (start[other], jobs[other]["rank"], other))
 
     while True:
         for lane in ("SD", "PI", "RSP"):
@@ -290,9 +312,9 @@ def ahead(jobs, pages, room, notice=()):
     What nobody can use yet fills at most half of the pages and of the landing space.
     notice: lanes that get their next work only between CPU jobs, as in a program that does not look while it computes.
     """
-    nexts, waiting = defaultdict(list), {name: len(job["after"]) for name, job in jobs.items()}
+    nexts, waiting, inside = defaultdict(list), {name: len(job["after"]) for name, job in jobs.items()}, moments(jobs)
     for name, job in jobs.items():
-        for other in job["after"]:
+        for other in () if "at" in job else job["after"]:
             nexts[other].append(name)
     turn = {name: job.get("turn", job["rank"]) for name, job in jobs.items()}
     frees, left = defaultdict(list), {}
@@ -303,7 +325,7 @@ def ahead(jobs, pages, room, notice=()):
                 frees[other].append(name)
     lane_of = lambda job: "both" if set(job["lanes"]) == {"CPU", "RSP"} else "+".join(job["lanes"])
     move_of = lambda lane: next((x for x in lane.split("+") if x in ("SD", "PI")), None)
-    held = sorted({lane_of(job) for job in jobs.values()} - {*LANES, "both"})       # Transfers the CPU waits for.
+    held = sorted({lane_of(job) for job in jobs.values()} - {*LANES, "both", ""})       # Transfers the CPU waits for.
     ready, queue, head = defaultdict(list), defaultdict(list), defaultdict(int)
     for name in sorted(jobs, key=turn.get):
         queue[lane_of(jobs[name])].append(name)
@@ -367,6 +389,9 @@ def ahead(jobs, pages, room, notice=()):
             for x in lanes:
                 busy[x] = True
             heapq.heappush(events, (now + jobs[name]["ns"], jobs[name]["rank"], name))
+            for other in inside.get(name, ()):
+                start[other] = now + jobs[other]["at"]
+                heapq.heappush(events, (start[other], jobs[other]["rank"], other))
         if not events:
             break
         now = events[0][0]
@@ -395,7 +420,8 @@ def ahead(jobs, pages, room, notice=()):
 def check(jobs, start, pages, room):
     """What a plan breaks, by its own sums."""
     end = {name: start[name] + job["ns"] for name, job in jobs.items()}
-    wrong = [f"{name} starts before {other} ends" for name, job in jobs.items() for other in job["after"] if start[name] < end[other]]
+    wrong = [f"{name} starts before {other} ends" for name, job in jobs.items() for other in job["after"]
+             if (start[name] != start[other] + job["at"] if "at" in job else start[name] < end[other])]
     for lane in LANES:
         rows = sorted((start[n], end[n], n) for n, job in jobs.items() if lane in job["lanes"] and job["ns"])
         wrong += [f"{b[2]} and {a[2]} share {lane}" for a, b in zip(rows, rows[1:]) if b[0] < a[1]]
@@ -430,7 +456,10 @@ def free(jobs, pages, room, hint, *, seconds=None, name="window"):
         for lane in job["lanes"]:
             lanes[lane].append(span)
         for other in job["after"]:
-            model.add(start[n] >= end[other])
+            if "at" in job:
+                model.add(start[n] == start[other] + job["at"])
+            else:
+                model.add(start[n] >= end[other])
         if "until" in job:
             page = job["lanes"] == ("SD",)
             until = users(job)

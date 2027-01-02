@@ -56,6 +56,7 @@ class CardPrice:
     fixed_us: float
     jump_us: float | None
     cpu_us: float = 0.
+    join_us: float | None = None    # Each list entry joined to the one before it. Then a piece can be used once its entry has ended. None: not possible.
 
     def occupancy(self, size, jump):
         return self.fixed_us + card_jump_us(self, int(bool(jump))) + size / self.rate_MBps
@@ -149,7 +150,8 @@ class BuildPrices:
                                f"build {build!r} SD class {name!r}")
             jump = None if "jump_us" in row and row["jump_us"] is None else number(row, "jump_us")
             self.sd[name] = CardPrice(number(row, "rate_MBps", positive=True),
-                                      number(row, "fixed_us"), jump, number({"cpu_us": 0., **row}, "cpu_us"))
+                                      number(row, "fixed_us"), jump, number({"cpu_us": 0., **row}, "cpu_us"),
+                                      number(row, "join_us") if "join_us" in row else None)
         self.check_bank_clocks(description, clock)
         stages = description["stages"]
         for stage in stages:
