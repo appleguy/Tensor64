@@ -1,15 +1,11 @@
-"""Public model definition -> torch.export graph with block-quantized matrices kept whole.
+"""The block operations that stay whole in the exported graph, and the modules that call them.
 
-Nothing here knows a model's name or size: both come from the input file. Weights are made up.
+Nothing here knows a model's name or size. Weights are made up.
 """
-import json
-from pathlib import Path
-
 import torch
 from torch import nn
-from transformers import AttentionInterface, AutoConfig, AutoModel
+from transformers import AttentionInterface
 
-HERE = Path(__file__).resolve().parent
 GROUP = 32    # Values sharing one scale in the made-up stand-in for a block format.
 
 
@@ -98,49 +94,3 @@ class AllItems(nn.Module):
         for e, (gate, up, down) in enumerate(self.parts):
             total = total + when_chosen(down(self.act(gate(x)) * up(x)), ids, weights, e)
         return total
-
-
-def swap(layer_module, layer, table, choose=True):
-    for name, child in list(layer_module.named_modules()):
-        parent_name, _, leaf = name.rpartition(".")
-        parent = layer_module.get_submodule(parent_name) if name else None
-        stacked = [p for p in child.parameters(recurse=False) if p.dim() == 3]
-        if name and choose and len(stacked) == 2:
-            setattr(parent, leaf, AllItems(child, layer, table, child.act_fn))
-        elif name in table and table[name]["format"][layer] != "F32":
-            rows, columns = child.weight.shape
-            entry = table[name]
-            setattr(parent, leaf, Blocks(rows, columns, entry["role"], entry["format"][layer]))
-
-
-class OneLayer(nn.Module):
-    """One block of the public definition, with its own rotation angles, as the console computes a layer."""
-    def __init__(self, model, layer):
-        super().__init__()
-        self.block, self.angles = model.layers[layer], model.rotary_emb
-
-    def forward(self, x, position_ids):
-        return self.block(x, position_embeddings=self.angles(x, position_ids), attention_mask=None, position_ids=position_ids)
-
-
-def build(path, choose=True):
-    spec = json.loads(Path(path).read_text())
-    torch.manual_seed(0)
-    fields = dict(spec["config"])
-    config = AutoConfig.for_model(fields.pop("model_type"), **fields)
-    config._attn_implementation = "t64"
-    model = AutoModel.from_config(config).eval()
-    for layer in range(config.num_hidden_layers):
-        swap(model.layers[layer], layer, spec["weights"], choose)
-    return spec, model
-
-
-def export_layer(model, layer, positions=1, dynamic=False):
-    x = torch.randn(1, positions, model.config.hidden_size)
-    position_ids = torch.arange(positions)[None]
-    shapes = None
-    if dynamic:
-        p = torch.export.Dim("positions", min=1, max=64)
-        shapes = {"x": {1: p}, "position_ids": {1: p}}
-    with torch.no_grad():
-        return torch.export.export(OneLayer(model, layer), (x, position_ids), dynamic_shapes=shapes, strict=False)
