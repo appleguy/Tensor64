@@ -1,0 +1,202 @@
+"""Second pass of a word scan: 8-bit scores of chosen rows, close enough that the CPU checks only a few in full.
+
+A row is `cols` signed bytes, then one 16-bit whole-number scale for every 32 columns.
+Q8_0 half-float scales fit without loss when their exponents span at most five steps
+(260M's table: all 512,000 do). The program writes one 32-bit score a row with a known
+largest error (`margin`); the CPU scores every row within that margin of the best in
+float, as the guest's full scan does, so the chosen word is the full scan's among these rows.
+"""
+import json
+from pathlib import Path
+import struct
+import sys
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+TOTAL = (2**31 - 2**24) * 32 // (127 * 2048)        # largest sum of |input code| that cannot overflow 32 bits
+
+
+def shape(cols):
+    if cols % 32 or not 64 <= cols <= 1024:
+        raise ValueError("width must be 64 to 1,024 in steps of 32")
+    row = cols + cols // 16
+    size = -(-row // 16) * 16                       # a row takes whole 16-byte lines
+    return dict(cols=cols, groups=cols // 32, row=size, first=2 * cols, second=2 * cols + size, scores=0xdd0, constants=0xfe0, command=0xff0,
+                rows=min(128, (0xfe0 - 0xdd0) // 4 // 4 * 4)) if 2 * cols + 2 * size <= 0xdd0 else None
+
+
+def pack(q, scale):
+    """Rows of (rows, cols) signed bytes with exact whole-number scales (rows, cols / 32)."""
+    line = np.concatenate([q.astype(np.int8).view(np.uint8), scale.astype(">u2").view(np.uint8).reshape(len(q), -1)], 1)
+    return np.pad(line, ((0, 0), (0, -line.shape[1] % 16))).tobytes()
+
+
+def whole(half):
+    """Half-float scales as whole numbers below 32,768 and their common unit, or None when that is not exact."""
+    unit = 2.0 ** (np.floor(np.log2(half.max())) - 14)
+    value = half.astype(np.float64) / unit
+    return (value.astype(np.int64), unit) if (value == np.floor(value)).all() and value.max() < 32768 else None
+
+
+def encode(x):
+    peak = max(np.abs(x).max() / 2047, np.abs(x).sum() / (TOTAL - x.size))
+    return (np.rint(x / peak).astype(np.int16), peak) if peak else (np.zeros(x.size, np.int16), 1.0)
+
+
+def scores(x, q, scale):
+    g = (q.astype(np.int64) * x).reshape(len(q), -1, 4, 8).sum(2)
+    part = g * 256 * 8 >> 16
+    s = scale.astype(np.int64) * 2048 * 2 + 32768 >> 16
+    return (part * s[:, :, None]).sum((1, 2))
+
+
+def margin(x, weight_sum, scale_sum):
+    """Largest error of a score in its own units, which are 512 x input step x scale unit. Table facts, each the
+    largest over all rows: weight_sum = sum of scale x |weight|, scale_sum = sum of scales (whole-number scales).
+    Three causes: input coding, the cut of each lane sum (0 to 1 down), and the scale's four dropped bits."""
+    return weight_sum / 1024 + 8 * (scale_sum / 16 + x.size // 32) / 2 + np.abs(x).astype(np.int64).sum() * 127 / 64
+
+
+def body():
+    from modulo import Op
+    ops = [Op(f"lqv {{x{k}}}, 0, {{@}}, t0", "SU", (), (f"x{k}",), ("t0", 16 * k)) for k in range(4)]
+    ops += [Op(f"lpv {{w{k}}}, 0, {{@}}, t1", "SU", (), (f"w{k}",), ("t1", 8 * k)) for k in range(4)]
+    ops += [Op(f"{'vmadh' if k else 'vmudh'} $v31, {{w{k}}}, {{x{k}}}", "VU", (f"w{k}", f"x{k}"), acc=("dot", "add" if k else "open")) for k in range(4)]
+    ops += [Op("lsv {s}, 0, {@}, t2", "SU", (), ("s",), ("t2", 0)),
+            Op("vsar {md}, COP2_ACC_MD", "VU", (), ("md",), acc=("dot", "read")),
+            Op("vsar {hi}, COP2_ACC_HI", "VU", (), ("hi",), acc=("dot", "read")),
+            Op("vmudn $v31, {md}, $v20.e0", "VU", ("md",), acc=("cut", "open")),
+            Op("vmadh {part}, {hi}, $v20.e0", "VU", ("hi",), ("part",), acc=("cut", "read")),
+            Op("vmulf {z}, {s}, $v20.e1", "VU", ("s",), ("z",), acc=("scale", "open")),
+            Op("vmudh $v31, {part}, {z}.e0", "VU", ("part", "z"), acc=("weigh", "open")),
+            Op("vsar {pl}, COP2_ACC_MD", "VU", (), ("pl",), acc=("weigh", "read")),
+            Op("vsar {ph}, COP2_ACC_HI", "VU", (), ("ph",), acc=("weigh", "read")),
+            Op("vaddc $v28, $v28, {pl}", "VU", ("pl",), ("carry",)),
+            Op("vadd $v29, $v29, {ph}", "VU", ("ph",), after=("carry",)),
+            Op("addiu t0, t0, 64", "SU", advance=("t0", 64)),
+            Op("addiu t1, t1, 32", "SU", advance=("t1", 32)),
+            Op("addiu t2, t2, 2", "SU", advance=("t2", 2)),
+            Op("addiu t3, t3, -1", "SU", advance=("t3", 1))]
+    return ops
+
+
+def loop(save=HERE / "rescore-loop.json"):
+    """The shortest period that has a schedule of two overlapping turns; 15 vector slots are the floor at 16."""
+    from kernel import kept
+    for period in range(16, 24):
+        try:
+            return kept(body(), period, [n for n in range(32) if n not in (20, 28, 29, 31)], save)
+        except RuntimeError as error:
+            print("period", period, error)
+
+
+def program(w, kernel):
+    code = lambda lines: "\n".join("    " + x for x in lines)
+    return f"""/* Generated by codesign/kernels/two_step/rescore.py for {w['cols']} columns. 8-bit scores of chosen rows.
+ * DMEM: 0x000 input codes, {w['first']:#x} and {w['second']:#x} rows, {w['scores']:#x} scores, {w['constants']:#x} constants,
+ * {w['command']:#x} packet, output, rows, output bytes less one. */
+#include <rsp.inc>
+.set noreorder
+.text
+.balign 32
+.globl entry
+entry:
+    lw s0, {w['command']:#x}(zero)
+    lw s1, {w['command'] + 4:#x}(zero)
+    lw s4, {w['command'] + 8:#x}(zero)
+    addiu t0, zero, {w['constants']:#x}
+    lqv $v20, 0, 0, t0
+    addiu s2, zero, {w['first']:#x}
+    addiu s3, zero, {w['scores']:#x}
+    mtc0 s2, COP0_DMA_SPADDR
+    mtc0 s0, COP0_DMA_RAMADDR
+    addiu t9, zero, {w['row'] - 1}
+    mtc0 t9, COP0_DMA_READ
+row:
+    mfc0 t9, COP0_DMA_BUSY
+    nop
+    bnez t9, row
+    addiu t8, s4, -1
+    move t1, s2
+    xori s2, s2, {w['first'] ^ w['second']}
+    beqz t8, 1f
+    addiu t2, t1, {w['cols']}
+    addiu s0, s0, {w['row']}
+    mtc0 s2, COP0_DMA_SPADDR
+    mtc0 s0, COP0_DMA_RAMADDR
+    addiu t9, zero, {w['row'] - 1}
+    mtc0 t9, COP0_DMA_READ
+1:
+    move t0, zero
+    vxor $v28, $v28, $v28
+    addiu t3, zero, {w['groups']}
+    vxor $v29, $v29, $v29
+{code(kernel.part((0,)))}
+.balign 8
+group_loop:
+{code(kernel.part((0, 1), 'bnez t3, group_loop'))}
+{code(kernel.part((1,)))}
+    vaddc $v28, $v28, $v28.q1
+    vadd $v29, $v29, $v29.q1
+    vaddc $v28, $v28, $v28.h2
+    vadd $v29, $v29, $v29.h2
+    vaddc $v28, $v28, $v28.e4
+    vadd $v29, $v29, $v29.e4
+    addiu s4, s4, -1
+    ssv $v29, 0, 0, s3
+    ssv $v28, 0, 2, s3
+    bnez s4, row
+    addiu s3, s3, 4
+    addiu s3, zero, {w['scores']:#x}
+    mtc0 s3, COP0_DMA_SPADDR
+    lw t9, {w['command'] + 12:#x}(zero)
+    mtc0 s1, COP0_DMA_RAMADDR
+    mtc0 t9, COP0_DMA_WRITE
+last:
+    mfc0 t9, COP0_DMA_BUSY
+    nop
+    bnez t9, last
+    nop
+    break
+    nop
+"""
+
+
+def test_program(w, code, seed=1, rows=None):
+    from event_run import Program
+    r = np.random.default_rng(seed)
+    rows = rows or w["rows"]
+    q = r.integers(-127, 128, (rows, w["cols"])).astype(np.int8)
+    scale = r.integers(1, 32768, (rows, w["groups"]))
+    x = r.normal(size=w["cols"]) * np.exp(r.normal(size=w["cols"]) * .5)
+    if seed == 3:                                                   # the largest sum allowed, all of one sign
+        q[:], scale[:], x[:] = 127, 32767, 1
+    x, _ = encode(x)
+    s = scores(x, q, scale)
+    assert np.abs(s).max() < 2**31
+    data = bytearray(4096)
+    struct.pack_into(f">{x.size}h", data, 0, *x.tolist())
+    struct.pack_into(">2h", data, w["constants"], 8, 2048)
+    struct.pack_into(">4I", data, w["command"], 0x200000, 0x280000, rows, 4 * rows - 1)
+    return Program(f"rescore {rows}x{w['cols']} seed {seed}", code, bytes(data), inputs=[(0x200000, pack(q, scale))],
+                   outputs=[("rdram", 0x280000, s.astype(">i4").tobytes())])
+
+
+if __name__ == "__main__":
+    import event_run
+    import record
+    kernel = loop()
+    print("loop", kernel.status, "period", kernel.period, "one turn", kernel.length)
+    jobs = []
+    for cols in [int(a) for a in sys.argv[1:]] or [512]:
+        w = shape(cols)
+        if not w:
+            print(cols, "does not fit")
+            continue
+        code = record.assemble(program(w, kernel))
+        print(cols, w, "instruction bytes", len(code))
+        jobs += [test_program(w, code, seed, rows) for seed, rows in ((1, None), (2, None), (3, 4))]
+    for name, row in event_run.run(jobs).items():
+        print(name, f"{row['us']:.2f} us", f"{row['us'] * 62.5:.0f} RSP cycles", row["words"], "words, wrong", row["wrong"])
