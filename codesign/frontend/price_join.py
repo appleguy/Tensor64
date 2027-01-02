@@ -21,11 +21,17 @@ class Prices:
     def __init__(self, spec):
         self.spec, self.used, self.missing = spec, {}, Counter()
         self.table = {}
-        for line in Path(spec["table"]).read_text().splitlines():
-            name, value, source = line.split("\t")
-            if source.startswith(tuple(spec["accept"])) and "other numbers" not in source:
-                self.table[name] = float(value), source
-        self.launches = json.loads(Path(spec["launch_times"]).read_text())
+        if "unit_prices" in spec:
+            for name, row in spec["unit_prices"].items():
+                if row.get("us") is not None and row.get("source"):
+                    self.table[name] = float(row["us"]), row["source"]
+            self.launches = spec.get("launches", {})
+        else:
+            for line in Path(spec["table"]).read_text().splitlines():
+                name, value, source = line.split("\t")
+                if source.startswith(tuple(spec["accept"])) and "other numbers" not in source:
+                    self.table[name] = float(value), source
+            self.launches = json.loads(Path(spec["launch_times"]).read_text())
 
     def get(self, name, count=1):
         """The price of an operation, or None; count says how many items asked for a missing one."""
