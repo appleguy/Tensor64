@@ -94,7 +94,7 @@ def report(out, priced, plan):
 
 
 def addresses(out, plan, seconds):
-    """Addresses inside the landing area and the cartridge pages, counted from the start of each."""
+    """Addresses inside the landing area with the homes of weights that come to stay, and inside the cartridge pages, counted from the start of each."""
     import addresses as place
     import plan as planner
     said, found = [], {}
@@ -104,6 +104,8 @@ def addresses(out, plan, seconds):
         if not rows:
             continue
         room = slots * max(planner.up(sizes[space], 16), sizes[space])
+        # Weights that arrive during the first word and stay bring their own homes, which other blocks use until then (window.pool).
+        room += sum(planner.up(row["bytes"], 16) for row in rows.values() if not row["readers"])
         try:
             got = place.assign({"buffers": rows}, {"memory": {space: dict(base=0, capacity=room, alignment=16)}}, seconds=seconds)
             found.update(got["buffers"])
