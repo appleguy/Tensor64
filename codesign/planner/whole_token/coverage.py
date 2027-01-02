@@ -21,6 +21,7 @@ def coverage(work, settings, prices, refills, *, jobs=False):
     launched = {item["kernel"] for stage in work["stages"] for item in stage["blocks"] if "kernel" in item}
     kinds = {item["kind"] for stage in work["stages"] for item in (stage, *stage["blocks"]) if len(item.get("either", ())) > 1}
     chooses = any("choice" in block for stage in work["stages"] for block in stage["blocks"])
+    guessed = any("early_after" in block for stage in work["stages"] for block in stage["blocks"])
     rows = [
         ("weights: card, cartridge or RDRAM", CHOSEN, "four rules and a share kept of each group, not every home"),
         ("weights: blocks a transfer and a card read", CHOSEN, "1 to 4 each"),
@@ -46,6 +47,9 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("CPU or RSP", MISSING, "no work offers both processors"),
         ("order: picked items of a stage", CHOSEN, "three rules, not every order") if has("order of the picked items") else
         ("order: picked items of a stage", MISSING if chooses else CHOSEN, "no order offered" if chooses else "nothing is picked"),
+        *([("reading likely picks before the choice is made", CHOSEN if guessed else MISSING,
+            "the picks list which guesses were right; reads for wrong guesses are not charged" if guessed else
+            "no guesses described: every picked weight waits for the choice")] if chooses else []),
         ("order: stages and layers", PRICED, "one rule over the whole reply; every order only inside a window (--part), not yet fed back") if timed else
         ("order: stages and layers", MISSING, "follows the description"),
         ("start times of transfers and launches", PRICED, "set by that rule; free only inside a window (--part)" if timed else
