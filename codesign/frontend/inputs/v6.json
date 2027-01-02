@@ -3,4 +3,8 @@
             "tie_word_embeddings": true, "hidden_act": "silu"},
  "header": "/Volumes/sNVM/workspaces/Tensor64/work/general-model/inputs/v6.header.json",
  "formats_by_role": "/Volumes/sNVM/workspaces/Tensor64/work/general-model/inputs/v6.encodings.json",
- "wire_forms": "/Volumes/sNVM/workspaces/Tensor64/work/general-model/kernels.json"}
+ "wire_forms": "/Volumes/sNVM/workspaces/Tensor64/work/general-model/kernels.json",
+ "word_table": {"encoding": "Q6_K",
+   "source": "benchmarks/n64/tinybrain_staged_native/preview_head.py splits the shipped output tensor as Q6_K, 210 B a 256 values",
+   "recorded_read": {"file": "/Volumes/sNVM/workspaces/Tensor64/work/general-model/propose-score/v6-parts.json", "pass": "later", "operator": 9, "block_bytes": 27648,
+     "note": "how much of the table one recorded pass read; the amount depends on the words, so it is a measurement and not a property of the format"}}}

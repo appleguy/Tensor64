@@ -179,6 +179,7 @@ class Formats:
             for name, w in json.loads(Path(spec["wire_forms"]).read_text())["wire"].items():
                 self.wire[name] = (name, w["bytes"], w["per"])
         self.code = target["input_code"]
+        self.word_table = spec.get("word_table")
         self.used = Counter()
         self.shapes = Counter(tuple(t["shape"]) for t in self.tensors.values())
 
@@ -193,7 +194,7 @@ class Formats:
                 return None, "F32"
             key = ("ffn." if role in ("gate", "up", "down") else "attn.") + role
             if role in ("table", "output"):
-                return None, None
+                return None, self.word_table["encoding"] if self.word_table else None
             per_layer = self.by_role.get("by_role_layers", {}).get(key, {})
             return None, per_layer["wire"] if layer in per_layer.get("layers", []) else self.by_role["by_role"][key]
         stem = GGUF[role] + ("_exps" if item is not None else "")
@@ -285,12 +286,18 @@ def build(spec, model_name=None):
         else:
             wire, size, values = form
             padded = ceil(m["columns"] / values) * values
-            for start in range(0, m["rows"], height):
-                bytes_ = min(height, m["rows"] - start) * padded * size // values
+            groups = [(min(height, m["rows"] - start) * padded * size // values, min(height, m["rows"] - start))
+                      for start in range(0, m["rows"], height)]
+            read = (formats.word_table or {}).get("recorded_read") if role == "output" else None
+            if read:    # A measured amount of the table, in the place of every row.
+                rows_read = json.loads(Path(read["file"]).read_text())["reads"]
+                total = sum(r["bytes"] for r in rows_read if r["pass"] == read["pass"] and r["operator"] == read["operator"])
+                groups = [(read["block_bytes"], f"{read['block_bytes']} B of")] * (total // read["block_bytes"])
+            for start, (bytes_, block_rows) in enumerate(groups):
                 block = f"{stem} {count[stem]}"
                 count[stem] += 1
                 b = dict(name=block, pool=block, bytes=bytes_, kernel=f"{unit}|{wire}", wire=wire,
-                         shape=[min(height, m["rows"] - start), padded], code=code_name(c))
+                         shape=[block_rows, padded], code=code_name(c))
                 if item is not None:
                     b["choice"] = [str(layer), item]
                 if role == "down" and start == 0:    # The activation runs where the product it scales is first read.
