@@ -111,13 +111,16 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     bring their weights from the cartridge twice, except for the first `share` blocks of each such step: those stay landed
     until the later positions have used them too.
 
+    where may name whole_reply.PASS: the prompt then goes through the model in passes of at most so many positions, one after
+    another, and only the last one names a word. Jobs of a stage keep its number in every pass: "3p0" is stage 3 of the first.
+
     cold="ram": the cartridge starts full, and weights kept in RDRAM come from the card at their first use, so that their
     homes can serve transfers until then.
 
     With a card price that has join_us, each piece of a read is a list entry of its own: it can move on as soon as its entry
     has ended, while the rest of the read still arrives. Each piece but the last then has a job "STAGE.item.block landed": no lane, no time, at a fixed moment after its read starts ("at").
     """
-    from whole_reply import reply_work
+    from whole_reply import PASS, reply_work
     # Loading a program is charged by `loaded`, for the order the RSP really runs in.
     kernels = {job["kernel"]: (job["kernel"], job["code_bytes"], round(cost_of(job["load_us"])[0] * 1000))
                for job in work.get("jobs", {}).values() if "load_us" in job}
@@ -129,16 +132,26 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     if set(asked.values()) - set(offered):
         raise ValueError(f"no such way to start transfers: {sorted(set(asked.values()) - set(offered))}")
     where = tuple((name, way) for name, way in dict(where).items() if name not in STARTS)
+    each = dict(where).get(PASS, prompt)
+    where = tuple((name, way) for name, way in where if name != PASS)
+    if not 0 < each <= prompt:
+        raise ValueError(f"no such number of prompt positions a pass: {each}")
+    parts = -(-prompt // each) - 1                   # passes before the one that names the first word
     halves = None
     if scouts:
+        if parts:
+            raise ValueError("positions run ahead only when the whole prompt is one pass")
         if word or one_thread or not 0 < scouts < prompt:
             raise ValueError("only some of the positions of a prompt can run ahead")
         split, _ = reply_work(work, prompt, reply, picks=picks, where=where, batch=(scouts, prompt - scouts))
         planner.configure(split, machine)
         halves = [{stage["op"].split(".", 2)[2]: dict(stage) for stage in planner.S if stage["op"].startswith(f"pass.{k}.")} for k in (0, 1)]
-    whole, _ = reply_work(work, prompt, reply, picks=picks, where=where)
+    whole, _ = reply_work(work, prompt, reply, picks=picks, where=where, batch=each)
     planner.configure(whole, machine)
     starts = [k for k, stage in enumerate(planner.S) if stage.get("token_start") or k == 0] + [len(planner.S)]
+    naming = starts[parts]                           # where the pass that names the first word begins
+    numbers = {stage["op"].split(".", 2)[2]: k for k, stage in enumerate(planner.S[naming:starts[parts + 1]])}
+    starts = [0, *starts[parts + 1:]]                # words, the first with all its passes
     if word is None and (lo or hi is not None):
         raise ValueError("the whole reply has no part to cut out")
     stages = planner.S if word is None else planner.S[starts[word]:starts[word + 1]][lo:hi]
@@ -183,10 +196,16 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         """(label, stage, its blocks, what it waits for, what names a block, what else a block's launch waits for)."""
         before = []                                  # what the next stage waits for
         for number, stage in enumerate(stages):
-            op, at = f"{lo + number}", stage["op"]
+            at, index = stage["op"], number + lo + (starts[word] if word else 0)
+            op = f"{lo + number - (0 if word else naming)}"
+            if index < naming:
+                _, k, name = at.split(".", 2)
+                op = f"{numbers[name]}p{k}"
             known = ends.get(stage["known_after"], []) if "known_after" in stage else []
             if number and stage.get("token_start"):
-                before = last_word[:] = before or fronts[0] + fronts[1]
+                before = before or fronts[0] + fronts[1]
+                if index > naming:                    # The words of a prompt are known from the start.
+                    last_word[:] = before
             if not halves or not at.startswith("pass.0."):
                 yield op, stage, stage["blocks"], before, lambda block: (
                     ends.get(block["known_after"], []) if "known_after" in block else last_word if "known_at" in block else known), None

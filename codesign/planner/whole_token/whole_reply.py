@@ -50,6 +50,7 @@ RESOURCES = ("CPU", "RSP", "PI", "SD")
 HEAD = "blocks of each group kept in the cartridge"
 ORDER = "order of the picked items"
 AHEAD = "launches prepared ahead"
+PASS = "prompt positions a pass"
 BANKS = "cartridge bank of each card page"
 ORDERS = ("listed", "alternate", "most used first")
 COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside", "cpu_beside_rsp", "alone_beside", "rsp_moves")

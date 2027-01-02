@@ -33,6 +33,7 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("kept weights that change during a reply", MISSING, "the same weights stay from first word to last"),
         ("what is loaded before the prompt", CHOSEN, "the kept weights, or nothing and each comes at its first use") if has("when kept weights arrive") else
         ("what is loaded before the prompt", MISSING, "fixed by the kind of start asked for"),
+        ("prompt positions a pass", CHOSEN, "whole prompt, or equal parts one after another; only a whole prompt can run some ahead") if timed and has("positions a pass") else
         ("prompt positions a pass", MISSING, "one pass for the whole prompt") if timed else
         ("prompt positions a pass", CHOSEN, "whole prompt or 2, 3, 4, 8 parts"),
         ("prompt positions running ahead", CHOSEN, "none, or how many go a layer ahead; two groups at most") if has("running ahead") else

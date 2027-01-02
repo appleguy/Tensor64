@@ -1,6 +1,7 @@
 """What a program must do for a plan's times to hold: which unit gets its next work while the CPU computes, inside which
 CPU work, and what the reply loses when the program looks only between CPU jobs. Works on any jobs of window.py."""
 import bisect
+import re
 from collections import defaultdict
 from window import ahead
 
@@ -9,11 +10,16 @@ PART = {"cpu": "results and next inputs", "set-up": "launch set-up", "alone": "w
         "ask bus": "asking for a transfer", "ask card": "asking for a card read"}
 
 
+def step_of(name):
+    """The number of a job's step: "12", "12a" or "12p0" before its first dot or space."""
+    return int(re.match(r"\d+", name)[0])
+
+
 def part(name, steps):
     """(step, what the job does) in words, without layer numbers."""
     place, _, kind = name.partition(" ")
     place = place.split(".")
-    step = steps[int(place[0].rstrip("ab")) % len(steps)].split(".")[-1].lstrip("0123456789 ")
+    step = steps[step_of(place[0]) % len(steps)].split(".")[-1].lstrip("0123456789 ")
     return step, PART.get(kind, kind) if len(place) > 1 else "work around the step"
 
 
@@ -28,7 +34,7 @@ def duties(jobs, start, steps, words):
         at = bisect.bisect_left(begins, start[name]) - 1          # The CPU job that began before this start.
         if at >= 0 and rows[at][1] > start[name]:
             step, work = part(rows[at][2], steps)
-            word = int(name.split(" ")[0].split(".")[0].rstrip("ab")) // len(steps)
+            word = step_of(name) // len(steps)
             row = found["later words" if word else "first word"][UNIT[job["lanes"][0]], work, step]
             row[0] += 1
             row[1] = max(row[1], rows[at][1] - start[name])

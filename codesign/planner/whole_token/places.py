@@ -1,5 +1,5 @@
 """Choose together, over a whole reply: landings, the weights that stay in RDRAM, card pages, blocks a card read, how many
-prompt positions run ahead, how many blocks stay landed for the positions behind them, from a preloaded start whether kept
+prompt positions a pass takes or run ahead, how many blocks stay landed for the positions behind them, from a preloaded start whether kept
 weights are in RDRAM already or come at their first use, and every choice the work itself lists (whole_reply.settings:
 processors, launch sizes, scans, orders). Every plan is replayed as jobs with every wait (window.py); the best legal one
 is kept.
@@ -16,9 +16,9 @@ import argparse, itertools, json, random, time
 from multiprocessing import Pool
 import plan
 from coverage import coverage, lines
-from duties import program
+from duties import program, step_of
 from window import STARTS, ahead, both, check, pool, refined, settled, stretch, ways
-from whole_reply import bound, page_banks, settings
+from whole_reply import PASS, bound, page_banks, settings
 
 SHORT = 3
 
@@ -36,7 +36,12 @@ def steps():
 
 
 def word_of(name, size):
-    return int(name.split(" ")[0].split(".")[0].rstrip("ab")) // size
+    return step_of(name) // size
+
+
+def passes(task, way):
+    """How many passes the prompt takes."""
+    return -(-task["prompt"] // dict(way).get(PASS, task["prompt"]))
 
 
 def build(task, point, reply, word=None, lo=0, hi=None, **program):
@@ -44,7 +49,7 @@ def build(task, point, reply, word=None, lo=0, hi=None, **program):
     landings, pages, scouts, keep, blocks, way, share, late = point
     rule = tuple(name for step, count in keep for name in task["names"][step][:count])
     return stretch(plan, task["work"], task["machine"], task["prompt"], reply, word, lo, hi, picks=task["picks"], where=way,
-                   scouts=0 if word else scouts, cold=not word and (task["cold"] or late and "ram"), read_blocks=blocks, space=(landings, pages, rule), share=share, **program)
+                   scouts=0 if word or passes(task, way) > 1 else scouts, cold=not word and (task["cold"] or late and "ram"), read_blocks=blocks, space=(landings, pages, rule), share=share, **program)
 
 
 def replay(task, point, reply, order=ahead):
@@ -84,9 +89,10 @@ def fitted(point, task):
     A plan of another build may start a search: steps and options this one does not have are left out."""
     landings, pages, scouts, keep, blocks, way, share, late = point
     scouts = scouts if task.get("ahead") is None else task["ahead"]
-    room, kept = task["room"] - landings * task["landing"], []
     way = tuple((name, option) for name, option in way if name not in task["choices"] or option in task["choices"][name])
     way += tuple((name, option) for name, option in task["where"] if name not in dict(way))
+    scouts = scouts if passes(task, way) == 1 else 0
+    room, kept = task["room"] - landings * task["landing"] + task["a_position"] * (task["prompt"] - dict(way).get(PASS, task["prompt"])), []
     for step, count in keep:
         if step not in task["names"]:
             continue
@@ -170,10 +176,11 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
     choices = {name: options for name, options in settings(work, prompt).items() if len(options) > 1 and name != "code kept loaded"}
     if offered := ways(machine, work.get("build")):
         choices.update({name: tuple(offered) for name in STARTS if len(offered) > 1})
+    choices[PASS] = tuple(dict.fromkeys(-(-prompt // k) for k in range(1, prompt + 1)))
     where = tuple(({name: options[0] for name, options in choices.items()} | dict(where)).items())
     names, sizes = {}, {}
     for option in itertools.product(*work.get("options", {}).values()):
-        way = tuple((dict(where) | dict(zip(work.get("options", {}), option))).items())
+        way = tuple((dict(where) | dict(zip(work.get("options", {}), option)) | {PASS: prompt}).items())
         stretch(plan, work, machine, prompt, 2, None, 0, None, picks=picks, where=way, space=(4, 4, "first"), cold=cold)
         for step, rows in steps().items():
             if step not in names:
@@ -184,7 +191,8 @@ def prepare(work, machine, prompt, reply, *, picks, where, cold):
     room = plan.RAM[1] - plan.RAM[0] - plan.ramfix - 4096 - sum(
         plan.up(row["bytes"], 16) + 8 for row in plan.POOL.values() if row.get("home") == "ram")
     return dict(work=work, machine=machine, prompt=prompt, reply=reply, picks=picks, where=where, cold=cold, names=names,
-                stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes)
+                stages=stages, choices=choices, room=room, landing=plan.SLOT, sizes=sizes,
+                a_position=sum(row.get("bytes_per_batch_position", 0) for row in work["ram_fixed"]))
 
 
 def cheapest(machine, build):
@@ -260,7 +268,7 @@ def main():
         rows.append(dict(whole_ms=full[0], first_ms=full[1], problem=full[2], estimate_ms=whole, plan=point))
     rows.sort(key=lambda row: row["whole_ms"] or 1e18)
     jobs = build(task, rows[0]["plan"], args.reply)
-    needs = program(jobs, rows[0]["plan"][1], pool(jobs, rows[0]["plan"][0] * plan.SLOT), [stage["op"] for stage in plan.S][:task["stages"]], args.reply)
+    needs = program(jobs, rows[0]["plan"][1], pool(jobs, rows[0]["plan"][0] * plan.SLOT), [stage["op"] for stage in plan.S][-task["stages"]:], args.reply)
     floor = bound(plan, work, cheapest(machine, args.build), args.prompt, args.reply, picks=picks, cold=args.cold)["ms"]
     json.dump(dict(model=work["model"], cold=args.cold, plans_tried=tried, floor_ms=floor, proven=False, best=rows, the_program_must=needs, coverage=covered(task)), open(args.output, "w"), indent=1)
     print(f"{work['model']} {'cold' if args.cold else 'preloaded'}: {rows[0]['whole_ms']:.0f} ms, first word {rows[0]['first_ms']:.0f}, "

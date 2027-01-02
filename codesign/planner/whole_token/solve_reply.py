@@ -106,7 +106,7 @@ def solve(priced, *, minutes=60, link_minutes=60, workers=None, seconds=30, size
         whole_ms=finish / 1e6, words_ms=[ends[word] / 1e6 for word in sorted(ends)], floor_ms=floor, gap_ms=finish / 1e6 - floor, finish=finish,
         jobs={job: dict(start=start[job], end=end[job], lanes=list(row["lanes"]), **({"page": row["page"]} if "page" in row else {})) for job, row in jobs.items()},
         buffers=buffers, options=options, link=link, coverage=covered(task),
-        the_program_must=program(jobs, pages, room, [stage["op"] for stage in plan.S][:task["stages"]], words),
+        the_program_must=program(jobs, pages, room, [stage["op"] for stage in plan.S][-task["stages"]:], words),
         proof="choices: a search that stopped on time, not proven. Order and start times: " + (
             "not searched beyond the rules" if not last else
             f"{last['proven_windows']} of {last['windows']} stretches of {last['jobs_a_stretch']} jobs proven best with the rest as it is; "

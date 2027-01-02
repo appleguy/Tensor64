@@ -5,6 +5,7 @@ import places
 import plan
 from duties import program
 from test_window import MACHINE, dense
+from whole_reply import PASS, bound
 from window import pool
 
 
@@ -37,6 +38,23 @@ class PlacesTests(unittest.TestCase):
         places.replay(self.task, (4, 4, 0, ((step, len(names)),), 2, self.task["where"], 0, False), 3)
         homes, _ = plan.shelve(4, 2, 4, tuple(names) + ("a name of another option",))
         self.assertTrue(all(homes[name] == "ram" for name in names))
+
+    def test_a_prompt_in_parts_launches_more_and_still_names_every_word(self):
+        ways = {each: tuple((dict(self.task["where"]) | {PASS: each}).items()) for each in self.task["choices"][PASS]}
+        self.assertEqual(list(ways), [3, 2, 1])
+        launches, ends = {}, {}
+        for each, way in ways.items():
+            point = (4, 4, 0, (), 2, way, 0, False)
+            jobs = places.build(self.task, point, 4)
+            self.assertEqual({places.word_of(job, self.task["stages"]) for job in jobs}, {0, 1, 2, 3})
+            launches[each] = sum(job["lanes"] == ("RSP",) for job in jobs.values())
+            whole, ends[each], problem = places.replay(self.task, point, 4)
+            self.assertIsNone(problem)
+            self.assertGreaterEqual(whole, bound(plan, self.task["work"], MACHINE, 3, 4, cold=True)["ms"])
+        self.assertLess(launches[3], launches[2])      # This small model stays in RDRAM, so only launches repeat.
+        self.assertLess(launches[2], launches[1])
+        self.assertLess(ends[3], ends[1])
+        self.assertEqual(places.fitted((4, 4, 2, (), 2, ways[1], 2, False), self.task)[2], 0)     # Parts do not run ahead.
 
     def test_a_short_replay_is_close_to_the_full_reply(self):
         point = (4, 4, 0, (), 2, self.task["where"], 0, False)
