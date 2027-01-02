@@ -39,11 +39,11 @@ def ways(machine, build):
 
     "starts": {name: {"ask_us": CPU time before each transfer, "list_us": CPU time once for the transfers of one read,
     "irq_us": CPU time an interrupt takes at each transfer's end, "gap_us": time the bus then waits for the next start, in place of the price's handover_us,
-    "queued", "one_block_ahead": as in the bus price, "source": text}}. An interrupt does not wait for the CPU job it falls in; it
+    "queued", "one_block_ahead": as in the bus price, "source": text}}. "ask_low_us" and "ask_high_us" say how sure ask_us is. An interrupt does not wait for the CPU job it falls in; it
     makes that job longer."""
     found = machine.get("build_prices", {}).get(build, {}).get("starts", {})
     for name, row in found.items():
-        if not row.get("source") or set(row) - {"ask_us", "list_us", "irq_us", "gap_us", "queued", "one_block_ahead", "source"}:
+        if not row.get("source") or set(row) - {"ask_low_us", "ask_high_us", "ask_us", "list_us", "irq_us", "gap_us", "queued", "one_block_ahead", "source"}:
             raise ValueError(f"way to start transfers {name!r}: needs a source and only known costs")
         if any(not 0 <= row.get(key, 0.) < 1e4 for key in ("ask_us", "list_us", "irq_us", "gap_us")) or any(
                 type(row.get(key, True)) is not bool for key in ("queued", "one_block_ahead")):
