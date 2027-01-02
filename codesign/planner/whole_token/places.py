@@ -206,6 +206,12 @@ def part(task, point, word, lo, hi, *, seconds=None):
         jobs, point[1], pool(jobs, point[0] * plan.SLOT), seconds=seconds, name=f"{task['work']['model']} word {word} stages {lo}-{hi}"))
 
 
+def points(rows):
+    """Plans out of a file, as `search` takes them."""
+    return [(a, b, c, tuple(map(tuple, keep)), d, tuple((name, tuple(way) if isinstance(way, list) else way) for name, way in where), *rest, *(0, False)[len(rest):])
+            for a, b, c, keep, d, where, *rest in rows]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("work"); parser.add_argument("machine")
@@ -230,7 +236,7 @@ def main():
     task["choices"] = {name: options for name, options in task["choices"].items() if name not in args.fix}
     task["ahead"] = args.ahead
     if args.start:
-        task["from"] = [(a, b, c, tuple(map(tuple, keep)), d, tuple(map(tuple, way)), *rest, *(0, False)[len(rest):]) for a, b, c, keep, d, way, *rest in (row["plan"] for row in load(args.start)["best"])]
+        task["from"] = points(row["plan"] for row in load(args.start)["best"])
         task["from"] = [(*point[:5], tuple((dict(point[5]) | args.fix).items()), *point[6:]) for point in task["from"]]
         if not args.cold:                            # A preloaded start can do all a cold one can.
             task["from"] += [(*point[:7], True) for point in task["from"]]
