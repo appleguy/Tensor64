@@ -6,6 +6,7 @@ work["jobs"] = {name: {
     "alone": {part: us}, "alone_item": {part: us}, CPU time during which the RSP stands idle
     "rsp": {part: us}, "rsp_item": {part: us},     the same for the RSP
     "rsp_measured": {"1": us, "2": us},            a whole launch of that size, used instead of the parts
+    "rsp_moves": {"1": us, "2": us},               how much of a launch of that size the RSP spends moving data
     "most": n,  "memory": {"room": bytes, "fixed": bytes, "item": bytes}}}
 
 Parts have free names: issue, cache write-back, DMA in, DMA out, weights, arithmetic.
@@ -20,7 +21,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from itertools import chain, combinations
 from pathlib import Path
 
-FIELDS = {"kernel", "code_bytes", "load_us", "cpu", "cpu_item", "alone", "alone_item", "rsp", "rsp_item", "rsp_measured", "most", "memory"}
+FIELDS = {"kernel", "code_bytes", "load_us", "cpu", "cpu_item", "alone", "alone_item", "rsp", "rsp_item", "rsp_measured", "rsp_moves", "most", "memory"}
 UNSTATED = "not stated"
 
 
@@ -143,15 +144,17 @@ class Launches:
         """Microseconds by processor of a job that needs times launches for each group."""
         job = self.jobs[name]
         most = self.most.get(name, largest(job))
-        total = dict(cpu=0., alone=0., rsp=0.)
+        total, moves = dict(cpu=0., alone=0., rsp=0.), job.get("rsp_moves", {})
         if self.least:  # what no split can beat, one processor at a time, code already loaded
             for lane in total:
                 total[lane] = times * sum(sum(launch(job, n)[lane].values())
                                           for n in best_split(job, positions, most, (lane,)))
-            return total
+            return dict(total, moves=0.)
+        moved_us = 0.
         for n in best_split(job, positions, most):
             sizes = self.count[name]["sizes"]
             sizes[n] = sizes.get(n, 0) + times
+            moved_us = moved_us + times * moves.get(str(n), 0.)
             for lane, parts in launch(job, n).items():
                 for (part, source), us in parts.items():
                     self.add(name, lane, part, source, times * us)
@@ -173,7 +176,7 @@ class Launches:
                 self.held.add(kernel)
             else:
                 self.loaded = kernel
-        return total
+        return dict(total, moves=moved_us)
 
     def report(self):
         """Per job: launches by size, and milliseconds by processor, part and source."""

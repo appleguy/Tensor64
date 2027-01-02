@@ -6,25 +6,45 @@
    "us": 0.99,
    "per": "value",
    "standing": "console",
-   "source": "260M run, best build of Jan 1: input less matrix prepare, 195 ms for 196,608 values"
+   "source": "260M run, best build of Jan 1: input less matrix prepare, 195 ms for 196,608 values",
+   "beside": {
+    "bus": 0.07,
+    "rsp": 0.306,
+    "source": "kernel probe 7, console Jan 1: 512 values coded"
+   }
   },
   "code and pack a value in place": {
    "us": 1.05,
    "per": "value",
    "standing": "console",
-   "source": "260M run, best build of Jan 1: prepare, 652 ms, less the copies. Only the sum with the copies is measured"
+   "source": "260M run, best build of Jan 1: prepare, 652 ms, less the copies. Only the sum with the copies is measured",
+   "beside": {
+    "bus": 0.07,
+    "rsp": 0.306,
+    "source": "kernel probe 7, console Jan 1: 512 values coded"
+   }
   },
   "copy a saved code": {
    "us": 0.22,
    "per": "value",
    "standing": "by subtraction",
-   "source": "260M run, best build of Jan 1: what the matrix counter left over"
+   "source": "260M run, best build of Jan 1: what the matrix counter left over",
+   "beside": {
+    "bus": 0.07,
+    "rsp": 0.306,
+    "source": "not measured itself: as coding, kernel probe 7, console Jan 1"
+   }
   },
   "convert a result": {
-   "us": 0.375,
+   "us": 0.396,
    "per": "result",
    "standing": "console",
-   "source": "260M run, best build of Jan 1: 0.379 us first word, 0.346 later"
+   "source": "kernel probe 7, console Jan 1, nothing beside it, cold: 507.0 us for 1,280. The 260M run's 0.35 to 0.43 holds transfers beside it",
+   "beside": {
+    "bus": 0.086,
+    "rsp": 0.385,
+    "source": "kernel probe 7, console Jan 1: 1,280 results"
+   }
   },
   "launch set-up": {
    "us": 8.2,
@@ -42,25 +62,45 @@
    "us": 3.1901041666666665,
    "per": "output value",
    "standing": "console",
-   "source": "260M run: 1,225 us for 384 values of x*sigmoid(x) times a second input"
+   "source": "260M run: 1,225 us for 384 values of x*sigmoid(x) times a second input",
+   "beside": {
+    "bus": 0.066,
+    "rsp": 0.292,
+    "source": "kernel probe 7, console Jan 1: 384 values"
+   }
   },
   "activation, table": {
    "us": 0.672,
    "per": "output value",
    "standing": "console",
-   "source": "V6 run, 63 CPU cycles a value"
+   "source": "V6 run, 63 CPU cycles a value",
+   "beside": {
+    "bus": 0.066,
+    "rsp": 0.292,
+    "source": "not measured itself: as the exact one, kernel probe 7, console Jan 1"
+   }
   },
   "attention math, each position": {
    "us": 1.85546875,
    "per": "value of layer width",
    "standing": "console",
-   "source": "260M run, best build of Jan 1: attention counter, 687 ms first word; measured at width 512, scaled by width"
+   "source": "260M run, best build of Jan 1: attention counter, 687 ms first word; measured at width 512, scaled by width",
+   "beside": {
+    "bus": 0.075,
+    "rsp": 0.26,
+    "source": "kernel probe 7, console Jan 1: rotate 512 and store half of 256, cold"
+   }
   },
   "attention math, each earlier position": {
    "us": 0.662109375,
    "per": "value of layer width",
    "standing": "console",
-   "source": "same counter, its growth over nine later words; one key and one value row"
+   "source": "same counter, its growth over nine later words; one key and one value row",
+   "beside": {
+    "bus": 0.071,
+    "rsp": 0.128,
+    "source": "kernel probe 7, console Jan 1: score, softmax and sum of 8 heads at 20 positions"
+   }
   },
   "router": {
    "us": 0.4063585069444444,
@@ -78,7 +118,12 @@
    "us": 1.1953125,
    "per": "input value",
    "standing": "console",
-   "source": "260M build D family, coding counter; revise.py"
+   "source": "260M build D family, coding counter; revise.py",
+   "beside": {
+    "bus": 0.07,
+    "rsp": 0.306,
+    "source": "kernel probe 7, console Jan 1: 512 values coded"
+   }
   },
   "word scan block, CPU part": {
    "us": 10.5,
@@ -109,7 +154,12 @@
    "us": 3.16015625,
    "per": "value of layer width",
    "standing": "console",
-   "source": "kernel probe 6c, console Jan 1: 1,618 us a position at width 512; 2,489 at 768 (3.24 a value)"
+   "source": "kernel probe 6c, console Jan 1: 1,618 us a position at width 512; 2,489 at 768 (3.24 a value)",
+   "beside": {
+    "bus": 0.065,
+    "rsp": 0.3,
+    "source": "kernel probe 7, console Jan 1: two norms, two additions, one mix of 4 experts at 512, cold"
+   }
   },
   "word scan, likely rows summed exactly": {
    "us": 26.171875,
@@ -580,6 +630,8 @@
   "program load time at 256 to 4,096 bytes",
   "rest of a layer split into norms, additions and expert mixing",
   "attention math at a second width",
-  "RSP transfer by row and bank", "CPU work beside a running bus transfer: converting, coding, attention math, activation"
+  "RSP transfer by row and bank",
+  "CPU work beside transfers: router, packing of word rows, the rest of a layer, activation by table",
+  "how much data the RSP attention and router programs move"
  ]
 }

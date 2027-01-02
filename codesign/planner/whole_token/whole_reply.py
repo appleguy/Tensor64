@@ -52,7 +52,7 @@ ORDER = "order of the picked items"
 AHEAD = "launches prepared ahead"
 BANKS = "cartridge bank of each card page"
 ORDERS = ("listed", "alternate", "most used first")
-COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside")
+COSTS = ("cpu", "rsp", "pre_cpu", "pre_rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside", "cpu_beside_rsp", "alone_beside", "rsp_moves")
 
 
 def cost(price, count, start):
@@ -114,6 +114,8 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
                 item["alone_cpu_us"] *= 1 - share
             item[cpu] += added["cpu"]
             item[rsp] += added["rsp"]
+            if added["moves"]:
+                item["rsp_moves"] = item.get("rsp_moves", 0.) + added["moves"]
             if added["alone"]:
                 if "pre_cpu" in item:
                     item["pre_cpu"] += added["alone"]
@@ -126,14 +128,15 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
         begin = start + count - here
         stage["op"] = prefix + stage["op"]
         stage["token_start"] = index == 0
-        for key in ("pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside"):
+        for key in STEP_COSTS:
             if key in stage:
                 stage[key] = cost(stage[key], here, begin)
         # A vector read by several matrices is coded once a pass and number format, at its first use.
         for row in stage.pop("codes", ()):
             if (row["input"], row["format"]) not in coded:
                 coded.add((row["input"], row["format"]))
-                stage["pre_cpu"] = stage.get("pre_cpu", 0.) + cost(row["us"], here, begin)
+                for key, us in (("pre_cpu", row["us"]), *((key, row[key]) for key in ("cpu_beside", "cpu_beside_rsp") if key in row)):
+                    stage[key] = stage.get(key, 0.) + cost(us, here, begin)
         run(stage, "pre_cpu", "pre_rsp", here)
         blocks, ahead = [], []
         for block in stage["blocks"]:
@@ -149,7 +152,7 @@ def pass_stages(work, start, count, picks, prefix, launches, how="listed"):
                 if fence and any(item in pick.get("early", {}).get(group, ()) for pick in picks[count-here:]):
                     block["prefetch_after"] = prefix + fence
             if not block.get("lookup"):
-                for key in ("cpu", "rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside"):
+                for key in BLOCK_COSTS:
                     if key in block:
                         block[key] = cost(block[key], users, begin)
                 run(block, "cpu", "rsp", users)
@@ -232,17 +235,23 @@ def page_banks(work, mask):
     return sorted({(at & mask) // stride for lo, hi in windows for at in range(lo // stride * stride, hi, stride)})
 
 
-# cpu_beside: how much longer its CPU work takes when a transfer runs all through it. Only window.py and places.py charge it.
-STEP_COSTS, BLOCK_COSTS = {"pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside"}, {"cpu", "rsp", "parallel_cpu_us", "alone_cpu_us", "cpu_beside"}
+# Work that shares RDRAM takes longer. Only window.py and places.py charge it, for the time the two really overlap:
+# cpu_beside      its CPU work, with a cartridge transfer running all through it
+# cpu_beside_rsp  its CPU work, with the RSP moving data all through it
+# alone_beside    its work with the RSP idle (alone_cpu_us), with a cartridge transfer running all through it
+# rsp_moves       how much of its RSP time the RSP spends moving data
+BESIDES = ("parallel_cpu_us", "alone_cpu_us", "cpu_beside", "cpu_beside_rsp", "alone_beside", "rsp_moves")
+STEP_COSTS = ("pre_cpu", "pre_rsp", "parallel_cpu_us", "cpu_beside", "cpu_beside_rsp", "rsp_moves")
+BLOCK_COSTS = ("cpu", "rsp", *BESIDES)
 
 
 def refuse_lost_costs(work):
     """A step and a block name their costs differently. A cost under a name nobody reads would count as nothing: refuse it."""
     for stage in work["stages"]:
         for item, known in ((stage, STEP_COSTS), *((block, BLOCK_COSTS) for block in stage["blocks"])):
-            lost = {key for key in item if key in {*COSTS, "cpu_us", "rsp_us"}} - known
+            lost = {key for key in item if key in {*COSTS, "cpu_us", "rsp_us"}} - set(known)
             for option in item.get("either", {}).values():
-                lost |= set(option) - known - {"job", "launches", "handover"}
+                lost |= set(option) - set(known) - {"job", "launches", "handover"}
             if lost:
                 raise ValueError(f"{item.get('name') or item.get('op')}: no such cost here: {', '.join(sorted(lost))}; known: {', '.join(sorted(known))}")
 
@@ -312,14 +321,14 @@ def combine_pool(work, most):
             last = blocks[-1] if blocks else None
             row = rows[block["pool"]]
             if (last and len(last["members"]) < most and all(last.get(key) == block.get(key) for key in gates)
-                    and all((key in last) == (key in block) for key in ("parallel_cpu_us", "alone_cpu_us", "cpu_beside"))
+                    and all((key in last) == (key in block) for key in BESIDES)
                     and not {"handover", "either", "sd_sector"} & (set(last) | set(block))
                     and all(rows[last["members"][0]].get(key) == row.get(key) for key in ("uses", "home"))
                     and type(last["cpu"]) is type(block["cpu"]) is not dict
                     and type(last["rsp"]) is type(block["rsp"]) is not dict):
                 last["members"].append(block["pool"])
                 last["parts"].append((block.get("kernel", "-"), block["bytes"]))
-                for key in ("bytes", "cpu", "rsp", *(key for key in ("parallel_cpu_us", "alone_cpu_us", "cpu_beside") if key in block)):
+                for key in ("bytes", "cpu", "rsp", *(key for key in BESIDES if key in block)):
                     last[key] += block[key]
                 if "runs" in block:
                     last["runs"] = [*last.get("runs", ()), *block["runs"]]

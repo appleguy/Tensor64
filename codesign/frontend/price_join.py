@@ -36,6 +36,36 @@ def launches():
     return json.loads((HERE.parent / "kernels/matrix_launches.json").read_text())
 
 
+class Cost(float):
+    """CPU microseconds, with what it takes longer beside a cartridge transfer (bus) and beside an RSP that moves data (rsp)."""
+    def __new__(cls, us, bus=0., rsp=0.):
+        new = float.__new__(cls, us)
+        new.bus, new.rsp = bus, rsp
+        return new
+
+    def __add__(self, other):
+        return Cost(float(self) + float(other), self.bus + getattr(other, "bus", 0.), self.rsp + getattr(other, "rsp", 0.))
+    __radd__ = __add__
+
+    def __mul__(self, times):
+        return Cost(float(self) * times, self.bus * times, self.rsp * times)
+    __rmul__ = __mul__
+
+    def __truediv__(self, parts):
+        return self * (1 / parts)
+
+
+def slowed(item):
+    """Puts the extra time beside transfers next to each CPU cost of a step, a block or one of their options."""
+    for key, names in (("pre_cpu", ("cpu_beside", "cpu_beside_rsp")), ("cpu", ("cpu_beside", "cpu_beside_rsp")), ("us", ("cpu_beside", "cpu_beside_rsp")),
+                       ("alone_cpu_us", ("alone_beside", None))):
+        price = item.get(key)
+        parts = price if isinstance(price, dict) else {"position": price}
+        for name, lane in zip(names, ("bus", "rsp")):
+            if name and any(getattr(part, lane, 0.) for part in parts.values()):
+                item[name] = {part: getattr(us, lane, 0.) for part, us in parts.items()}
+
+
 class Prices:
     def __init__(self, machine):
         self.table, self.used, self.missing = machine["unit_prices"], {}, Counter()
@@ -54,7 +84,8 @@ class Prices:
         if row["per"] != per:
             raise ValueError(f"{name}: priced per {row['per']}, asked per {per}")
         self.note(name, row["us"], f"{row['standing']}: {row['source']}")
-        return row["us"] * count
+        beside = row.get("beside", {})
+        return Cost(row["us"], row["us"] * beside.get("bus", 0.), row["us"] * beside.get("rsp", 0.)) * count
 
     def need(self, name, per, count):
         value = self.unit(name, per, count)
@@ -74,22 +105,24 @@ class Prices:
         return [self.note(name, us * scale, f"{standing}, by size"), f"{standing}, by size"]
 
     def matrix(self, wire, rows, columns):
-        """{positions: [us, source]} of one launch on a block of rows."""
+        """{positions: [us, source]} of one launch on a block of rows, and {positions: us} it spends moving data."""
         timed = {n: launches()[key] for n in range(1, MOST + 1) if (key := f"hand {rows}x{columns}x{n}") in launches()} if wire == "q8" else {}
-        out = {}
+        out, moves = {}, {}
         if 1 in timed:
             extra = self.transfer["us"] / 1000
             self.note("RSP transfers over event, 1,000 bytes", self.transfer["us"], f"console: {self.transfer['source']}")
-            best = {0: 0.}
+            best = {0: (0., 0)}
             for n in range(1, MOST + 1):
-                best[n] = min(best[n - k] + us + size * extra for k, (us, size, _) in timed.items() if k <= n)
-                out[str(n)] = [best[n], "event, this shape, + console transfer price" + ("" if n in timed else "; sum of launches")]
+                best[n] = min((best[n - k][0] + us + size * extra, best[n - k][1] + size) for k, (us, size, _) in timed.items() if k <= n)
+                moves[str(n)] = best[n][1] * programs.LOAD_BYTE
+                out[str(n)] = [best[n][0], "event, this shape, + console transfer price" + ("" if n in timed else "; sum of launches")]
         else:
             for n in range(1, MOST + 1):
                 row = formula.price(f"q{BITS[wire]} matrix {rows}x{columns}", n)
                 out[str(n)] = [row["pass"][1] + n * row["position"][1], "formula: " + row["basis"]]
+                moves[str(n)] = rows * columns * BITS[wire] / 8 * programs.LOAD_BYTE      # One pass over the weights.
         self.note(f"{wire} matrix {rows}x{columns}, 1 position", *out["1"])
-        return out
+        return dict(rsp_measured=out, rsp_moves=moves)
 
     def attention(self, heads, kept_heads, size):
         """RSP attention from its six timed stages: (us a position, us more for each earlier position, launches)."""
@@ -164,6 +197,7 @@ def join(work, machine):
             b.update(rsp=0., cpu=0.)
             if unit in ("word rows", "first pass", "rows again"):
                 scan = unit
+                b["rsp_moves"] = b["bytes"] * programs.LOAD_BYTE
                 if unit == "rows again":
                     b["rsp"] = p.library(f"scan second pass {rows}x{columns}", "scan second pass 128x512", rows * columns / (128 * 512))[0]
                     b["cpu"] = p.need("pack a chosen word row", "value", rows * columns)
@@ -179,7 +213,7 @@ def join(work, machine):
                     b.update(job(f"word scan {rows}x{columns}", "word scan, 6 bits", [p.note(f"{wire} word scan {rows}x{columns}", row["pass"][1], "formula: " + row["basis"]), "formula"], alone=None))
                 b["cpu"] = p.need("word scan block, CPU part", "RSP launch", 1)
                 continue
-            b.update(job(f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}", MATRIX[wire], None, most=MOST, rsp_measured=p.matrix(wire, rows, columns)))
+            b.update(job(f"{JOINT.get(unit, unit)} {wire} {rows}x{columns}", MATRIX[wire], None, most=MOST, **p.matrix(wire, rows, columns)))
             cpu = p.need("clear a result slot", "result", rows) + p.need("convert a result", "result", rows)
             if code in shared:                  # Each block takes its share of the matrix's own copy of the shared code.
                 cpu += p.need("copy a saved code", "value", columns) * len(unit.split("/")) / matrices[b["name"].rsplit(" ", 1)[0]]
@@ -235,6 +269,11 @@ def join(work, machine):
             codes.append(dict(input=c["input"], format=c["format"], us=p.need("code a value", "value", c["values"])))
         stage["codes"] = [] if scan else codes
         stage["pre_cpu"] = before or 0.
+
+    for stage in out["stages"]:
+        for item in (stage, *stage["blocks"], *stage["codes"]):
+            for each in (item, *item.get("either", {}).values()):
+                slowed(each)
 
     uses = {b["pool"]: out["choices"][b["choice"][0]] for s in out["stages"] for b in s["blocks"] if "choice" in b}
     out["pool"] = [dict(row, uses=uses[row["name"]]["take"] / uses[row["name"]]["items"] if row["name"] in uses else 1) for row in out["pool"]]

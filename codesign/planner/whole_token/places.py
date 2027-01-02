@@ -39,12 +39,12 @@ def word_of(name, size):
     return int(name.split(" ")[0].split(".")[0].rstrip("ab")) // size
 
 
-def build(task, point, reply, word=None, lo=0, hi=None):
-    """Jobs of one plan: the whole reply, or stages lo to hi of one word (0 is the prompt)."""
+def build(task, point, reply, word=None, lo=0, hi=None, **program):
+    """Jobs of one plan: the whole reply, or stages lo to hi of one word (0 is the prompt). program: limits of a running program, for stretch()."""
     landings, pages, scouts, keep, blocks, way, share, late = point
     rule = tuple(name for step, count in keep for name in task["names"][step][:count])
     return stretch(plan, task["work"], task["machine"], task["prompt"], reply, word, lo, hi, picks=task["picks"], where=way,
-                   scouts=0 if word else scouts, cold=not word and (task["cold"] or late and "ram"), read_blocks=blocks, space=(landings, pages, rule), share=share)
+                   scouts=0 if word else scouts, cold=not word and (task["cold"] or late and "ram"), read_blocks=blocks, space=(landings, pages, rule), share=share, **program)
 
 
 def replay(task, point, reply, order=ahead):

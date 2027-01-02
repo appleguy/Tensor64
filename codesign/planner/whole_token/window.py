@@ -85,6 +85,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     one_thread: a guest whose CPU does one thing at a time. It starts the next transfer of a matrix right after a launch and
     waits for it before it uses the launch's results; a new matrix begins when the last one is finished. Only blocks that
     were picked are read from the card ahead of that. A matrix is the blocks whose names differ in the last word only.
+    one_thread="behind": the same, but within a matrix it launches the next block first and then uses the results of the one
+    before, while the RSP works.
 
     scouts: so many of the first positions of a prompt run ahead. A position needs only itself and earlier ones, so once the
     items the first few use are done, those go on to the next choice and name items to read while the other items still run.
@@ -157,7 +159,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         rank += 1
         return name
 
-    extra = lambda row: {"beside": round(row["cpu_beside"] * 1000)} if row.get("cpu_beside") else {}
+    extra = lambda row: {name: round(row[key] * 1000) for name, key in (("beside", "cpu_beside"), ("beside_rsp", "cpu_beside_rsp")) if row.get(key)}
+    moving = lambda row: {"moves": round(row["rsp_moves"] * 1000)} if row.get("rsp_moves") else {}
 
     def steps():
         """(label, stage, its blocks, what it waits for, what names a block, what else a block's launch waits for)."""
@@ -191,7 +194,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             told = [ends.get((k, stage["known_after"].split(".", 2)[2]), []) for k in (0, 1)]
             order = sorted(stage["blocks"], key=lambda block: (block["name"] not in early, block["name"] in late) if block["name"] in early else (True, True))
             turn_of[0] = None
-            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0.), order, [],
+            yield (op, dict(stage, pre_cpu=0., pre_rsp=0., parallel_cpu_us=0., cpu_beside=0., cpu_beside_rsp=0., rsp_moves=0.), order, [],
                    lambda block: told[block["name"] not in early], lambda block: gates[block["name"] in late])
             slot[0] = max((jobs[job]["rank"] for job, name in finished.items() if name in early), default=rank) + .5
             fronts[0] = gates[0] + [job for job, block in finished.items() if block in early]
@@ -211,7 +214,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
             gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **extra(stage))]
         if stage["pre_rsp"]:
-            gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate, **runs(stage))]
+            gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate, **runs(stage), **moving(stage))]
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
         turn = lambda prior, block, gate: gate if prior is None else prior[1] if prior[0] == matrix(block) else [prior[2]]
         reads, done, items = [], [], defaultdict(lambda: dict(done=[], wall=[]))
@@ -266,9 +269,11 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                 free = []                            # when the one thread may ask for this block
                 if one_thread:
                     free = turn(prior, block, gate)
-                    ready = ready + ([prior[2]] if prior else [])
+                    follows = one_thread == "behind" and prior and prior[0] == matrix(block)
+                    ready = ready + ([prior[3] if follows else prior[2]] if prior else [])
                 if alone > 50.:                      # More than a launch: it uses what this item's blocks before it made.
-                    ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"])]
+                    ready = item["wall"] = [add(f"{name} alone", ("CPU", "RSP"), alone, ready + item["done"],
+                                                 **({"beside": round(block["alone_beside"] * 1000)} if block.get("alone_beside") else {}))]
                     free = ready if one_thread else free
                 landed, firsts = [], []
                 if home(block) == "ram" and block["name"] in arrived:
@@ -305,7 +310,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     moves += landed
                 if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
-                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed, **runs(block))
+                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed, **runs(block), **moving(block))
                 last_launch = ready if 0 < alone <= 50. else [run]
                 if opened[0] != matrix(block):
                     opened = matrix(block), last_launch
@@ -320,9 +325,11 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                         jobs[move]["until"] = [jobs[move]["until"], run]
                 after = add(f"{name} cpu", ("CPU",), block["cpu"] + block.get("parallel_cpu_us", 0.), [run], **extra(block))
                 if one_thread:
-                    if prior and prior[0] == matrix(block) and landed:
+                    if follows:                      # Its results wait until this launch has been set up.
+                        jobs[prior[2]]["after"] = sorted({*jobs[prior[2]]["after"], *ready, *landed})
+                    elif prior and prior[0] == matrix(block) and landed:
                         jobs[prior[2]]["after"] = sorted({*jobs[prior[2]]["after"], *landed})
-                    prior = matrix(block), sorted({*ready, *landed}), after
+                    prior = matrix(block), sorted({*ready, *landed}), after, run
                 item["done"].append(after)
                 done.append(after)
                 finished[after] = block["name"]
@@ -549,6 +556,7 @@ def beside(jobs, start):
     """{job: ns it needs for the transfers that run during it}, and {card read: the page it takes}.
 
     beside: what a job takes longer when the bus works all through it (a card read: through the arrival of its data).
+    beside_rsp: what it takes longer when the RSP moves data all through it; moves: how long an RSP job does that.
     same: what a card read takes longer still when those transfers read the cartridge memory bank it writes.
     Each read takes the free page whose bank clashes least with the transfers beside it. Those read pages filled earlier,
     so taking the reads in order settles every bank."""
@@ -569,7 +577,9 @@ def beside(jobs, start):
         for name, job in jobs.items():
             if "CPU" in job["lanes"] and job["ns"]:
                 need[name] = job.get("plain", job["ns"]) + total[bisect.bisect_left(stolen, start[name] + job["ns"])] - total[bisect.bisect_right(stolen, start[name] - late)]
-    for name in sorted((name for name, job in jobs.items() if job.get("beside") or "banks" in job), key=start.get):
+    moving = sorted((start[name], start[name] + job["ns"], min(1., job["moves"] / job["ns"])) for name, job in jobs.items() if job.get("moves") and job["ns"])
+    launched = [row[0] for row in moving]
+    for name in sorted((name for name, job in jobs.items() if job.get("beside") or job.get("beside_rsp") or "banks" in job), key=start.get):
         job = jobs[name]
         full, end = job.get("plain", job["ns"]), start[name] + job["ns"]
         begin = start[name] + (full - job["data"] if "data" in job else 0)
@@ -588,14 +598,20 @@ def beside(jobs, start):
             clash = shared.get(job["banks"][page[name]], 0)
         elif "bank" in job:
             clash = shared.get(job["bank"], 0)
+        busy = 0.
+        if job.get("beside_rsp"):                    # The RSP runs one job at a time, so these do not overlap.
+            at = max(0, bisect.bisect_right(launched, begin) - 1)
+            while at < len(moving) and moving[at][0] < end:
+                busy += max(0, min(end, moving[at][1]) - max(begin, moving[at][0])) * moving[at][2]
+                at += 1
         if end > begin:
-            need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash) / (end - begin))
+            need[name] = need.get(name, full) + math.ceil((job.get("beside", 0) * sum(shared.values()) + job.get("same", 0) * clash + job.get("beside_rsp", 0) * busy) / (end - begin))
     return need, page
 
 
 def extras(jobs):
     """{job: the most ns that transfers beside it can add}."""
-    most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
+    most = {name: job.get("beside", 0) + job.get("same", 0) + job.get("beside_rsp", 0) for name, job in jobs.items()}
     taking = [(job["ns"], job["steals"]) for job in jobs.values() if job.get("steals")]
     if taking:                                       # Transfers run one at a time, so only so many, the shortest, can end in a given time.
         each, ends = max(row[1] for row in taking), list(itertools.accumulate(sorted(row[0] for row in taking)))

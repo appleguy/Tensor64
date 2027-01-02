@@ -109,6 +109,30 @@ class Window(unittest.TestCase):
         work["stages"][0]["blocks"][0]["cpu_beside"] = 2.
         self.assertEqual([job["beside"] for job in built(work).values() if "beside" in job], [2000])
 
+    def test_cpu_work_takes_longer_while_the_rsp_moves_data(self):
+        job = lambda lane, ns, rank, **more: dict(lanes=(lane,), ns=ns, after=[], rank=rank, **more)
+        slowed = lambda **r: settled(ahead, dict(c=job("CPU", 1000, 0, beside_rsp=400), r=job("RSP", 5000, 1, **r)), 1, 1)[0]["c"]["ns"]
+        self.assertEqual(slowed(moves=5000), 1400)   # It moves data all the time.
+        self.assertTrue(1195 <= slowed(moves=2500) <= 1210)
+        self.assertEqual(slowed(), 1000)
+        work = card(dense(1))
+        work["stages"][0]["blocks"][0].update(cpu_beside_rsp=2., rsp_moves=3.)
+        jobs = built(work).values()
+        self.assertEqual(([j["beside_rsp"] for j in jobs if "beside_rsp" in j], [j["moves"] for j in jobs if "moves" in j]), ([2000], [3000]))
+
+    def test_one_thread_can_use_results_one_launch_behind(self):
+        work = card(dense(1))
+        row = work["stages"][0]["blocks"][0]
+        work["stages"][0]["blocks"] = [dict(row, name=f"m {k}", cpu=50., rsp=100.) for k in range(3)]
+        strict, behind = (built(work, one_thread=rule) for rule in (True, "behind"))
+        run = lambda jobs, k: next(n for n in jobs if n.endswith(f".{k}.0 rsp"))
+        cpu = lambda jobs, k: next(n for n in jobs if n.endswith(f".{k}.0 cpu"))
+        self.assertIn(cpu(strict, 0), strict[run(strict, 1)]["after"])
+        self.assertNotIn(cpu(behind, 0), behind[run(behind, 1)]["after"])
+        self.assertIn(run(behind, 0), behind[run(behind, 1)]["after"])
+        for jobs in (strict, behind):
+            self.assertEqual(check(jobs, listed(jobs, 4, 10**7), 4, 10**7), [])
+
     def test_free_order_is_safe_and_never_longer(self):
         jobs = built(experts(3), picks=[{str(k): [0, 1] for k in range(3)}]*3)
         room = 2*max(job.get("space", 0) for job in jobs.values())

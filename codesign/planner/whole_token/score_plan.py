@@ -2,7 +2,7 @@
 
 priced.json is solve_reply.py's input. --plan is its `plan`: [landings, pages, positions ahead, kept weights, blocks a read, choices, share, late].
 Choices left out take the first option offered. --program says what the running program cannot do yet, for example
-{"queued": false, "one_block_ahead": true}: the CPU starts each transfer once the bus is idle, and asks for one block of the next matrix.
+{"queued": false, "one_block_ahead": true}: the CPU starts each transfer once the bus is idle, and asks for one block of the next matrix. "one_thread" (true or "behind") and "read_sectors" are window.stretch()'s rules for a program whose CPU does one thing at a time.
 Use it to check the prices against a build that has run."""
 import argparse
 import copy
@@ -15,6 +15,7 @@ from whole_reply import page_banks
 from window import LANES, ahead, check, listed, pool, settled
 
 ORDERS = {"ahead": ahead, "listed": listed}
+WHOLE = "one_thread", "read_sectors"             # Rules for the whole program; the rest are about its transfers.
 
 
 def score(priced, point, program=None, order="ahead"):
@@ -22,7 +23,7 @@ def score(priced, point, program=None, order="ahead"):
     work, machine, name = dict(priced["work"]), copy.deepcopy(priced["machine"]), priced["build"]
     profile, cold = machine["build_prices"][name], priced["start"] == "cold"
     for row in (*profile.get("starts", {}).values(), *profile["pi"].values()):
-        row.update(program or {})
+        row.update({key: value for key, value in (program or {}).items() if key not in WHOLE})
     work.update(build=name, sd_clock_mhz=profile.get("sd_clock_mhz"))
     if "sd_bank" in profile:
         work.setdefault("card_page_banks", page_banks(work, machine["sd_bank_overlap"][profile["sd_bank"]]["bank_mask"]))
@@ -32,7 +33,7 @@ def score(priced, point, program=None, order="ahead"):
         if choice not in task["choices"] or option not in task["choices"][choice]:
             raise ValueError(f"{choice}: {option!r} is not offered; offered: {task['choices'].get(choice)}")
     point = (*point[:3], tuple(map(tuple, point[3])), point[4], tuple((dict(task["where"]) | asked).items()), *point[6:])
-    jobs = build(task, point, priced["words"])
+    jobs = build(task, point, priced["words"], **{key: value for key, value in (program or {}).items() if key in WHOLE})
     room = pool(jobs, point[0] * plan.SLOT)
     jobs, start = settled(ORDERS[order], jobs, point[1], room)
     if wrong := check(jobs, start, point[1], room):
