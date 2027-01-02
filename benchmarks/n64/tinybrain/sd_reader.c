@@ -28,7 +28,22 @@ enum {
     TB_LIST_MODE = 0x5343000eu, TB_LIST_SLOT_MASK = 63u,
     TB_LIST_LIVE = 0x80008000u, TB_LIST_SETTLED = 0x4000u
 };
-static uint32_t list_slot, list_refresh, list_rate3, active_status;
+static uint32_t list_slot, list_rate3, active_status;
+#ifdef TB_MODEL_SD_LEAN_260
+static struct list_entry_shadow {
+    uint32_t word[4];
+    bool valid;
+} list_shadow[TB_LIST_SLOT_MASK + 1];
+
+static void tb_list_check_mode(struct v8_image_c *c, uint32_t reason)
+{
+    c->last_mode = v8c_peek(c, V8C_MODE);
+    if (c->last_mode >> 16 != 0x5b06)
+        v8c_retain(c, reason);
+}
+#else
+static uint32_t list_refresh;
+#endif
 static bool decode_active, list_pi_irq, list_cart_irq;
 #ifdef TB_MODEL_RSP_Q8_PIECES
 #ifndef TB_MODEL_KEEP_260
@@ -56,7 +71,11 @@ static unsigned kept_checked;
 static const struct kept_sample {
     uint32_t cart, words[4];
 } kept_samples[] = {
+#ifdef TB_MODEL_ROUTER_RSP_260
+    {0x10132a00u, {0x0ffe2ff4u, 0xf2f0d942u, 0xe0c5fab4u, 0xc21fd7acu}},
+#else
     {0x10101000u, {0x70009bbdu, 0x2c4a4c3du, 0x864a8cbcu, 0x84c379bdu}},
+#endif
     {0x104e4e00u, {0xe010e320u, 0x22d21c09u, 0xba20ffd0u, 0x2f4bd5d3u}},
     {0x10954600u, {0xb2f2cf3eu, 0x1102131eu, 0xdc0f4a31u, 0x4e17fde7u}},
 };
@@ -176,13 +195,35 @@ static void tb_list_begin(struct v8_image_c *c)
     if ((v8c_peek(c, V8C_LIST) & ~0x00c01fc0u) != 0x80000000u)
         v8c_retain(c, 251);
     list_slot = 0;
+#ifdef TB_MODEL_SD_LEAN_260
+    c->select_ticks += v8c_clock() - start;
+#else
     list_refresh = v8c_clock();
-    tb_list_active = true;
     c->select_ticks += list_refresh - start;
+#endif
+    tb_list_active = true;
 }
 
 static void tb_list_write(struct v8_image_c *c, uint32_t lba, uint32_t sectors, uint32_t cart)
 {
+#ifdef TB_MODEL_SD_LEAN_260
+    const uint32_t entry = TB_LIST_RING + 16u * list_slot;
+    const uint32_t words[] = {((sectors - 1u) << 4) | 5u, cart - 0x10000000u,
+                              sectors * 512u, lba};
+    struct list_entry_shadow *shadow = &list_shadow[list_slot];
+    /* Ordinary writes follow a drained request. The ahead writer has at
+     * most two live slots and advances release only after HEAD and PI join. */
+    if (v8c_tuple() != V8C_BOOT) v8c_retain(c, 103);
+    for (unsigned i = 0; i < sizeof words / sizeof words[0]; ++i) {
+        if (!shadow->valid || words[i] != shadow->word[i]) {
+            v8c_idle(c);
+            v8c_write(entry + 4u * i, words[i]);
+            shadow->word[i] = words[i];
+        }
+    }
+    v8c_idle(c);
+    shadow->valid = true;
+#else
     uint32_t now = v8c_clock();
     if (now - list_refresh >= TICKS_FROM_MS(4000)) {
         if (v8c_peek(c, V8C_MODE) >> 16 != 0x5b06)
@@ -199,6 +240,7 @@ static void tb_list_write(struct v8_image_c *c, uint32_t lba, uint32_t sectors, 
     v8c_poke(c, entry + 4, cart - 0x10000000u);
     v8c_poke(c, entry + 8, sectors * 512u);
     v8c_poke(c, entry + 12, lba);
+#endif
     list_slot = (list_slot + 1u) & TB_LIST_SLOT_MASK;
 }
 
@@ -206,6 +248,10 @@ static void tb_list_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors, u
 {
     tb_list_write(c, lba, sectors, cart);
     v8c_poke(c, TB_LIST_TAIL, list_slot);
+#ifdef TB_INCREMENTAL_REPLY
+    extern void tb_reply_draw_during_io(void);
+    tb_reply_draw_during_io();
+#endif
 }
 
 static void tb_list_wait(struct v8_image_c *c)
@@ -257,6 +303,9 @@ static void ahead_note(uint32_t reason, uint32_t raw, uint32_t elapsed, unsigned
 
 static uint32_t ahead_cart(unsigned index)
 {
+#ifdef TB_MODEL_SD_LEAN_260
+    index += ahead.start_slot;
+#endif
     return index % TB_AHEAD_PAGES ? TB_AHEAD_B : V8C_CART;
 }
 
@@ -624,9 +673,30 @@ void tb_sd_begin_token(unsigned index)
 }
 
 #ifdef TB_MODEL_SD_AHEAD_260
+#ifdef TB_GATE_UP_PREFETCH
+int tb_sd_ahead_try_read_rsp(uint32_t offset, void *dst, size_t size)
+{
+    if (!ahead.spans || ahead.released == ahead.posted)
+        return 0;
+    const struct sd_ahead_page *page = &ahead.page[ahead.released % TB_AHEAD_PAGES];
+    const uint32_t lba = disk.base + offset / SECTOR_BYTES;
+    if (lba != page->lba + page->used || size > (page->sectors - page->used) * SECTOR_BYTES)
+        return 0;
+    const uint32_t raw = v8c_peek(phase_io, V8C_LIST);
+    const unsigned slot = (raw >> 16) & TB_LIST_SLOT_MASK;
+    const unsigned head = ahead.head + ((slot - ahead.start_slot - ahead.head) & TB_LIST_SLOT_MASK);
+    if (head <= ahead.released)
+        return 0;
+    return tb_sd_read_rsp_at(offset, dst, size) ? -1 : 1;
+}
+#endif
+
 void tb_sd_ahead_begin(const struct tb_sd_span *spans, unsigned count)
 {
     if (ahead.spans || !tb_list_active || !spans || !count) v8c_retain(phase_io, 268);
+#ifdef TB_MODEL_SD_LEAN_260
+    tb_list_check_mode(phase_io, 259);
+#endif
     for (unsigned i = 0; i < count; ++i) {
         const struct tb_sd_span *span = &spans[i];
         if (!span->bytes || (span->offset | span->bytes) % SECTOR_BYTES ||
@@ -645,7 +715,12 @@ void tb_sd_ahead_end(bool complete)
         v8c_retain(phase_io, 268);
     ahead_observe(phase_io, ahead.posted, true);
     if (ahead.guards[0] != v8c_peek(phase_io, TB_AHEAD_B - 4) ||
-        ahead.guards[1] != v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES))
+        ahead.guards[1] != v8c_peek(phase_io, TB_AHEAD_B + V8C_MAX * SECTOR_BYTES)
+#ifdef TB_MODEL_SD_LEAN_260
+        || scratch_guards[0] != v8c_peek(phase_io, V8C_CART - 4)
+        || scratch_guards[1] != v8c_peek(phase_io, V8C_CART + V8C_MAX * SECTOR_BYTES)
+#endif
+        )
         v8c_retain(phase_io, 268);
     phase_io->staged = false;
     ahead.spans = NULL;
@@ -661,6 +736,9 @@ void tb_sd_end_token(void)
     struct v8_image_c *c = phase_io;
     uint32_t start = v8c_clock();
     tb_list_wait(c);
+#ifdef TB_MODEL_SD_LEAN_260
+    tb_list_check_mode(c, 257);
+#endif
     v8c_poke(c, V8C_LIST, 0);
     tb_list_settle(c);
     v8c_poke(c, V8C_MODE, 0x53430000u);

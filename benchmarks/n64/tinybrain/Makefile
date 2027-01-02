@@ -101,6 +101,9 @@ Q8_FLAGS += -DTB_MODEL_Q8_REUSE
 endif
 ifeq ($(MODEL_SD_AHEAD_260),1)
 Q8_FLAGS += -DTB_MODEL_SD_AHEAD_260
+ifeq ($(MODEL_SD_LEAN_260),1)
+Q8_FLAGS += -DTB_MODEL_SD_LEAN_260
+endif
 endif
 endif
 endif
@@ -116,6 +119,43 @@ endif
 ifneq ($(strip $(MODEL_PROMPT)),)
 Q8_FLAGS += '-DTB_MODEL_PROMPT_HEADER="$(abspath $(MODEL_PROMPT))"'
 endif
+ifeq ($(MODEL_LAST_PROMPT_ROWS),1)
+Q8_FLAGS += -DTB_LAST_PROMPT_ROWS
+endif
+ifeq ($(MODEL_DEFER_REPORTS),1)
+Q8_FLAGS += -DTB_DEFER_REPORTS
+endif
+ifeq ($(MODEL_INCREMENTAL_REPLY),1)
+Q8_FLAGS += -DTB_INCREMENTAL_REPLY
+endif
+ifeq ($(MODEL_GATE_UP_PREFETCH),1)
+Q8_FLAGS += -DTB_GATE_UP_PREFETCH
+endif
+ifneq ($(filter 1,$(MODEL_ROUTER_RSP_260) $(MODEL_ROUTER_TRACE_260)),)
+Q8_FLAGS += -DTB_MODEL_ROUTER_TRACE_260
+endif
+ifeq ($(MODEL_ROUTER_RSP_260),1)
+Q8_FLAGS += -DTB_MODEL_ROUTER_RSP_260
+SCALAR_RSP += $(BUILD_DIR)/tb260_router.o $(BUILD_DIR)/tb260_router_assets.o
+TB260_ROUTER_GEN := $(abspath $(SOURCE_DIR)/../../../codesign/kernels/router.py)
+$(BUILD_DIR)/rsp_tb260_router.S: $(TB260_ROUTER_GEN) $(SOURCE_DIR)/../tinybrain_staged_native/router_stage.S
+	@mkdir -p $(dir $@)
+	$(PYTHON) -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from router import source; print(source(512, 36))' "$(dir $(TB260_ROUTER_GEN))" > $@
+
+$(BUILD_DIR)/rsp_tb260_router.elf: $(BUILD_DIR)/rsp_tb260_router.S
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $@ $<
+
+$(BUILD_DIR)/rsp_tb260_router.bin: $(BUILD_DIR)/rsp_tb260_router.elf
+	$(N64_OBJCOPY) -O binary -j .text $< $@
+
+$(BUILD_DIR)/tb260_router_assets.o: $(SOURCE_DIR)/tb260_router_assets.S $(BUILD_DIR)/rsp_tb260_router.bin router-packets.bin
+	$(CC) -c $(ASFLAGS) -Wa,-I,$(BUILD_DIR) -o $@ $<
+
+$(BUILD_DIR)/tb260_router.o: $(SOURCE_DIR)/tb260_router.c $(SOURCE_DIR)/tb260_router.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -c $< -o $@
+endif
+
 V8_FLAGS = -DTB_V8 '-DTB_MODEL_PATH="$(V8_MODEL_PATH)"'
 
 # Never share a size- or layout-dependent object with the Q8 control.

@@ -33,6 +33,9 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
 #ifdef TB_MODEL_RSP_Q8_PIECES
                           , int (*publish)(void *, unsigned), void *stream
 #endif
+#ifdef TB_GATE_UP_PREFETCH
+                          , int (*publish_next)(void)
+#endif
                           )
 {
     const unsigned blocks = (rows + T64_Q8_BAND_ROWS - 1) / T64_Q8_BAND_ROWS;
@@ -93,6 +96,10 @@ int t64_q8_matrix_project(const uint8_t *weights, unsigned rows, unsigned cols,
         /* The callback appends sectors strictly after the landed block.
          * This one-block RSP command cannot prefetch the next block. */
         int io = b + 1 < blocks ? publish(stream, (b + 2) * block_bytes) : 0;
+#ifdef TB_GATE_UP_PREFETCH
+        if (b + 1 == blocks && blocks > 1 && publish_next)
+            io = publish_next();
+#endif
         uint64_t wait = get_ticks();
         if (!t64_q8_rsp_wait() || io) return -1;
         uint64_t convert = get_ticks();
