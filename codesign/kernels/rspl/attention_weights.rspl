@@ -1,0 +1,26 @@
+// Eight positions. Register constants are broadcast into each lane by the driver.
+vec16<$v24> c1;
+vec16<$v25> c2;
+vec16<$v26> c3;
+vec16<$v27> q15_one;
+
+function attention_weights(u32<$t0> scratch, u32<$t1> output) {
+    vec16 u = load(scratch, 0);
+    vec16 scale = load(scratch, 16);
+    vec16 t;
+    vec16 p;
+    asm_op("vmulf", t, u, c1);
+    asm_op("vsub", t, c2, t);
+    asm_op("vmulf", t, u, t);
+    asm_op("vsub", t, c3, t);
+    asm_op("vmulf", t, u, t);
+    asm_op("vsub", p, q15_one, t);
+    asm_op("vmulf", p, p, p);
+    asm_op("vmulf", p, p, p);
+    asm_op("vmulf", p, p, p);
+    asm_op("vmulf", p, p, p);
+    vec16 w;
+    asm_op("vmulf", w, p, scale);
+    store(p, scratch, 32);
+    store(w, output, 0);
+}

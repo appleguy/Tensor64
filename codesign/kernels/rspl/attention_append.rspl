@@ -1,0 +1,16 @@
+state { u32 unused; }
+
+function attention_rotate(u32<$t0> input, u32<$t1> a, u32<$t2> b, u32<$t3> end) {
+    loop {
+        vec16 x = load(input, 0);
+        vec16 c = load(a, 0);
+        vec16 s = load(b, 0);
+        vec16 rotated;
+        @Barrier("rotate") asm_op("vmulf", rotated, c, x.xxzzXXZZ);
+        @Barrier("rotate") asm_op("vmacf", rotated, s, x.yywwYYWW);
+        store(rotated, input, 0);
+        input += 16;
+        a += 16;
+        b += 16;
+    } while (input != end)
+}

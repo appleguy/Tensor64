@@ -5,14 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../../../benchmarks/n64/matrix_launch/matrix.h"
-
-/* Synchronous IMEM/DMEM upload callbacks. start() launches asynchronously.
-   Cache coherence and RDRAM physical addresses are the caller's responsibility. */
-struct t64_rsp_launch {
-    void (*code)(const void *, unsigned, unsigned);
-    void (*data)(const void *, unsigned, unsigned);
-    void (*start)(void);
-};
+#include "launch.h"
 
 struct t64_activation_command {
     uint32_t gate, up, output, groups;
@@ -32,7 +25,7 @@ static inline int t64_activation_start(const struct t64_rsp_launch *rsp,
             !bytes || bytes > 4096 || gate_exp < -46 || gate_exp > 16 ||
             up_exp < -46 || up_exp > 16)
         return 0;
-    const struct t64_activation_command cmd = {
+    _Alignas(8) const struct t64_activation_command cmd = {
         gate, up, out, (width+127)/128, gate_exp, up_exp, {0,0}
     };
     rsp->code(imem, bytes, 0);
