@@ -2,7 +2,7 @@ import unittest
 
 import plan
 from test_whole_reply import MACHINE, dense, experts
-from window import ahead, both, check, floor, free, latest, listed, longer, pool, refined, settled, shifted, stretch
+from window import ahead, both, check, floor, free, latest, listed, loaded, longer, pool, refined, settled, shifted, stretch
 
 
 def built(work, cpu_us=0., prompt=2, word=1, join_us=None, **more):
@@ -187,6 +187,19 @@ class Window(unittest.TestCase):
             grown = longer(jobs, {name: job["ns"] + rng.randint(0, job["ns"]) for name, job in jobs.items() if rng.random() < .5})
             self.assertEqual(check(grown, shifted(grown, jobs, start), 2, room), [])
 
+    def test_picked_items_have_their_own_way_to_start_and_their_own_order(self):
+        from window import STARTS
+        work = card(experts(1))
+        for block in work["stages"][0]["blocks"]:
+            block["name"] += " down"
+            block["alone_cpu_us"] = 100.             # Work on what the item's blocks before it made.
+        starts = {"a": dict(ask_us=30., source="t"), "b": dict(ask_us=7., source="t")}
+        jobs = built(work, picks=[{"0": [0, 1]}]*3, starts=starts, where=((STARTS[0], "b"), (STARTS[1], "a")), read_blocks=2)
+        self.assertEqual({job["ns"] for name, job in jobs.items() if name.endswith("ask bus")}, {7000})
+        # One card read brings both items, and neither waits for the other's work.
+        second = next(job for name, job in jobs.items() if name.endswith("0.1 alone"))
+        self.assertFalse([name for name in second["after"] if "0.0" in name])
+
     def test_one_interrupt_a_block_against_one_a_list(self):
         from window import STARTS
         starts = {"each": dict(ask_us=5., source="test"), "chain": dict(list_us=8., irq_us=2., gap_us=1., source="test")}
@@ -229,6 +242,19 @@ class Window(unittest.TestCase):
         split["stages"][-1]["blocks"][0]["pieces"] = [1, 2]
         with self.assertRaises(ValueError):
             built(split, picks=picks)
+
+    def test_program_loads_follow_the_order_the_rsp_runs_in(self):
+        job = lambda name, rank, size, **more: dict(lanes=("RSP",), ns=100, after=[], rank=rank, program=(name, size, 10), **more)
+        jobs = dict(a=job("x", 0, 3000), b=job("y", 1, 3000), c=job("x", 2, 3000), d=job("z", 3, 1000), e=job("x", 4, 3000))
+        start = dict(a=0, b=100, c=200, d=300, e=400)
+        rows = loaded(jobs, start)
+        self.assertEqual([rows[name]["ns"] for name in "abcde"], [110, 110, 110, 110, 100])      # z fits beside x
+        again = loaded(rows, dict(a=0, c=100, e=200, d=300, b=400))                              # never charged twice
+        self.assertEqual([again[name]["ns"] for name in "abcde"], [110, 110, 100, 110, 100])
+        found, start = settled(ahead, jobs, 1, 1)
+        self.assertEqual(check(found, start, 1, 1), [])
+        self.assertEqual(max(start[name] + row["ns"] for name, row in found.items()), 540)
+        self.assertEqual(both(jobs, 1, 1, seconds=5)["bound_ms"], 500 / 1e6)
 
     def test_a_better_order_is_found(self):
         # The first read is a long one that is used last: reading it second lets the work begin earlier.

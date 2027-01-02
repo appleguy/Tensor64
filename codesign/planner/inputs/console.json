@@ -123,16 +123,16 @@
    "us": 10.0,
    "per": "transfer",
    "standing": "emulator",
-   "source": "work/grounding/events/task18.md: 9.4 and 10.7 us, 4,861 and 4,902 interrupts. The console needs about 7 to 8% more CPU there",
+   "source": "work/grounding/events/task18.md: 9.4 and 10.7 us, 4,861 and 4,902 interrupts. The console needs about 7 to 8% more CPU there. In real code, with its cache refills. Outside check: V6 console log, 10.2 to 10.8 us a transfer for interrupt, asking and card posts together, later words",
    "low": 9.4,
-   "high": 11.5
+   "high": 10.8
   },
   "finished-transfer interrupt, general handler": {
    "us": 30.0,
    "per": "transfer",
    "standing": "emulator",
-   "source": "same table: 85.5 ms for 2,855",
-   "low": 30.0,
+   "source": "same table: 85.5 ms for 2,855. kernel probe 6, console Jan 1 gives 5.8 with warm caches and a small handler body, so most of the 30 is not the general handler itself",
+   "low": 5.8,
    "high": 32.5
   },
   "bus idle between queued transfers, short handler": {
@@ -146,8 +146,9 @@
    "us": 17.0,
    "per": "transfer",
    "standing": "console",
-   "source": "V6 console before the short handler: about 17 us between transfers, plus 24.1 us fixed in place of 13.5",
-   "unit": "PI"
+   "source": "V6 console before the short handler: about 17 us between transfers, plus 24.1 us fixed in place of 13.5. kernel probe 6, console Jan 1: about 4.9 us with a small handler body, the same as the short handler",
+   "unit": "PI",
+   "low": 4.9
   },
   "poll that finds nothing": {
    "us": 1.03,
@@ -186,6 +187,14 @@
    "per": "write",
    "standing": "console",
    "source": "work/grounding/probes/KINDS-FORECAST.md, console Jan 1, RSP stopped, steady loops"
+  },
+  "finished-transfer interrupt, warm caches": {
+   "us": 5.8,
+   "per": "transfer",
+   "standing": "console",
+   "source": "kernel probe 6, console Jan 1: 5.8 us each at 64 transfers, 4.7 at one, caches warm, next transfer started inside. libdragon's general handler",
+   "low": 4.7,
+   "high": 5.8
   }
  },
  "memory": {
@@ -248,10 +257,10 @@
  },
  "rsp": {
   "program load, handling": {
-   "us": 7.1,
+   "us": 2.3,
    "per": "program load",
    "standing": "console",
-   "source": "V6 console log of Jan 1: 2,475 loads of the 4-bit program, 15.94 us each, less the transfer formula"
+   "source": "V6 console log of Jan 1: 2,475 loads of the 4-bit program, 15.94 us each, less the two measured transfers below"
   },
   "transfer": {
    "formula": "((375*bytes+815)//816 + 24)/187.5 us",
@@ -265,7 +274,14 @@
   },
   "clock_MHz": 62.5,
   "data_bytes": 4096,
-  "instruction_bytes": 4096
+  "instruction_bytes": 4096,
+  "program transfer": {
+   "us": 1.65,
+   "us_a_byte": 0.00285,
+   "per": "program load",
+   "standing": "console",
+   "source": "kernel probe 6, console Jan 1: libdragon's own load, 256 to 4,096 bytes, at most 0.4 us off. kernels/programs.py uses it"
+  }
  },
  "build_prices": {
   "console": {
@@ -303,20 +319,24 @@
      "source": "console, 260M run: 32 us first word and 37 later over 20,120 blocks, by subtraction; gap from two other console layouts"
     },
     "queued, an interrupt each, short handler": {
-     "ask_us": 15.1,
+     "ask_us": 12.8,
      "list_us": 0.0,
-     "irq_us": 10.0,
+     "irq_us": 5.8,
      "gap_us": 4.8,
      "queued": true,
-     "source": "ask: emulator medians of weight lookup 6.9, binding a landing 5.3, cache clean-up 2.9 (V6 run); interrupt: emulator 9.4 and 10.7 us over 9,763 (grounding/events/task18.md); gap: console"
+     "source": "ask: CPU for one queued transfer outside the interrupt: 18.6 us in all in the 260M first word (arm 9.2, join 1.8, restore 2.6, publish 5.0, 8,243 transfers, console) less the interrupt. Outside check, V6 console log: 10.2 to 10.8 us in all over nine later words, 23.8 in the first, which has no cause yet. Interrupt: kernel probe 6, console Jan 1: 5.8 us each at 64 transfers, 4.7 at one, caches warm, next transfer started inside. Real code also refills cache lines; that part is in ask_us. Gap: console",
+     "ask_low_us": 4.7,
+     "ask_high_us": 18.0
     },
     "one list a card read, short handler": {
      "ask_us": 1.0,
-     "list_us": 15.1,
-     "irq_us": 10.0,
+     "list_us": 12.8,
+     "irq_us": 5.8,
      "gap_us": 4.8,
      "queued": true,
-     "source": "ESTIMATE, not built: one queue entry prepared as above and 1 us to write each further one; interrupt (emulator) and gap (console) as above. The bus has no lists of its own, so each transfer still ends in an interrupt"
+     "source": "ESTIMATE, not built: one queue entry prepared as in the way above and 1 us to write each further one; interrupt and gap measured. The bus has no lists of its own, so each transfer still ends in an interrupt",
+     "ask_low_us": 4.7,
+     "ask_high_us": 18.0
     }
    }
   }

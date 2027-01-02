@@ -73,6 +73,13 @@ class PlacesTests(unittest.TestCase):
             self.assertLessEqual(used, max(self.task["room"], point[0] * self.task["landing"]))
             self.assertTrue(0 <= point[2] < self.task["prompt"])
 
+    def test_a_plan_of_another_build_can_start_a_search(self):
+        step = next(iter(self.task["names"]))
+        task = dict(self.task, choices={"way": ("a", "b")}, where=(("way", "a"),))
+        point = places.fitted((4, 4, 0, (("a step of the other build", 3), (step, 1)), 2, (("way", "gone"),), 0, False), task)
+        self.assertEqual(point[3], ((step, 1),))
+        self.assertEqual(point[5], (("way", "a"),))
+
     def test_the_floor_takes_the_cheapest_way_to_start_a_transfer(self):
         from places import cheapest
         price = dict(pi=dict(default=dict(rate_MBps=50., cpu_us=35.)))

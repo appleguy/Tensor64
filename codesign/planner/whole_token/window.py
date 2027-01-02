@@ -20,8 +20,13 @@ import heapq
 import itertools
 import json
 import math
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+from launches import price as cost_of
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "kernels"))     # instruction_memory
 
 LANES = "SD", "PI", "RSP", "CPU"
 
@@ -94,6 +99,13 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
     has ended, while the rest of the read still arrives. Each piece but the last then has a job "STAGE.item.block landed": no lane, no time, at a fixed moment after its read starts ("at").
     """
     from whole_reply import reply_work
+    # Loading a program is charged by `loaded`, for the order the RSP really runs in.
+    kernels = {job["kernel"]: (job["kernel"], job["code_bytes"], round(cost_of(job["load_us"])[0] * 1000))
+               for job in work.get("jobs", {}).values() if "load_us" in job}
+    if kernels:
+        work = dict(work, jobs={name: {key: value for key, value in job.items() if key != "load_us"} for name, job in work["jobs"].items()})
+        where = tuple((name, way) for name, way in dict(where).items() if name != "code kept loaded")
+    runs = lambda item: dict(program=kernels[item["kernel"]]) if item.get("kernel") in kernels else {}
     offered, asked = ways(machine, work.get("build")), {name: way for name, way in dict(where).items() if name in STARTS}
     if set(asked.values()) - set(offered):
         raise ValueError(f"no such way to start transfers: {sorted(set(asked.values()) - set(offered))}")
@@ -190,7 +202,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         finished.clear()
         gate = before
         own = stage.get("transfers", {})             # a stage whose program asks for transfers in its own way
-        picked = any("choice" in block for block in listed_blocks)
+        picked = any("item" in block for block in listed_blocks)
         begun = offered.get(asked.get(STARTS[0 if picked else 1]))
         if begun:
             own = {"queued": True, "one_block_ahead": False, **{key: begun[key] for key in ("queued", "one_block_ahead") if key in begun}}
@@ -199,7 +211,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
         if stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.):
             gate = [add(f"{op} cpu", ("CPU",), stage["pre_cpu"] + stage.get("parallel_cpu_us", 0.), gate, **extra(stage))]
         if stage["pre_rsp"]:
-            gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate)]
+            gate = [add(f"{op} rsp", ("RSP",), stage["pre_rsp"], gate, **runs(stage))]
         matrix = lambda block: block["name"].rsplit(" ", 1)[0]
         turn = lambda prior, block, gate: gate if prior is None else prior[1] if prior[0] == matrix(block) else [prior[2]]
         reads, done, items = [], [], defaultdict(lambda: dict(done=[], wall=[]))
@@ -249,7 +261,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
             moves, filling = [], {block["name"] for _, block in group if fills(block)}
             for b, (_, block) in enumerate(group):
                 name, bus = f"{op}.{r}.{b}", price.transfer(block)
-                item = items[json.dumps(block.get("choice", [op, r]))]
+                item = items[json.dumps(block.get("item", [op, r]))]
                 alone, ready = block.get("alone_cpu_us", 0.), gate + item["wall"] + (wait(block) if wait else [])
                 free = []                            # when the one thread may ask for this block
                 if one_thread:
@@ -277,6 +289,8 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                         raise ValueError(f"{block['name']}: pieces are whole bytes that add up to the block")
                     for k, piece in enumerate(pieces[:-1]):     # A block across two card reads: the CPU starts each piece after the one before.
                         part = add(f"{name} piece {k} bus", ("PI",), bus.occupancy(piece) + gap, ask, space=hold)
+                        if begun and begun.get("irq_us"):
+                            jobs[part]["steals"] = round(begun["irq_us"] * 1000)
                         firsts, hold = firsts + [part], 0
                         ask = [add(f"{name} piece {k + 1} ask bus", ("CPU",) if own.get("queued", bus.queued) else ("CPU", "PI"), cost, [part] + free)] if cost else [part]
                     landed = [add(f"{name} bus", ("PI",), bus.occupancy(pieces[-1]) + gap, ask,
@@ -291,7 +305,7 @@ def stretch(planner, work, machine, prompt, reply, word, lo, hi, *, picks=None, 
                     moves += landed
                 if 0 < alone <= 50.:
                     ready = [add(f"{name} set-up", ("CPU", "RSP"), alone, ready + landed)]
-                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed)
+                run = add(f"{name} rsp", ("RSP",), block["rsp"], ready + landed, **runs(block))
                 last_launch = ready if 0 < alone <= 50. else [run]
                 if opened[0] != matrix(block):
                     opened = matrix(block), last_launch
@@ -583,14 +597,15 @@ def extras(jobs):
     """{job: the most ns that transfers beside it can add}."""
     most = {name: job.get("beside", 0) + job.get("same", 0) for name, job in jobs.items()}
     taking = [(job["ns"], job["steals"]) for job in jobs.values() if job.get("steals")]
-    if taking:                                       # Transfers run one at a time, so only so many can end in a given time.
-        each, apart = max(row[1] for row in taking), min(row[0] for row in taking)
-        if each * 2 > apart:
-            raise ValueError("interrupts would take more than half of the CPU")
+    if taking:                                       # Transfers run one at a time, so only so many, the shortest, can end in a given time.
+        each, ends = max(row[1] for row in taking), list(itertools.accumulate(sorted(row[0] for row in taking)))
         for name, job in jobs.items():
             if "CPU" in job["lanes"] and job["ns"]:
                 base = job.get("plain", job["ns"]) + most[name]
-                most[name] += math.ceil(each * (base / apart + 3) / (1 - each / apart))
+                count = 0                            # those that end inside the job, which grows with each: one under way, then whole ones
+                while (more := min(len(ends), bisect.bisect_right(ends, base + each * count) + 1)) > count:
+                    count = more
+                most[name] += each * count
     return {name: extra for name, extra in most.items() if extra and jobs[name]["ns"]}
 
 
@@ -604,6 +619,23 @@ def longer(jobs, times):
             first = jobs[piece].get("plain", jobs[piece]["at"])
             jobs[piece] = dict(jobs[piece], at=math.ceil(first * ns / full), plain=first)
     return jobs
+
+
+def loaded(jobs, start, room=4096):
+    """The jobs with the time to load RSP programs, the least any use of instruction memory takes for the order in `start`.
+
+    `own` keeps a job's time without a load. Which programs stay is chosen exactly for this order (kernels/instruction_memory.py)."""
+    order = sorted((name for name, job in jobs.items() if "program" in job and job["ns"]), key=start.get)
+    if not order:
+        return jobs
+    from instruction_memory import least_loads
+    size = {jobs[name]["program"][0]: jobs[name]["program"][1:] for name in order}
+    _, loads, _ = least_loads([jobs[name]["program"][0] for name in order], {name: row[0] for name, row in size.items()},
+                              {name: row[1] for name, row in size.items()}, room)
+    takes = {order[at]: size[program][1] for at, program, _ in loads}
+    new = {name: jobs[name].get("own", jobs[name]["ns"]) + takes.get(name, 0) for name in order}
+    return {**jobs, **{name: dict(jobs[name], ns=ns, own=jobs[name].get("own", jobs[name]["ns"])) for name, ns in new.items()
+                       if ns != jobs[name]["ns"] or "own" in jobs[name]}}
 
 
 def shifted(jobs, old, start):
@@ -643,6 +675,9 @@ def settled(order, jobs, pages, room, rounds=12):
     so the result can always be kept, if sometimes a little too long. A fresh order for the grown times is taken if it is shorter."""
     most = extras(jobs)
     start = order(jobs, pages, room)
+    old, jobs = jobs, loaded(jobs, start)
+    if jobs is not old:
+        start = shifted(jobs, old, start)
     if not most:
         return jobs, start
     full = lambda name: jobs[name].get("plain", jobs[name]["ns"])
@@ -661,10 +696,12 @@ def settled(order, jobs, pages, room, rounds=12):
     length = lambda plan: max(plan[name] + job["ns"] for name, job in jobs.items())
     try:
         again = order(jobs, pages, room)
-        if length(again) < length(start):
-            need, other = beside(jobs, again)
-            if not short(need):
-                start, page = again, other
+        others = loaded(jobs, again)
+        again = shifted(others, jobs, again) if others is not jobs else again
+        if max(again[name] + job["ns"] for name, job in others.items()) < length(start):
+            need, other = beside(others, again)
+            if not any(need.get(name, 0) > others[name]["ns"] for name in most):
+                jobs, start, page = others, again, other
     except ValueError:
         pass                                         # This order locks up with the longer times.
     return {name: dict(job, page=page[name]) if name in page else job for name, job in jobs.items()}, start
@@ -796,6 +833,19 @@ def both(jobs, pages, room, *, seconds=None, name="window"):
         pass                                         # Too little space to work ahead.
     best, low, proven = free(jobs, pages, room, min(plans.values(), key=length), seconds=seconds, name=name)
     plans["free"] = best
+    bare, jobs = jobs, loaded(jobs, best)            # Loads depend on the order, so they come after it; the bound has none.
+    if jobs is not bare:
+        before = bare
+        plans = {kind: (loaded(before, plan), plan) for kind, plan in plans.items()}
+        plans = {kind: (rows, shifted(rows, before, plan)) for kind, (rows, plan) in plans.items()}
+        for rows, plan in plans.values():
+            if wrong := check(rows, plan, pages, room):
+                raise ValueError("; ".join(wrong[:5]))
+        ends = {kind: max(plan[n] + job["ns"] for n, job in rows.items()) / 1e6 for kind, (rows, plan) in plans.items()}
+        return dict(jobs=len(jobs), **{f"{kind}_ms": end for kind, end in ends.items()}, bound_ms=max(plain, low - extra) / 1e6,
+                    proven=ends["free"] * 1e6 <= max(plain, low - extra), loads_ms=sum(job["ns"] - job.get("own", job["ns"]) for job in jobs.values()) / 1e6,
+                    busy_ms={lane: sum(job["ns"] for job in jobs.values() if lane in job["lanes"]) / 1e6 for lane in LANES},
+                    starts={kind: plan for kind, (_, plan) in plans.items()})
     for plan in plans.values():
         if wrong := check(jobs, plan, pages, room):
             raise ValueError("; ".join(wrong[:5]))

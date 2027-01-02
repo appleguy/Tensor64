@@ -6,7 +6,7 @@ together, by as much as the stretch allows. CP-SAT looks for the largest move an
 the whole reply, never longer than the one before, and a stretch that is proven to give nothing says so."""
 import time
 from collections import defaultdict
-from window import LANES, beside, check, extras, longer, moments, shifted, users
+from window import LANES, beside, check, extras, loaded, longer, shifted, users
 
 
 def length(jobs, start):
@@ -103,7 +103,10 @@ def freed(jobs, start, pages, room, lo, hi, *, seconds=None, workers=None, name=
 
 
 def kept(jobs, start):
-    """(jobs, starts) where work beside transfers has the time it needs again after starts changed."""
+    """(jobs, starts) where work beside transfers and program loads have the time they need again after starts changed."""
+    old, jobs = jobs, loaded(jobs, start)
+    if jobs is not old:
+        start = shifted(jobs, old, start)
     most = extras(jobs)
     for turn in range(12):
         need = beside(jobs, start)[0] if most else {}

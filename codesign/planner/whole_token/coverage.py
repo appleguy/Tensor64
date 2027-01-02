@@ -57,6 +57,8 @@ def coverage(work, settings, prices, refills, *, jobs=False):
         ("card request length and shape", PRICED, "blocks a read are chosen; place on the card and reading through gaps are not"),
         ("home of history and tables", CHOSEN, "offered by the description") if has("home of history") else
         ("home of history and tables", MISSING, "fixed bytes in the description" if work.get("ram_fixed") else "the description does not list them"),
+        ("RSP instruction memory", CHOSEN, "which programs stay and which leave, exactly, for the order the RSP runs them in") if jobs and any(
+            "load_us" in job for job in work.get("jobs", {}).values()) else
         ("RSP instruction memory", CHOSEN, "programs kept loaded") if has("code kept loaded") else
         ("RSP instruction memory", MISSING, "no program load times described"),
         ("RSP data memory", PRICED if jobs or launched else MISSING,
